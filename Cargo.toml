@@ -1,0 +1,24 @@
+[package]
+name = "clockwing"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.90"
+description = "A synchronous language for bounded real-time tasks and cyclic communication"
+repository = "https://github.com/Ox24/clockwing"
+
+[lib]
+name = "clockwing_lang"
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+clockwing-core = { path = "kernel" }
+
+[workspace]
+members = ["kernel"]
+
+[profile.release]
+panic = "abort"
+overflow-checks = true
+lto = true
+codegen-units = 1
+strip = true

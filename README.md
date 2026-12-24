@@ -1,0 +1,81 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="brand/banner-dark.svg">
+  <img alt="Clockwing" src="brand/banner.svg" width="100%">
+</picture>
+
+# Clockwing
+
+**Write a periodic task. Check how long it may take and how old its inputs may be when the output arrives.**
+
+Clockwing is a small synchronous language with a Rust compiler, a fixed-memory scan kernel and executable contracts. Use it for signal processing, periodic control or a group of controllers that exchange process images. Compile to a standalone Rust module or an import-free WebAssembly controller. Check functional obligations with a finite explorer, Lean or Z3.
+
+[Try it in your browser](https://ox24.github.io/clockwing/) · [Get the release](https://github.com/Ox24/clockwing/releases/latest) · [Read the preprint](https://ox24.github.io/clockwing/clockwing.pdf) · [Language guide](docs/language.md) · [Verification](docs/verification.md) · [PAC integration](docs/hosts.md)
+
+> Research preview for offline experiments. The example profiles use hypothetical costs. A successful check depends on the specified target and environment bounds. Keep this prototype off live machinery.
+
+## First scan
+
+This example takes a signed request and two limits. A reversed pair of limits selects the declared fallback. The postconditions check both the range and the preservation of requests that already fit.
+
+```text
+task Limit period 250 deadline 120 fresh 120
+input request : int[-32768, 32767] at 0
+input low : int[-2000, 0] at 4
+input high : int[-100, 2000] at 8
+output command : int[-2000, 2000] at 0 fallback 0
+requires low <= high
+write command = min(high, max(low, request))
+ensures low <= result(command) && result(command) <= high
+ensures request < low || request > high || result(command) == request
+```
+
+Install Rust 1.90 or later, or use the Windows CLI from the release. The compiler and kernel have no external crate dependencies. All time fields use integer microseconds.
+
+```sh
+cargo run -- check examples/limit.cw profiles/local.host
+cargo run -- run examples/limit.cw profiles/local.host traces/limit.trace
+cargo run -- prove examples/diverter.cw
+cargo run --example line
+cargo test --workspace --locked
+```
+
+The four rows produce −200, 100, 150 and a precondition fault with output 0. Try changing `min` to `max` in the outer expression and inspect the range diagnostic. [Five examples](examples) cover a peak detector, fixed-point filter, limiter, hysteresis controller and two-source diverter.
+
+## Why deadlines alone miss errors
+
+The diverter runs every 1,000 µs. Its assumed response bound is 74 µs, leaving 106 µs before its deadline. At a phase of 100 µs a late sensor message can still be in flight. At 300 µs the axis sample can already be too old by publication. Between **115 and 291 µs** both conditions hold for every modeled event time with ±15 µs clock error. The best phase for tolerating clock error is 203 µs.
+
+```sh
+cargo run -- check examples/diverter.cw profiles/pac.host
+cargo run -- run examples/diverter.cw profiles/pac.host traces/diverter.trace
+cargo run -- schedule examples/level.cw profiles/local.host examples/diverter.cw profiles/pac.host examples/thermal.cw profiles/slow.host
+```
+
+The [simulation](examples/line.rs) maps packed bits from two producers, checks generation and age, and packs a command byte. For distributed scheduling the model assumes periodic sources, a single latest-value mailbox per source, bounded relative clock error and a designated generation. For independent local tasks, `schedule` checks all periodic reservations on a common lane.
+
+## Check the proofs
+
+```sh
+cargo run -q -- lean examples/diverter.cw profiles/pac.host > Timing.lean
+lean Timing.lean
+cargo run -q -- vc examples/limit.cw > Scan.lean
+lean Scan.lean
+cargo run -q -- smt examples/limit.cw > scan.smt2
+z3 scan.smt2
+```
+
+Use UTF-8 redirection, for example Bash or PowerShell 7. Lean 4.19 checks the [timing lemmas](proofs/Rules.lean), concrete bounds and generated functional propositions. Z3 should report `sat` then `unsat`. The compiler, translation to logic, kernel implementation, machine code and target bounds remain trusted. [See the precise scope and failure cases](docs/verification.md).
+
+## Build and reproduce
+
+```sh
+rustup target add wasm32-unknown-unknown
+python tools/build.py --verify
+python research/study.py
+```
+
+The full build uses Python 3.10+, Node 20+, Lean and Z3. It emits native and Wasm targets, replays 50,000 scans against an independent oracle and checks generated proofs. The timing study independently checks 7,680 synthetic configurations by enumerating 4.8 million phases. Moving the phase admits 1,401 additional configurations on this grid. [Reproduction and limitations](research/README.md) · [Design decisions](docs/design.md) · [Brand files](brand)
+
+![A swallow reaches a timing edge over a factory riverbank.](brand/swallow.png)
+
+Independent research by Timur Tasci. AI assistance and experimental limits are described in the research record.

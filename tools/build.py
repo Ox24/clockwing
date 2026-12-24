@@ -1,0 +1,72 @@
+"""Build the native CLI, portable targets, optional proofs and web compiler."""
+import argparse
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "dist"
+EXE = ".exe" if os.name == "nt" else ""
+CLI = ROOT / "target/release" / ("clockwing" + EXE)
+TRIPLE = "wasm32-unknown-unknown"
+
+
+def run(*args, **kwargs):
+    return subprocess.run(list(map(str, args)), check=True, **kwargs)
+
+
+def generate(name, verify):
+    src = Path("examples") / (name + ".cw")
+    profile = Path("profiles") / ("pac.host" if name == "diverter" else "local.host")
+    trace = Path("traces") / (name + ".trace")
+    base = OUT / name
+    base.mkdir(exist_ok=True, parents=True)
+    for mode, file, args in [
+        ("build", "task.rs", [profile]),
+        ("lean", "Timing.lean", [profile]),
+        ("vc", "Scan.lean", []),
+        ("smt", "scan.smt2", []),
+        ("run", "replay.txt", [profile, trace]),
+        ("ir", "listing.txt", []),
+        ("check", "admission.txt", [profile]),
+    ]:
+        data = run(CLI, mode, src, *args, stdout=subprocess.PIPE).stdout
+        (base / file).write_bytes(data.replace(b"\r\n", b"\n"))
+    if verify:
+        for path in ["Timing.lean", "Scan.lean"]:
+            report = run("lean", base / path, stdout=subprocess.PIPE).stdout.decode()
+            if "sorry" in report or "warning:" in report or "error:" in report:
+                raise RuntimeError(report)
+        verdict = run("z3", "-T:20", base/"scan.smt2", stdout=subprocess.PIPE).stdout.split()
+        if verdict != [b"sat", b"unsat"]:
+            raise RuntimeError((name, verdict))
+    options = ["--edition=2021", "-Copt-level=s", "-Coverflow-checks=yes", "-Cpanic=abort"]
+    run("rustc", *options, "--target", TRIPLE, "--crate-type=cdylib", "-Cstrip=symbols",
+        "-Clink-arg=--max-memory=131072", "-Clink-arg=-zstack-size=65536",
+        base/"task.rs", "-o", base/"task.wasm")
+    rlib = base/"libgenerated.rlib"
+    run("rustc", *options, "--crate-name=generated", "--crate-type=rlib",
+        base/"task.rs", "-o", rlib)
+    run("rustc", *options, "tools/runner.rs", "--extern", f"generated={rlib}",
+        "-o", base/("runner" + EXE))
+    return dict(name=name, source=src.read_text(), profile=profile.read_text(), trace=trace.read_text())
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--verify", action="store_true", help="Require Lean 4 and z3")
+    args = parser.parse_args()
+    os.chdir(ROOT)
+    run("cargo", "build", "--release", "--locked", "--bin", "clockwing")
+    run("cargo", "build", "--locked", "--release", "--target", TRIPLE, "--lib")
+    Path("site").mkdir(exist_ok=True)
+    shutil.copyfile(f"target/{TRIPLE}/release/clockwing_lang.wasm", "site/compiler.wasm")
+    examples = [generate(p.stem, args.verify) for p in sorted(Path("examples").glob("*.cw"))]
+    Path("site/examples.json").write_bytes((json.dumps(examples, indent=2) + "\n").encode())
+    run("node", "tools/differential.mjs")
+
+
+if __name__ == "__main__":
+    main()

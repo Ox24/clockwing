@@ -1,0 +1,73 @@
+# What each check establishes
+
+| Tool | Question | Success | Main limit |
+|---|---|---|---|
+| `check` | Is the source well typed and does this profile fit? | Static interval checks, memory budget, response and selected phase fit | Assertions still execute and can fail |
+| `prove` | Can a valid input sequence violate an assertion or postcondition? | Exhaustion of the finite reachable graph | Budget exhaustion is inconclusive |
+| `smt` + Z3 | Is there an in-range state and input that violates the scan contract? | `sat` then `unsat` | Over-approximates reachable states |
+| `vc` + Lean | Can Lean prove the emitted scan proposition? | Kernel accepts the proof | Conditional on preconditions and translation |
+| `lean` + Lean | Do these numeric assumptions imply the timing bounds? | Checked instance and general lemmas | No machine timing measurement |
+| `schedule` | Can any two independent reservation windows intersect? | All pairs separated for all releases | Single common clock, one lane, fixed phases |
+| `run` | What happens on a given trace? | One result per well-formed row | Samples only |
+
+`build` requires admission. It does not silently invoke Lean or Z3. All runtime guards stay in the target. For a release, run the proof checks separately against the exact task, profile and compiler revision. An edited theorem proves only the edited statement.
+
+## Functional contracts
+
+The compiler resolves identifiers to earlier slots, checks the interval of each expression and rejects any possible signed overflow, zero divisor, overlapping port or incomplete assignment. The declared state ranges are inductive candidates. They contain the initial state and each next value must fit its declared interval. This analysis can be conservative. `x - x` can receive a wide range even though its mathematical value is zero.
+
+The explorer starts at initialization, enumerates every tuple in the input box and inserts previously unseen states into a breadth-first queue. A precondition refusal resets the state, which is already included. Every reachable state must have at least one permitted input. A failing trace is shortest in scan count for these transition semantics. This exploration isolates the program from transport and elapsed-time faults by using a valid zero-time stamp. The default CLI limit is 100,000 transitions. The browser uses 50,000.
+
+The SMT and functional Lean generators separately translate the instruction list into mathematical integer constraints. Comparisons produce 0 or 1. Boolean conjunction and disjunction are minimum and maximum on that domain. Division uses sign and magnitude to model truncation toward zero. Obligations include assertions, postconditions, destination ranges and intermediate bounds. Z3 first checks whether the range and precondition domain has any witness. It then seeks a counterexample. An `unsat` first response flags a vacuous domain. A second `sat` may describe an unreachable old state. Add `(get-model)` after a satisfiable query to inspect the numbered registers. `unknown`, solver errors and timeouts provide no proof.
+
+Lean's `Scan.correct` is an implication. Also run a domain check to exclude vacuity. The generated proof tactic handles the examples, but arbitrary nonlinear arithmetic or complicated conditions can defeat automation. A failed tactic does not establish a bug. Inspect the emitted statement before supplying another proof. `#print axioms` makes dependencies visible. The checked examples use Lean's standard foundations and no proof holes.
+
+## Timing assumptions
+
+A host supplies a 16 KiB maximum profile. Each scalar is required once. Durations are integer microseconds. The fields `fixed`, `step` and `commit` must be positive.
+
+| Field | Obligation |
+|---|---|
+| `jitter J` | From nominal release until one consistent snapshot, including wake-up delay |
+| `fixed B` | Fixed work after snapshot, including adapter, validation, staging, any uncovered interference and time reads |
+| `step K` | Upper bound per visited instruction, including the slowest opcode on this target |
+| `commit H` | From the elapsed-time read through final checks and complete handoff, including the fault path |
+| `memory M` | Space available for one kernel Machine in bytes |
+| `phase x` | Nominal release offset between 0 and period minus one |
+| `skew r` | Symmetric bound on each producer's epoch error relative to the consumer |
+| `link name s a b` | Signed nominal sample epoch, then earliest and latest delivery from that sample |
+
+For N instructions the work bound is `C = B + NK + H`. Require `J + C ≤ D ≤ T`. The fixed workspace is 256 four-byte registers, two banks of 16 four-byte cells and a 128-byte output image. This totals 1,280 bytes. It excludes the input image, immutable task and code, host buffers, stack, registers saved by the CPU, and engine overhead. For a local profile with no links, `skew` is zero, sampling occurs at start and `C ≤ F`, where F is maximum age at handoff.
+
+### One shared period, one intended generation per input
+
+All producers and the consumer use period T. For generation k subtract kT from all event times. Link i samples at `sᵢ + δᵢ`, with `|δᵢ| ≤ r`. Delivery takes between aᵢ and bᵢ. The next generation may arrive as early as `sᵢ − r + T + aᵢ`. A read simultaneous with a publication sees the new image. A snapshot happens at `x + u` with `0 ≤ u ≤ J`. Handoff follows within C. Let
+
+```text
+L = maxᵢ(sᵢ + bᵢ)
+V = minᵢ(sᵢ + T + aᵢ − J − 1)
+A = minᵢ(sᵢ + F − J)
+U = min(V, A − C)
+```
+
+Every intended message must be present. The next one must not have replaced it. Even the oldest current input must be timely at handoff. These conditions are jointly equivalent to
+
+```text
+max(0,L+r) ≤ x ≤ min(T−1,U−r).
+```
+
+The one-tick subtraction handles the strict overwrite boundary. Necessity follows by choosing a latest arrival with an earliest read, then an earliest next arrival and oldest stamp with a latest read and longest work. Sufficiency follows by monotonicity. The exactness claim is relative to the stated box of possible event times. Correlations can make that box pessimistic.
+
+The maximum signed clock margin is reached by clamping the floor midpoint of L and U to the period. A negative margin indicates a conflict even at zero skew. For a free phase choose the earliest possible phase `q = max(0,L+r)`. If q exceeds T−1 or q+r exceeds V, no budget suffices. Otherwise the maximum work is `min(D−J,A−q−r)`. Deduct fixed work and commit, divide by the instruction price, round down and cap at 256. The CLI reports zero for no positive budget. The ceiling assumes unchanged host bounds, port layout and communication costs.
+
+[The Lean rules](../proofs/Rules.lean) prove the single-link equivalence, the family intersection with witnessed extremes, optimal margin, phase elimination, two-tick cost in the active region, integer price conversion, prefix cost, rollback and the handoff guard. `clockwing lean` adds deadline and workspace arithmetic and either local freshness or several link-specific results. These include the configured phase and the complete skew frontier. The general theorems do not verify the Rust implementation of the formulas.
+
+### Independent periodic reservations
+
+For periods P,Q, phases a,b and reserved lengths R,S, start differences have the form `b − a + mQ − nP`. By Bézout's identity these occupy one residue class modulo `g = gcd(P,Q)`. Both release counters can be advanced by whole common periods until nonnegative. Put `d = (b − a) mod g`. The closest starts on either side leave disjoint half-open windows exactly when `d ≥ R` and `g − d ≥ S`. This check is implemented and tested against finite enumeration. It assumes the host reserves each entire response slot, with no arbitrary preemption or release drift.
+
+## Trust boundary
+
+[Rattle's verified compiler example](https://github.com/anthropics/rattle/tree/main/rattle/examples/exprc) connects a functional contract to executable behavior under a machine model. Its [threat model](https://github.com/anthropics/rattle/blob/main/rattle/docs/THREAT_MODEL.md) explicitly excludes timing and memory consumption. Clockwing uses similar source contracts and takes on an explicit timing model, with a different extent of verification.
+
+Review the requirements, front end, IR-to-logic translations, emitted terms, Rust kernel, compiler and linker, Wasm implementation, target model, drivers and supervisor. Lean checks the emitted mathematics. A translation error can still cause it to check the wrong obligation. Compiler-to-binary refinement, a verified bus implementation, WCET analysis and a machine safety case remain open. Executing a fallback requires a responsive host.

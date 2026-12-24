@@ -1,0 +1,175 @@
+{
+  "all": {
+    "fixed": 1561,
+    "local": 6240,
+    "n": 7680,
+    "no_phase": 3278,
+    "recovered": 1401,
+    "retimed": 2962
+  },
+  "fixed_outcomes": {
+    "arrival": 1547,
+    "arrival+freshness": 681,
+    "arrival+overwrite": 143,
+    "arrival+overwrite+freshness": 125,
+    "fits": 1561,
+    "freshness": 1187,
+    "overwrite": 365,
+    "overwrite+freshness": 631
+  },
+  "fresh": {
+    "1200": {
+      "fixed": 687,
+      "local": 1560,
+      "n": 1920,
+      "no_phase": 359,
+      "recovered": 514,
+      "retimed": 1201
+    },
+    "240": {
+      "fixed": 24,
+      "local": 1560,
+      "n": 1920,
+      "no_phase": 1454,
+      "recovered": 82,
+      "retimed": 106
+    },
+    "360": {
+      "fixed": 341,
+      "local": 1560,
+      "n": 1920,
+      "no_phase": 873,
+      "recovered": 346,
+      "retimed": 687
+    },
+    "420": {
+      "fixed": 509,
+      "local": 1560,
+      "n": 1920,
+      "no_phase": 592,
+      "recovered": 459,
+      "retimed": 968
+    }
+  },
+  "grid_sha256": "571b42f22a1aa105b6fa0c9b56b5405518b5a5a447745a3464f755808816af7c",
+  "jitter": {
+    "0": {
+      "fixed": 602,
+      "local": 1920,
+      "n": 1920,
+      "no_phase": 816,
+      "recovered": 502,
+      "retimed": 1104
+    },
+    "120": {
+      "fixed": 112,
+      "local": 960,
+      "n": 1920,
+      "no_phase": 693,
+      "recovered": 155,
+      "retimed": 267
+    },
+    "20": {
+      "fixed": 526,
+      "local": 1920,
+      "n": 1920,
+      "no_phase": 934,
+      "recovered": 460,
+      "retimed": 986
+    },
+    "60": {
+      "fixed": 321,
+      "local": 1440,
+      "n": 1920,
+      "no_phase": 835,
+      "recovered": 284,
+      "retimed": 605
+    }
+  },
+  "period": {
+    "1000": {
+      "fixed": 963,
+      "local": 3120,
+      "n": 3840,
+      "no_phase": 1354,
+      "recovered": 803,
+      "retimed": 1766
+    },
+    "250": {
+      "fixed": 598,
+      "local": 3120,
+      "n": 3840,
+      "no_phase": 1924,
+      "recovered": 598,
+      "retimed": 1196
+    }
+  },
+  "phases_examined": 4800000,
+  "simulation": {
+    "Invalid": 1,
+    "Late": 1,
+    "Ok": 8,
+    "Sequence": 1,
+    "Stale": 1
+  },
+  "skew": {
+    "0": {
+      "fixed": 644,
+      "local": 2080,
+      "n": 2560,
+      "no_phase": 849,
+      "recovered": 587,
+      "retimed": 1231
+    },
+    "15": {
+      "fixed": 534,
+      "local": 2080,
+      "n": 2560,
+      "no_phase": 1044,
+      "recovered": 502,
+      "retimed": 1036
+    },
+    "40": {
+      "fixed": 383,
+      "local": 2080,
+      "n": 2560,
+      "no_phase": 1385,
+      "recovered": 312,
+      "retimed": 695
+    }
+  },
+  "step": {
+    "1": {
+      "fixed": 518,
+      "local": 1920,
+      "n": 1920,
+      "no_phase": 928,
+      "recovered": 474,
+      "retimed": 992
+    },
+    "2": {
+      "fixed": 482,
+      "local": 1920,
+      "n": 1920,
+      "no_phase": 1001,
+      "recovered": 437,
+      "retimed": 919
+    },
+    "4": {
+      "fixed": 364,
+      "local": 1440,
+      "n": 1920,
+      "no_phase": 753,
+      "recovered": 323,
+      "retimed": 687
+    },
+    "8": {
+      "fixed": 197,
+      "local": 960,
+      "n": 1920,
+      "no_phase": 596,
+      "recovered": 167,
+      "retimed": 364
+    }
+  }
+}

@@ -1,0 +1,519 @@
+use crate::{core::*, Check};
+use std::collections::{BTreeMap, BTreeSet};
+
+#[derive(Debug)]
+pub struct Program {
+    pub name: String,
+    pub period: u32,
+    pub deadline: u32,
+    pub fresh: u32,
+    pub code: Vec<Op>,
+    pub lines: Vec<usize>,
+    pub initial: State,
+    pub fallback: Image,
+    pub inputs: Vec<(String, Port)>,
+    pub outputs: Vec<(String, Port)>,
+    pub states: Vec<String>,
+    pub state_ranges: Vec<(i32, i32)>,
+}
+
+impl Program {
+    pub fn task(&self, commit: u32) -> Task<'_> {
+        Task {
+            code: &self.code,
+            initial: self.initial,
+            fallback: self.fallback,
+            deadline: self.deadline,
+            fresh: self.fresh,
+            commit,
+        }
+    }
+    pub fn image(&self, values: &[i32]) -> Check<Image> {
+        if values.len() != self.inputs.len() {
+            return Err(format!("expected {} inputs", self.inputs.len()));
+        }
+        let mut image = [0; 128];
+        for ((name, p), &n) in self.inputs.iter().zip(values) {
+            if p.bit && !(0..=255).contains(&n) {
+                return Err(format!("{name} does not fit a byte"));
+            }
+            p.write(&mut image, n);
+        }
+        Ok(image)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Ty {
+    bit: bool,
+    lo: i32,
+    hi: i32,
+}
+const BOOL: Ty = Ty {
+    bit: true,
+    lo: 0,
+    hi: 1,
+};
+impl Ty {
+    fn int(lo: i64, hi: i64) -> Check<Self> {
+        if lo > hi || lo < i32::MIN as i64 || hi > i32::MAX as i64 {
+            return Err(format!(
+                "invalid range or possible i32 overflow [{lo}, {hi}]"
+            ));
+        }
+        Ok(Self {
+            bit: false,
+            lo: lo as i32,
+            hi: hi as i32,
+        })
+    }
+    fn fits(self, target: Self) -> Check<()> {
+        if self.bit != target.bit {
+            return Err("bool/int mismatch".into());
+        }
+        if self.lo < target.lo || self.hi > target.hi {
+            return Err(format!(
+                "range [{}, {}] escapes [{}, {}]",
+                self.lo, self.hi, target.lo, target.hi
+            ));
+        }
+        Ok(())
+    }
+    fn binary(self, op: Bin, r: Self) -> Check<Self> {
+        use Bin::*;
+        let (a, b, c, d) = (self.lo as i64, self.hi as i64, r.lo as i64, r.hi as i64);
+        match op {
+            Eq | Ne if self.bit == r.bit => Ok(BOOL),
+            And | Or if self.bit && r.bit => Ok(BOOL),
+            _ if self.bit || r.bit => Err("incompatible bool operands".into()),
+            And | Or => Err("logical operators require bool".into()),
+            Lt | Le | Gt | Ge | Eq | Ne => Ok(BOOL),
+            Add => Self::int(a + c, b + d),
+            Sub => Self::int(a - d, b - c),
+            Min => Self::int(a.min(c), b.min(d)),
+            Max => Self::int(a.max(c), b.max(d)),
+            Mul | Div => {
+                if op == Div && c <= 0 && d >= 0 {
+                    return Err("divisor may be zero".into());
+                }
+                let f = |x: i64, y: i64| if op == Mul { x * y } else { x / y };
+                let ends = [f(a, c), f(a, d), f(b, c), f(b, d)];
+                Self::int(*ends.iter().min().unwrap(), *ends.iter().max().unwrap())
+            }
+        }
+    }
+}
+
+type Value = (u8, Ty);
+struct Parser<'s> {
+    tokens: Vec<&'s str>,
+    pos: usize,
+    line: usize,
+    names: BTreeMap<String, Value>,
+    writers: BTreeMap<String, (Option<Port>, u8, Ty)>,
+    assigned: BTreeSet<String>,
+    results: BTreeMap<String, Value>,
+    post: bool,
+    body: bool,
+    p: Program,
+}
+fn tokenize(s: &str) -> Check<Vec<&str>> {
+    if !s.is_ascii() {
+        return Err("use ASCII outside comments".into());
+    }
+    let mut rest = s;
+    let mut words = vec![];
+    while !rest.trim_start().is_empty() {
+        rest = rest.trim_start();
+        let k = rest
+            .bytes()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == b'_')
+            .count();
+        let n = if k > 0 {
+            k
+        } else if ["==", "!=", "<=", ">=", "&&", "||"]
+            .iter()
+            .any(|op| rest.starts_with(op))
+        {
+            2
+        } else {
+            1
+        };
+        words.push(&rest[..n]);
+        rest = &rest[n..];
+    }
+    Ok(words)
+}
+
+impl<'s> Parser<'s> {
+    fn peek(&self) -> &'s str {
+        self.tokens.get(self.pos).copied().unwrap_or("")
+    }
+    fn take(&mut self) -> Check<&'s str> {
+        let w = self.peek();
+        if w.is_empty() {
+            return Err("unexpected end of line".into());
+        }
+        self.pos += 1;
+        Ok(w)
+    }
+    fn want(&mut self, s: &str) -> Check<()> {
+        if self.take()? != s {
+            return Err(format!("expected '{s}'"));
+        }
+        Ok(())
+    }
+    fn ident(&mut self) -> Check<String> {
+        let w = self.take()?;
+        if !w.as_bytes()[0].is_ascii_alphabetic()
+            || w.len() > 48
+            || matches!(
+                w,
+                "true"
+                    | "false"
+                    | "select"
+                    | "min"
+                    | "max"
+                    | "task"
+                    | "state"
+                    | "input"
+                    | "output"
+                    | "let"
+                    | "next"
+                    | "write"
+                    | "assert"
+                    | "requires"
+                    | "ensures"
+                    | "result"
+                    | "int"
+                    | "bool"
+            )
+        {
+            return Err(format!("invalid or reserved name '{w}'"));
+        }
+        Ok(w.into())
+    }
+    fn number(&mut self) -> Check<u32> {
+        self.take()?
+            .parse()
+            .map_err(|_| "expected unsigned integer".into())
+    }
+    fn signed(&mut self) -> Check<i32> {
+        let neg = self.peek() == "-";
+        if neg {
+            self.take()?;
+        }
+        let n = self.number()? as i64;
+        i32::try_from(if neg { -n } else { n }).map_err(|_| "literal outside i32".into())
+    }
+    fn ty(&mut self) -> Check<Ty> {
+        self.want(":")?;
+        if self.peek() == "bool" {
+            self.take()?;
+            return Ok(BOOL);
+        }
+        self.want("int")?;
+        self.want("[")?;
+        let a = self.signed()?;
+        self.want(",")?;
+        let b = self.signed()?;
+        self.want("]")?;
+        Ty::int(a.into(), b.into())
+    }
+    fn literal(&mut self, ty: Ty) -> Check<i32> {
+        let n = if ty.bit {
+            match self.take()? {
+                "true" => 1,
+                "false" => 0,
+                _ => return Err("expected true or false".into()),
+            }
+        } else {
+            self.signed()?
+        };
+        if n < ty.lo || n > ty.hi {
+            return Err("initial or fallback value outside range".into());
+        }
+        Ok(n)
+    }
+    fn emit(&mut self, op: Op, ty: Ty) -> Check<Value> {
+        let i = u8::try_from(self.p.code.len()).map_err(|_| "scan exceeds 256 instructions")?;
+        self.p.code.push(op);
+        self.p.lines.push(self.line);
+        Ok((i, ty))
+    }
+
+    fn expr(&mut self, prec: u8, depth: u8) -> Check<Value> {
+        if depth > 32 {
+            return Err("expression nesting exceeds 32".into());
+        }
+        let d = depth + 1;
+        let mut a = match self.peek() {
+            "result" if self.post => {
+                self.take()?;
+                self.want("(")?;
+                let name = self.ident()?;
+                self.want(")")?;
+                *self
+                    .results
+                    .get(&name)
+                    .ok_or_else(|| format!("no staged result for '{name}'"))?
+            }
+            "(" => {
+                self.take()?;
+                let a = self.expr(0, d)?;
+                self.want(")")?;
+                a
+            }
+            "!" => {
+                self.take()?;
+                let x = self.expr(7, d)?;
+                x.1.fits(BOOL)?;
+                self.emit(Op::Not(x.0), BOOL)?
+            }
+            "true" | "false" => {
+                let v = self.literal(BOOL)?;
+                self.emit(Op::Const(v), BOOL)?
+            }
+            "min" | "max" | "select" => {
+                let name = self.take()?;
+                self.want("(")?;
+                let x = self.expr(0, d)?;
+                self.want(",")?;
+                let y = self.expr(0, d)?;
+                if name == "select" {
+                    self.want(",")?;
+                    let z = self.expr(0, d)?;
+                    self.want(")")?;
+                    x.1.fits(BOOL)?;
+                    if y.1.bit != z.1.bit {
+                        return Err("select arms differ in type".into());
+                    }
+                    let ty = Ty {
+                        bit: y.1.bit,
+                        lo: y.1.lo.min(z.1.lo),
+                        hi: y.1.hi.max(z.1.hi),
+                    };
+                    self.emit(Op::Select(x.0, y.0, z.0), ty)?
+                } else {
+                    self.want(")")?;
+                    let op = if name == "min" { Bin::Min } else { Bin::Max };
+                    self.emit(Op::Binary(op, x.0, y.0), x.1.binary(op, y.1)?)?
+                }
+            }
+            s if s == "-" || s.starts_with(|c: char| c.is_ascii_digit()) => {
+                let n = self.signed()?;
+                self.emit(Op::Const(n), Ty::int(n.into(), n.into())?)?
+            }
+            _ => {
+                let w = self.take()?;
+                *self
+                    .names
+                    .get(w)
+                    .ok_or_else(|| format!("unknown value '{w}'"))?
+            }
+        };
+        loop {
+            let (rank, op) = match self.peek() {
+                "||" => (1, Bin::Or),
+                "&&" => (2, Bin::And),
+                "==" => (3, Bin::Eq),
+                "!=" => (3, Bin::Ne),
+                "<" => (4, Bin::Lt),
+                "<=" => (4, Bin::Le),
+                ">" => (4, Bin::Gt),
+                ">=" => (4, Bin::Ge),
+                "+" => (5, Bin::Add),
+                "-" => (5, Bin::Sub),
+                "*" => (6, Bin::Mul),
+                "/" => (6, Bin::Div),
+                _ => break,
+            };
+            if rank < prec {
+                break;
+            }
+            self.take()?;
+            let b = self.expr(rank + 1, d)?;
+            a = self.emit(Op::Binary(op, a.0, b.0), a.1.binary(op, b.1)?)?;
+        }
+        Ok(a)
+    }
+
+    fn statement(&mut self) -> Check<()> {
+        let kind = self.take()?;
+        if self.post && kind != "ensures" {
+            return Err("only ensures may follow a postcondition".into());
+        }
+        if self.p.name.is_empty() {
+            if kind != "task" {
+                return Err("start with a task header".into());
+            }
+            self.p.name = self.ident()?;
+            self.want("period")?;
+            self.p.period = self.number()?;
+            self.want("deadline")?;
+            self.p.deadline = self.number()?;
+            self.want("fresh")?;
+            self.p.fresh = self.number()?;
+            if self.p.deadline == 0 || self.p.deadline > self.p.period || self.p.fresh == 0 {
+                return Err("require 0 < deadline <= period and positive freshness".into());
+            }
+        } else if matches!(kind, "assert" | "requires" | "ensures") {
+            if kind == "requires" && self.body {
+                return Err("requires must precede assertions and writers".into());
+            }
+            self.post = kind == "ensures";
+            self.body |= kind != "requires";
+            let a = self.expr(0, 0)?;
+            a.1.fits(BOOL)?;
+            self.emit(
+                match kind {
+                    "requires" => Op::Require(a.0),
+                    "ensures" => Op::Ensure(a.0),
+                    _ => Op::Assert(a.0),
+                },
+                BOOL,
+            )?;
+        } else if kind == "write" || kind == "next" {
+            self.body = true;
+            let name = self.ident()?;
+            let &(port, k, ty) = self
+                .writers
+                .get(&name)
+                .ok_or_else(|| format!("unknown destination '{name}'"))?;
+            if (kind == "write") != port.is_some() || !self.assigned.insert(name.clone()) {
+                return Err(format!("wrong or duplicate writer for '{name}'"));
+            }
+            self.want("=")?;
+            let a = self.expr(0, 0)?;
+            a.1.fits(ty)?;
+            let staged = self.emit(
+                match port {
+                    Some(p) => Op::Write(p, a.0),
+                    None => Op::Next(k, a.0),
+                },
+                ty,
+            )?;
+            self.results.insert(name, staged);
+        } else {
+            let name = self.ident()?;
+            if self.names.contains_key(&name) || self.writers.contains_key(&name) {
+                return Err(format!("duplicate name '{name}'"));
+            }
+            match kind {
+                "input" | "output" => {
+                    let ty = self.ty()?;
+                    self.want("at")?;
+                    let at = self.number()? as usize;
+                    let width = if ty.bit { 1 } else { 4 };
+                    if at > 128 - width {
+                        return Err("port exceeds 128-byte image".into());
+                    }
+                    let p = Port {
+                        at: at as u8,
+                        bit: ty.bit,
+                        low: ty.lo,
+                        high: ty.hi,
+                    };
+                    let ports = if kind == "input" {
+                        &self.p.inputs
+                    } else {
+                        &self.p.outputs
+                    };
+                    if ports.iter().any(|(_, q)| {
+                        at < (q.at as usize) + if q.bit { 1 } else { 4 }
+                            && (q.at as usize) < at + width
+                    }) {
+                        return Err("overlapping ports in image".into());
+                    }
+                    if kind == "input" {
+                        let a = self.emit(Op::Input(p), ty)?;
+                        self.names.insert(name.clone(), a);
+                        self.p.inputs.push((name, p));
+                    } else {
+                        self.want("fallback")?;
+                        let n = self.literal(ty)?;
+                        p.write(&mut self.p.fallback, n);
+                        self.writers.insert(name.clone(), (Some(p), 0, ty));
+                        self.p.outputs.push((name, p));
+                    }
+                }
+                "state" => {
+                    let k = self.p.states.len();
+                    if k >= STATES {
+                        return Err("more than 16 state cells".into());
+                    }
+                    let ty = self.ty()?;
+                    self.want("=")?;
+                    self.p.initial[k] = self.literal(ty)?;
+                    self.p.states.push(name.clone());
+                    self.p.state_ranges.push((ty.lo, ty.hi));
+                    let a = self.emit(Op::Old(k as u8), ty)?;
+                    self.names.insert(name.clone(), a);
+                    self.writers.insert(name, (None, k as u8, ty));
+                }
+                "let" => {
+                    self.want("=")?;
+                    let a = self.expr(0, 0)?;
+                    self.names.insert(name, a);
+                }
+                _ => return Err(format!("unsupported statement '{kind}'")),
+            }
+        }
+        if self.peek() != "" {
+            return Err(format!("unexpected token '{}'", self.peek()));
+        }
+        Ok(())
+    }
+}
+
+pub fn compile(source: &str) -> Check<Program> {
+    if source.len() > 65536 {
+        return Err("task exceeds 64 KiB".into());
+    }
+    let mut parser = Parser {
+        tokens: vec![],
+        pos: 0,
+        line: 0,
+        names: BTreeMap::new(),
+        writers: BTreeMap::new(),
+        assigned: BTreeSet::new(),
+        results: BTreeMap::new(),
+        body: false,
+        post: false,
+        p: Program {
+            name: String::new(),
+            period: 0,
+            deadline: 0,
+            fresh: 0,
+            code: vec![],
+            lines: vec![],
+            initial: [0; STATES],
+            fallback: [0; 128],
+            inputs: vec![],
+            outputs: vec![],
+            states: vec![],
+            state_ranges: vec![],
+        },
+    };
+    for (i, line) in source.lines().enumerate() {
+        let line = line.split('#').next().unwrap().trim();
+        if line.is_empty() {
+            continue;
+        }
+        parser.tokens = tokenize(line).map_err(|e| format!("line {} — {e}", i + 1))?;
+        parser.line = i + 1;
+        parser.pos = 0;
+        parser
+            .statement()
+            .map_err(|e| format!("line {} — {e}", i + 1))?;
+    }
+    for name in parser.writers.keys() {
+        if !parser.assigned.contains(name) {
+            return Err(format!("missing writer for '{name}'"));
+        }
+    }
+    if parser.p.outputs.is_empty() {
+        return Err("at least one output required".into());
+    }
+    Ok(parser.p)
+}

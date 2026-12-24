@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="482" height="96" viewBox="0 0 482 96" role="img"><title>Clockwing</title>
+<g transform="translate(0 1)"><path fill="#00766c" d="M75 41C64 26 33 11 5 7c16 10 29 21 41 36l18 3Z"/>
+<path fill="#102f35" d="M4 35l32 7 28-5c8-1 13-2 19 5l10 3-11 2c-5 7-10 10-19 10l-28-5-32 9 20-14Z"/>
+<path fill="#00766c" d="M69 45Q45 57 19 87c30-10 50-25 55-39Z"/>
+<path fill="#f05a2a" d="M95 30h5v31h-5zM72 48l11-2-8 7Z"/></g><g transform="translate(118 10)"><g stroke="#102f35" fill="none" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+<path d="M46 15a24 24 0 1 0 0 34M61 5v44q0 7 6 7"/>
+<circle cx="92" cy="38" r="18"/>
+<path d="M149 24a18 18 0 1 0 0 28M163 5v51m0-16 23-19m-15 13 17 22M198 21l11 35 12-32 12 32 11-35M257 21v35M274 21v35m0-20a15 15 0 0 1 30 0v20"/>
+<circle cx="334" cy="38" r="18"/>
+<path d="M352 21v37c0 17-17 23-31 13"/>
+</g><circle cx="257" cy="7" r="5" fill="#f05a2a"/></g>
+</svg>

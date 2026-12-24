@@ -1,0 +1,10 @@
+/target/
+/tmp/
+/dist/
+/site/*.wasm
+*.olean
+*.ilean
+*.pyc
+__pycache__/
+.lake/
+*.pdb

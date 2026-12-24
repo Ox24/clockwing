@@ -1,0 +1,29 @@
+# Why Clockwing has a scan boundary
+
+A motor controller, a filter and an audio envelope tracker can all be expressed as a transition from sampled inputs and old state to outputs and new state. They need a bound on the time until a result is useful. A distributed controller adds another question. Did all the inputs denote the intended generation?
+
+## Design plan and decisions
+
+1. **Start with a synchronous language.** Give every task a period, a relative deadline and a maximum age at output. Keep initialization, allocation, drivers, transports and scheduling outside one pure scan. Give state exactly one next value. Require an alternative value for every output on fault.
+2. **Compile into a finite instruction list.** Prove ranges conservatively in the front end, reject possible arithmetic faults and use eager selection. Charge both arms. Expose a secondary, finite reachability check with a hard exploration budget and a counterexample. A stopped search cannot certify an assertion.
+3. **Make assumptions explicit.** Keep task source independent of the timing profile. Charge dispatch jitter, fixed work, an upper price per instruction and final handoff. Require a separate bound for communication. Compare requirements with deadlines and a workspace budget before loading.
+4. **Separate evidence.** Mechanize the scheduling and transaction rules in Lean. Emit arithmetic obligations for each checked instance. Exercise the implementation against independent enumeration, malformed programs, a simulated process image and compiled Wasm. Validate target assumptions separately.
+5. **Keep the host replaceable.** Provide a Rust/no_std target and an import-free Wasm example. The browser compiler may allocate. The bounded scan runs after compilation. A Linux container, PAC, bare-metal timer or preallocated audio callback can supply the same snapshot interface.
+
+## Alternatives considered
+
+| Approach | What carries over | Decision |
+|---|---|---|
+| [Rattle](https://github.com/anthropics/rattle) and [AnTT](https://github.com/anthropics/rattle/tree/main/antt) | Explicit contracts, proof obligations over an intermediate representation and a named trust boundary. AnTT implements cubical type theory. Rattle describes verified lowering and trusts the source front end. | Timing and freshness need a host model even with correct machine code. A full dependent language and verified backend exceed this prototype's scope. |
+| [Lustre](https://homepage.cs.uiowa.edu/~tinelli/classes/181/Fall23/Papers/Halb91.pdf), [Vélus](https://velus.inria.fr/) and [Giotto](https://ckirsch.github.io/publications/journals/ProcIEEE03-Giotto.pdf) | Synchronous state, checkable translation and time-triggered communication. | Adopt a single synchronous rate per task, explicit communication windows and staged publication. Vélus provides a much stronger compiler proof. |
+| [Ravenscar](https://www.adaic.org/resources/add_content/standards/05rm/html/AA-D-13-1.html), C and [embedded Rust](https://doc.rust-lang.org/stable/embedded-book/intro/no-std.html) | Restricted concurrency or a thin native runtime. | Rust offers slices and ownership without a required allocator. No user pointer arithmetic, locks, heap or recursion. C is a possible host through an adapter. A general Rust program alone offers no execution-time bound. |
+| [Lean](https://lean-lang.org/) and a domain checker | Transparent integer proofs and fast local diagnostics. | Lean checks the abstract rules and arithmetic witnesses offline. The domain checker handles names, layout, ranges and exhaustive scans. No proof search runs in the task. |
+| [WASM-WCET](https://sys.cs.fau.de/publications/2026/seidler_26_rtas.pdf) | Target-specific analysis of Wasm execution. | Treat Wasm as a portable deployment option. Re-establish timing for each engine and target. Browser observations do not calibrate a target. |
+
+## From a container architecture to a language test
+
+[Tasci's dissertation](https://www.ub.uni-stuttgart.de/forschen-publizieren/stuttgarter-dissertationen/dissundhabil-listen/) separates hardware access (§6.3), timestamp and sequence supervision (§7.3.7–8), and global cyclic offsets with communication time (§8.1.4, p. 130). Section 9.2.2 reports hardware-dependent validation. Here one can change the delivery interval, relative clock error or task body separately and see which combinations lose a common phase. The experiments use invented profiles. No timing number is imported from the dissertation.
+
+## Evidence still needed for a real deployment
+
+Bound the actual executable, driver and runtime on the selected processor, including cache and shared-bus effects, interrupts, scheduler interference, clock synchronization loss, stack, power states and fault paths. Pin versions and deployment settings. Supply a bounded atomic snapshot and publication mechanism and an independent output watchdog. Establish the fallback and restart policy by application hazard analysis. A stalled processor cannot execute a fallback instruction. Trace tests can falsify assumptions but cannot turn observations into universal bounds.

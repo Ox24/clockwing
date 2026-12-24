@@ -1,0 +1,103 @@
+//! Offline development API. This allocating module is separate from target Wasm.
+use crate::*;
+use std::cell::RefCell;
+
+#[derive(Default)]
+struct Buffers {
+    input: Vec<u8>,
+    out: String,
+    metrics: Vec<i64>,
+}
+thread_local! {static SESSION:RefCell<Buffers>=RefCell::new(Buffers::default());}
+
+#[no_mangle]
+pub extern "C" fn reserve(bytes: u32) -> *mut u8 {
+    SESSION.with_borrow_mut(|b| {
+        if bytes > 256 * 1024 {
+            return std::ptr::null_mut();
+        }
+        b.input.resize(bytes as usize, 0);
+        b.input.as_mut_ptr()
+    })
+}
+
+fn execute(mode: u32, source: &[u8], metrics: &mut Vec<i64>) -> Check<String> {
+    let s = std::str::from_utf8(source).map_err(|_| "invalid UTF-8")?;
+    let mut parts = s.splitn(3, '\0');
+    let p = compile(parts.next().unwrap())?;
+    if mode == 1 {
+        let c = prove(&p, 50_000)?;
+        return Ok(format!("Exhaustive check passed\n{} reachable states\n{} transitions\n{} rejected by preconditions",c.states,c.transitions,c.refused));
+    }
+    if mode == 2 {
+        return Ok(smt(&p));
+    }
+    if mode == 3 {
+        return Ok(vc(&p));
+    }
+    if mode == 4 {
+        return Ok(p
+            .code
+            .iter()
+            .zip(&p.lines)
+            .enumerate()
+            .map(|(i, (op, l))| format!("{i:3}  line {l:3}  {op:?}\n"))
+            .collect());
+    }
+    let h = Profile::parse(parts.next().unwrap_or(""))?;
+    let r = analyze(&p, &h);
+    if mode == 0 {
+        metrics.extend([
+            p.code.len() as i64,
+            p.period.into(),
+            p.deadline.into(),
+            h.phase.into(),
+            h.skew.into(),
+            r.cost,
+            h.jitter.into(),
+            r.response,
+            capacity(&p, &h) as i64,
+            core::WORKSPACE as i64,
+        ]);
+        if let Some(w) = &r.window {
+            let (lo, hi) = w.band(p.period, h.skew);
+            let (x, m) = w.best(p.period);
+            metrics.extend([lo, hi, x, m, w.lower, w.upper]);
+        }
+        let result = r.display(&p, &h);
+        return if r.errors.is_empty() {
+            Ok(result)
+        } else {
+            Err(result)
+        };
+    }
+    match mode {
+        5 => replay(&p, &h, parts.next().unwrap_or("")),
+        6 => lean(&p, &h),
+        7 => rust(&p, &h),
+        _ => Err("unknown operation".into()),
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn evaluate(mode: u32) -> u32 {
+    SESSION.with_borrow_mut(|b| {
+        b.metrics.clear();
+        let r = execute(mode, &b.input, &mut b.metrics);
+        let status = r.is_err() as u32;
+        b.out = r.unwrap_or_else(|s| s);
+        status
+    })
+}
+#[no_mangle]
+pub extern "C" fn result_ptr() -> *const u8 {
+    SESSION.with_borrow(|b| b.out.as_ptr())
+}
+#[no_mangle]
+pub extern "C" fn result_len() -> usize {
+    SESSION.with_borrow(|b| b.out.len())
+}
+#[no_mangle]
+pub extern "C" fn metric(index: usize) -> f64 {
+    SESSION.with_borrow(|b| b.metrics.get(index).map_or(f64::NAN, |n| *n as f64))
+}

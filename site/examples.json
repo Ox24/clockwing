@@ -1,0 +1,32 @@
+[
+  {
+    "name": "diverter",
+    "source": "# Sort only after two consecutive good samples.\ntask Diverter period 1000 deadline 180 fresh 420\ninput detected : bool at 0\ninput ready : bool at 1\ninput blocked : bool at 2\nstate seen : bool = false\noutput divert : bool at 0 fallback false\noutput inhibit : bool at 1 fallback true\nlet good = detected && ready && !blocked\nlet open = seen && good\nnext seen = good\nwrite divert = open\nwrite inhibit = !open\nassert !open || (ready && !blocked)\n",
+    "profile": "# Hypothetical microseconds. Memory in bytes.\njitter 20\nfixed 10\nstep 2\ncommit 10\nmemory 1536\nphase 180\nskew 15\n# link name   epoch  minimum  maximum delivery time\nlink eye         0      42     100\nlink axis      -40      65     130\n",
+    "trace": "# cycle seq valid age start elapsed  detected ready blocked\n0 0 1 220 5 48  1 1 0\n1 1 1 225 5 48  1 1 0\n2 1 1 220 5 48  1 1 0\n3 3 1 220 5 48  1 1 0\n4 4 1 220 5 48  1 1 0\n5 5 1 390 5 48  1 1 0\n6 6 0 220 5 48  1 1 0\n7 7 1 220 5 171 1 1 0\n8 8 1 220 5 48  1 1 1\n9 9 1 220 5 48  2 1 0\n"
+  },
+  {
+    "name": "envelope",
+    "source": "# Peak detector on signed samples. Full-width intermediate arithmetic.\ntask Envelope period 125 deadline 110 fresh 110\ninput sample : int[-32768, 32767] at 0\nstate peak : int[0, 32768] = 0\noutput level : int[0, 32768] at 0 fallback 0\nlet magnitude = max(0, max(sample, 0 - sample))\nlet held = max(magnitude, peak - 128)\nnext peak = held\nwrite level = held\nensures result(level) >= magnitude\n",
+    "profile": "# Snapshot taken at task start. Hypothetical microseconds.\njitter 10\nfixed 10\nstep 2\ncommit 10\nmemory 1536\nphase 0\nskew 0\n",
+    "trace": "0 0 1 0 3 40 -32768\n1 1 1 0 3 40 1\n2 2 1 0 3 40 1\n3 3 1 0 3 40 32767\n"
+  },
+  {
+    "name": "level",
+    "source": "# Fixed point low-pass filter, in thousandths of full scale.\ntask Level period 500 deadline 100 fresh 100\ninput raw : int[0, 1000] at 0\nstate avg : int[0, 1000] = 0\noutput filtered : int[0, 1000] at 0 fallback 0\nlet value = (3 * avg + raw) / 4\nnext avg = value\nwrite filtered = value\nensures result(filtered) <= 1000\n",
+    "profile": "# Snapshot taken at task start. Hypothetical microseconds.\njitter 10\nfixed 10\nstep 2\ncommit 10\nmemory 1536\nphase 0\nskew 0\n",
+    "trace": "# cycle seq valid age start elapsed raw\n0 0 1 0 4 44 1000\n1 1 1 0 4 44 1000\n2 2 1 0 4 44 1000\n3 3 1 0 4 44 0\n4 4 1 0 4 44 1001\n"
+  },
+  {
+    "name": "limit",
+    "source": "# Signed fixed-point request and per-scan operating limits.\ntask Limit period 250 deadline 120 fresh 120\ninput request : int[-32768, 32767] at 0\ninput low : int[-2000, 0] at 4\ninput high : int[-100, 2000] at 8\noutput command : int[-2000, 2000] at 0 fallback 0\nrequires low <= high\nwrite command = min(high, max(low, request))\nensures low <= result(command) && result(command) <= high\nensures request < low || request > high || result(command) == request\n",
+    "profile": "# Snapshot taken at task start. Hypothetical microseconds.\njitter 10\nfixed 10\nstep 2\ncommit 10\nmemory 1536\nphase 0\nskew 0\n",
+    "trace": "0 0 1 0 1 44 -300 -200 150\n1 1 1 0 1 44 100 -200 150\n2 2 1 0 1 44 400 -200 150\n3 3 1 0 1 44 150 0 -80\n"
+  },
+  {
+    "name": "thermal",
+    "source": "# A periodic hysteresis controller. The illustrative fault policy requests cooling.\ntask Thermal period 10000 deadline 200 fresh 220\ninput temp : int[-40, 125] at 0\nstate on : bool = false\noutput fan : bool at 0 fallback true\nlet run = temp >= 65 || (on && temp > 55)\nnext on = run\nwrite fan = run\nensures temp < 65 || result(fan)\n",
+    "profile": "# Snapshot taken at task start. Hypothetical microseconds.\njitter 10\nfixed 10\nstep 2\ncommit 10\nmemory 1536\nphase 0\nskew 0\n",
+    "trace": "0 0 1 0 3 40 56\n1 1 1 0 3 40 65\n2 2 1 0 3 40 56\n3 3 1 0 3 40 55\n4 4 1 0 3 40 126\n"
+  }
+]

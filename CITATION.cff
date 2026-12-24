@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+type: software
+message: "Cite the version used and the accompanying Clockwing preprint."
+title: "Clockwing"
+version: "0.1.0"
+date-released: "2026-12-24"
+authors:
+  - family-names: Tasci
+    given-names: Timur
+    affiliation: Independent Researcher
+repository-code: "https://github.com/Ox24/clockwing"
+url: "https://ox24.github.io/clockwing/"
+keywords:
+  - real-time programming
+  - synchronous languages
+  - distributed control
+  - formal verification
+  - Lean
+  - WebAssembly
