@@ -10,14 +10,17 @@ noncomputable def other : Values := fun pc =>
   | some (.next k ..) => lookup image.states (assignment.drop image.outputs.length) k
   | _ => 0
 
-theorem witness : Open source incl (ports context) previous chosen other := by
+theorem witness : Open source incl rawView (ports context) previous chosen other := by
   refine ⟨image,valid,?_⟩
-  rw [listed]
+  rw [listed,tags]
   decide +kernel
 
-theorem alternatives : ¬ Decided source incl :=
-  no_agreement source incl _ _ _ _ witness
+theorem alternatives : ¬ Decided source incl rawView :=
+  no_agreement source incl rawView _ _ _ _ witness
 #print axioms lengths
 #print axioms witness
 #print axioms alternatives
+theorem values : ¬ View.Determines source shape :=
+  fun h => alternatives ((View.corresponds interpretation).mpr h)
+#print axioms values
 end ReviewContract

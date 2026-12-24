@@ -93,7 +93,13 @@ structure Delay where
   limit : Option Nat
 deriving DecidableEq
 
+/-- Writer slot and its enclosing optional tags, outermost first.
+    This is derived from source types and the stored value, never supplied
+    by a caller. The guest layout and instruction stream do not use it. -/
+abbrev Payloads := List (Nat × List Nat)
+
 structure Graph where
+  payloads : Payloads := []
   ops : List Instr := []
   size : Nat := 0
   inputs : List Field := []
@@ -330,12 +336,13 @@ structure Image where
   owners : List Owner
   calls : List Call
   delays : List Delay
+  payloads : Payloads
 deriving DecidableEq
 
 def elaborate (doc : Document) : Option Image := do
   let (_,g) ← (run doc).run {}
   return ⟨doc.header,g.ops.reverse,g.inputs.reverse,g.outputs.reverse,g.cells.reverse,
-          g.owners.reverse,g.calls.reverse,g.delays.reverse⟩
+          g.owners.reverse,g.calls.reverse,g.delays.reverse,[]⟩
 
 def readTask (source : List Nat) : Option Image := lex source >>= parse >>= elaborate
 

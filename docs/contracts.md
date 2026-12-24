@@ -29,7 +29,40 @@ clockwing contract upper.cw --verify
 python tools/review_contract.py upper.cw --case '8,-3,5,2' --alternative 9
 ```
 
-Both proof routes check a feasible initializer and the implementation's conformance separately. For uniqueness, [the sufficient condition](../proofs/Contract.lean) can drop intermediate arithmetic restrictions and retain the output and state ranges, assertions and postconditions. This enlarges the set of candidate assignments. Uniqueness over the larger set implies uniqueness over the original set. In the other direction, a claimed alternative must satisfy every original constraint. The [regression test](../tools/test_contract_review.py) checks that the full specification refuses the same alternative.
+Both proof routes check a feasible initializer and the implementation's conformance separately. For uniqueness, [the sufficient condition](../proofs/Contract.lean) can drop internal assertions and intermediate arithmetic restrictions and retain the output and state ranges and postconditions. This enlarges the set of candidate assignments. Uniqueness over the larger set implies uniqueness over the original set. In the other direction, a claimed alternative must satisfy every original constraint. The [regression test](../tools/test_contract_review.py) checks that the full specification refuses the same alternative.
+
+## Optional values and their representation
+
+[The search function](../programs/search.cw) either returns the first matching index or returns `none`. When the key is missing the contract determines one result. In memory an optional index also has a payload slot. If the absent tag is zero, every in-range payload represents the same source value.
+
+```sh
+clockwing contract programs/search.cw --finite
+clockwing contract programs/search.cw --require-unique
+clockwing contract programs/search.cw --packed --verify
+python tools/review_contract.py programs/search.cw
+python tools/review_contract.py programs/search.cw --packed --case 0,0,0,0,5 --alternative 0,3
+```
+
+Exhaustion visits 32,768 inputs and eight stored results per input. It finds 90,392 permitted assignments. A missing key occurs in 8 × 7⁴ inputs, each with three additional permitted encodings. Each input has exactly one source result. Both proof routes establish the same distinction. For that missing key, the implementation stores `0,0`. The contract also permits `0,3`. Both decode to `none`. A different **present** index would have to satisfy the search conditions, including the requirement that there be no earlier match.
+
+The reader records the chain of enclosing presence flags for each stored scalar. A tag is gated only by outer flags. For comparison, a scalar whose chain contains a zero projects to zero. The tag is also compared, so `some(0)` still differs from `none`. A sibling field never inherits the chain from the preceding field. When `--state` is selected, the rule also applies to every private next-state cell.
+
+Both proof routes build an untrusted tree of scalar fields, products and optional values. Lean checks the tree against the source reader's writer order and the enclosing tags of every field. The [projection theorem](../proofs/Projection.lean) connects the comparison to recursive value equality for every pair of assignments. The [negative checks](../tools/TestProjection.lean) omit, duplicate and reorder fields or try to hide one under the wrong flag. The source reader's interpretation of the original type declarations remains a trust boundary.
+
+Projection changes only the comparison. The checker still verifies the complete, unprojected assignments and holds the exact input and old state fixed. It makes no claim that two distinct encodings of an input give identical behavior. Packed mode concerns declared writers, excluding padding and unrelated guest memory. A file proof covers the bytes produced by one implementation even when the specification allows other encodings.
+
+A small exhaustive example illustrates the distinction.
+
+```clockwing
+fn keep(x: bool??) -> bool??
+    ensures { result == x }
+{
+    return x;
+}
+entry keep deadline 3ms fallback none(bool?);
+```
+
+Run `clockwing contract keep.cw --finite` on this file. The eight representations form classes of sizes 4, 2, 1 and 1. Across 64 pairs there are 22 permitted assignments, one return value per input. The [regression tests](../tests/contract.rs) extend the check to three nested tags, records, stateful instances and records with ordinary fields named `present` and `payload`.
 
 ## Composing stateful results
 
@@ -101,12 +134,12 @@ There are 166 integer temperatures and two possible old states. The three temper
 ./clockwing contract paper/examples/complete.cw --state --require-unique
 ```
 
-The last two commands require Z3 4.15.3 and Lean 4.19.0. Use `--state` immediately after the source path to include every next-state cell.
+The last two commands require Z3 4.15.3 and Lean 4.19.0. Place `--state` after the source path to include every next-state cell. Add `--packed` to compare all stored payloads. These flags precede the mode.
 
 | Mode | Result | Limits |
 |---|---|---|
 | `--case VALUES` | All assignments at one context, including the program row | Up to 4,096 assignments and 1 MiB of text |
-| `--finite` | Enumerate contexts and assignments until a difference, a failed obligation or full agreement | At most 100,000 evaluations. A difference found early says nothing about conformance elsewhere. |
+| `--finite` | Enumerate contexts and assignments until a difference, a failed obligation or full agreement | At most 500,000 evaluations. A difference found early says nothing about conformance elsewhere. |
 | No mode | Ask Z3 for an alternative and replay any concrete result | Relies on the translation and solver. The output names changed writers and source lines. |
 | `--smt` | Raw second query asking for a difference | Assumes feasibility and conformance were checked separately. A bare unsatisfiable result is insufficient. |
 | `--lean` | Generate a standalone Lean proof proposal | Generation runs Z3. It does not check the proof. |
@@ -141,7 +174,7 @@ The proof has three parts.
 
 1. Lean reads the source, checks layout and state isolation and exhibits an admissible input at initialization. The implementation satisfies its obligations for every admissible context over declared ranges.
 2. The actual result therefore belongs to the relation for each such context. This prevents a contradictory relation from establishing agreement by having no results.
-3. For each fixed context, all permitted assignments agree on the observed writers, or a particular pair disproves agreement. Only output writes are observed by default. With `--state` the comparison includes every next-state write. Both modes allow all writers to vary together during the search.
+3. For each fixed context, all permitted assignments agree on the observed writers, or a particular pair disproves agreement. By default the comparison observes the projected output values. Use `--state` to include next state. Use `--packed` to compare every observed writer without projection. All writers can vary together during the search.
 
 The Lean definition quantifies over two arbitrary assignments. Z3 can search for just one alternative to the program because the program is already a permitted assignment. A reported difference includes a concrete program row and a legal alternative. The [source semantics](../proofs/Clockwing/Semantics.lean) are also used by the normal verification path.
 

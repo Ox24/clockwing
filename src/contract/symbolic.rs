@@ -18,7 +18,18 @@ fn constraints(p: &Program, scope: Scope, require_initial: bool, alternative: bo
             .iter()
             .enumerate()
             .filter(|&(_, &op)| scope.observes(op))
-            .map(|(i, _)| format!("(distinct v{i} w{i})"))
+            .map(|(i, _)| {
+                let view = |prefix| {
+                    scope
+                        .tags(p, i)
+                        .iter()
+                        .rev()
+                        .fold(format!("{prefix}{i}"), |v, tag| {
+                            format!("(ite (= {prefix}{tag} 1) {v} 0)")
+                        })
+                };
+                format!("(distinct {} {})", view('v'), view('w'))
+            })
             .collect::<Vec<_>>()
             .join(" ");
         writeln!(s, "(assert (or false {changes}))").unwrap();
@@ -130,7 +141,7 @@ fn ask(
                 .code
                 .iter()
                 .enumerate()
-                .any(|(i, &op)| scope.observes(op) && actual[i] != other[i]))
+                .any(|(i, _)| scope.differs(p, i, &actual, &other)))
     {
         return Err("Solver alternative failed concrete replay".into());
     }

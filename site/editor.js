@@ -166,6 +166,11 @@
   function format() {
     const packed=draft.format==="packed";
     ui("format").value=packed?"packed":"typed";
+    ui("includeState").checked=Boolean(draft.includeState);
+    ui("uniquenessHint").textContent=(packed
+      ?"Uniqueness compares all stored fields, even unused payloads."
+      :"Uniqueness compares values. An absent option has no visible payload.")
+      +" Up to 500,000 evaluations per entry. Use the CLI for larger domains.";
     ui("caseLabel").textContent=packed?"Inputs, then old state":"Function call";
     ui("candidateLabel").textContent=packed?"Result, then next state":"Proposed return value";
     ui("compareHint").textContent=packed?"List scalars in declaration order. Use commas and 0 or 1 for booleans."
@@ -186,7 +191,7 @@
     if (verdict==="program")
       status("Matches the implementation",fields,"ok","This input gives the proposed answer. Other answers may also satisfy the contract.");
     else if (verdict==="permitted")
-      status("Alternative permitted",fields,"bad","For this input, the implementation returns a different answer. Both satisfy the written requirements.");
+      status("Alternative permitted",fields,"bad","A different stored assignment also satisfies the requirements. Inactive payloads may give the same typed result.");
     else {
       status("Candidate excluded",fields+"\n"+verdict,"ok","One of the stated requirements rules out this particular proposal.");
       locate(verdict);
@@ -247,9 +252,12 @@
         case "time": timing(source); break;
         case "compare": compare(source); break;
         case "finite": {
-          const answer=get(28);
+          const packed=draft.format==="packed";
+          const answer=get((packed?43:28)+(draft.includeState?1:0));
           const unique=answer.startsWith("The contract determines");
-          status(unique?"Output determined":"Alternative found",answer,unique?"ok":"bad");
+          const title=draft.includeState?"Transition determined":"Output determined";
+          status(unique?title:"Alternative found",answer,unique?"ok":"bad",
+            packed?"Compared packed fields, including inactive payloads.":"Compared values using Clockwing equality.");
           break;
         }
         case "wasm": {
@@ -304,6 +312,10 @@
   }
   function attach() {
     ui("example").onchange=event=>switchTo(event.target.value);
+    ui("includeState").onchange=()=>{
+      draft.includeState=ui("includeState").checked;
+      status("Scope changed","Check uniqueness again with the new scope.","waiting");
+    };
     ui("format").onchange=()=>{
       const next=ui("format").value;
       const examples=active==="maximum"?["8,-3,5,2","9"]:["",""];

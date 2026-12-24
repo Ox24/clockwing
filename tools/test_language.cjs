@@ -44,6 +44,17 @@ async function main(){
   assert.throws(()=>guest.play(wrong(6,7),motion,read(host),pts),/fault status/);
   assert.throws(()=>guest.play(wrong(8,"00".repeat(128)),motion,read(host),pts),/output byte/);
   assert.throws(()=>guest.play(engine,motion,read(host),"difference(3)"),/entry/);
+  const identity="fn keep(x:bool??) -> bool?? ensures {result==x} {return x;} entry keep deadline 3ms fallback none(bool?);";
+  for(const mode of [28,29,43,44]){
+    const result=success(evaluate(mode,identity));
+    assert.match(result,mode>40?/allows different packed/:/contract determines/);
+    assert.ok(result.includes("next state")===[29,44].includes(mode));
+  }
+  const search=read("programs/search.cw");
+  const determined=success(evaluate(28,search)).trimEnd();
+  assert.match(determined,/32768 admitted contexts · 90392 permitted assignments · 262144 evaluations/);
+  assert.equal(determined,text("contract","programs/search.cw","--finite"));
+  assert.match(success(evaluate(43,search)),/different packed output values/);
   const max=read("programs/maximum.cw");
   for(const n of ["8","9","6"]) {
     assert.equal(success(evaluate(40,max,"8,-3,5,2",n)).trimEnd(),

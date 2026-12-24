@@ -1,0 +1,463 @@
+{
+  "cases": 28,
+  "contexts": 1522,
+  "rows": 242500,
+  "permitted": 43852,
+  "classifications": 112,
+  "determined": {
+    "value": 24,
+    "transition": 19,
+    "packed": 3,
+    "packedTransition": 2
+  },
+  "records": [
+    {
+      "type": "bool",
+      "state": false,
+      "weak": false,
+      "contexts": 2,
+      "rows": 4,
+      "allowed": 2,
+      "fixed": {
+        "value": true,
+        "transition": true,
+        "packed": true,
+        "packedTransition": true
+      },
+      "source_sha256": "a7a4fb88129b906c33d6bdcf611f308ba9e19342b0f91383980186a53ceef878",
+      "relation_sha256": "08ab25f0fc43e7102dbd2debfe77c4a48ffa9b55f9ecb08f79f1aa77e750324a"
+    },
+    {
+      "type": "bool?",
+      "state": false,
+      "weak": false,
+      "contexts": 4,
+      "rows": 16,
+      "allowed": 6,
+      "fixed": {
+        "value": true,
+        "transition": true,
+        "packed": false,
+        "packedTransition": false
+      },
+      "source_sha256": "b2c2f3ba2a53ae5129abfc9de4000eb898458507b5cdf11891bc0b75d38ea5e1",
+      "relation_sha256": "c7857a68dc0f570e418fbdb335405829f47a4576a058a8e2dd97f5c356b0f281"
+    },
+    {
+      "type": "bool??",
+      "state": false,
+      "weak": false,
+      "contexts": 8,
+      "rows": 64,
+      "allowed": 22,
+      "fixed": {
+        "value": true,
+        "transition": true,
+        "packed": false,
+        "packedTransition": false
+      },
+      "source_sha256": "9b83f6f301f79e292328fc957c9a141d97c787b604a2f54ee6d784efa7d37ace",
+      "relation_sha256": "ab2e3f738d08a7aae2e07357493775ee64cfccd88301df9b618d14c0a8d23201"
+    },
+    {
+      "type": "bool???",
+      "state": false,
+      "weak": false,
+      "contexts": 16,
+      "rows": 256,
+      "allowed": 86,
+      "fixed": {
+        "value": true,
+        "transition": true,
+        "packed": false,
+        "packedTransition": false
+      },
+      "source_sha256": "beb8d9658ca054a51f70d3109a099f11bf2e95df10f3365abb3f2d6e1435534a",
+      "relation_sha256": "e7b8c7886d466052b457ce23ff5820eb5b6fbb9db80b65a45ff5b9bff82d662b"
+    },
+    {
+      "type": "bool????",
+      "state": false,
+      "weak": false,
+      "contexts": 32,
+      "rows": 1024,
+      "allowed": 342,
+      "fixed": {
+        "value": true,
+        "transition": true,
+        "packed": false,
+        "packedTransition": false
+      },
+      "source_sha256": "0a1ef101d6f0f4279f5db9bd0a3eafbbe0730bd7fdf914214440ebbd348c76b4",
+      "relation_sha256": "1221a763dc73ce1bd514036be317060d84c7d4deaa84ba4a85dabae86e16c8d0"
+    },
+    {
+      "type": "bool?????",
+      "state": false,
+      "weak": false,
+      "contexts": 64,
+      "rows": 4096,
+      "allowed": 1366,
+      "fixed": {
+        "value": true,
+        "transition": true,
+        "packed": false,
+        "packedTransition": false
+      },
+      "source_sha256": "b51fc4a53219973842a051f9429cdd13432e3f626c2b63a6815abd2fddd3224e",
+      "relation_sha256": "5b5327b914742fc2cfbd3315c81c73412b0d77e69a0a464819077b7b7e238910"
+    },
+    {
+      "type": "bool??????",
+      "state": false,
+      "weak": false,
+      "contexts": 128,
+      "rows": 16384,
+      "allowed": 5462,
+      "fixed": {
+        "value": true,
+        "transition": true,
+        "packed": false,
+        "packedTransition": false
+      },
+      "source_sha256": "2314eca75a4a378c763d0f45490e7481dae23e4a3637f4333351b883bbfaac0b",
+      "relation_sha256": "4d9d0a5ea504316f46015e72973cb58a326065e18eaf16c63dc290317ca95bd2"
+    },
+    {
+      "type": "bool???????",
+      "state": false,
+      "weak": false,
+      "contexts": 256,
+      "rows": 65536,
+      "allowed": 21846,
+      "fixed": {
+        "value": true,
+        "transition": true,
+        "packed": false,
+        "packedTransition": false
+      },
+      "source_sha256": "308df56493b397c4af4752d4b553c8aa752f9e890ae35c74a8d202f96711421b",
+      "relation_sha256": "530d9539535d9c0d9351b51b8c70598961ee5602382cb19453e8d0e7b5f5e184"
+    },
+    {
+      "type": "[bool; 2]?",
+      "state": false,
+      "weak": false,
+      "contexts": 8,
+      "rows": 64,
+      "allowed": 20,
+      "fixed": {
+        "value": true,
+        "transition": true,
+        "packed": false,
+        "packedTransition": false
+      },
+      "source_sha256": "8a20baa20c1b738ec5a9a9a1fd20db13a6f2d830a28347acdd38efe6660a7458",
+      "relation_sha256": "8a9695cddd3cbd62ff8b595db2d6af02d1f85946c9bfdcf5d0dc3b0cc04557e8"
+    },
+    {
+      "type": "[bool?; 2]",
+      "state": false,
+      "weak": false,
+      "contexts": 16,
+      "rows": 256,
+      "allowed": 36,
+      "fixed": {
+        "value": true,
+        "transition": true,
+        "packed": false,
+        "packedTransition": false
+      },
+      "source_sha256": "7a1801eb9955949e8a60d8a4a6d47fbc73ee6a6c765c25935b0c43969bec3631",
+      "relation_sha256": "f7fb5caea433a275b2a64918b868e25f285503824405ecda5cf093a43c07e600"
+    },
+    {
+      "type": "[bool?; 2]?",
+      "state": false,
+      "weak": false,
+      "contexts": 32,
+      "rows": 1024,
+      "allowed": 292,
+      "fixed": {
+        "value": true,
+        "transition": true,
+        "packed": false,
+        "packedTransition": false
+      },
+      "source_sha256": "a7e336a9d9fcdefc52499daa5cbd6198d2d39403ca35518386fda856dfe9eb04",
+      "relation_sha256": "01f6db1541fafe25f8f2b701f7eebf6182fd29e52e7c6581eb9f42161a4ad5da"
+    },
+    {
+      "type": "Message",
+      "state": false,
+      "weak": false,
+      "contexts": 8,
+      "rows": 64,
+      "allowed": 12,
+      "fixed": {
+        "value": true,
+        "transition": true,
+        "packed": false,
+        "packedTransition": false
+      },
+      "source_sha256": "a42e19c95d438455eb02bfa7e214a18c6d5e66386763c3e30a22bef3601a91fd",
+      "relation_sha256": "e726fa82d1770bf662c0d32fcede9d017898fb3583ffcb10737bf6063425d68d"
+    },
+    {
+      "type": "Message?",
+      "state": false,
+      "weak": false,
+      "contexts": 16,
+      "rows": 256,
+      "allowed": 76,
+      "fixed": {
+        "value": true,
+        "transition": true,
+        "packed": false,
+        "packedTransition": false
+      },
+      "source_sha256": "0dae643525b9665f6808f731cfb9e5ba442167f5308917d1c20e48c5c03e859d",
+      "relation_sha256": "df90084d056a2d2cfa78213c866ef26c24df2b6ac4c275376c784a7a657a1feb"
+    },
+    {
+      "type": "[Message; 2]",
+      "state": false,
+      "weak": false,
+      "contexts": 64,
+      "rows": 4096,
+      "allowed": 144,
+      "fixed": {
+        "value": true,
+        "transition": true,
+        "packed": false,
+        "packedTransition": false
+      },
+      "source_sha256": "bbbf5acb7461844d857a817f0a69640732ef750ade743d32fda2661f2f592482",
+      "relation_sha256": "8c9aa4c34ea34e0f0cb69f722b5e9cfb747311099b5d75dee8ba9e2e03108e08"
+    },
+    {
+      "type": "bool?",
+      "state": false,
+      "weak": true,
+      "contexts": 4,
+      "rows": 16,
+      "allowed": 8,
+      "fixed": {
+        "value": false,
+        "transition": false,
+        "packed": false,
+        "packedTransition": false
+      },
+      "source_sha256": "d4c27dc7a81460778839425146f65f40a8ffc90e327851e16678a8f3eed023a7",
+      "relation_sha256": "d7232f268adc31c1cbb211d232478243aa37bf3feb95b5112c85d194cc5302c6"
+    },
+    {
+      "type": "bool??",
+      "state": false,
+      "weak": true,
+      "contexts": 8,
+      "rows": 64,
+      "allowed": 32,
+      "fixed": {
+        "value": false,
+        "transition": false,
+        "packed": false,
+        "packedTransition": false
+      },
+      "source_sha256": "47bc6acb7cd2dc76502dce54bf94db8eef04a13e1e1d2d2429665744968a4dfb",
+      "relation_sha256": "44d6d56938e0c4bcc9eabd5db31be8066118322a7602a1ab94232cc1166ea3d4"
+    },
+    {
+      "type": "[bool?; 2]?",
+      "state": false,
+      "weak": true,
+      "contexts": 32,
+      "rows": 1024,
+      "allowed": 512,
+      "fixed": {
+        "value": false,
+        "transition": false,
+        "packed": false,
+        "packedTransition": false
+      },
+      "source_sha256": "9568f9fe8eab9d1f53196943278c61e01059f364d1ea8f38cfeb0f05dd5f46cf",
+      "relation_sha256": "9ad8e6214dab76be60957cff8fc4a07d5ceec535329e28a295d406391740f8cd"
+    },
+    {
+      "type": "Message?",
+      "state": false,
+      "weak": true,
+      "contexts": 16,
+      "rows": 256,
+      "allowed": 128,
+      "fixed": {
+        "value": false,
+        "transition": false,
+        "packed": false,
+        "packedTransition": false
+      },
+      "source_sha256": "23647426780e663c8c810f0cc47eb81fb9b75d9e984e0ba65d5d9d9e70c8e67c",
+      "relation_sha256": "e190f2f213f2265bdb764c9fcdf56923c018c21b5c995e4946152077b5d84573"
+    },
+    {
+      "type": "bool",
+      "state": true,
+      "weak": false,
+      "contexts": 4,
+      "rows": 16,
+      "allowed": 4,
+      "fixed": {
+        "value": true,
+        "transition": true,
+        "packed": true,
+        "packedTransition": true
+      },
+      "source_sha256": "d3f1edc3370f80c75916f7ac93585ff5b3bdeb72227d6119330db635f7469a7c",
+      "relation_sha256": "878d8f8826eb5a95ba77170e493b24b6d3750e9c9802c0b123d36b706f9faf19"
+    },
+    {
+      "type": "bool",
+      "state": true,
+      "weak": true,
+      "contexts": 4,
+      "rows": 16,
+      "allowed": 8,
+      "fixed": {
+        "value": true,
+        "transition": false,
+        "packed": true,
+        "packedTransition": false
+      },
+      "source_sha256": "fe450192f9f93c85af03e5838c76c73ea16fa021ef04baec86140effbbb5a77c",
+      "relation_sha256": "32ce27105cd05531b38a01887b5deb0fbccc99926a864e8b8bb58adb71be5da0"
+    },
+    {
+      "type": "bool?",
+      "state": true,
+      "weak": false,
+      "contexts": 16,
+      "rows": 256,
+      "allowed": 36,
+      "fixed": {
+        "value": true,
+        "transition": true,
+        "packed": false,
+        "packedTransition": false
+      },
+      "source_sha256": "cc949fd373fd635fdb23b99a45a8204cb3d1b0b063f97a88d7f118c9bb5464b5",
+      "relation_sha256": "f363b8997b2a63448ba1d8dafe095735c19f9a2b467ef40dabd0a9369e948424"
+    },
+    {
+      "type": "bool?",
+      "state": true,
+      "weak": true,
+      "contexts": 16,
+      "rows": 256,
+      "allowed": 96,
+      "fixed": {
+        "value": true,
+        "transition": false,
+        "packed": false,
+        "packedTransition": false
+      },
+      "source_sha256": "d14d0bd8782ecc63233fa30dda96760563d1a1838e4a28d7ab887c5676940994",
+      "relation_sha256": "bc6e9fbe77490e7860aa549d1ae5ce43a506e10081a84947cf65a0a1525ee441"
+    },
+    {
+      "type": "bool??",
+      "state": true,
+      "weak": false,
+      "contexts": 64,
+      "rows": 4096,
+      "allowed": 484,
+      "fixed": {
+        "value": true,
+        "transition": true,
+        "packed": false,
+        "packedTransition": false
+      },
+      "source_sha256": "4481aba39b89ea681fae3f408cfecaaa96415cc3c02bc8d83a5c47faa05f49cd",
+      "relation_sha256": "8108386d3b0972302728133e59846cd225983b1cba634c3da4a63b95d7290611"
+    },
+    {
+      "type": "bool??",
+      "state": true,
+      "weak": true,
+      "contexts": 64,
+      "rows": 4096,
+      "allowed": 1408,
+      "fixed": {
+        "value": true,
+        "transition": false,
+        "packed": false,
+        "packedTransition": false
+      },
+      "source_sha256": "5a20f6b3cb93d6c562f5afaee565bcbb82aed527f1ddf9314dbe1ea0a047e281",
+      "relation_sha256": "b3a36a6a1e9f55826d77059ed792caf0792ee7d0303eefbda7a4882c409d88e8"
+    },
+    {
+      "type": "[bool?; 2]",
+      "state": true,
+      "weak": false,
+      "contexts": 256,
+      "rows": 65536,
+      "allowed": 1296,
+      "fixed": {
+        "value": true,
+        "transition": true,
+        "packed": false,
+        "packedTransition": false
+      },
+      "source_sha256": "d80b53cda823469ccfe451e74f0211915872f4ae43a20ede7e73aa9d06a30524",
+      "relation_sha256": "986018f770634b37d7995c74bef85898dd6402ad30b84afd548169699bb3768d"
+    },
+    {
+      "type": "[bool?; 2]",
+      "state": true,
+      "weak": true,
+      "contexts": 256,
+      "rows": 65536,
+      "allowed": 9216,
+      "fixed": {
+        "value": true,
+        "transition": false,
+        "packed": false,
+        "packedTransition": false
+      },
+      "source_sha256": "9b4f5788238f0e25eeda2cc85f81c3acdf63b7dd3fa60c8b96c40657bfc3a7cf",
+      "relation_sha256": "fef29e02c71a0db074b000d32a0949832ac610d59bfce607b0ec67c320c3e640"
+    },
+    {
+      "type": "Message",
+      "state": true,
+      "weak": false,
+      "contexts": 64,
+      "rows": 4096,
+      "allowed": 144,
+      "fixed": {
+        "value": true,
+        "transition": true,
+        "packed": false,
+        "packedTransition": false
+      },
+      "source_sha256": "67dded84dbc0dd40c5c03b15fdf40de7d42ce12d0cfaa13b6a3027108b8fabc7",
+      "relation_sha256": "a9231ed35a44cd67ebe1dbc34f5845c4cd63ec4b9c0b033171e2f6d8e621b657"
+    },
+    {
+      "type": "Message",
+      "state": true,
+      "weak": true,
+      "contexts": 64,
+      "rows": 4096,
+      "allowed": 768,
+      "fixed": {
+        "value": true,
+        "transition": false,
+        "packed": false,
+        "packedTransition": false
+      },
+      "source_sha256": "37c8d28bc787f0c3ac872d41d71b5eba09f2c41626e7b5ef98e3e16078145fcf",
+      "relation_sha256": "72f70467cc990d8a8e7a115fa42cc3d090bd42831fc4f6732358c3aa3e26a445"
+    }
+  ]
+}

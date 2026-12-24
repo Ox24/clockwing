@@ -143,6 +143,7 @@ python tools/programs.py --full
 python research/frontends.py --check
 python research/programs.py --check
 node research/events.mjs --check
+node research/values.mjs --check
 python research/contracts.py --check --verify
 python tools/test_docs.py
 python tools/check_delivery.py --full

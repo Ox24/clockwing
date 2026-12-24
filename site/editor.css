@@ -127,3 +127,6 @@
 .method{gap:7px 10px;margin-bottom:6px}
 .method select{font-size:13px;padding:5px 8px}
 .studio #contractPane .hint {margin-top:7px}
+
+.studio .include-state{display:flex;align-items:flex-start;gap:8px;margin:12px 0 0;cursor:pointer}
+.studio .include-state input{margin:.16em 0 0;accent-color:#076a68;flex-shrink:0;width:16px;height:16px}

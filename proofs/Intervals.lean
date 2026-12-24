@@ -434,3 +434,19 @@ open ClockwingPredicates in
 macro "clockwing_boolean" : tactic => `(tactic|
   simp only [eq_one,le_min,max_le,min_le,le_max,one_le,upper,ClockwingIR.fits,
     true_and,and_true] <;> omega)
+
+/- The integer flag for a match may select an entire predicate. When
+    the observable result contains an option, split those flags before
+    giving arithmetic to omega. Each split also rewrites that option's
+    projection in the conclusion. Retain the general tactics as a fallback. -/
+open ClockwingPredicates in
+macro "clockwing_choices" : tactic => `(tactic|
+  (simp only [ClockwingPredicates.pack,is_on,flag_and,flag_or,flag_true,flag_false,ne_eq,
+      Int.reduceEq,Int.reduceLE,Int.reduceLT,and_true,true_and,false_and,and_false,or_false,false_or,
+      true_or,or_true,not_false_eq_true,not_true]
+   iterate 8
+     all_goals try (split <;> try simp only [*,is_on,Int.reduceEq,Int.reduceLT,Int.reduceLE,
+       if_false,if_true,not_true,not_false_eq_true,and_true,true_and,false_and,and_false,
+       or_false,false_or,true_or,or_true])
+   all_goals first | (intros; trivial) | omega
+   done))

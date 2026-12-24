@@ -29,6 +29,14 @@ The first five commands also support `--kit` in a native archive. Retain the Rus
 
 For [FIFO arrivals](events.mjs), compare admission with independent arithmetic and replay 65,536 arrivals with both tie orders. A start at the 35,000 ns limit is admitted. Raising entry cost by 1 ns in that case makes the worst start too late. [The fixed review](results/events-review.json) checks the source, profiles, manifest, initialization and two actual modules. Its theorem quantifies over permitted arrival sequences. The test trace supplies regression evidence only.
 
+## Values, stored assignments and optional payloads
+
+Run `node research/values.mjs --check` after the native and WebAssembly builds. For a native distribution add `--kit`. With a trusted Lean installation, `lake build` and `lake env lean tools/TestProjection.lean` check the [structural proof](../proofs/Projection.lean) and negative controls. The [independent review tests](../tools/test_contract_review.py) check selected concrete claims in both modes.
+
+The [value experiment](values.mjs) generates 28 programs with Boolean values, up to seven nested option types, fixed arrays, records and private state. Four clauses constrain only the outer tag of an otherwise free return. Five variants omit the next-state clause. The separate oracle decodes every representation to nested values in JavaScript. It compares all 242,500 pairs across 1,522 contexts against the browser checker, including the implementation row and all exclusions. The native CLI checks the endpoint tables, and both enumerators and Z3 check every classification.
+
+Of 43,852 permitted assignments, multiple encodings can represent one answer. Exactly 24 programs determine the source result and 19 determine the complete source transition. Only three and two respectively determine every stored component. These are counts over designed cases. They do not estimate how often programmers write imprecise specifications. See [the record](results/values.json) and [the observation rule](../docs/contracts.md#optional-values-and-their-representation).
+
 ## Contract determinacy
 
 Run `python research/contracts.py --check --verify` after building the release compiler and browser module. In an extracted native kit add `--kit`. The study needs Python 3.11+, Node 20+, Z3 4.15.3 and Lean 4.19.0. Omit `--verify` to replay the experiment without the Lean batch. Use `python tools/test_contract_review.py` in the source checkout for independent review tests.

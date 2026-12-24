@@ -10,7 +10,7 @@
 | [`verify FILE`](functions.md) | Does every definition meet its functional obligations? | Lean checks the original source, including unused helpers, and initialization witnesses | A library has no deployment or time claim |
 | [`verify FILE HOST --emit DIR`](origin.md) | Does the delivered guest meet the specified entry and host model? | Admission, solver checks and a source-to-binary proof for the selected entry | Requires Z3 and Lean, time and execution model are conditional |
 | `prove` | Can a valid input sequence violate an assertion or postcondition? | Exhaustion of the finite reachable graph | Budget exhaustion is inconclusive |
-| [`contract --verify`](contracts.md) | Can the same inputs and old state permit another result? | Lean proves agreement or validates a pair of legal results | Use `--state` to observe memory and `--require-unique` to reject alternatives in a build |
+| [`contract --verify`](contracts.md) | Can the same inputs and old state permit another result? | Lean proves agreement or validates a pair of legal results | Use `--state` to include memory, `--packed` to compare inactive payloads and `--require-unique` to reject alternatives in a build |
 | [`review_contract.py`](contracts.md#review-a-claim-without-the-compiler) | Can I check agreement or a particular alternative directly? | Fixed Lean script checks the source, conformance, admissible initialization and requested claim | One successful reaction over declared ranges |
 | `smt` + Z3 | Is there an in-range state and input that violates the functional contract? | `sat` then `unsat` | Over-approximates reachable states |
 | `vc` + Lean | Can Lean prove the emitted functional proposition? | Kernel accepts the proof | Conditional on preconditions and translation |

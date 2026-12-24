@@ -136,23 +136,48 @@ pub fn explore(p: &Program, scope: Scope, limit: usize) -> Check<String> {
             return Err(budget());
         }
         evaluations += 1;
-        match evaluate(p,&env,None,&mut actual) {
-            Err(pc)=>return Err(format!("The program violates its own contract on line {}.\nConditions · {}\nCheck the implementation first. The state may be unreachable.",p.lines[pc],row(p,&env,true))),
-            Ok(false)=>(),
-            Ok(true)=>{
-                checked+=1;
-                allowed+=1;
-                start |= seeded(p,&env);
+        match evaluate(p, &env, None, &mut actual) {
+            Err(pc) => {
+                return Err(format!(
+                    "The program violates its own contract on line {}.\nConditions · {}\n\
+                     Check the implementation first. The state may be unreachable.",
+                    p.lines[pc],
+                    row(p, &env, true)
+                ))
+            }
+            Ok(false) => (),
+            Ok(true) => {
+                checked += 1;
+                allowed += 1;
+                start |= seeded(p, &env);
                 try_values.copy_from_slice(&actual);
-                for axis in &mut writes {axis.first=actual[axis.slot];}
-                while step(&writes,&mut try_values){
-                    if evaluations>=limit {return Err(budget())}
-                    evaluations+=1;
-                    if evaluate(p,&env,Some(&try_values),&mut candidate)!=Ok(true){continue;}
-                    allowed+=1;
-                    if writes.iter().any(|a|scope.observes(p.code[a.slot])&&candidate[a.slot]!=actual[a.slot]){
-                        let pair=Different{context:env,actual,alternative:candidate};
-                        return Ok(format!("{}\nOne counterexample suffices. This search stops here.",pair.describe(p,scope)));
+                for axis in &mut writes {
+                    axis.first = actual[axis.slot];
+                }
+                // The first assignment, the actual result, was checked
+                // above. Visit all remaining writer tuples exactly once.
+                while step(&writes, &mut try_values) {
+                    if evaluations >= limit {
+                        return Err(budget());
+                    }
+                    evaluations += 1;
+                    if evaluate(p, &env, Some(&try_values), &mut candidate) != Ok(true) {
+                        continue;
+                    }
+                    allowed += 1;
+                    if writes
+                        .iter()
+                        .any(|a| scope.differs(p, a.slot, &candidate, &actual))
+                    {
+                        let pair = Different {
+                            context: env,
+                            actual,
+                            alternative: candidate,
+                        };
+                        return Ok(format!(
+                            "{}\nOne counterexample suffices. This search stops here.",
+                            pair.describe(p, scope)
+                        ));
                     }
                 }
             }

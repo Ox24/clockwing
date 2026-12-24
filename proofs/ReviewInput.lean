@@ -142,6 +142,7 @@ elab "#clockwing_contract" : command => do
   literal "image" image
   literal "listing" image.code
   literal "sample" first
+  literal "payloads" image.payloads
   literal "context" ctx
   literal "assignment" choice
   logInfo m!"Read {raw.length} source bytes."

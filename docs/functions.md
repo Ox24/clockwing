@@ -63,7 +63,7 @@ python tools/review.py programs/maximum.cw profiles/local.host maximum-build/pro
 
 An entry proof covers its expansion. Use the library check too when you intend to reuse helpers outside that expansion. `--emit` saves the source, profile, WebAssembly, proposed proof and checked report. The independent reviewer consumes the three data files. Run it from a trusted checkout. Never execute Lean text received from an untrusted build. For a nontrivial initial precondition, supply an admissible first example as described in [independent review](origin.md).
 
-`contract` checks the freedom left by the specification. It can prove that **more than one result is permitted** and return success because that is the fact it established. Use `--require-unique` in a gate that must reject ambiguity. Add `--state` when the next state must also be fixed. This analysis observes the flattened writers, including the payload under an absent optional tag. Source-level tests ignore that payload. See [contract semantics](contracts.md).
+`contract` checks the freedom left by the specification. It can prove that **more than one result is permitted** and return success because that is the fact it established. Use `--require-unique` in a gate that must reject ambiguity. Add `--state` when the next state must also be fixed. By default the comparison uses Clockwing equality. An absent option has no visible payload. Add `--packed` to compare all stored scalars, including unused payloads. See [contract semantics](contracts.md).
 
 ## Find a failed obligation
 

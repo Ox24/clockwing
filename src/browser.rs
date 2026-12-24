@@ -166,16 +166,17 @@ fn execute(mode: u32, source: &[u8], metrics: &mut Vec<i64>) -> Check<String> {
     if mode == 30 {
         return crate::contract::cases(&p, parts.next().unwrap_or(""));
     }
-    if matches!(mode, 28 | 29) {
+    if matches!(mode, 28 | 29 | 43 | 44) {
         use crate::contract::{explore, Scope};
         return explore(
             &p,
-            if mode == 28 {
-                Scope::Outputs
-            } else {
-                Scope::Transition
+            match mode {
+                28 => Scope::Outputs,
+                29 => Scope::Transition,
+                43 => Scope::PackedOutputs,
+                _ => Scope::PackedTransition,
             },
-            100_000,
+            crate::contract::MAX_CASES,
         );
     }
     if mode == 2 {

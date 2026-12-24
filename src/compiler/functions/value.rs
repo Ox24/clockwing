@@ -306,6 +306,42 @@ impl Data {
         }
         Self::array(vec![self; n])
     }
+    // Record the guards on actual writer registers, never on a name or
+    // on a byte offset. A nested presence flag is itself a payload.
+    pub fn record_writers(&self, p: &mut Program, tags: &mut Vec<usize>) -> Check<()> {
+        let reg = |a: &Atom| match a.source {
+            Source::Reg(i) => Ok(usize::from(i)),
+            Source::Const(_) => Err("expected a stored value"),
+        };
+        match self {
+            Self::One(a) => {
+                if !tags.is_empty() {
+                    p.payloads.insert(reg(a)?, tags.clone());
+                }
+            }
+            Self::Optional(tag, payload) => {
+                let k = reg(tag)?;
+                if !tags.is_empty() {
+                    p.payloads.insert(k, tags.clone());
+                }
+                tags.push(k);
+                payload.record_writers(p, tags)?;
+                tags.pop();
+            }
+            Self::Array(xs) => {
+                for x in xs {
+                    x.record_writers(p, tags)?;
+                }
+            }
+            Self::Record(_, fields) => {
+                for (_, v) in fields {
+                    v.record_writers(p, tags)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
     pub fn atoms(&self) -> Vec<Atom> {
         let mut out = vec![];
         self.flatten(&mut out);

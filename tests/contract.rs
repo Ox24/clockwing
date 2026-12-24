@@ -183,3 +183,87 @@ fn show_the_real_alternatives_and_exclusion_lines() {
     let too_large=compile("task Copy period 200 deadline 100 fresh 100\ninput a : int[-3,3] at 0\noutput command : int[-5000,5000] at 0 fallback 0\nwrite command = a").unwrap();
     assert!(cases(&too_large, "2").unwrap_err().contains("4,096"));
 }
+
+#[test]
+fn nested_absent_tags_hide_payloads_only_in_source_equality() {
+    // All four writer slots can vary in the packed view. The language
+    // sees none, some(none), some(some(none)) and the two Boolean cases.
+    let src = "fn identity(x: bool???) -> bool???
+        ensures { result == x }
+        { return x; }
+        entry identity deadline 1ms fallback none(bool??);";
+    for view in [Outputs, Transition] {
+        let r = inspect(src, view).unwrap();
+        // Five equivalence classes have sizes 8, 4, 2, 1, 1.
+        assert!(
+            r.contains("16 admitted contexts · 86 permitted assignments · 256 evaluations"),
+            "{r}"
+        );
+    }
+    for view in [PackedOutputs, PackedTransition] {
+        let r = inspect(src, view).unwrap();
+        assert!(r.contains("allows different packed"), "{r}");
+        assert!(r.contains("result.payload"), "{r}");
+    }
+    let raw = compile(src).unwrap();
+    let a = clockwing_lang::contract::query(&raw, Outputs);
+    let b = clockwing_lang::contract::query(&raw, PackedOutputs);
+    assert_ne!(a, b);
+    // Removing the clause permits different **source** values, too.
+    let weak = src.replace("ensures { result == x }", "");
+    assert!(inspect(&weak, Outputs)
+        .unwrap()
+        .contains("Different · result.present"));
+}
+
+#[test]
+fn presence_is_local_to_the_correct_component_and_instance() {
+    let source = "struct Pair { left: bool?, right: bool? }
+        fn both(x: Pair) -> Pair
+            ensures { result == x }
+            { return x; }
+        entry both deadline 2ms fallback Pair { left: none(bool), right: none(bool) };";
+    let r = inspect(source, Outputs).unwrap();
+    assert!(
+        r.contains("16 admitted contexts · 36 permitted assignments · 256 evaluations"),
+        "{r}"
+    );
+    let weak = source.replace("result == x", "result.left == x.left");
+    let r = inspect(&weak, Outputs).unwrap();
+    assert!(r.contains("Different · result.right.present"), "{r}");
+
+    let source = "fn store(x: bool?) -> bool
+            ensures { result }
+            ensures { after(saved) == x }
+            { state saved: bool? = none(bool); saved = x; return true; }
+        fn main(x: bool?) -> bool
+            ensures { result }
+            { let ok = step store(x); return ok; }
+        entry main deadline 1ms fallback false;";
+    for scope in [Outputs, Transition, PackedOutputs] {
+        assert!(inspect(source, scope).unwrap().contains("determines"));
+    }
+    let r = inspect(source, PackedTransition).unwrap();
+    assert!(
+        r.contains("Different · next") && r.contains("saved.payload"),
+        "{r}"
+    );
+    let loose = source.replace("ensures { after(saved) == x }", "");
+    assert!(inspect(&loose, Transition)
+        .unwrap()
+        .contains("saved.present"));
+}
+
+#[test]
+fn no_false_masking_of_zero_or_similarly_named_record_fields() {
+    let present = "fn unrestricted() -> int[0..=0]? { return none(int[0..=0]); }
+        entry unrestricted deadline 1ms fallback none(int[0..=0]);";
+    let r = inspect(present, Outputs).unwrap();
+    assert!(r.contains("Different · result.present"), "{r}");
+    let named = "struct S { present: bool, payload: bool }
+        fn nominal() -> S ensures { !result.present }
+            { return S { present:false, payload:false }; }
+        entry nominal deadline 1ms fallback S { present:false, payload:false };";
+    let r = inspect(named, Outputs).unwrap();
+    assert!(r.contains("Different · result.payload"), "{r}");
+}

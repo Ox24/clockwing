@@ -47,6 +47,41 @@ class ContractReview(unittest.TestCase):
         with self.assertRaises(review.Rejected):
             verifier.check(full, case="8,-3,5,2", alternative="9")
 
+    def test_optional_return_uses_the_declared_observation(self):
+        src = ROOT / "programs/search.cw"
+        strong = verifier.check(src)
+        self.assertEqual(strong["theorem"], "ReviewContract.determined")
+        # A missing key fixes the tag to zero. The stored payload is free.
+        example = dict(case="0,0,0,0,5", alternative="0,3")
+        with self.assertRaises(review.Rejected):
+            verifier.check(src, **example)
+        raw = verifier.check(src, packed=True, **example)
+        self.assertEqual(raw["theorem"], "ReviewContract.alternatives")
+        self.assertEqual(raw["scope"], "packed outputs")
+        # A present payload may not change, even in the packed view.
+        with self.assertRaises(review.Rejected):
+            verifier.check(src, packed=True, case="5,0,0,5,5", alternative="1,3")
+
+    def test_projection_follows_nested_tags_and_old_cells(self):
+        self.task.write_text("""fn remember(x: bool?) -> bool?
+            ensures { result == last }
+            ensures { after(last) == x }
+            {state last: bool? = none(bool); let old = last; last = x; return old;}
+            entry remember deadline 1ms fallback none(bool);""", encoding="utf-8")
+        self.assertEqual(verifier.check(self.task, state=True)["theorem"],
+                         "ReviewContract.determined")
+        # Only the payload of the absent next value changes.
+        witness = dict(case="0,0,0,0", alternative="0,0,0,1", state=True)
+        with self.assertRaises(review.Rejected):
+            verifier.check(self.task, **witness)
+        self.assertEqual(verifier.check(self.task, packed=True, **witness)["scope"],
+                         "packed outputs and next state")
+        self.task.write_text("""fn keep(x:bool??) -> bool?? ensures { result == x } {return x;}
+            entry keep deadline 3ms fallback none(bool?);""", encoding="utf-8")
+        self.assertEqual(verifier.check(self.task)["theorem"],"ReviewContract.determined")
+        with self.assertRaises(review.Rejected):
+            verifier.check(self.task, case="0,0,0", alternative="0,1,1")
+
     def test_strong_claim(self):
         result = verifier.check(FULL, state=True)
         self.assertEqual(result["theorem"], "ReviewContract.determined")
@@ -101,7 +136,7 @@ class ContractReview(unittest.TestCase):
 
     def test_missing_claim_or_unexpected_axiom(self):
         log = "Read 331 source bytes.\n"
-        for key in ["code", "listed", "layout", "safe", "feasible", "valid", "unique", "determined"]:
+        for key in ["code", "listed", "layout", "safe", "feasible", "valid", "interpretation", "unique", "determined", "values"]:
             log += f"'ReviewContract.{key}' depends on axioms: [propext, Quot.sound]\n"
         verifier.evidence(log, 331, False)
         for bad in [log.replace("propext", "sorryAx", 1), log.replace("331", "2"),

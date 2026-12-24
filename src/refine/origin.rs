@@ -140,10 +140,17 @@ pub(crate) fn image(s: &mut String, p: &Program) {
             )
         })
         .collect::<Vec<_>>();
+    let fields = p
+        .payloads
+        .iter()
+        .map(|(slot, tags)| format!("({slot}, {tags:?})"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    writeln!(s, "def payloads : Payloads := [{fields}]").unwrap();
     writeln!(s,"def expected : Image := ⟨taskHeader, Scan.program, Scan.inputs, Scan.outputs, Scan.cellsDeclared,
   [{}],
   [{}],
-  [{}]⟩",owners.join(",\n   "),calls.join(",\n   "),delays.join(",\n   ")).unwrap();
+  [{}], payloads⟩",owners.join(",\n   "),calls.join(",\n   "),delays.join(",\n   ")).unwrap();
 }
 
 fn declarations(s: &mut String, p: &Program, h: &Profile) {

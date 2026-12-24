@@ -71,17 +71,52 @@ theorem exists_result (code : List Instr)
     permits image old (actual image old 0 [] code) 0 [] code :=
   follows image old _ 0 [] code env (promise_of_safe _ _ _ (safe image old) env) (fun _ _ => rfl)
 
-def Unique (includeState : Bool) (code : List Instr) : Prop :=
+/-- Clear a payload when an enclosing tag is absent. This is a
+    projection for comparison. No store, constraint or range is changed.
+    In particular an outer tag is never masked by its own value. -/
+def masked (x : Values) (v : Int) : List Nat → Int
+  | [] => v
+  | k :: ks => if x k = 1 then masked x v ks else 0
+
+def project : Payloads → Values → Values
+  | [], x, pc => x pc
+  | (k,ks) :: rest, x, pc =>
+    if pc == k then masked x (x pc) ks else project rest x pc
+
+theorem present (x : Values) (v : Int) (ks : List Nat) (h : ∀ i ∈ ks, x i = 1) :
+    masked x v ks = v := by
+  induction ks with
+  | nil => rfl
+  | cons i ks ih =>
+    rw [masked, if_pos (h i (by simp))]
+    exact ih fun n m => h n (by simp [m])
+
+theorem absent (x : Values) (v : Int) (ks : List Nat) (i : Nat)
+    (h : i ∈ ks) (off : x i ≠ 1) : masked x v ks = 0 := by
+  induction ks with
+  | nil => contradiction
+  | cons j ks ih =>
+    rw [masked]
+    split
+    · rcases List.mem_cons.mp h with eq|mem
+      · subst j; contradiction
+      exact ih mem
+    · rfl
+
+#print axioms present
+#print axioms absent
+
+def Unique (includeState : Bool) (tags : Payloads) (code : List Instr) : Prop :=
   ∀ image old a b : Values, domain image old 0 [] code →
     permits image old a 0 [] code → permits image old b 0 [] code →
-    agree includeState a b 0 code
+    agree includeState (project tags a) (project tags b) 0 code
 
-/-- To prove uniqueness we may drop intermediate arithmetic restrictions.
+/-- To prove uniqueness we may drop internal checks and intermediate arithmetic restrictions.
     This admits *more* candidates. The converse implication would be
     unsound. A concrete alternative always checks the full relation. -/
 def explicitRequirement (r : Values) (x : Int) (op : Instr) : Prop :=
   match op with
-  | .check .. | .ensure .. | .write .. | .next .. => promises r x op
+  | .ensure .. | .write .. | .next .. => promises r x op
   | _ => True
 
 def constraints (image old cand : Values) (pc : Nat) (rs : List Int) : List Instr → Prop
@@ -101,28 +136,28 @@ theorem relax (image old cand : Values) (pc : Nat) (rs : List Int) (code : List 
     refine ⟨?_,ih _ _ h.2.2⟩
     cases op <;> first | exact h.2.1 | exact True.intro
 
-theorem sufficient (incl : Bool) (code : List Instr)
+theorem sufficient (incl : Bool) (tags : Payloads) (code : List Instr)
     (test : ∀ image old a b : Values, domain image old 0 [] code →
       constraints image old a 0 [] code → constraints image old b 0 [] code →
-      agree incl a b 0 code) : Unique incl code :=
+      agree incl (project tags a) (project tags b) 0 code) : Unique incl tags code :=
   fun i s a b h x y => test i s a b h (relax _ _ _ _ _ _ x) (relax _ _ _ _ _ _ y)
 
 #print axioms sufficient
 
-theorem identified (incl : Bool) (code : List Instr) (safe : ∀ image old, Safe code image old)
-    (det : Unique incl code) (image old : Values)
+theorem identified (incl : Bool) (tags : Payloads) (code : List Instr) (safe : ∀ image old, Safe code image old)
+    (det : Unique incl tags code) (image old : Values)
     (env : domain image old 0 [] code) :
     ∃ result, permits image old result 0 [] code ∧
-      ∀ alt, permits image old alt 0 [] code → agree incl result alt 0 code :=
+      ∀ alt, permits image old alt 0 [] code → agree incl (project tags result) (project tags alt) 0 code :=
   let ok := exists_result code safe image old env
   ⟨_,ok,fun alt legal => det image old _ alt env ok legal⟩
 
-def Different (incl : Bool) (code : List Instr) (image old a b : Values) : Prop :=
+def Different (incl : Bool) (tags : Payloads) (code : List Instr) (image old a b : Values) : Prop :=
   domain image old 0 [] code ∧ permits image old a 0 [] code ∧ permits image old b 0 [] code ∧
-  ¬ agree incl a b 0 code
+  ¬ agree incl (project tags a) (project tags b) 0 code
 
-theorem open_choice (incl : Bool) (code : List Instr) (image old a b : Values)
-    (w : Different incl code image old a b) : ¬ Unique incl code :=
+theorem open_choice (incl : Bool) (tags : Payloads) (code : List Instr) (image old a b : Values)
+    (w : Different incl tags code image old a b) : ¬ Unique incl tags code :=
   fun det => w.2.2.2 (det image old a b w.1 w.2.1 w.2.2.1)
 
 /-- The extra initialization witness matters even for a universal result.
@@ -138,11 +173,12 @@ def Valid (src : List Nat) (i : Image) : Prop :=
   (∀ image old, Safe i.code image old) ∧
   (∃ image old, seeded old i.code ∧ domain image old 0 [] i.code)
 
-def Decided (src : List Nat) (incl : Bool) : Prop :=
+def Decided (src : List Nat) (incl packed : Bool) : Prop :=
   ∃ i : Image, Valid src i ∧
     ∀ image old, domain image old 0 [] i.code →
       ∃ result, permits image old result 0 [] i.code ∧
-        ∀ alt, permits image old alt 0 [] i.code → agree incl result alt 0 i.code
+        ∀ alt, permits image old alt 0 [] i.code → agree incl (project (if packed then [] else i.payloads) result)
+          (project (if packed then [] else i.payloads) alt) 0 i.code
 
 /-- Check the displayed program column against the unmodified equations. -/
 def computed (image old cand : Values) (pc : Nat) (rs : List Int) : List Instr → Prop
@@ -152,15 +188,15 @@ def computed (image old cand : Values) (pc : Nat) (rs : List Int) : List Instr �
     (if writer op then cand pc = v else True) ∧
     computed image old cand (pc+1) (v::rs) os
 
-def Open (src : List Nat) (incl : Bool) (image old a b : Values) : Prop :=
-  ∃ i : Image, Valid src i ∧ computed image old a 0 [] i.code ∧ Different incl i.code image old a b
+def Open (src : List Nat) (incl packed : Bool) (image old a b : Values) : Prop :=
+  ∃ i : Image, Valid src i ∧ computed image old a 0 [] i.code ∧ Different incl (if packed then [] else i.payloads) i.code image old a b
 
-theorem decided (src : List Nat) (incl : Bool) (i : Image)
-    (ok : Valid src i) (det : Unique incl i.code) : Decided src incl :=
-  ⟨i,ok,identified incl i.code ok.2.2.2.1 det⟩
+theorem decided (src : List Nat) (incl packed : Bool) (i : Image)
+    (ok : Valid src i) (det : Unique incl (if packed then [] else i.payloads) i.code) : Decided src incl packed :=
+  ⟨i,ok,identified incl _ i.code ok.2.2.2.1 det⟩
 
-theorem no_agreement (src : List Nat) (incl : Bool) (image old a b : Values)
-    (w : Open src incl image old a b) : ¬ Decided src incl := by
+theorem no_agreement (src : List Nat) (incl packed : Bool) (image old a b : Values)
+    (w : Open src incl packed image old a b) : ¬ Decided src incl packed := by
   rintro ⟨j,valid,unique⟩
   obtain ⟨i,good,_,env,pa,pb,diff⟩ := w
   have eq := good.1.symm.trans valid.1
@@ -170,9 +206,9 @@ theorem no_agreement (src : List Nat) (incl : Bool) (image old a b : Values)
   have left := agreeWith a pa
   have right := agreeWith b pb
   clear agreeWith
-  suffices bridge : ∀ n code, agree incl k a n code → agree incl k b n code →
-      agree incl a b n code from bridge _ _ left right
-  intro n code
+  suffices bridge : ∀ (u x y : Values) n code, agree incl u x n code → agree incl u y n code →
+      agree incl x y n code from bridge _ _ _ _ _ left right
+  intro u x y n code
   induction code generalizing n with
   | nil => intro _ _; exact True.intro
   | cons op os ih =>
@@ -240,8 +276,8 @@ instance decSeeded (old : Values) : (ops : List Instr) → Decidable (seeded old
     have d := decSeeded old os
     cases op <;> simp only [seeded] <;> first | exact d | exact both inferInstance d
 
-instance (incl : Bool) (code : List Instr) (image old a b : Values) :
-    Decidable (Different incl code image old a b) := by
+instance (incl : Bool) (tags : Payloads) (code : List Instr) (image old a b : Values) :
+    Decidable (Different incl tags code image old a b) := by
   unfold Different
   infer_instance
 

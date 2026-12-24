@@ -19,14 +19,16 @@ fn values(s: &mut String, p: &Program, r: &[i32], name: &str, kind: &str) {
 }
 
 const REDUCE:&str="Scan.program, seeded, domain, permits, computed, Different, agree, observed,
-    writer, value, readReg, asks, promises, calculate, List.getD,
+    payloads, project, Nat.reduceBEq, writer, value, readReg, asks, promises, calculate, List.getD,
     List.getElem?_cons_zero,List.getElem?_cons_succ,Option.getD,
     Nat.reduceAdd,Nat.sub_zero,Nat.reduceSub,true_and,and_true,if_true, Bool.false_eq_true, if_false";
 
 impl Analysis<'_> {
     pub fn lean(&self, source: &str) -> String {
         let p = self.program;
-        let incl = self.scope == Scope::Transition;
+        let incl = self.scope.include_state();
+        let packed = self.scope.packed();
+        let view = if packed { "[]" } else { "payloads" };
         let mut s = crate::vc(p);
         origin::prelude(&mut s, false);
         if p.functions.is_empty() {
@@ -36,6 +38,7 @@ impl Analysis<'_> {
             );
         }
         origin::library(&mut s, include_str!("../../proofs/Contract.lean"));
+        origin::library(&mut s, include_str!("../../proofs/Projection.lean"));
         s.push_str(
             "
 namespace Determinacy
@@ -59,7 +62,12 @@ theorem valid : Valid source expected :=
     initialInput,initialOld,initial⟩
 #print axioms parsed
 #print axioms initial
-#print axioms valid").unwrap();
+#print axioms valid
+
+def shape : View := View.proposal {incl} {view} Scan.program
+theorem interpretation : View.Represents source {incl} {packed} shape :=
+  View.represents source {incl} {packed} expected shape parsed (by decide +kernel)
+#print axioms interpretation").unwrap();
         if let Some(pair) = &self.different {
             values(&mut s, p, &pair.context, "inputs", "image");
             values(&mut s, p, &pair.context, "previous", "old");
@@ -78,16 +86,20 @@ theorem at_initial_state : seeded previous Scan.program := by
             writeln!(
                 s,
                 "
-theorem witness : Open source {incl} inputs previous chosen other := by
+theorem witness : Open source {incl} {packed} inputs previous chosen other := by
   refine ⟨expected,valid,?_⟩
   change computed inputs previous chosen 0 [] Scan.program ∧
-    Different {incl} Scan.program inputs previous chosen other
+    Different {incl} {view} Scan.program inputs previous chosen other
   decide +kernel
 
-theorem alternatives : ¬ Decided source {incl} :=
-  no_agreement source {incl} _ _ _ _ witness
+theorem alternatives : ¬ Decided source {incl} {packed} :=
+  no_agreement source {incl} {packed} _ _ _ _ witness
 #print axioms witness
-#print axioms alternatives"
+#print axioms alternatives
+
+theorem values : ¬ View.Determines source shape :=
+  fun h => alternatives ((View.corresponds interpretation).mpr h)
+#print axioms values"
             )
             .unwrap();
         } else {
@@ -100,23 +112,27 @@ theorem alternatives : ¬ Decided source {incl} :=
   | apply sufficient
     intro image old a b
     simp only [constraints,explicitRequirement,{REDUCE}]
-    all_goals clockwing_boolean
+    all_goals first | (simp only [masked]; first | clockwing_choices | clockwing_boolean) | clockwing_boolean
   | skip"
                 )
             };
             writeln!(
                 s,
                 "
-theorem unique : Unique {incl} Scan.program := by{focus}
+theorem unique : Unique {incl} {view} Scan.program := by{focus}
   all_goals
     intro image old a b
-    simp only [{REDUCE}]
+    simp only [masked,{REDUCE}]
     all_goals first | simp [truncDiv,fits] <;> omega | simp only [truncDiv,fits] <;> omega
 
-theorem determined : Decided source {incl} :=
-  decided source {incl} expected valid unique
+theorem determined : Decided source {incl} {packed} :=
+  decided source {incl} {packed} expected valid unique
 #print axioms unique
-#print axioms determined"
+#print axioms determined
+
+theorem values : View.Determines source shape :=
+  (View.corresponds interpretation).mp determined
+#print axioms values"
             )
             .unwrap();
         }

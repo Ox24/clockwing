@@ -1,12 +1,16 @@
 use super::{checker, delivery, HELP};
 use clockwing_lang::{
-    contract::{analyze, explore, query, Scope},
+    contract::{analyze, explore, query, Scope, MAX_CASES},
     Check, Program,
 };
 
 pub(super) fn run(p: &Program, source: &str, rest: &[String]) -> Check<String> {
     let options = rest.iter().map(String::as_str).collect::<Vec<_>>();
     let (scope, args) = match options.as_slice() {
+        ["--state", "--packed", tail @ ..] | ["--packed", "--state", tail @ ..] => {
+            (Scope::PackedTransition, tail)
+        }
+        ["--packed", tail @ ..] => (Scope::PackedOutputs, tail),
         ["--state", tail @ ..] => (Scope::Transition, tail),
         tail => (Scope::Outputs, tail),
     };
@@ -17,7 +21,7 @@ pub(super) fn run(p: &Program, source: &str, rest: &[String]) -> Check<String> {
         ["--case", raw, "--candidate", values] if scope == Scope::Outputs => {
             return clockwing_lang::contract::candidate(p, raw, values)
         }
-        ["--finite"] => return explore(p, scope, 100_000),
+        ["--finite"] => return explore(p, scope, MAX_CASES),
         ["--smt"] => return Ok(query(p, scope)),
         [] | ["--lean" | "--verify" | "--require-unique"] | ["--check", _] => (),
         _ => return Err(HELP.into()),
@@ -51,6 +55,8 @@ pub(super) fn run(p: &Program, source: &str, rest: &[String]) -> Check<String> {
         "Determinacy.initial",
         "Determinacy.parsed",
         "Determinacy.valid",
+        "Determinacy.interpretation",
+        "Determinacy.values",
         theorem,
     ] {
         if !names.contains(k) {

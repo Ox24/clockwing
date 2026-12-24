@@ -222,17 +222,20 @@ impl Builder<'_> {
                 old_index += 1;
                 self.emit(Op::Next(k as u8, reg), ty, line)
             })?;
+            staged.record_writers(&mut self.p, &mut Vec::new())?;
             checks.bind(&format!("after.{name}"), staged, false, None)?;
         }
         Ok(())
     }
     fn publish(&mut self, f: &Function, value: &Data, line: usize) -> Check<Data> {
         let mut items = value.atoms().into_iter().enumerate();
-        f.output.instantiate("result", &mut |_, ty| {
+        let published = f.output.instantiate("result", &mut |_, ty| {
             let (j, a) = items.next().ok_or("missing return value")?;
             let reg = self.slot(a, line)?;
             self.emit(Op::Write(self.p.outputs[j].1, reg), ty, line)
-        })
+        })?;
+        published.record_writers(&mut self.p, &mut Vec::new())?;
+        Ok(published)
     }
     fn call(
         &mut self,

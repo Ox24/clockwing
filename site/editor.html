@@ -99,7 +99,8 @@
           <label for="candidate" id="candidateLabel">Proposed return value</label><input id="candidate" class="edit" autocomplete="off" spellcheck="false">
           <div class="commands"><button id="compare" class="button">Check candidate</button><button id="finite" class="secondary">Check uniqueness</button></div>
           <p class="hint" id="compareHint"></p>
-          <p class="hint">Check uniqueness covers the entry’s entire domain up to 100,000 evaluations. Use the CLI for larger domains.</p>
+          <label class="include-state"><input type="checkbox" id="includeState"> Include next state in the uniqueness check</label>
+          <p class="hint" id="uniquenessHint"></p>
         </div>
         <div class="report" id="report" role="status" aria-live="polite">
           <div class="row"><h2 id="verdict">Loading compiler…</h2><button class="under" id="locate" hidden>Show line</button></div>

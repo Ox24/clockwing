@@ -1,6 +1,6 @@
 /- Source-only contract review. Input arrives through #clockwing_contract
    as lists of numbers. The proof driver selects a fixed scope and conclusion. -/
-import Contract
+import Projection
 import ReviewInput
 import Intervals
 set_option autoImplicit false
@@ -15,6 +15,7 @@ theorem code : ClockwingFront.read source = some image := by decide +kernel
 theorem layout : validLayout image.inputs image.outputs image.states image.code = true := by
   decide +kernel
 theorem listed : image.code = listing := by decide +kernel
+theorem tags : image.payloads = payloads := by decide +kernel
 
 theorem safe (ports state : Values) : Safe listing ports state := by
   first

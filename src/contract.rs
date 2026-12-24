@@ -22,17 +22,54 @@ pub use symbolic::{analyze, counterexample, query};
 pub enum Scope {
     Outputs,
     Transition,
+    PackedOutputs,
+    PackedTransition,
 }
 
 impl Scope {
+    fn include_state(self) -> bool {
+        matches!(self, Self::Transition | Self::PackedTransition)
+    }
+
+    fn packed(self) -> bool {
+        matches!(self, Self::PackedOutputs | Self::PackedTransition)
+    }
+
     fn observes(self, op: Op) -> bool {
-        matches!(op, Op::Write(..)) || self == Self::Transition && matches!(op, Op::Next(..))
+        matches!(op, Op::Write(..)) || self.include_state() && matches!(op, Op::Next(..))
+    }
+
+    fn tags(self, p: &Program, pc: usize) -> &[usize] {
+        if self.packed() {
+            return &[];
+        }
+        p.payloads.get(&pc).map_or(&[], Vec::as_slice)
+    }
+
+    // Clear inactive payloads in the comparison only. Tags are writers
+    // too, so none and some(0) remain distinguishable. Both alternatives
+    // must independently satisfy the full, unprojected obligations.
+    fn differs(self, p: &Program, pc: usize, a: &[i32], b: &[i32]) -> bool {
+        if !self.observes(p.code[pc]) {
+            return false;
+        }
+        let tags = self.tags(p, pc);
+        let visible = |v: &[i32]| {
+            if tags.iter().all(|&k| v[k] == 1) {
+                v[pc]
+            } else {
+                0
+            }
+        };
+        visible(a) != visible(b)
     }
 
     fn label(self) -> &'static str {
         match self {
             Self::Outputs => "output values",
             Self::Transition => "outputs and next state",
+            Self::PackedOutputs => "packed output values",
+            Self::PackedTransition => "packed outputs and next state",
         }
     }
 }
@@ -120,7 +157,7 @@ impl Different {
             .code
             .iter()
             .enumerate()
-            .filter(|&(i, &op)| scope.observes(op) && self.actual[i] != self.alternative[i])
+            .filter(|&(i, _)| scope.differs(p, i, &self.actual, &self.alternative))
             .map(|(i, &op)| format!("{} on line {}", name(p, op), p.lines[i]))
             .collect::<Vec<_>>()
             .join(", ");

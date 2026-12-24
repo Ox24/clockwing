@@ -45,6 +45,24 @@ def publish (t a : Atom) : Emit Atom := do
   set {g with outIndex := g.outIndex+1}
   emit t.ty (.write f.addr (← slot a) t.ty.lo t.ty.hi t.ty.bit f.seed)
 
+/-- A stored optional has a presence flag followed by the payload.
+    Its flag belongs under the outer flags but not under itself. -/
+def guards : Nat → Data → List Nat → Option Payloads
+  | 0,_,_ => none
+  | _+1,.one a,tags => do
+    let .reg i := a.ref | none
+    return if tags.isEmpty then [] else [(i,tags)]
+  | d+1,.array xs,tags => do return (← xs.mapM fun x => guards d x tags).flatten
+  | d+1,.record 0 [(0,.one a),(1,x)],tags => do
+    let .reg i := a.ref | none
+    let inner ← guards d x (tags ++ [i])
+    return if tags.isEmpty then inner else (i,tags) :: inner
+  | d+1,.record _ xs,tags => do return (← xs.mapM fun e => guards d e.2 tags).flatten
+
+def recordWriters (v : Data) : Emit Unit := do
+  let fields ← need (guards 8 v [])
+  modify fun r => {r with payloads := r.payloads ++ fields}
+
 def initCells (h : Header) (path : List Nat) (f : Function) (scope : Scope) : Emit Scope :=
   f.cells.foldlM (fun env (k,t,v) => do
     let current ← zipData (saved h path) 8 t v
@@ -56,6 +74,7 @@ def stage (f : Function) (env checks : Scope) (base : Nat) : Emit Scope := do
   let next ← f.cells.foldlM (fun vars (k,t,_) => do
     let x ← need (lookup env k)
     let after ← zipData nextCell 8 t x
+    recordWriters after
     insert vars (staged k) after false none) checks
   let last ← get
   set {last with nextIndex := last.cells.length}
@@ -112,6 +131,7 @@ def publishCall (ev : Evaluation) (f : Function) (g : Atom) (path : Option (List
   guard (conforms f.out v)
   let old ← if path.isSome then stage f vars scope before.cells.length else pure scope
   let res ← if root then zipData publish 8 f.out v else pure v
+  if root then recordWriters res
   completeCall ev f g path before vars old res
 
 def applyFunction (m : Table) (h : Header) (applyEarlier : Apply) (f : Function)
@@ -155,7 +175,7 @@ def run (doc : Module) (h : Header) (fallback : Data) : Emit Unit := do
 def elaborate (doc : Module) (h : Header) (fallback : Data) : Option Image := do
   let (_,g) ← (run doc h fallback).run {}
   return ⟨h,g.ops.reverse,g.inputs.reverse,g.outputs.reverse,g.cells.reverse,
-          g.owners.reverse,g.calls.reverse,[]⟩
+          g.owners.reverse,g.calls.reverse,[],g.payloads⟩
 
 def read (source : List Nat) : Option Image := do
   let (doc,h,fallback) ← parse source
