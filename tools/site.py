@@ -13,7 +13,7 @@ def assemble(dest, offline=False, preview=False):
     for name in ASSETS:
         shutil.copyfile(ROOT/"brand"/name,dest/"brand"/name)
     src=ROOT/"site"
-    for name in ["index.html","lab.html","timing.js","engine.js","lab.js","style.css"]:
+    for name in ["index.html","lab.html","timing.js","engine.js","lab.js","inspector.js","style.css"]:
         shutil.copyfile(src/name,dest/name)
     if offline:
         data=dict(wasm=b64encode((src/"compiler.wasm").read_bytes()).decode(),

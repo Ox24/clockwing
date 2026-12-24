@@ -1,5 +1,5 @@
 use clockwing_lang::{analyze, compile, prove, replay, rust, Check, Profile};
-use std::io::Write;
+use std::io::{IsTerminal, Write};
 use std::process::{Command, Stdio};
 use std::{env, fs, process::ExitCode};
 const HELP: &str = "Clockwing 0.1.0   times in microseconds
@@ -15,6 +15,7 @@ const HELP: &str = "Clockwing 0.1.0   times in microseconds
   clockwing smt TASK > obligations.smt2
   clockwing vc TASK > Scan.lean
   clockwing lean TASK HOST > Instance.lean
+  clockwing wasm TASK HOST [new-file.wasm]
   clockwing build TASK HOST > controller.rs";
 
 fn read(path: &str) -> Check<String> {
@@ -158,8 +159,45 @@ fn run(a: &[String]) -> Check<String> {
     }
 }
 
+fn emit_wasm(a: &[String]) -> Check<()> {
+    if !matches!(a.len(), 3 | 4) {
+        return Err(HELP.into());
+    }
+    let task = compile(&read(&a[1])?)?;
+    let profile = Profile::parse(&read(&a[2])?)?;
+    let bytes = clockwing_lang::wasm(&task, &profile)?;
+    if let Some(path) = a.get(3) {
+        let mut file = fs::OpenOptions::new()
+            .create_new(true)
+            .write(true)
+            .open(path)
+            .map_err(|e| format!("cannot create {path} — {e}"))?;
+        file.write_all(&bytes)
+            .map_err(|e| format!("cannot write {path} — {e}"))?;
+        println!("{} bytes written to {path}", bytes.len());
+        Ok(())
+    } else if std::io::stdout().is_terminal() {
+        Err("specify a new .wasm file or pipe binary output".into())
+    } else {
+        std::io::stdout()
+            .lock()
+            .write_all(&bytes)
+            .map_err(|e| e.to_string())
+    }
+}
+
 fn main() -> ExitCode {
-    match run(&env::args().skip(1).collect::<Vec<_>>()) {
+    let args = env::args().skip(1).collect::<Vec<_>>();
+    if args.first().is_some_and(|s| s == "wasm") {
+        return match emit_wasm(&args) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(message) => {
+                eprintln!("{message}");
+                ExitCode::FAILURE
+            }
+        };
+    }
+    match run(&args) {
         Ok(s) => {
             println!("{}", s.trim_end());
             ExitCode::SUCCESS

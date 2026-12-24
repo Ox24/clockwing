@@ -91,6 +91,13 @@ write lamp = armed
         print("Rejected a changed object phase and initial state")
         print("Rejected 73 us deadline, 104 us skew, 71-slot ceiling and shortened listing")
 
+        module = Path("dist/diverter/Module.lean").read_text(encoding="utf-8")
+        lean(replace(module, "published : List Nat := [0,97", "published : List Nat := [0,98"),
+             False, "error:")
+        lean(replace(module, "x + y ≤ 174", "x + y ≤ 173"), False, "error:")
+        lean(replace(module, "(.atom 32 [0])", "(.atom 3 [64])"), False, "error:")
+        print("Rejected a changed Wasm byte, a shorter scan bound and a forbidden opcode")
+
         source = Path("examples/diverter.cw").read_text()
         bad.write_bytes(replace(source,"assert !open || (ready && !blocked)", "assert !open").encode())
         trace = execute([exe, "prove", str(bad)], False)

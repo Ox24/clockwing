@@ -39,6 +39,17 @@ def main():
     trials = json.loads((DATA / "differential.json").read_bytes())
     require(len(trials["counts"]) == 5 and all(sum(v.values()) == trials["rows_per_task"] == 10000
                                                for v in trials["counts"].values()), "scan counts")
+    modules = json.loads((DATA / "wasm.json").read_bytes())
+    require(set(modules) == set(trials["counts"]), "direct module set")
+    for task, result in modules.items():
+        f = result["functions"]
+        scan = f["begin"]["path_bound"] + f["finish"]["path_bound"]
+        total = scan + 128 * (f["put"]["path_bound"] + f["get"]["path_bound"])
+        require(result["pages"] == 1 and scan == result["scan_path_bound"] and
+                total == result["full_transfer_path_bound"], task)
+    sample = modules["diverter"]
+    require((sample["bytes"], sample["scan_path_bound"], sample["full_transfer_path_bound"])
+            == (1519, 174, 2478), "diverter direct Wasm results")
 
     desktop = DATA / "desktop"
     stored = json.loads((desktop / "observations.json").read_bytes())

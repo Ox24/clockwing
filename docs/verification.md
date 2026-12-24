@@ -8,10 +8,11 @@
 | `smt` + Z3 | Is there an in-range state and input that violates the scan contract? | `sat` then `unsat` | Over-approximates reachable states |
 | `vc` + Lean | Can Lean prove the emitted scan proposition? | Kernel accepts the proof | Conditional on preconditions and translation |
 | `lean` + Lean | Do these numeric assumptions imply the timing bounds? | Checked instance and general lemmas | No machine timing measurement |
+| `wasm` + [module inspector](wasm.md) | Are the direct module bytes in the restricted subset? | Lean checks the serialization and path bound | Erases values and engine cost |
 | `schedule` | Can any two independent reservation windows intersect? | All pairs separated for all releases | Single common clock, one lane, fixed phases |
 | `place` | Where can the first task run around fixed peers? | Earliest possible phase and update ceiling | No rearrangement of existing tasks |
 | `run` | What happens on a given trace? | One result per well-formed row | Samples only |
-| `bus` | Do two or more process images refer to the intended samples? | Session, sequence, timestamp, health and mapping checks on a capture | Supplied driver data and timing |
+| `bus` | Do the process images refer to the intended samples? | Session, sequence, timestamp, health and mapping checks on a capture | Supplied driver data and timing |
 | `audit` | Do observations contradict the stage budgets? | No counterexample in the file | Cannot infer upper bounds |
 
 `build` requires admission. It does not silently invoke Lean or Z3. All runtime guards stay in the target. For a release, run the proof checks separately against the exact task, profile and compiler revision. An edited theorem proves only the edited statement.

@@ -7,7 +7,7 @@
 <link rel="canonical" href="https://ox24.github.io/clockwing/lab.html">
 <link rel="icon" href="brand/icon.svg">
 <link rel="stylesheet" href="style.css">
-<script defer src="engine.js"></script><script defer src="lab.js"></script>
+<script defer src="engine.js"></script><script defer src="inspector.js"></script><script defer src="lab.js"></script>
 </head>
 <body class="lab-page">
 <a class="skip" href="#main">Skip to editor</a>
@@ -38,6 +38,8 @@
       <div class="exports">
         <label for="artifact">Generate a file</label>
         <div><select id="artifact">
+          <option value="9">Controller · WebAssembly</option>
+          <option value="10">Wasm path bound · Lean</option>
           <option value="6">Timing proof · Lean</option>
           <option value="3">Scan proof · Lean</option>
           <option value="2">Solver queries · SMT-LIB</option>
@@ -59,7 +61,7 @@
     <details><summary>Can I test packed PLC inputs and outputs?</summary>
       <p>Choose Diverter, open Bus and click Run capture. Each row provides a prior output byte and two timestamped inputs. Change the axis bytes on cycle 2 from <code>0001</code> to <code>0011</code> to set the blocked bit. The output changes from <code>85</code> to <code>89</code> in hexadecimal. No packet leaves this page. See the <a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/captures.md">capture format ↗</a>.</p></details>
     <details><summary>How do I check a downloaded proof?</summary>
-      <p>The compiler emits an obligation. Run <code>lean Timing.lean</code> or <code>lean Scan.lean</code> with Lean 4.19.0. Use <code>z3 scan.smt2</code> for the independent queries. Expect <code>sat</code> then <code>unsat</code>. A proof file still needs to pass its checker. Review the generated statement and assumptions.</p></details>
+      <p>Run <code>lean Timing.lean</code>, <code>lean Scan.lean</code> or <code>lean Module.lean</code> with Lean 4.19.0. Use <code>z3 scan.smt2</code> for the independent queries. Expect <code>sat</code> then <code>unsat</code>. The module proof checks the direct Wasm bytes and a control path bound. Read the <a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/wasm.md">Wasm guide ↗</a> for the counting rule and its limits.</p></details>
     <div class="actions"><a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/language.md">Language reference ↗</a><a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/verification.md">Verification scope ↗</a></div>
   </section>
 </main>

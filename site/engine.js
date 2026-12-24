@@ -1,5 +1,8 @@
 "use strict";
 const byId=id=>document.getElementById(id);
+function chooseClaim(source,never){
+  return never?source.replace("assert !open || (ready && !blocked)","assert !open"):source;
+}
 async function loadEngine(){
   const local=window.clockwingOffline;
   const [wasm, examples]=local ? [Uint8Array.from(atob(local.wasm),c=>c.charCodeAt(0)),local.examples] :

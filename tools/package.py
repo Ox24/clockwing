@@ -18,7 +18,7 @@ DIST = ROOT / "dist"
 DEST = DIST / "release"
 VERSION = re.search(r'^version = "([^"]+)"', (ROOT / "Cargo.toml").read_text(), re.M)[1]
 NAME = "clockwing-" + VERSION
-FILES = ("task.rs", "task.wasm", "Timing.lean", "Scan.lean", "scan.smt2",
+FILES = ("task.rs", "task.wasm", "direct.wasm", "Module.lean", "Timing.lean", "Scan.lean", "scan.smt2",
          "admission.txt", "listing.txt", "replay.txt")
 
 
@@ -28,6 +28,9 @@ def digest(files):
 
 def archive(files, suffix, linux=False):
     base = NAME + "-" + suffix
+    for key, data in files.items():
+        if str(ROOT).encode() in data or ROOT.as_posix().encode() in data:
+            raise RuntimeError(f"Local checkout path in {key}. Rebuild with path remapping.")
     path = DEST / (base + (".tar.gz" if linux else ".zip"))
     files = dict(files, **{"CONTENTS.sha256": digest(files)})
     if linux:
@@ -69,7 +72,8 @@ def main():
     common = {"SOURCE.txt": f"https://github.com/Ox24/clockwing/tree/{revision}\n".encode()}
     for pattern in ["docs/*.md", "proofs/*.lean", "profiles/*.host", "examples/*.cw", "traces/*.trace", "traces/*.bus",
                     "lean-toolchain", "CITATION.cff", "research/results/desktop/*.csv",
-                    "research/results/desktop/*.json", "research/results/summary.json"]:
+                    "research/results/desktop/*.json", "research/results/summary.json",
+                    "research/results/wasm.json", "site/inspector.js", "tools/inspect_wasm.mjs"]:
         for p in ROOT.glob(pattern):
             common[p.relative_to(ROOT).as_posix()] = p.read_bytes()
     for task in sorted((ROOT / "examples").glob("*.cw")):

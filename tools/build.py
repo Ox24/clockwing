@@ -34,7 +34,11 @@ def generate(name, verify, arm):
     ]:
         data = run(CLI, mode, src, *args, stdout=subprocess.PIPE).stdout
         (base / file).write_bytes(data.replace(b"\r\n", b"\n"))
+    (base / "direct.wasm").write_bytes(run(CLI, "wasm", src, profile, stdout=subprocess.PIPE).stdout)
+    proof = run("node", "tools/inspect_wasm.mjs", base / "direct.wasm", "--lean", stdout=subprocess.PIPE)
+    (base / "Module.lean").write_bytes(proof.stdout.replace(b"\r\n", b"\n"))
     if verify:
+        run("node", "tools/inspect_wasm.mjs", base / "direct.wasm", "--check", base / "Module.lean")
         for path in ["Timing.lean", "Scan.lean"]:
             report = run("lean", base / path, stdout=subprocess.PIPE).stdout.decode()
             if "sorry" in report or "warning:" in report or "error:" in report:
@@ -42,7 +46,8 @@ def generate(name, verify, arm):
         verdict = run("z3", "-T:20", base/"scan.smt2", stdout=subprocess.PIPE).stdout.split()
         if verdict != [b"sat", b"unsat"]:
             raise RuntimeError((name, verdict))
-    options = ["--edition=2021", "-Copt-level=s", "-Coverflow-checks=yes", "-Cpanic=abort"]
+    options = ["--edition=2021", "-Copt-level=s", "-Coverflow-checks=yes", "-Cpanic=abort",
+               f"--remap-path-prefix={ROOT}=."]
     run("rustc", *options, "--target", TRIPLE, "--crate-type=cdylib", "-Cstrip=symbols",
         "-Clink-arg=--max-memory=131072", "-Clink-arg=-zstack-size=65536",
         base/"task.rs", "-o", base/"task.wasm")
@@ -79,6 +84,7 @@ def main():
     examples = [generate(p.stem, args.verify, args.arm) for p in sorted(Path("examples").glob("*.cw"))]
     Path("site/examples.json").write_bytes((json.dumps(examples, indent=2) + "\n").encode())
     run("node", "tools/differential.mjs")
+    run("node", "tools/wasm_cases.mjs")
 
 
 if __name__ == "__main__":

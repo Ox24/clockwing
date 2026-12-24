@@ -1,0 +1,172 @@
+{
+  "diverter": {
+    "bytes": 1519,
+    "pages": 1,
+    "slots": 17,
+    "functions": {
+      "put": {
+        "locals": 0,
+        "opcodes": 16,
+        "path_bound": 12
+      },
+      "get": {
+        "locals": 0,
+        "opcodes": 8,
+        "path_bound": 6
+      },
+      "begin": {
+        "locals": 18,
+        "opcodes": 144,
+        "path_bound": 116
+      },
+      "finish": {
+        "locals": 1,
+        "opcodes": 75,
+        "path_bound": 58
+      },
+      "word": {
+        "locals": 0,
+        "opcodes": 11,
+        "path_bound": 9
+      }
+    },
+    "scan_path_bound": 174,
+    "full_transfer_path_bound": 2478
+  },
+  "envelope": {
+    "bytes": 1469,
+    "pages": 1,
+    "slots": 14,
+    "functions": {
+      "put": {
+        "locals": 0,
+        "opcodes": 16,
+        "path_bound": 12
+      },
+      "get": {
+        "locals": 0,
+        "opcodes": 8,
+        "path_bound": 6
+      },
+      "begin": {
+        "locals": 15,
+        "opcodes": 149,
+        "path_bound": 121
+      },
+      "finish": {
+        "locals": 1,
+        "opcodes": 68,
+        "path_bound": 54
+      },
+      "word": {
+        "locals": 0,
+        "opcodes": 11,
+        "path_bound": 9
+      }
+    },
+    "scan_path_bound": 175,
+    "full_transfer_path_bound": 2479
+  },
+  "level": {
+    "bytes": 1462,
+    "pages": 1,
+    "slots": 12,
+    "functions": {
+      "put": {
+        "locals": 0,
+        "opcodes": 16,
+        "path_bound": 12
+      },
+      "get": {
+        "locals": 0,
+        "opcodes": 8,
+        "path_bound": 6
+      },
+      "begin": {
+        "locals": 13,
+        "opcodes": 158,
+        "path_bound": 120
+      },
+      "finish": {
+        "locals": 1,
+        "opcodes": 68,
+        "path_bound": 54
+      },
+      "word": {
+        "locals": 0,
+        "opcodes": 11,
+        "path_bound": 9
+      }
+    },
+    "scan_path_bound": 174,
+    "full_transfer_path_bound": 2478
+  },
+  "limit": {
+    "bytes": 1532,
+    "pages": 1,
+    "slots": 18,
+    "functions": {
+      "put": {
+        "locals": 0,
+        "opcodes": 16,
+        "path_bound": 12
+      },
+      "get": {
+        "locals": 0,
+        "opcodes": 8,
+        "path_bound": 6
+      },
+      "begin": {
+        "locals": 19,
+        "opcodes": 164,
+        "path_bound": 126
+      },
+      "finish": {
+        "locals": 1,
+        "opcodes": 61,
+        "path_bound": 50
+      },
+      "word": {
+        "locals": 0,
+        "opcodes": 11,
+        "path_bound": 9
+      }
+    },
+    "scan_path_bound": 176,
+    "full_transfer_path_bound": 2480
+  },
+  "thermal": {
+    "bytes": 1372,
+    "pages": 1,
+    "slots": 14,
+    "functions": {
+      "put": {
+        "locals": 0,
+        "opcodes": 16,
+        "path_bound": 12
+      },
+      "get": {
+        "locals": 0,
+        "opcodes": 8,
+        "path_bound": 6
+      },
+      "begin": {
+        "locals": 15,
+        "opcodes": 104,
+        "path_bound": 86
+      },
+      "finish": {
+        "locals": 1,
+        "opcodes": 68,
+        "path_bound": 54
+      },
+      "word": {
+        "locals": 0,
+        "opcodes": 11,
+        "path_bound": 9
+      }
+    },
+    "scan_path_bound": 140,
+    "full_transfer_path_bound": 2444
+  }
+}

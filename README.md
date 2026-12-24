@@ -7,7 +7,7 @@
 
 **Write a periodic task. Check how long it may take and how old its inputs may be when the output arrives.**
 
-Clockwing is a small synchronous language with a Rust compiler, a fixed-memory scan kernel and executable contracts. Use it for signal processing, periodic control or a group of controllers that exchange process images. Compile to a standalone Rust module or an import-free WebAssembly controller. Check functional obligations with a finite explorer, Lean or Z3.
+Clockwing is a small synchronous language with a Rust compiler, a fixed-memory scan kernel and executable contracts. Use it for signal processing, periodic control or a group of controllers that exchange process images. Compile to a standalone Rust module or download an import-free WebAssembly controller directly from the browser. Check functional obligations with a finite explorer, Lean or Z3.
 
 [Try it in your browser](https://ox24.github.io/clockwing/) · [Get the release](https://github.com/Ox24/clockwing/releases/latest) · [Read the preprint](https://ox24.github.io/clockwing/clockwing.pdf) · [Language guide](docs/language.md) · [Verification](docs/verification.md) · [PAC integration](docs/hosts.md)
 
@@ -40,6 +40,17 @@ cargo test --workspace --locked
 ```
 
 The four rows produce −200, 100, 150 and a precondition fault with output 0. Try changing `min` to `max` in the outer expression and inspect the range diagnostic. [Five examples](examples) cover a peak detector, fixed-point filter, limiter, hysteresis controller and two-source diverter.
+
+## Download and check a WebAssembly controller
+
+Choose **Controller · WebAssembly** and **Wasm path bound · Lean** in the [workbench](https://ox24.github.io/clockwing/lab.html). For the unmodified diverter, the bound is 174 counted guest operations per scan before transferring input and output bytes. See [the counting rule and how to run a module](docs/wasm.md).
+
+```sh
+cargo run -- wasm examples/diverter.cw profiles/pac.host direct.wasm
+node tools/inspect_wasm.mjs direct.wasm
+node tools/inspect_wasm.mjs direct.wasm --lean > Module.lean
+node tools/inspect_wasm.mjs direct.wasm --check Module.lean
+```
 
 ## Why deadlines alone miss errors
 

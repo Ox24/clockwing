@@ -22,7 +22,8 @@ function selectFile(name){
 }
 function save(name,data){
   const link=document.createElement("a");
-  link.href=URL.createObjectURL(new Blob([data.trimEnd()+"\n"],{type:"text/plain;charset=utf-8"}));
+  const binary=data instanceof Uint8Array;
+  link.href=URL.createObjectURL(new Blob([binary?data:data.trimEnd()+"\n"],{type:binary?"application/wasm":"text/plain;charset=utf-8"}));
   link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
 }
 function report(status,style,text,hint){
@@ -56,7 +57,7 @@ loadEngine().then(({examples,evaluate})=>{
   for(const item of examples)example.add(new Option(labels[item.name][0],item.name));
   example.value=examples.some(item=>item.name===options.get("task"))?options.get("task"):"diverter";
   function act(mode){
-    const {ok,text}=evaluate(mode,...values());
+    const {ok,text}=evaluate(mode===10?9:mode,...values());
     if(!ok){
       report(text.startsWith("INCONCLUSIVE")?"Search limit reached":"Check failed","fail",text,
         text.startsWith("INCONCLUSIVE")?"Use the solver queries for a larger domain.":"Inspect the source, host assumptions and trace format.");
@@ -69,6 +70,24 @@ loadEngine().then(({examples,evaluate})=>{
       showTrace(text);
     }else if(mode===1){
       report("Reachable states checked","pass",text,"All reachable states had at least one permitted input. The explorer uses valid zero-time snapshots.");
+    }else if(mode===9||mode===10){
+      const bytes=Uint8Array.from(text.match(/../g),b=>parseInt(b,16));
+      try{
+        const stats=inspectController(bytes);
+        const file=mode===10?"Module.lean":"direct.wasm";
+        if(mode===10){
+          const template=evaluate(10,...values());
+          if(!template.ok)throw Error(template.text);
+          save(file,inspectController(bytes,template.text));
+        }else save(file,bytes);
+        report("Generated "+file,"pass",
+          bytes.length.toLocaleString()+" module bytes\nOne private 64 KiB memory page\nNo loops, calls, imports or memory growth\n\nPath bound in counted operations\n"+
+          stats.functions.begin.path_bound+" begin + "+stats.functions.finish.path_bound+" finish = "+stats.scan_path_bound+" per scan\n"+
+          stats.full_transfer_path_bound.toLocaleString()+" with all 128 input and output bytes",
+          mode===10?"Check the saved file with Lean. Counts exclude else and end delimiters, host calls and engine overhead.":"These counts do not measure elapsed time. Download the Wasm path bound to check the proof with Lean.");
+      }catch(err){
+        report("Module validation failed","fail",err.message,"Review the program and profile.");
+      }
     }else{
       const names={2:"scan.smt2",3:"Scan.lean",4:"listing.txt",6:"Timing.lean",7:"task.rs"};
       save(names[mode],text);
@@ -82,7 +101,10 @@ loadEngine().then(({examples,evaluate})=>{
     document.querySelector("[data-file=bus]").hidden=!item.bus;
     if(preservePhase&&item.name==="diverter")byId("profile").value=retime(item.profile,Object.fromEntries(options));
     const capture=preservePhase&&item.bus&&options.get("file")==="bus";
-    selectFile(capture?"bus":"source");act(capture?8:0);
+    const claim=!capture&&preservePhase&&item.name==="diverter"&&["never","ready"].includes(options.get("claim"));
+    if(claim)byId("source").value=chooseClaim(item.source,options.get("claim")==="never");
+    selectFile(capture?"bus":"source");act(capture?8:claim?1:0);
+    if(claim)byId("context").textContent="The explorer has checked the assertion at the end of the program. Edit it and explore again, or reset the example.";
   }
   for(const id of ["example","save","reset","check","prove","run","export"])byId(id).disabled=false;
   document.querySelectorAll("[data-file]").forEach(b=>b.onclick=()=>selectFile(b.dataset.file));

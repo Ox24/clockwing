@@ -66,7 +66,7 @@ Pin executable, kernel, CPU, topology and deployment configuration. Investigate 
 
 ## WebAssembly
 
-Run `python tools/build.py --verify` to produce a separate `dist/NAME/task.wasm` per example. This target has no imports. The build fixes linear memory at two 64 KiB pages and reserves 64 KiB for stack. Each single-threaded instance owns one Machine. Do not share or mutate its exported memory directly.
+Run `python tools/build.py --verify` to produce a separate `dist/NAME/task.wasm` and `direct.wasm` per example. The [direct backend](wasm.md) has one private page, a forward-only instruction subset and a downloadable Lean path certificate. The Rust-derived `task.wasm` target has no imports. The build fixes linear memory at two 64 KiB pages and reserves 64 KiB for stack. Each single-threaded instance owns one Machine. Do not share or mutate its exported memory directly.
 
 | Export | Meaning |
 |---|---|

@@ -18,7 +18,7 @@
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header><nav class="wrap"><a href="index.html" class="brand"><img src="brand/clockwing.svg" alt="Clockwing" width="193" height="38"></a>
-<div><a href="#timing">Timing</a><a href="lab.html">Workbench</a><a href="#paper">Paper</a><a href="https://github.com/Ox24/clockwing">GitHub ↗</a></div></nav></header>
+<div><a href="#timing">Timing</a><a href="#proof">Proofs</a><a href="lab.html">Workbench</a><a href="#paper">Paper</a><a href="https://github.com/Ox24/clockwing">GitHub ↗</a></div></nav></header>
 <main id="main">
 <section class="hero wrap">
   <div>
@@ -83,8 +83,34 @@
 <b>ensures</b> temp &lt; 65 || result(fan)</code></pre></div>
   </div>
 </section>
+<section class="section wrap" id="proof">
+  <p class="eyebrow">03 &nbsp; / &nbsp; Verification</p>
+  <div class="split">
+    <div>
+      <h2>Find the first failing scan.</h2>
+      <p>The diverter opens after two consecutive good samples. Ask it to open only when the axis is ready and clear. Then try the stronger claim that it never opens.</p>
+      <p>The explorer checks every reachable state and input in this small example. For larger tasks, download Lean proofs for the scan, the timing model and the direct Wasm module. Z3 searches for a violating input.</p>
+      <div class="actions"><a class="button" id="editClaim" href="lab.html?task=diverter">Edit this assertion →</a><a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/verification.md">What each check proves ↗</a></div>
+    </div>
+    <div class="trial">
+      <div class="choices" role="group" aria-label="Assertion to check">
+        <button id="readyClaim" aria-pressed="true" disabled>Only when ready</button>
+        <button id="neverClaim" aria-pressed="false" disabled>Never open</button>
+      </div>
+      <code id="claimCode">assert !open || (ready &amp;&amp; !blocked)</code>
+      <div role="status">
+        <strong id="claimResult">Loading the explorer…</strong>
+        <div class="claimScans">
+          <div><span>First good sample</span><b id="firstSample">—</b></div>
+          <div><span>Second good sample</span><b id="secondSample">—</b></div>
+        </div>
+        <p id="claimWhy" class="note"></p>
+      </div>
+    </div>
+  </div>
+</section>
 <section class="section wrap" id="paper">
-  <p class="eyebrow">03 &nbsp; / &nbsp; Research</p>
+  <p class="eyebrow">04 &nbsp; / &nbsp; Research</p>
   <div class="split study">
     <div>
       <h2>How much code still fits?</h2>
@@ -102,7 +128,7 @@
   </div>
 </section>
 <section class="section wrap">
-  <p class="eyebrow">04 &nbsp; / &nbsp; Get started</p><h2>Take the tools offline.</h2>
+  <p class="eyebrow">05 &nbsp; / &nbsp; Get started</p><h2>Take the tools offline.</h2>
   <p class="deck">Try the offline workbench, or download a Windows or Linux command-line kit with example programs, replay traces, standalone WebAssembly modules and proof files. The Rust workspace has no external crate dependencies.</p>
   <div class="actions"><a class="button" href="https://github.com/Ox24/clockwing/releases/tag/v0.1.0">Get Clockwing 0.1.0 ↗</a><a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/verification.md">Verification guide ↗</a><a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/hosts.md">PLC and PAC integration ↗</a></div>
   <aside class="notice"><strong>Research use only.</strong> The results depend on supplied timing bounds. Live EtherCAT, hard real-time performance and machine safety have not been validated.</aside>

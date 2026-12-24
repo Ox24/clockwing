@@ -30,6 +30,7 @@ jobs:
           cargo test --workspace --locked
           lean proofs/IR.lean
           lean proofs/Rules.lean
+          lean proofs/Wasm.lean
       - name: Check Lean, Z3, native, WebAssembly and bare-metal ARM targets
         run: |
           python3 tools/build.py --verify --arm

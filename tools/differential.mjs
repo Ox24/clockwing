@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { spawnSync } from "node:child_process";
+import { inspect } from "./inspect_wasm.mjs";
 
 const examples=JSON.parse(readFileSync("site/examples.json"));
 const rows=10_000;
@@ -47,6 +48,7 @@ function instance(path){
 
 const compiler=instance("site/compiler.wasm");
 const results={rows_per_task:rows,seed,counts:{}};
+const structure={};
 for(const example of examples){
   const {name,source,profile,trace}=example;
   const dir="dist/"+name+"/";
@@ -61,6 +63,15 @@ for(const example of examples){
   }
 
   const w=instance(dir+"task.wasm");
+  const directBytes=readFileSync(dir+"direct.wasm");
+  structure[name]=inspect(directBytes);
+  const moduleProof=readFileSync(dir+"Module.lean","utf8");
+  assert.deepEqual(JSON.parse(moduleProof.match(/^def published : List Nat := (\[.*\])$/m)[1]),[...directBytes]);
+  const direct=instance(dir+"direct.wasm");
+  assert.equal(compiler.evaluate(9),0);
+  const hex=Buffer.from(compiler.memory.buffer,compiler.result_ptr(),compiler.result_len()).toString();
+  assert.equal(hex,directBytes.toString("hex"));
+  assert.equal(direct.memory,undefined);
   const proof=readFileSync(dir+"Timing.lean","utf8");
   const words=JSON.parse(proof.match(/^def objectWords : List Nat := (\[.*\])$/m)[1]);
   assert.equal(words[0],0x31565743);
@@ -72,6 +83,13 @@ for(const example of examples){
   assert.deepEqual(words.map((_,i)=>Number(w.word(i))),words,name+" Wasm task image");
   assert.equal(w.word(words.length),-1n);
   assert.equal(w.word(-1),-1n);
+  assert.deepEqual(words.map((_,i)=>Number(direct.word(i))),words,name+" direct Wasm table");
+  assert.equal(direct.word(-1),-1n);
+  assert.equal(direct.word(words.length),-1n);
+  assert.equal(direct.put(0,256),-1);
+  assert.equal(direct.put(128,0),-1);
+  assert.equal(direct.get(-1),-1);
+  assert.equal(direct.finish(0),-1);
   assert.equal(w.memory.buffer.byteLength,131072);
   assert.throws(()=>w.memory.grow(1),RangeError);
   assert.equal(w.put(128,0),-1);
@@ -108,12 +126,14 @@ for(const example of examples){
     counts[fault]=(counts[fault]??0)+1;
     const output=buffer(out,a.bit||a.outputBit);
     expected[129*i]=fault;output.copy(expected,129*i+1);
-    for(let b=0;b<128;b++)w.put(b,image[b]);
-    assert.equal(w.begin(...meta.slice(0,5)),0);
-    assert.equal(w.begin(...meta.slice(0,5)),-1);
-    assert.equal(w.finish(elapsed),fault,name+" fault row "+i);
-    for(let b=0;b<128;b++){
-      if(w.get(b)!==output[b])throw Error(name+" row "+i+" byte "+b);
+    for (const guest of [w,direct]) {
+      for(let b=0;b<128;b++)guest.put(b,image[b]);
+      assert.equal(guest.begin(...meta.slice(0,5)),0);
+      assert.equal(guest.begin(...meta.slice(0,5)),-1);
+      assert.equal(guest.finish(elapsed),fault,name+" fault row "+i);
+      for(let b=0;b<128;b++){
+        if(guest.get(b)!==output[b])throw Error(name+" row "+i+" byte "+b);
+      }
     }
   }
   const proc=spawnSync(cli,
@@ -127,3 +147,4 @@ for(const example of examples){
 }
 mkdirSync("research/results",{recursive:true});
 writeFileSync("research/results/differential.json",JSON.stringify(results,null,2)+"\n");
+writeFileSync("research/results/wasm.json",JSON.stringify(structure,null,2)+"\n");

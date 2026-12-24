@@ -36,4 +36,33 @@ loadEngine().then(({examples,evaluate})=>{
   byId("best").onclick=()=>{byId("phase").value=optimal;paint()};
   byId("reset").onclick=()=>{controls.forEach(c=>c.value=c.defaultValue);paint()};
   paint();
-}).catch(()=>{byId("verdict").textContent="The compiler could not load. Use the offline kit or reload this page."});
+  const ready=byId("readyClaim"),never=byId("neverClaim");
+  function checkClaim(strong){
+    const source=chooseClaim(task.source,strong);
+    const search=evaluate(1,source);
+    const example=evaluate(5,source,task.profile,task.trace);
+    if(!example.ok)throw Error(example.text);
+    const samples=example.text.trim().split("\n").slice(1,3).map(line=>line.split(" "));
+    const describe=row=>row[1]!=="Ok"?"Rejected · fallback":row[2]==="1"?"Open":"Closed";
+    byId("firstSample").textContent=describe(samples[0]);
+    byId("secondSample").textContent=describe(samples[1]);
+    byId("secondSample").className=search.ok?"pass":"fail";
+    ready.setAttribute("aria-pressed",String(!strong));
+    never.setAttribute("aria-pressed",String(strong));
+    byId("claimCode").textContent=source.split("\n").find(s=>s.startsWith("assert "));
+    const result=byId("claimResult");
+    result.className=search.ok?"pass":"fail";
+    result.textContent=search.ok?"All reachable transitions passed":search.text.split(",")[0];
+    byId("claimWhy").textContent=search.ok?
+      search.text.split("\n").slice(1,3).join(" · ")+". The second sample permits opening.":
+      "The shortest failing trace has two rows with detection and readiness set and blockage clear. The failed assertion inhibits the output.";
+    byId("editClaim").href="lab.html?task=diverter&claim="+(strong?"never":"ready");
+  }
+  ready.disabled=never.disabled=false;
+  ready.onclick=()=>checkClaim(false);
+  never.onclick=()=>checkClaim(true);
+  checkClaim(false);
+}).catch(()=>{
+  byId("verdict").textContent="The compiler could not load. Use the offline kit or reload this page.";
+  byId("claimResult").textContent="Explorer unavailable.";
+});

@@ -27,12 +27,13 @@ You should see a 74 µs response bound, 16 transitions, a replay with several re
 
 All three kits include sources, example host profiles, traces and generated targets. See `generated/diverter/` for the listing, Rust and WebAssembly controllers, expected results and proof files. The distributed case uses `pac.host`. The four local tasks use `local.host`.
 
-Install Lean 4.19.0 and Z3 4.15.3 separately to check the proofs. No local solver is required to run the finite explorer. From any kit run the first three commands. The CLI kits also support the fourth command to regenerate and check obligations from source.
+Install Lean 4.19.0 and Z3 4.15.3 separately to check the proofs. Use Node 20+ to compare the direct module with its certificate. No local solver is required to run the finite explorer. From any kit run the first four commands. The CLI kits also support the last command to regenerate and check scan and timing obligations from source.
 
 ```sh
 lean generated/diverter/Scan.lean
 lean generated/diverter/Timing.lean
 z3 generated/diverter/scan.smt2
+node tools/inspect_wasm.mjs generated/diverter/direct.wasm --check generated/diverter/Module.lean
 ./clockwing verify examples/diverter.cw profiles/pac.host
 ```
 

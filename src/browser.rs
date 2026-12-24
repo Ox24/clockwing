@@ -76,6 +76,16 @@ fn execute(mode: u32, source: &[u8], metrics: &mut Vec<i64>) -> Check<String> {
         6 => lean(&p, &h),
         7 => rust(&p, &h),
         8 => bus(&p, &h, parts.next().unwrap_or("")),
+        10 => Ok(include_str!("../proofs/Wasm.lean").to_owned()),
+        9 => {
+            use std::fmt::Write;
+            let raw = wasm(&p, &h)?;
+            let mut hex = String::with_capacity(raw.len() * 2);
+            for byte in raw {
+                write!(hex, "{byte:02x}").unwrap();
+            }
+            Ok(hex)
+        }
         _ => Err("unknown operation".into()),
     }
 }

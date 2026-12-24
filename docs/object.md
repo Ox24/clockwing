@@ -4,7 +4,7 @@ The compiler emits one immutable sequence of 32-bit words. Its tag is `CWV1`. Th
 
 ## Reproducing the comparison
 
-Run `python tools/build.py --verify`. For each task the script emits a proof, an independent Rust rendering of the image, a standalone native runner and a WebAssembly controller. The following checks apply.
+Run `python tools/build.py --verify`. For each task the script emits a proof, an independent Rust rendering of the image, a standalone native runner and a WebAssembly controller. These comparisons apply to the native and Rust-derived Wasm targets. The [direct backend](wasm.md) exports a copy of the same words for inspection and executes separately emitted instructions.
 
 1. In `Scan.lean` and `Timing.lean`, the Lean layout predicate recomputes input reads, state accesses and output writes from the instruction list. It compares field widths, addresses, ranges, initial values and fallback values to separate declaration tables. It checks bounds and disjointness within each namespace. Both lists use the same generator.
 2. In `Timing.lean`, `Instance.image_matches` proves the concrete `objectWords` equal the result of [Lean's encoder](../proofs/IR.lean) on that list and the specified timing parameters. This equality uses kernel reduction. The [Rust encoder](../src/object.rs) constructs the actual vector separately.

@@ -10,7 +10,7 @@ Timur Tasci · Independent research preprint · 24 December 2026 · Version 0.1.
 
 Start in the repository root with the tools in the [build guide](../README.md#build-and-reproduce).
 
-1. Run `python tools/build.py --verify` to replay all five controllers, compare native and WebAssembly execution and check the emitted Lean and SMT files. Run `python tools/adversarial.py` to test corrupted instructions, contracts and timing claims.
+1. Run `python tools/build.py --verify` to replay all five controllers, compare native and both WebAssembly backends and check all three generated Lean files and both SMT queries per example. The direct Wasm result uses the [control-tree model](../docs/wasm.md). Run `python tools/adversarial.py` to test corrupted instructions, contracts and timing claims.
 2. Run `python research/study.py` to regenerate the timing grid and its independent enumeration. Run `python research/audit.py` to recompute the claims about the released grid and the three archived desktop traces.
 3. Check `git diff --exit-code -- research/results`. The historical Windows traces are inputs. `python research/probe.py` takes new measurements in a separate directory. Variation is expected.
 4. To refresh the figures, use Python 3.10+ and ReportLab 4.4.9. Run `python paper/figures.py`. The generated plots are vector PDFs. The manuscript also imports `scans.tex` and `desktop.tex`. All generated inputs are included for readers who only need to typeset the paper.

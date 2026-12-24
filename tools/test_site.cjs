@@ -25,9 +25,17 @@ async function check(browser,base,width,offline){
   };
   await page.goto(base+"index.html");
   await page.waitForSelector("#verdict.pass");
+  await page.waitForSelector("#claimResult.pass");
+  assert.match(await page.innerText("#claimWhy"),/16 transitions/);
   await fit();
   assert.equal(await page.locator("#window").textContent(),"115–291 µs");
   if(!offline)await page.screenshot({path:screens+"/home"+width+".png",fullPage:true});
+  await page.click("#neverClaim");
+  assert.match(await page.innerText("#claimResult"),/after 2 scans/);
+  assert.match(await page.innerText("#secondSample"),/fallback/);
+  await fit();
+  await page.click("#readyClaim");
+  assert.equal(await page.innerText("#secondSample"),"Open");
   const slide=async(id,value)=>page.locator("#"+id).evaluate((el,n)=>{el.value=n;el.dispatchEvent(new Event("input"));},value);
   await slide("phase",114);
   assert.match(await page.locator("#verdict").innerText(),/too late/);
@@ -69,7 +77,7 @@ async function check(browser,base,width,offline){
     await page.click("#run");
     assert.equal((await page.textContent("#report")).trim(),fs.readFileSync("dist/"+name+"/replay.txt","utf8").trim());
   }
-  for(const [mode,file] of [[6,"Timing.lean"],[3,"Scan.lean"],[2,"scan.smt2"],[4,"listing.txt"],[7,"task.rs"]]){
+  for(const [mode,file] of [[6,"Timing.lean"],[3,"Scan.lean"],[2,"scan.smt2"],[4,"listing.txt"],[7,"task.rs"],[9,"direct.wasm"],[10,"Module.lean"]]){
     await page.selectOption("#artifact",String(mode));
     const [download]=await Promise.all([page.waitForEvent("download"),page.click("#export")]);
     assert.equal(download.suggestedFilename(),file);
@@ -81,6 +89,11 @@ async function check(browser,base,width,offline){
   assert.equal(await page.innerText("#run"),"Run capture");
   await fit();
   if(!offline)await page.screenshot({path:screens+"/bus"+width+".png",fullPage:true});
+  await page.goto(base+"lab.html?task=diverter&claim=never");
+  await page.waitForSelector("#status.fail");
+  assert.match(await page.innerText("#report"),/after 2 scans/);
+  await page.click("#reset");await page.click("#prove");
+  assert.match(await page.innerText("#report"),/16 transitions/);
   assert.deepEqual(errors,[]);
   console.log(offline?"offline":"web",width,"passed");
   await page.close();

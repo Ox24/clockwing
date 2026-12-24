@@ -31,7 +31,7 @@ Preprint 0.1.0 \enspace$\cdot$\enspace 24 December 2026}}
 \thispagestyle{plain}
 
 \begin{abstract}
-A controller can finish before its deadline and still act on the wrong generation of sensor data. How much work can a software update add before this becomes possible? We consider a periodic consumer that reads the latest value from each of several periodic producers. For a common period, bounded delivery times, bounded relative clock error and a designated generation per producer, we derive the exact interval of feasible integer phases. Eliminating the phase gives a closed-form bound on the permitted work. When arrival and age are the active constraints, one additional tick of symmetric clock uncertainty removes two ticks of execution budget. We implement these checks in \cw{}, a synchronous language with a fixed-memory scan kernel. Lean checks the timing results and functional obligations over a register program. Across 7,680 synthetic configurations, 6,240 pass the local deadline check, 1,561 satisfy all constraints at a fixed phase, and 2,962 admit some phase. An independent enumerator agrees over 4.8 million phases. In a separate desktop experiment, 14,934 of 15,000 releases exceed an assumed 20\us{} wake-up allowance. The analysis is conditional on target bounds, and the desktop experiment demonstrates how to disprove them.
+A controller can finish before its deadline and still act on the wrong generation of sensor data. How much work can a software update add before this becomes possible? We consider a periodic consumer that reads the latest value from each of several periodic producers. For a common period, bounded delivery times, bounded relative clock error and a designated generation per producer, we derive the exact interval of feasible integer phases. Eliminating the phase gives a closed-form bound on the permitted work. When arrival and age are the active constraints, one additional tick of symmetric clock uncertainty removes two ticks of execution budget. We implement these checks in \cw{}, a synchronous language with a fixed-memory scan kernel. Lean checks timing results, register obligations and path bounds for emitted WebAssembly. Across 7,680 synthetic configurations, 6,240 pass the local deadline check, 1,561 satisfy all constraints at a fixed phase, and 2,962 admit some phase. An independent enumerator agrees over 4.8 million phases. In a separate desktop experiment, 14,934 of 15,000 releases exceed an assumed 20\us{} wake-up allowance. The analysis is conditional on target bounds, and the desktop experiment demonstrates how to disprove them.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -292,7 +292,11 @@ In Fig.~\ref{fig:lane} the thermal controller occupies $[150,208)$ every 10,000\
 
 \subsection{Target execution}
 
-The compiler and scan kernel are written in Rust. The kernel uses \code{no\_std} with no allocator. The standalone Rust crate expands a table of 32-bit words at compile time. The \code{image\_matches} theorem checks this table against a separate Lean encoding of the listing and task timing. Both compiled targets expose their input table for comparison. WebAssembly exports byte accessors, \code{begin} and \code{finish}. Its caller supplies status and time. The tested guest modules have zero imports and two 64\,KiB pages of linear memory with equal minimum and maximum. The instance is single-threaded. A separate allocating WebAssembly module runs the compiler and simulator in a web browser.
+The compiler and scan kernel are written in Rust. The kernel uses \code{no\_std} with no allocator. The standalone Rust crate expands a table of 32-bit words at compile time. The \code{image\_matches} theorem checks this table against a separate Lean encoding of the listing and task timing. We compile this crate both natively and to an import-free, two-page WebAssembly module.
+
+A separate backend emits WebAssembly directly from the listing~\cite{wasmspec}. Its five exports read or write bytes, begin or finish a scan, or inspect a copy of the word table. One private 64\,KiB page holds all guest data. The module has no imports, loops, calls or memory growth. A separate allocating module hosts the compiler in the browser.
+
+A JavaScript inspector reconstructs a control tree from the final bytes. Lean checks the allowed operations, re-encodes the module and compares every byte. For each subtree we bound fallthrough and early return separately. Sequence adds the cost of the second part only to paths that reach it. A conditional charges one and takes the maximum of its alternatives for each exit. An induction bounds all paths in this value-erased model. We count each opcode except \code{else} and \code{end} delimiters. This checks structure and path length. It assumes the correspondence to WebAssembly control flow and leaves value semantics and engine costs open.
 
 For programmable automation controllers, a process-image adapter reads packed bits and little-endian 16- or 32-bit signed words from immutable host frames. The oldest reported age controls the gate. The host must supply an independent expected generation and trustworthy health indications. The simulation includes one delayed generation, one stale sample, one invalid driver status and one late decision in twelve invocations. Each of these four faults produces the fallback command. A physical bus, its distributed clock and device latch are outside this experiment.
 
@@ -351,7 +355,7 @@ The fixed reservations leave 1,809 feasible configurations out of the 2,962 with
 
 \subsection{Functional checks and negative controls}
 
-Lean 4.19.0 accepted both generated files for all five example programs. Z3 4.15.3 returned a satisfiable domain and no violation in each case. The finite explorer visited two states and 16 transitions for the diverter. Replacing its assertion by a prohibition on all opening produced a two-scan counterexample. Both rows have detection and readiness set, with blockage clear. The first sets the state and the second opens the gate.
+Lean 4.19.0 accepted the scan, timing and module proofs for all five programs. Z3 4.15.3 returned a satisfiable domain and no violation in each case. The finite explorer visited two states and 16 transitions for the diverter. Replacing its assertion by a prohibition on all opening produced a two-scan counterexample. Both rows have detection and readiness set, with blockage clear. The first sets the state and the second opens the gate.
 
 Lean rejected changes to an operator, a register reference, port addresses, reset values, the image phase and listing length. It also rejected claims of a 73\us{} deadline, a 104\us{} frontier or a 71-slot ceiling for the original profile. Tightening the limiter's inclusive lower bound to a strict inequality failed in Lean and produced a satisfiable counterexample query in Z3. Replacing its precondition by false made both SMT queries unsatisfiable, illustrating the importance of inspecting the first answer.
 
@@ -368,9 +372,11 @@ Task & Accepted & Late & Stale & Other\\
 \end{tabular}
 \end{table}
 
-We tested the generated Rust and WebAssembly controllers on the same sequences against independently written JavaScript equations. Each sequence comprises 10,000 rows driven by a deterministic generator. The input generator includes counter wrap, malformed inputs, reversed limits, invalid status, age and deadline boundaries, clock reversal and large unsigned values. The test compares the fault code and every byte of the 128-byte output for every row. Each implementation maintains its own state through the sequence. We did not compare internal state byte for byte.
+We tested native Rust and both WebAssembly backends on the same sequences against independently written JavaScript equations. Each sequence comprises 10,000 rows driven by a deterministic generator. The input generator includes counter wrap, malformed inputs, reversed limits, invalid status, age and deadline boundaries, clock reversal and large unsigned values. The test compares the fault code and every byte of the 128-byte output for every row. Each implementation maintains its own state through the sequence. We did not compare internal state byte for byte.
 
-All 50,000 rows agreed. Table~\ref{tab:diff} reports the mix of outcomes. Both compiled targets share the Rust kernel. The independent equations can reveal common mistakes in that kernel, subject to the quality of the oracle and the chosen inputs. The comparison provides regression evidence and leaves untested programs and behaviours open.
+All 50,000 rows agreed. Table~\ref{tab:diff} reports the mix of outcomes. The native and Rust-derived WebAssembly targets share the kernel. The direct backend has separate execution logic. All three share the front end. Agreement on this corpus cannot prove compiler correctness.
+
+For the direct diverter module (1,519 bytes), the structural bounds are 116 operations for \code{begin} and 58 for \code{finish}. Transferring 128 bytes in each direction adds at most $128(12+6)=2{,}304$ guest operations. Host calls and the engine add further costs. The 174 operations of the scan therefore cannot serve as an end-to-end budget. Lean rejected a claim of 173 for this control tree.
 
 \subsection{A desktop test of host assumptions}
 
@@ -407,7 +413,7 @@ Measurements include instrumentation and scheduling interruptions. Adjacent wake
 
 The most important assumption is the designated generation. A mailbox that discards old messages, a queue that preserves all messages and a sampler allowed to use either of two generations pose different questions. Our interval is exact for a single latest-value mailbox with the prescribed assignment. A different rate or a requirement to choose the freshest \emph{available} generation would require a new association analysis. Shared clocks can correlate endpoint choices, making the independent box conservative.
 
-The 1,280-byte workspace does not bound total memory. The two-page Wasm configuration bounds guest linear memory for the tested modules. The execution engine, the host and the stack still need independent analysis. No measured latency calibrates $K$. A new instruction mix, compiler, processor or deployment can invalidate that bound even at the same listing length.
+The 1,280-byte workspace does not bound total memory. The one- and two-page configurations bound guest linear memory. The execution engine, the host and the stack still need independent analysis. No measured latency calibrates $K$. A new instruction mix, compiler, processor or deployment can invalidate that bound even at the same listing length.
 
 The trust boundary includes source parsing and lowering, the encoding of the listing for Lean, the host's byte layout, Rust execution, the compilation toolchain and the target. The conversion check constrains the formula for a given list. Two translations could agree on an incorrect list. Word equality does not prove that the Rust expander or compiled code implements the register model. A separate target analysis must supply upper costs and bounds on scheduler interference.
 
@@ -420,7 +426,6 @@ A local deadline tells an engineer how much elapsed time is left. For a periodic
 \section*{Availability and disclosure}
 The source, generated proof examples, instructions for reproduction and recorded results accompany the versioned release~\cite{release}. A browser workbench is available at \url{https://ox24.github.io/clockwing/}. This independent preprint has not undergone peer review. OpenAI Codex assisted with the design, source review, implementation, proofs, experiments, figures and manuscript. The automated checks described above do not constitute independent scientific review or safety certification.
 
-\newpage
 \bibliographystyle{IEEEtran}
 \bibliography{references}
 \end{document}

@@ -107,6 +107,18 @@ textarea:focus-visible{outline-offset:-3px}
 details{border-bottom:1px solid var(--line);padding:18px 0}
 summary{font-weight:600;cursor:pointer}details p{max-width:850px;margin-top:10px;font-size:16px;color:var(--muted)}
 [hidden]{display:none!important}
+.trial{min-width:0;background:#fffef9;padding:clamp(18px,3vw,40px);border:1px solid var(--line);border-radius:6px}
+.choices{display:flex;flex-wrap:wrap;gap:8px}
+.choices button{font:600 14px/1.5 "Segoe UI",Arial,sans-serif;flex:1;padding:10px 6px;border:1px solid var(--line);border-radius:4px}
+.choices button[aria-pressed=true]{background:var(--ink);color:white;border-color:var(--ink)}
+.trial code{display:block;color:var(--ink);font:500 clamp(13px,1.25vw,16px)/1.6 var(--mono);padding:20px 0;overflow-wrap:anywhere;border-bottom:1px solid var(--line)}
+.trial strong{display:block;font-size:19px;margin:18px 0 12px}
+.claimScans{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.claimScans>div{background:var(--pale);padding:12px;font-size:14px}
+.claimScans span{display:block;color:var(--muted)}
+.claimScans b{display:block;font-size:16px;margin-top:3px}
+.trial .note{min-height:4.8em;margin-top:16px}
+@media(max-width:480px){.claimScans{grid-template-columns:1fr;gap:5px}.choices button{font-size:13px}.trial .note{min-height:0}}
 #rows{overflow:auto;max-height:335px;margin:12px 0 16px}
 table{border-collapse:collapse;font:14px/1.5 var(--mono);width:100%;text-align:right}
 th,td{padding:4px 7px;border-bottom:1px solid var(--line)}

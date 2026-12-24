@@ -9,7 +9,9 @@ The reference run used Rust 1.90.0, Lean 4.19.0, Z3 4.15.3, Python 3.12 and Node
 ```sh
 cargo test --workspace --locked
 cargo clippy --workspace --all-targets -- -D warnings
+lean proofs/IR.lean
 lean proofs/Rules.lean
+lean proofs/Wasm.lean
 python tools/build.py --verify
 python tools/adversarial.py
 python research/study.py
@@ -53,9 +55,13 @@ The grid weights its factors uniformly by design. Counts describe the chosen lev
 
 ## Differential execution
 
-The [independent JavaScript oracle](../tools/differential.mjs) implements the intended equations for five tasks. Seed `0x4517f00d` drives a fixed linear congruential generator. Each task receives 10,000 sequential rows including generation wrap, stale reads, invalid status, out-of-range values and deadline boundary cases. Compare the fault number and every output byte with a separately built Rust target and an import-free, fixed-memory Wasm target. Later scans can expose divergent persistent state. Internal state is not compared byte for byte. The two targets share the Rust kernel and are not independent compilers.
+The [independent JavaScript oracle](../tools/differential.mjs) implements the intended equations for five tasks. Seed `0x4517f00d` drives a fixed linear congruential generator. Each task receives 10,000 sequential rows including generation wrap, stale reads, invalid status, out-of-range values and deadline boundary cases. Compare the fault number and every output byte with the standalone Rust target, the same Rust kernel compiled to Wasm and a separate direct Wasm backend. Later scans can expose divergent persistent state. Internal state is not compared byte for byte. All three targets share a front end.
 
 The same test compares the native and WebAssembly development tools' reports, proof files, listings, replay and generated code for each example. [Result counts](results/differential.json) record only completed runs. The script aborts on a mismatch. The test corpus is a regression test rather than a proof of semantic equivalence.
+
+## Direct WebAssembly path bounds
+
+[Binary inspection results](results/wasm.json) describe the five direct modules. For each file, reconstruct its instruction tree using the [independent inspector](../site/inspector.js), compare its bytes and check the [Lean proof](../proofs/Wasm.lean). The diverter needs at most 116 counted operations for `begin` and 58 for `finish`. The [counting rule](../docs/wasm.md) ignores delimiters and host overhead. An additional [test](../tools/wasm_cases.mjs) covers 63 signed arithmetic cases, the 256-slot limit and negative controls that are valid Wasm outside the restricted subset. These tests are separate from the 50,000 rows.
 
 ## Desktop timing observations
 
