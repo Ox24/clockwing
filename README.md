@@ -11,7 +11,14 @@ A program states what each task computes, how it responds to faults and when its
 
 [Read the language paper](https://ox24.github.io/clockwing/clockwing-language.pdf) · [Learn the language](https://ox24.github.io/clockwing/) · [Open the workbench](https://ox24.github.io/clockwing/lab.html?task=thermal) · [Download the tools](https://github.com/Ox24/clockwing/releases/latest) · [Reference](docs/language.md) · [Proofs](docs/verification.md) · [Architecture](#design-decisions) · [Research](https://ox24.github.io/clockwing/#paper)
 
-> **Hard real-time scope.** Every release must meet its deadline. The proof is conditional on explicit worst-case bounds for execution, scheduling, interference and I/O. The example profiles use hypothetical numbers. This research prototype has no hardware timing or machine safety certification. Keep it off live machinery.
+> [!CAUTION]
+> **Research preview**
+>
+> Clockwing is a research preview for isolated tests with simulated I/O. Do not connect it to live machinery or use it for production or safety-critical control. A proof applies only to its stated model and assumptions. It does not certify a physical system.
+>
+> Review the tools, examples and generated code before running them. You run them at your own risk. To the extent permitted by applicable law, the authors and contributors provide Clockwing without warranty and accept no liability for loss or damage arising from its use, including code execution. Mandatory rights and liabilities remain unaffected.
+
+**Hard real-time scope.** Every release must meet its deadline. The proof is conditional on explicit worst-case bounds for execution, scheduling, interference and I/O. The example profiles use hypothetical numbers. Hardware timing needs independent validation on the intended target.
 
 ## Write a periodic task
 

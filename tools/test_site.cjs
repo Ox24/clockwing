@@ -28,6 +28,8 @@ async function check(browser,base,width,offline){
   await page.waitForSelector("#verdict.pass");
   await fit();
   assert.equal(await page.locator(".job").count(),3);
+  assert.match(await page.innerText(".preview-strip"),/own risk/);
+  assert.equal(await page.locator(".preview-strip a").getAttribute("href"),"index.html#caution");
   assert.match(await page.textContent("#results"),/32,252 ≤ 200,000 ns/);
   assert.match(await page.textContent("#results"),/50,000 transitions/);
   assert.match(await page.textContent("#report"),/7076 ns/);
@@ -60,6 +62,7 @@ async function check(browser,base,width,offline){
   const archive=fs.readFileSync(await delivery.path());
   for(const name of ["systems/deployment.cws","generated/System.lean","generated/task-0.wasm","generated/schedule.txt","systems/strict.cw"])
     assert.ok(archive.includes(Buffer.from(name)),name);
+  assert.ok(archive.includes(Buffer.from("accept no liability")));
   assert.ok(archive.includes(Buffer.from("opcode 4 entry 23528 exit 4720")));
   await page.selectOption("#preset","control");
   assert.match(await page.innerText("#results"),/line 7 in Merge.line.e/);
@@ -79,6 +82,13 @@ async function check(browser,base,width,offline){
   assert.match(await page.innerText("h1"),/language for real-time systems/i);
   assert.doesNotMatch(await page.innerText("main"),/\bscans?\b|\bfits?\b/i);
   assert.match(await page.textContent("#fanWhy"),/332 transitions/);
+  const warning=page.locator("#caution");
+  assert.ok(await warning.isVisible());
+  assert.match(await warning.innerText(),/Caution · Research preview/);
+  assert.match(await warning.innerText(),/live machinery/);
+  assert.match(await warning.innerText(),/accept no liability/);
+  assert.match(await warning.innerText(),/permitted by applicable law/);
+  assert.equal(await page.locator('a[href="#caution"]').count(),2);
   assert.match(await page.textContent("#callWhy"),/64 transitions/);
   assert.equal(await page.locator(".main-paper .button").getAttribute("href"),"clockwing-language.pdf");
   assert.match(await page.textContent("#proofScript"),/clockwing attest examples\/thermal.cw profiles\/local.host fan.wasm/);
@@ -88,6 +98,7 @@ async function check(browser,base,width,offline){
   assert.match(await page.textContent("#proofScript"),/clockwing verify examples\/thermal.cw profiles\/local.host/);
   if(!offline){
     await page.screenshot({path:screens+"/guide"+width+".png"});
+    await page.locator("#caution").screenshot({path:screens+"/caution"+width+".png"});
     for(const id of ["language","proof","deadlines","design","paper"]){
       await page.locator("#"+id).screenshot({path:screens+"/"+id+width+".png"});
     }
@@ -95,6 +106,8 @@ async function check(browser,base,width,offline){
   await page.click("[data-interlock='off']");
   assert.match(await page.innerText("#callResult.fail"),/Merge.line.e/);
   await page.click("#callLink");await page.waitForSelector("#status.fail");
+  assert.match(await page.innerText(".preview-strip"),/simulated I\/O only/);
+  assert.equal(await page.locator(".preview-strip a").getAttribute("href"),"index.html#caution");
   assert.match(await page.innerText("#report"),/line 7 in Merge.line.e/);
   await page.click("#reset");await page.click("#prove");
   assert.match(await page.innerText("#report"),/64 transitions/);

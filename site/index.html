@@ -27,10 +27,17 @@
     <p class="intro">Write a periodic task, specify what it must compute and declare a hard deadline. Clockwing generates code and machine-checkable proofs of program properties and response bounds.</p>
     <div class="actions"><a class="button" href="#language">Learn the language <span>↓</span></a><a class="under" href="lab.html?task=thermal">Open workbench →</a></div>
     <p class="note">Timing proofs require worst-case bounds for the target system.</p>
-    <a class="under hero-paper" href="clockwing-language.pdf">Read the language paper ↗</a>
+    <div class="hero-links"><a class="under hero-paper" href="clockwing-language.pdf">Read the language paper ↗</a><a class="under hero-paper" href="#caution">Execution risks and liability ↓</a></div>
   </div>
   <figure><img src="brand/swallow.png" width="1536" height="1024" alt="Clockwing’s fork-tailed swallow in flight over a factory and a river."></figure>
 </section>
+<aside class="wrap research-caution" id="caution" aria-labelledby="caution-title">
+  <h2 id="caution-title"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 22 21H2Z M12 9v5 M12 17v.2"/></svg>Caution · Research preview</h2>
+  <div>
+    <p><strong>Use simulated I/O only.</strong> Run Clockwing in an isolated test environment. Keep it off live machinery and out of production and safety-critical systems. Proofs apply only under their stated assumptions. They do not certify a physical installation.</p>
+    <p><strong>Code execution and liability.</strong> Review the tools, examples and generated code before running them. You run them at your own risk. To the extent permitted by applicable law, the authors and contributors provide Clockwing without warranty and accept no liability for loss or damage arising from its use, including code execution. Mandatory rights and liabilities remain unaffected.</p>
+  </div>
+</aside>
 <section class="section wrap" id="language">
   <p class="eyebrow">01 &nbsp; / &nbsp; Writing a program</p>
   <div class="split">
@@ -226,6 +233,7 @@
     <li><a href="clockwing-routes.pdf">Data age across networked controllers ↗</a></li>
     <li><a href="clockwing.pdf">Scheduling and input freshness ↗</a></li>
   </ul>
+  <aside class="preview-strip" aria-label="Research preview"><strong>Research preview.</strong> Use simulated I/O only. Run code at your own risk. <a href="#caution">Warranty and liability</a></aside>
   <div class="actions"><a href="https://github.com/Ox24/clockwing/releases/latest" class="button">Download Clockwing ↗</a><a class="under" href="studies.html">Interactive studies →</a><a class="under" href="https://github.com/Ox24/clockwing">Source and build instructions ↗</a></div>
   <aside class="notice"><strong>Research software.</strong> The examples run without a real-time kernel. Hardware timing, live EtherCAT operation and machine safety have not been validated.</aside>
 </section>

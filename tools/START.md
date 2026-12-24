@@ -1,5 +1,13 @@
 # Clockwing 0.7.0
 
+## Caution · Research preview
+
+Clockwing is a research preview for isolated tests with simulated I/O. Do not connect it to live machinery or use it for production or safety-critical control. A proof applies only to its stated model and assumptions. It does not certify a physical system.
+
+Review the tools, examples and generated code before running them. You run them at your own risk. To the extent permitted by applicable law, the authors and contributors provide Clockwing without warranty and accept no liability for loss or damage arising from its use, including code execution. Mandatory rights and liabilities remain unaffected.
+
+## Getting started
+
 Extract this directory first. Open **workbench/index.html** to write and verify a periodic task, or open **workbench/lab.html** to edit and run a program. The compiler runs locally. No server, network connection or special kernel is needed. The links to GitHub require a connection.
 
 [Read the language paper](workbench/clockwing-language.pdf) · [Project workbench](workbench/project.html) · [Source and binary verification](docs/origin.md) · [Hard deadline proof](docs/systems.md)

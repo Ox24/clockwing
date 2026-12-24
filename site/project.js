@@ -55,6 +55,13 @@ const ClockwingProject=(()=>{
     const header=[
       "Clockwing 0.7.0    Deployment review",
       "",
+      "Research preview. Use simulated I/O only. Keep off live machinery.",
+      "Review code before executing it. You run it at your own risk.",
+      "To the extent permitted by law, the authors and contributors provide",
+      "Clockwing without warranty and accept no liability for loss or damage",
+      "arising from its use. Mandatory rights and liabilities remain unaffected.",
+      "https://ox24.github.io/clockwing/#caution",
+      "",
       "This ZIP contains a proposed schedule and generated proof, not a proof result.",
       "The browser estimates time from your stated bounds. Lean must still check",
       "the program, the direct WebAssembly files and the deployment obligations.",

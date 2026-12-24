@@ -316,3 +316,23 @@ td.ok{color:var(--teal)}td.fault{color:var(--rust);background:#fff1e7}
 .guide #callWhy{min-height:4.7em}
 @media(min-width:990px){.guide #blocks,.guide #system{grid-template-columns:1fr 1.15fr}}
 @media(max-width:720px){.guide #callWhy{min-height:0}}
+
+/* This information must remain visible with scripts disabled and offline. */
+.research-caution,.preview-strip{background:#fff1df;border-left:3px solid #b5471d;color:#423427;scroll-margin-top:24px}
+.research-caution{padding:24px clamp(20px,3vw,34px) 25px;margin-bottom:58px}
+.research-caution h2{display:flex;align-items:center;gap:10px;font:650 18px/1.35 "Segoe UI",Helvetica,Arial,sans-serif;letter-spacing:0;color:#8b3411;margin:0 0 14px}
+.research-caution svg{flex-shrink:0}
+.research-caution>div{display:grid;grid-template-columns:1fr 1.25fr;gap:15px 4%}
+.guide .research-caution p,.preview-strip,.guide .preview-strip{font-size:15px;line-height:1.55;margin:0;color:#423427}
+.preview-strip,.guide .preview-strip{padding:12px 16px;margin:14px auto 20px}
+.preview-strip a,.research-caution a{color:#7c2d0b;text-decoration:underline;text-underline-offset:3px;font-weight:600}
+.preview-strip a:hover,.research-caution a:hover{color:#00483f}
+@media(max-width:780px){
+  .research-caution{padding:18px 17px;margin-bottom:35px}
+  .research-caution h2{font-size:17px}
+  .research-caution>div{grid-template-columns:1fr}
+  .preview-strip,.guide .preview-strip{font-size:14px}
+}
+
+.guide .hero-links{display:flex;flex-wrap:wrap;column-gap:23px}
+.guide .hero-links a{max-width:100%}
