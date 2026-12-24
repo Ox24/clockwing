@@ -160,6 +160,68 @@ The built-ins are `min`, `max`, `abs`, `clamp(x, lo, hi)`, `len`, `get`, `checke
 - `all x in xs { predicate }` and `any x in xs { predicate }` are finite conjunction and disjunction. `sum i in 0..N { expression }` adds integers in order. All three forms work over arrays or bounded ranges. The bound name is local. On an empty range the results are `true`, `false` and `0` respectively. All selected elements are checked, including the last one. Every partial sum must fit.
 - `&&` and `||` guard the right operand's call obligations. The compiler builds total expressions on both paths and charges both. A test like `i >= 0 && i < len(xs)` can refine the range of a named integer. Use `get` if the checker cannot establish a direct index. A predicate such as `y != 0` can leave two disjoint signed intervals, so `checked_div` is useful.
 
+### Selecting a case
+
+A `match` can compute a value or choose a block of statements. [Resource ownership](../programs/slots.cw) uses both. The caller can reserve a free slot, release a slot it owns or inspect the current owner. The contract asks three separate questions. Did the caller receive the new owner? Did every other slot stay unchanged? Did the operation respect the previous owner?
+
+```clockwing
+// Reserve an unused slot. Only its owner may release it.
+enum Request { Reserve, Release, Inspect }
+type Slot = int[0..=1];
+
+fn access(op: Request, slot: Slot, user: u8) -> u8?
+    ensures { result == after(owners)[slot] }
+    ensures { all i in 0..len(owners) { i == slot || after(owners)[i] == owners[i] } }
+    ensures {
+        result == match op {
+            Request.Reserve => if owners[slot] == none(u8) { some(user) } else { owners[slot] },
+            Request.Release => if owners[slot] == some(user) { none(u8) } else { owners[slot] },
+            Request.Inspect => owners[slot],
+        }
+    }
+{
+    state owners: [u8?; 2] = [none(u8); 2];
+
+    let old = owners[slot];
+    match op {
+        Request.Reserve => {
+            if old == none(u8) {
+                owners[slot] = some(user);
+            }
+        },
+        Request.Release => {
+            match old {
+                some(id) => {
+                    if id == user {
+                        owners[slot] = none(u8);
+                    }
+                },
+                none => { return none(u8); },
+            }
+        },
+        Request.Inspect => { return old; },
+    }
+    return owners[slot];
+}
+
+entry access sporadic 2ms deadline 500us fallback none(u8);
+```
+
+[Trace the example](https://ox24.github.io/clockwing/editor.html?example=slots&panel=trace) or run these calls together.
+
+```sh
+clockwing eval programs/slots.cw 'access(Request.Reserve,0,0)' 'access(Request.Release,0,12)' 'access(Request.Release,0,0)'
+clockwing test programs/slots.cw programs/slots.cwt
+clockwing simulate programs/slots.cw profiles/local.host programs/slots.cwr
+clockwing verify programs/slots.cw
+```
+
+The replies are `some(0)`, `some(0)` and `none`. An unsuccessful release is a normal result. The request keeps the existing owner. The two slots have separate values, and an invocation commits their updates together. The [seven-call simulation](../programs/slots.cwr) reserves both slots. It deliberately injects gate times outside the modeled work bound, with 10 µs reserved for publication. The fourth call hands off at exactly 500 µs. The fifth would hand off at 501 µs, so the guest returns `Late` with the fallback and resets both. The last two calls see empty slots. This tests the response to a violated assumption. A late check cannot recover time already lost.
+
+The subject is evaluated once. Each arm starts from the same incoming values. A block can declare locals, update writable bindings, return from the function or use `break` and `continue` inside a loop. The name `id` exists only in the `some` arm. An empty arm uses `{}`. One comma separates successive arms. A statement needs no semicolon after the closing brace. Missing cases, repeated labels and branches belonging to a different enum are errors.
+
+[Decision.selection](../proofs/Decisions.lean) proves that a successfully read list of enum cases selects exactly the arm for a legal tag, for any order and any set of arm results. It treats those results as parameters. Checking the actual code in the arms is a separate obligation of `verify`. The register program pays for the alternatives even when a particular source call exits early.
+
 ### Variable-length work
 
 [Running totals](../programs/prefix.cw) processes a buffer that may be only partly filled. The caller supplies the number of valid positions. The first clause describes every prefix sum. The second requires every unused element of the result to be zero.

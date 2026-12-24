@@ -1,0 +1,10 @@
+// Reserving user zero is distinct from an empty slot.
+access(Request.Reserve, 0, 0)
+access(Request.Reserve, 1, 12)
+access(Request.Release, 0, 12)
+// With 10 us reserved for publication, 490 us is the last valid gate.
+3 3 1 0 10 490 | access(Request.Inspect, 0, 1)
+4 4 1 0 10 491 | access(Request.Inspect, 1, 12)
+// The late result reset both slots.
+access(Request.Inspect, 0, 1)
+access(Request.Inspect, 1, 12)

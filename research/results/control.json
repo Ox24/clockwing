@@ -1,10 +1,11 @@
 {
-  "programs": 192,
-  "contexts": 196608,
-  "calls": 393216,
-  "faults": 74112,
+  "programs": 384,
+  "contexts": 393216,
+  "calls": 786432,
+  "faults": 148224,
   "groups": [
     {
+      "syntax": "if",
       "outer": "for",
       "inner": "for",
       "programs": 48,
@@ -13,6 +14,7 @@
       "faults": 18528
     },
     {
+      "syntax": "if",
       "outer": "for",
       "inner": "while",
       "programs": 48,
@@ -21,6 +23,7 @@
       "faults": 18528
     },
     {
+      "syntax": "if",
       "outer": "while",
       "inner": "for",
       "programs": 48,
@@ -29,15 +32,53 @@
       "faults": 18528
     },
     {
+      "syntax": "if",
       "outer": "while",
       "inner": "while",
       "programs": 48,
       "min": 150,
       "max": 228,
       "faults": 18528
+    },
+    {
+      "syntax": "match",
+      "outer": "for",
+      "inner": "for",
+      "programs": 48,
+      "min": 113,
+      "max": 160,
+      "faults": 18528
+    },
+    {
+      "syntax": "match",
+      "outer": "for",
+      "inner": "while",
+      "programs": 48,
+      "min": 133,
+      "max": 170,
+      "faults": 18528
+    },
+    {
+      "syntax": "match",
+      "outer": "while",
+      "inner": "for",
+      "programs": 48,
+      "min": 114,
+      "max": 165,
+      "faults": 18528
+    },
+    {
+      "syntax": "match",
+      "outer": "while",
+      "inner": "while",
+      "programs": 48,
+      "min": 134,
+      "max": 175,
+      "faults": 18528
     }
   ],
-  "source_sha256": "d92d7b7a215b8994264480c3ddd6f115a2d85b4658b5102c2584afa678fdc5af",
-  "trace_sha256": "2e072beb944898cb287e0489a9bef9c01dc938a82450bc307251efc510c72b1b",
-  "response_sha256": "5ff4976751021d4a101b477a1ad511b461e7670b70293ee1f4d95cc564d3ca11"
+  "paired_response_sha256": "5ff4976751021d4a101b477a1ad511b461e7670b70293ee1f4d95cc564d3ca11",
+  "source_sha256": "2521950e0443682361155a07ddd0eb33d0d327cc1390fabee7ff3feeb1b2d367",
+  "trace_sha256": "d88d5678df10f47c9a77b37a1f7b1140db3bac3e0d54e2b4c5194ad49c2b02cd",
+  "response_sha256": "ab9e401decd971fdfdbf9111402913ed1f56d3fe7c232f7ecf9319909e0f2eae"
 }

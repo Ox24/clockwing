@@ -47,6 +47,10 @@ fn needed(code: &[Line], inside: bool) -> bool {
         Action::Jump(_) => true,
         Action::Return(_) => inside,
         Action::If(_, a, b) => needed(a, inside) || needed(b, inside),
+        // A match has a single continuation outside all pattern scopes.
+        // Normalize early returns even when it is outside a loop.
+        Action::Match(_, arms) => arms.iter().any(|(_, body)| needed(body, true)),
+        Action::Unpack(_, _, a, b) => needed(a, true) || needed(b, true),
         Action::For(_, _, _, b) | Action::While(_, _, b) => needed(b, true),
         _ => false,
     })
@@ -110,7 +114,13 @@ fn fallthrough(body: &mut Vec<Line>, depth: u8) -> usize {
         return 0;
     }
     match body.last_mut().map(|stmt| &mut stmt.action) {
-        Some(Action::If(_, a, b)) => fallthrough(a, depth - 1) + fallthrough(b, depth - 1),
+        Some(Action::If(_, a, b) | Action::Unpack(_, _, a, b)) => {
+            fallthrough(a, depth - 1) + fallthrough(b, depth - 1)
+        }
+        Some(Action::Match(_, arms)) => arms
+            .iter_mut()
+            .map(|(_, body)| fallthrough(body, depth - 1))
+            .sum(),
         Some(Action::Set(name, path, None, expr))
             if name == CONTROL
                 && path.is_empty()
@@ -172,6 +182,28 @@ fn sequence(code: Vec<Line>, inside: bool) -> Check<(Vec<Line>, Effects)> {
                 prefix.push(Line {
                     line,
                     action: Action::If(test, yes, no),
+                });
+            }
+            Action::Match(key, arms) => {
+                let mut branches = Vec::with_capacity(arms.len());
+                current.closed = true;
+                for (tag, body) in arms {
+                    let (body, e) = sequence(body, inside)?;
+                    current = current.merge(e, current.closed && e.closed);
+                    branches.push((tag, body));
+                }
+                prefix.push(Line {
+                    line,
+                    action: Action::Match(key, branches),
+                });
+            }
+            Action::Unpack(key, name, yes, no) => {
+                let (yes, a) = sequence(yes, inside)?;
+                let (no, b) = sequence(no, inside)?;
+                current = a.merge(b, a.closed && b.closed);
+                prefix.push(Line {
+                    line,
+                    action: Action::Unpack(key, name, yes, no),
                 });
             }
             Action::For(k, from, to, body) => {

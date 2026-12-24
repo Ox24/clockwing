@@ -40,7 +40,7 @@ Research preprint \enspace$\cdot$\enspace Version 0.8.0 \enspace$\cdot$\enspace 
 \maketitle
 
 \begin{abstract}
-We present Clockwing, a small programming language for computations with hard deadlines. Programmers write functions over bounded values, combine stateful instances and specify results independently of release policy. We investigate three questions. Does the implementation satisfy its contract? Does that contract determine the result a caller observes? Can every invocation hand its result or fallback to the host by the deadline? A Rust compiler emits a fixed-memory WebAssembly module. A separate Lean reader reconstructs the program from source bytes. We check functional obligations, characterize the freedom left by the specification and validate the particular module against the reconstructed program. For periodic reservations and sporadic handlers on one processor, proofs compose the file guarantees with bounds on processor service, dispatch and publication. A fault-path example gives a machine-checked deadline violation after a one-nanosecond increase in a single cost. In a separate study of 28 contracts with optional data, 24 determine the returned value but only three determine every stored result field. Across thirteen programs, 650,000 executions agree with independent functional oracles. These experiments test the implementation. A hard deadline on physical equipment additionally requires justified bounds for its host, processor and communication path.
+We present Clockwing, a small programming language for computations with hard deadlines. Programmers write functions over bounded values, combine stateful instances and specify results independently of release policy. We investigate three questions. Does the implementation satisfy its contract? Does that contract determine the result a caller observes? Can every invocation hand its result or fallback to the host by the deadline? A Rust compiler emits a fixed-memory WebAssembly module. A separate Lean reader reconstructs the program from source bytes. We check functional obligations, characterize the freedom left by the specification and validate the particular module against the reconstructed program. For periodic reservations and sporadic handlers on one processor, proofs compose the file guarantees with bounds on processor service, dispatch and publication. A fault-path example gives a machine-checked deadline violation after a one-nanosecond increase in a single cost. In a separate study of 28 contracts with optional data, 24 determine the returned value but only three determine every stored result field. Across fourteen programs, 700,000 executions agree with independent functional oracles. These experiments test the implementation. A hard deadline on physical equipment additionally requires justified bounds for its host, processor and communication path.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -147,6 +147,22 @@ entry find deadline 250us fallback none(Index);
 For the array $[5,1,2,1]$, keys 5, 1 and 7 yield \code{some(0)}, \code{some(1)} and \code{none}, respectively. Returning the index 3 for key 1 would violate the quantified clause at $j=1$. The type of $i$ alone guarantees a legal array access. A \code{match} must cover every possible form of its operand. A payload name is bound only in the present arm. Options can nest inside arrays and records or contain further options.
 
 Two common partial operations have total interfaces. The expression \code{get(xs,i)} returns absence for a bad index. The expression \code{checked\_div(x,y)} returns absence for a zero denominator and for division of $-2^{31}$ by $-1$. Successful integer division truncates toward zero. The programmer can recover locally by inspecting the value, propagate absence, or require a property of the result. A normal absence can be a valid answer. It leaves the transaction eligible for commitment.
+
+Case analysis can also select a block of statements. In \code{programs/slots.cw}, two slots have optional owners. The program can reserve, release or inspect a slot. The release arm examines the previous owner.
+\begin{source}
+\begin{verbatim}
+match old {
+    some(id) => {
+        if id == user {
+            owners[slot] = none(u8);
+        }
+    },
+    none => { return none(u8); },
+}
+\end{verbatim}
+\end{source}
+
+The name \code{id} exists only in the present arm. A different user cannot release an occupied slot. The function returns the owner after the operation and promises to preserve the other slot. A rejected request in this protocol leaves an existing owner in place. A missed publication deadline is a different event. It invokes the entry's fallback and state reset.
 
 \subsection{Bounded iteration and early exits}
 
@@ -407,7 +423,19 @@ Expanding a bounded loop repeats a bounded statement transformation. For loops c
 
 A call creates a fresh environment for the callee. Recursion is unavailable. The checker uses the parameter declarations when checking callee bodies, so a narrow use cannot hide a failure on the rest of the declared domain. Each call site has to establish the callee's preconditions when active. At the outer boundary, a failed precondition triggers the error policy. These distinct roles are important when a helper written for a restricted domain is reused.
 
-\subsection{Which positions execute?}
+\subsection{Selection by a nominal tag}
+
+Each statement arm starts with the same incoming bindings. The subject is evaluated once. For each writable binding the first arm supplies an initial candidate. A later arm replaces the candidate precisely when its label equals the subject. Branch-local declarations cannot escape. Assertions and calls retain the surrounding path predicate conjoined with label equality.
+
+\begin{lemma}[Exhaustive selection]
+\label{lem:cases}
+Let the independent reader accept an enumeration case list for a type with $n$ labels. For each legal ordinal $i<n$ there is exactly one arm with tag $i$. For any assignment of candidate values to arms, the ordered selection returns the candidate of that arm.
+\end{lemma}
+\begin{IEEEproof}
+A successful label lookup returns a literal index in the label table. All arms use one table. The reader checks distinct references and list length $n$. An omitted legal reference would extend the list to $n+1$ distinct members of a set of size $n$, a contradiction. When the matching arm occurs it supplies its candidate regardless of the previous choice. No subsequent arm can replace it. The Lean proof \code{Decision.selection} in \code{Decisions.lean} starts with the parser's success equation. It applies to arbitrary arm results, leaving the semantics of each body as a separate obligation.
+\end{IEEEproof}
+
+\subsection{Bounded positions and reductions}
 \label{sec:iteration}
 
 Let $a\in[\ell_a,h_a]$ and $b\in[\ell_b,h_b]$ be signed integer endpoints evaluated before an iteration. Write $I(u,v)$ for the increasing list of integers $u\le i<v$. The expansion reserves $P=I(\ell_a,h_b)$. Its length is $\max(0,h_b-\ell_a)$. The present reader accepts lengths from 1 through 128. This rejects a statically empty range even though a particular call may have no active positions. Arithmetic for this check must accommodate endpoints near opposite signed limits.
@@ -982,7 +1010,7 @@ The harness uses Rust 1.90.0, Lean 4.19.0, Z3 4.15.3 and WebAssembly execution i
 
 \subsection{Structured programs and their cost}
 
-Table~\ref{tab:programs} reports all thirteen deployed function examples. Each uses the same local profile. We also check a library of point operations with no entry and a multi-file bounded mailbox in alternative deployments. The latter exercises persistent array updates, compaction, empty and full behavior, and recovery after a rejected invocation. The test compares queue behavior against a separate deque for all $4^7=16{,}384$ sequences of seven actions.
+Table~\ref{tab:programs} reports all fourteen deployed function examples. Each uses the same local profile. We also check a library of point operations with no entry and a multi-file bounded mailbox in alternative deployments. The latter exercises persistent array updates, compaction, empty and full behavior, and recovery after a rejected invocation. The test compares queue behavior against a separate deque for all $4^7=16{,}384$ sequences of seven actions.
 
 \begin{table}[t]
 \centering\footnotesize
@@ -1003,17 +1031,17 @@ A separate test compares two formulations of a four-term filter. With $J=18$\us{
 
 \subsection{Independent reading and execution}
 
-The Rust and Lean front ends agree on 200 labeled cases, including 88 accepted and 112 required rejections. Accepted cases must also agree on the operation counts of the definitions. Rejections include bad paths, partial matches, invalid loop transfers and out-of-range intermediates. Equal counts cannot establish equal semantics. For a particular shipped guest the independent source and file proof supplies the stronger check in Section~\ref{sec:checks}.
+The Rust and Lean front ends agree on 230 labeled cases, including 98 accepted and 132 required rejections. Accepted cases must also agree on the operation counts of the definitions. Rejections include bad paths, partial matches, invalid loop transfers and out-of-range intermediates. Equal counts cannot establish equal semantics. For a particular shipped guest the independent source and file proof supplies the stronger check in Section~\ref{sec:checks}.
 
-For each of the thirteen entries we generated 10,000 calls using deterministic boundary cases and a pseudorandom sequence reset to seed 12,032,026 per program. Starting after the first 97 calls, a repeating 97-call pattern inserts malformed data, sequence mismatches, bad timing, expired samples, equality cases at the deadline and freshness boundary, and a precondition failure where applicable. An independent Python function computes the expected response, including the state reset on faults. A row contains six 32-bit metadata fields and a 128-byte input. The answer consists of a status and 128 bytes, including padding.
+For each of the fourteen entries we generated 10,000 calls using deterministic boundary cases and a pseudorandom sequence reset to seed 12,032,026 per program. Starting after the first 97 calls, a repeating 97-call pattern inserts malformed data, sequence mismatches, bad timing, expired samples, equality cases at the deadline and freshness boundary, and a precondition failure where applicable. An independent Python function computes the expected response, including the state reset on faults. A row contains six 32-bit metadata fields and a 128-byte input. The answer consists of a status and 128 bytes, including padding.
 
-We compared each answer against five execution paths. These were native compiled code, a direct guest and a Rust-generated guest in V8, and both guests in Wasmtime. Of 130,000 row positions, 120,525 produced a normal status and 9,475 a fault. All 650,000 evaluations agreed byte for byte. They share inputs and portions of the implementation, so the five paths are correlated checks. This experiment supplies neither a statistical failure rate nor a timing bound.
+We compared each answer against five execution paths. These were native compiled code, a direct guest and a Rust-generated guest in V8, and both guests in Wasmtime. Of 140,000 row positions, 129,804 produced a normal status and 10,196 a fault. All 700,000 evaluations agreed byte for byte. They share inputs and portions of the implementation, so the five paths are correlated checks. This experiment supplies neither a statistical failure rate nor a timing bound.
 
 \subsection{Transfers, faults and retained state}
 
-A separate generator varies two nested loops independently between \code{for} and bounded \code{while}. It assigns three distinct actions to three input symbols from the set consisting of advance, break, return and assertion failure. The fourth symbol falls through. It also varies whether the first conditional has a nonempty alternative. This gives $4\cdot24\cdot2=192$ programs with 129 to 228 instructions. Accumulator updates between transfers distinguish paths that would otherwise yield the same result.
+A separate generator varies two nested loops independently between \code{for} and bounded \code{while}. It assigns three distinct actions to three input symbols from the set consisting of advance, break, return and assertion failure. The fourth symbol falls through. It also varies whether the first conditional has a nonempty alternative. For each of the $4\cdot24\cdot2=192$ configurations we generate a chain of conditionals and a second program using a four-label enumeration and statement \code{match}. The latter reorders labels and combines the constant increments preceding each transfer. Accumulator updates distinguish paths that would otherwise yield the same result. The two families contain 129 to 228 and 113 to 175 instructions respectively. The ranges reflect these specific programs, including the combined additions.
 
-For each program we enumerate $4^4$ four-element arrays and four prior states. Each of the 196,608 cases starts with a call that installs the requested state. The reference algorithm visits a two-by-two matrix in row order, records the expected transfers and computes the returned value and next state. For all 393,216 calls including setup, native and browser source traces agreed. The transfers, commits and resets matched the reference. The direct guest returned the expected status and all 128 output bytes. The 74,112 intentional assertion failures exercise the reset path. The next setup call reads the retained state before writing its own argument. These finite checks complement Lemma~\ref{lem:iteration}. They do not establish equivalence for all source programs.
+For each program we enumerate $4^4$ four-element arrays and four prior states. Each of the 393,216 cases starts with a call that installs the requested state. The reference algorithm visits a two-by-two matrix in row order, records the expected transfers and computes the returned value and next state. For all 786,432 calls including setup, native and browser source traces agreed. The transfers, commits and resets matched the reference. The direct guest returned the expected status and all 128 output bytes. The two families produced identical reply sequences. The 148,224 intentional assertion failures exercise the reset path. The next setup call reads the retained state before writing its own argument. These finite checks complement Lemmas~\ref{lem:cases} and~\ref{lem:iteration}. They do not establish equivalence for all source programs.
 
 \subsection{Specification experiments}
 

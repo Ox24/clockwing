@@ -252,6 +252,23 @@ def branches (m : Table) (go : RunBody) (env : Scope) (g : Atom) (allow : Bool)
   | some l,some r => return (common,some (← choose c l r))
   | _,_ => failure
 
+/-- All cases start from one environment. Exactly one equality holds
+    for a well-typed subject and a complete set of distinct labels. The
+    merge is ordered, starts at the first arm, and only writes mutable
+    slots. No code from the continuation enters a pattern scope. -/
+def dispatch (go : RunBody) (g key : Atom) (env : Scope)
+    (arms : List (Atom × Commands)) : Emit Scope := do
+  let selected ← arms.foldlM (fun (prev : Option Scope) (label,body) => do
+    let test ← binaryOp .eq key label
+    let active ← if g == truth then pure test else binaryOp .and g test
+    let (branch,none) ← go env active false body | failure
+    let some prior := prev | return some branch
+    return some (← join test env branch prior)) none
+  let some chosen := selected | failure
+  guard (chosen.length == env.length)
+  return (env.zip chosen).map fun (base,v) =>
+    if base.writable then {base with value := v.value} else base
+
 abbrev Step := Nat → Nat → List Data → Emit Data
 
 def execute (m : Table) (ev : Evaluation) (step : Option Step) (go : RunBody) (g : Atom)
@@ -297,6 +314,14 @@ def execute (m : Table) (ev : Evaluation) (step : Option Step) (go : RunBody) (g
   | .exit x =>
     guard allow
     return (env,some (← run x))
+  | .optional key k a b =>
+    let .record 0 [(0,.one tag),(1,payload)] ← run key | failure
+    let (on,off) ← paths g tag
+    let someScope ← insert env k payload false none
+    let (left,none) ← go someScope on false a | failure
+    let (right,none) ← go env off false b | failure
+    return (← join tag env (left.take env.length) right,none)
+  | .dispatch key arms => return (← dispatch go g (← scalar (← run key)) env arms,none)
   | .branch test a b => branches m go env g allow test (← scalar (← run test)) a b tail
 
 def sequence (m : Table) (ev : Evaluation) (step : Option Step) (go : RunBody) (g : Atom)

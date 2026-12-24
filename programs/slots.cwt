@@ -1,0 +1,18 @@
+test empty_is_not_zero {
+    expect access(Request.Inspect, 0, 0) == none(u8);
+    expect access(Request.Release, 0, 0) == none(u8);
+    expect access(Request.Reserve, 0, 0) == some(0);
+    expect access(Request.Reserve, 0, 12) == some(0);
+    expect access(Request.Release, 0, 12) == some(0);
+    expect access(Request.Release, 0, 0) == none(u8);
+    expect access(Request.Reserve, 0, 12) == some(12);
+}
+
+test slots_are_independent {
+    expect access(Request.Inspect, 0, 0) == none(u8);
+    expect access(Request.Reserve, 1, 255) == some(255);
+    expect access(Request.Reserve, 0, 1) == some(1);
+    expect access(Request.Inspect, 1, 0) == some(255);
+    expect access(Request.Release, 1, 255) == none(u8);
+    expect access(Request.Inspect, 0, 255) == some(1);
+}

@@ -23,7 +23,7 @@ function* choices(prefix,rest){
   else for(const a of rest)yield* choices([...prefix,a],rest.filter(x=>x!==a));
 }
 function source(config){
-  const {order,outer,inner,alternate}=config;
+  const {order,outer,inner,alternate,cases}=config;
   function loop(n,kind) {
     return kind==="for" ? "for "+n+" in 0..2 {" :
       "var c"+n+" = 0;\n    while c"+n+" < 2 limit 2 {\n      let "+n+" = c"+n+";\n      c"+n+" += 1;";
@@ -31,9 +31,15 @@ function source(config){
   function statement(i) {
     return {continue:"continue;",break:"break;",return:"return total;",fail:"assert false;"}[order[i]];
   }
+  // Match labels need not be written in tag order. Each arm carries
+  // precisely the work that precedes the same transfer in the if chain.
+  const bodies=[statement(0),"total += "+(3+Number(alternate))+"; "+statement(1),
+    "total += "+(8+Number(alternate))+"; "+statement(2),"total += "+(19+Number(alternate))+";"];
+  const labels=alternate?[1,0,3,2]:[3,2,1,0];
   return [
+    ...(cases?["enum V { A, B, C, D }"]:[]),
     "type Symbol = int[0..=3];",
-    "fn visit(xs: [Symbol; 4], seed: Symbol) -> i32 {",
+    "fn visit(xs: ["+(cases?"V":"Symbol")+"; 4], seed: Symbol) -> i32 {",
     "  state last: Symbol = 0;",
     "  var total = last;",
     "  last = seed;",
@@ -41,12 +47,18 @@ function source(config){
     "    total += 7;",
     "    "+loop("j",inner),
     "      let x = xs[2 * i + j];",
+    ...(cases?[
+      "      match x {",
+      ...labels.map(i=>"        V."+"ABCD"[i]+" => { "+bodies[i]+" },"),
+      "      }",
+    ]:[
     "      if x == 0 { "+statement(0)+" }"+(alternate?" else { total += 1; }":""),
     "      total += 3;",
     "      if x == 1 { "+statement(1)+" }",
     "      total += 5;",
     "      if x == 2 { "+statement(2)+" }",
     "      total += 11;",
+    ]),
     "    }",
     "    total += 50;",
     "  }",
@@ -90,7 +102,8 @@ function inputs(config,n) {
   const calls=[], results=[];
   let previous=0;
   function one(xs,k) {
-    calls.push("visit(["+xs.join(",")+"],"+k+")");
+    const args=config.cases?xs.map(x=>"V."+"ABCD"[x]):xs;
+    calls.push("visit(["+args.join(",")+"],"+k+")");
     const result=expected(xs,previous,config,k);
     previous=result.state;
     results.push(result);
@@ -104,6 +117,7 @@ function inputs(config,n) {
 }
 const dir=mkdtempSync(join(tmpdir(),"clockwing-control-")), file=join(dir,"visit.cw");
 const digest=createHash("sha256"), traces=createHash("sha256"), outputs=createHash("sha256");
+const replies=[createHash("sha256"),createHash("sha256")];
 function compare(config,program,n){
   const {calls,results}=inputs(config,n);
   const text=calls.join("\n");
@@ -146,15 +160,16 @@ function compare(config,program,n){
     assert.equal(+fields[6],results[j].status);
     assert.equal(fields[8],expected.toString("hex"));
     outputs.update(fields[6]).update(expected);
+    replies[Number(config.cases)].update(fields[6]).update(expected);
   });
   return failures;
 }
 const study={programs:0, contexts:0, calls:0, faults:0, groups:[]};
 try {
-  for (const outer of ["for","while"])for(const inner of ["for","while"]){
-    const group={outer,inner,programs:0,min:Infinity,max:0,faults:0};
+  for (const cases of [false,true])for(const outer of ["for","while"])for(const inner of ["for","while"]){
+    const group={syntax:cases?"match":"if",outer,inner,programs:0,min:Infinity,max:0,faults:0};
     for (const order of choices([],actions))for(const alternate of [false,true]){
-      const config={order,outer,inner,alternate}, program=source(config);
+      const config={order,outer,inner,alternate,cases}, program=source(config);
       writeFileSync(file,program);
       digest.update(program);
       try {
@@ -172,6 +187,9 @@ try {
   }
   study.contexts=study.programs*4*256;
   study.calls=study.contexts*2;
+  const [branches,matches]=replies.map(x=>x.digest("hex"));
+  assert.equal(branches,matches,"if and match responses disagree");
+  study.paired_response_sha256=branches;
   study.source_sha256=digest.digest("hex");
   study.trace_sha256=traces.digest("hex");
   study.response_sha256=outputs.digest("hex");

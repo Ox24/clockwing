@@ -23,6 +23,8 @@ inductive Command where
   | loop (n : Nat) (a : Term) (b : Option Term) (body : List Command)
   | bounded (c : Term) (limit : Nat) (body : List Command)
   | branch (c : Term) (yes no : List Command)
+  | dispatch (x : Term) (arms : List (Atom × List Command))
+  | optional (x : Term) (k : Nat) (yes no : List Command)
   | exit (x : Term)
 
 abbrev Commands := List Command
@@ -90,6 +92,16 @@ def branch (m : Table) (parse : BlockReader) : Nat → Seq → Option (Command �
 
 def command (m : Table) (parse : BlockReader) (t : Tree) (xs : Seq) : Option (Command × Seq) := do
   if same (kw "if") t then return ← branch m parse 17 xs
+  if same (kw "match") t then
+    let (x,.body items::tail) ← expr m xs | none
+    let readArm : BlockReader := fun ts => do
+      let [.body commands] := ts | none
+      parse commands
+    if let k :: _ := items then
+      if same (kw "some") k || same (kw "none") k then
+        let (id,yes,no) ← optionArms readArm items
+        return (.optional x id yes no,tail)
+    return (.dispatch x (← arms m readArm items),tail)
   if same (kw "while") t then
     let (c,k::count::.body loop::rest) ← expr m xs | none
     guard (same (kw "limit") k)

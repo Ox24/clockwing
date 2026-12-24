@@ -1,6 +1,6 @@
 {
-  "rejected": 112,
-  "accepted": 88,
+  "rejected": 132,
+  "accepted": 98,
   "cases": [
     {
       "case": "batch",
@@ -51,12 +51,132 @@
       "result": "accept 97"
     },
     {
+      "case": "slots",
+      "result": "accept 161"
+    },
+    {
       "case": "stream",
       "result": "accept 52"
     },
     {
       "case": "varint",
       "result": "accept 80"
+    },
+    {
+      "case": "enum all return",
+      "result": "accept 10"
+    },
+    {
+      "case": "optional all return",
+      "result": "accept 9"
+    },
+    {
+      "case": "optional fallthrough",
+      "result": "accept 7"
+    },
+    {
+      "case": "optional continuation scope",
+      "result": "accept 16"
+    },
+    {
+      "case": "nested cases",
+      "result": "accept 23"
+    },
+    {
+      "case": "separate locals",
+      "result": "accept 8"
+    },
+    {
+      "case": "empty arms",
+      "result": "accept 8"
+    },
+    {
+      "case": "transfers in arms",
+      "result": "accept 25"
+    },
+    {
+      "case": "captured label",
+      "result": "accept 20"
+    },
+    {
+      "case": "single tag",
+      "result": "reject"
+    },
+    {
+      "case": "missing option case",
+      "result": "reject"
+    },
+    {
+      "case": "duplicate label",
+      "result": "reject"
+    },
+    {
+      "case": "duplicate empty",
+      "result": "reject"
+    },
+    {
+      "case": "two label types",
+      "result": "reject"
+    },
+    {
+      "case": "wrong label type",
+      "result": "reject"
+    },
+    {
+      "case": "wrong optional type",
+      "result": "reject"
+    },
+    {
+      "case": "wrong enum subject",
+      "result": "reject"
+    },
+    {
+      "case": "case needs block",
+      "result": "reject"
+    },
+    {
+      "case": "case needs comma",
+      "result": "reject"
+    },
+    {
+      "case": "empty match",
+      "result": "reject"
+    },
+    {
+      "case": "fallthrough after partial return",
+      "result": "reject"
+    },
+    {
+      "case": "unreachable match tail",
+      "result": "reject"
+    },
+    {
+      "case": "payload shadow",
+      "result": "reject"
+    },
+    {
+      "case": "payload leak",
+      "result": "reject"
+    },
+    {
+      "case": "payload in another arm",
+      "result": "reject"
+    },
+    {
+      "case": "arm local leak",
+      "result": "reject"
+    },
+    {
+      "case": "arm break outside loop",
+      "result": "reject"
+    },
+    {
+      "case": "arm continue outside loop",
+      "result": "reject"
+    },
+    {
+      "case": "arm assignment to payload",
+      "result": "reject"
     },
     {
       "case": "nested step owners",

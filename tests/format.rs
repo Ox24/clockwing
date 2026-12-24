@@ -101,7 +101,7 @@ fn every_shipped_program_preserves_tests_and_the_executable() {
             guests += 1;
         }
     }
-    assert!(guests >= 13);
+    assert!(guests >= 14);
     let root = Path::new("projects/mailbox");
     let file = |name: &str| fs::read_to_string(root.join(name)).unwrap();
     let project =

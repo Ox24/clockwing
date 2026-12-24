@@ -36,6 +36,7 @@ SPEC = {
     "blend": ("9i", "4i", 300, (0, 0, 0, 0), 256),
     "stream": ("ii", "i", 210, (2,), 3),
     "varint": ("i", "4i", 300, (0,0,0,1), 65536),
+    "slots": ("3i", "Bi", 500, (0,0), 3),
     "channel": ("6i", "Bi", 300, (0,0), 32768),
 }
 
@@ -46,6 +47,12 @@ def signed_divide(v, n):
 
 def stimulus(name, index, state, draw):
     pos = index % 16
+    if name == "slots":
+        if index < 8:
+            return [(0,0,1,1,2,1,1,2)[index], index%2, (0,255,255,0,1,255,0,42)[index]]
+        op,slot = draw(3),draw(2)
+        old = state[slot]
+        return [op,slot,old if old is not None and draw(2) else draw(256)]
     if name == "search":
         xs = [draw(8) for _ in range(4)]
         key = draw(8)
@@ -115,6 +122,13 @@ def stimulus(name, index, state, draw):
 
 
 def oracle(name, xs, state):
+    if name == "slots":
+        op,slot,user = xs
+        if op == 0 and state[slot] is None:
+            state[slot] = user
+        if op == 1 and state[slot] == user:
+            state[slot] = None
+        return [0,0] if state[slot] is None else [1,state[slot]]
     if name == "search":
         data, key = xs[:-1], xs[-1]
         return [1, data.index(key)] if key in data else [0, 0]
@@ -168,7 +182,7 @@ def vectors(name):
     rows = bytearray()
     outputs = bytearray()
     statuses = Counter()
-    initial = [None] if name == "stream" else [0]*4
+    initial = {"stream": [None], "slots": [None, None]}.get(name, [0]*4)
     state = initial.copy()
     seed = 12032026
 

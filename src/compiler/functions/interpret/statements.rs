@@ -79,6 +79,30 @@ impl Run<'_, '_> {
                 };
                 self.event(line, "assign", format_args!("{n} = {root}"))?;
             }
+            Match(x, arms) => {
+                let key = self.expression(x, env)?;
+                self.event(line, "match", format_args!("{key}"))?;
+                for (label, body) in arms {
+                    if key == Value::atom(self.module, *label)? {
+                        return self.block(body, env, checks);
+                    }
+                }
+                return Err("no matching variant".into());
+            }
+            Unpack(x, k, yes, no) => {
+                let key = self.expression(x, env)?;
+                self.event(line, "match", format_args!("{key}"))?;
+                match key {
+                    Value::Some(payload) => {
+                        env.push(k, *payload);
+                        let transfer = self.block(yes, env, checks);
+                        env.0.pop();
+                        return transfer;
+                    }
+                    Value::None => return self.block(no, env, checks),
+                    _ => return Err("expected optional subject".into()),
+                }
+            }
             If(c, yes, no) => {
                 let active = self.expression(c, env)?.truth()?;
                 self.event(line, "if", format_args!("{active}"))?;

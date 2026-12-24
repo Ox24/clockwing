@@ -46,26 +46,29 @@ def pairValue (parse : Parser) (xs : Seq) : Option (Nat × Term) := do
   guard (same (sym ":") colon)
   return (f,← closed parse ys)
 
-def arms (m : Table) (parse : Parser) (items : Seq) : Option (List (Atom × Term)) := do
+/-- Both match forms read exactly one body per distinct declared label.
+    The body reader chooses whether each arm is a value or a block. -/
+def arms {α : Type} (m : Table) (readArm : Seq → Option α) (items : Seq) :
+    Option (List (Atom × α)) := do
   let pairs ← (← pieces items).mapM fun xs => do
     let t :: dot :: k :: arrow :: tail := xs | none
     guard (same (sym ".") dot && same (sym "=>") arrow)
     let label ← variant m (← name t) k
-    return (label,← closed parse tail)
+    return (label,← readArm tail)
   let (first,_) :: _ := pairs | none
   let labels ← m.enums.lookup first.tag
   guard (pairs.length == labels.length && pairs.all (fun p => p.1.tag == first.tag))
   guard (pairs.map (fun p => p.1.ref)).Nodup
   return pairs
 
-def optionArms (parse : Parser) (x : Term) (items : Seq) : Option Term := do
+def optionArms {α : Type} (readArm : Seq → Option α) (items : Seq) : Option (Nat × α × α) := do
   let [a,b] ← pieces items | none
   let (yes,no) := if (a.head?.map (same (kw "some"))).getD false then (a,b) else (b,a)
   let k :: .par [n] :: forward :: body := yes | none
   let t :: arrow :: other := no | none
   guard (same (kw "some") k && same (kw "none") t &&
     same (sym "=>") forward && same (sym "=>") arrow)
-  return .unpack x (← name n) (← closed parse body) (← closed parse other)
+  return (← name n,← readArm body,← readArm other)
 
 def primary (m : Table) (parse unary : Parser) : Parser := fun input => do
   let first :: xs := input | none
@@ -98,8 +101,9 @@ def primary (m : Table) (parse unary : Parser) : Parser := fun input => do
       let (x,.body items::tail) ← parse xs | none
       if let k :: _ := items then
         if same (kw "some") k || same (kw "none") k then
-          return (← optionArms parse x items, tail)
-      return (.cases x (← arms m parse items),tail)
+          let (id,yes,no) ← optionArms (closed parse) items
+          return (.unpack x id yes no,tail)
+      return (.cases x (← arms m (closed parse) items),tail)
     if n == key "none" then
       let .par ty :: rest := xs | none
       let (t,[]) ← typeOf m 8 ty | none

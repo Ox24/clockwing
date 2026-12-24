@@ -288,6 +288,49 @@ impl Builder<'_> {
                 }
                 return Ok(Some(self.expr(x, env, guard)?));
             }
+            Action::Unpack(key, k, yes, no) => {
+                let Data::Optional(tag, payload) = self.expr(key, env, guard)? else {
+                    return Err(key.error("some/none match requires an optional value".into()));
+                };
+                let (on, off) = self.conditions(guard, tag, line)?;
+                let (mut some, mut none) = (env.clone(), env.clone());
+                some.bind(k, *payload, false, None)?;
+                self.block(yes, &mut some, on, false)?;
+                some.0.pop();
+                self.block(no, &mut none, off, false)?;
+                self.join(tag, env, &some, &none, line)?;
+            }
+            Action::Match(key, arms) => {
+                // Capture the subject once. Every arm starts with the
+                // same incoming values. Only the matching arm contributes
+                // effects. An exhaustive match needs no synthetic default.
+                let subject = self.expr(key, env, guard)?.scalar()?;
+                let mut accumulated = None;
+                for (label, body) in arms {
+                    let test = self.bin(Bin::Eq, subject, *label, line)?;
+                    let active = if guard == truth() {
+                        test
+                    } else {
+                        self.bin(Bin::And, guard, test, line)?
+                    };
+                    let mut branch = env.clone();
+                    self.block(body, &mut branch, active, false)?;
+                    if let Some(prior) = accumulated {
+                        let mut merged = env.clone();
+                        self.join(test, &mut merged, &branch, &prior, line)?;
+                        accumulated = Some(merged);
+                    } else {
+                        accumulated = Some(branch);
+                    }
+                }
+                let selected = accumulated.ok_or("match needs an arm")?;
+                // Never export a local narrowing of an immutable binding.
+                for (base, final_slot) in env.0.iter_mut().zip(selected.0) {
+                    if base.writable {
+                        base.value = final_slot.value
+                    }
+                }
+            }
             Action::If(test, yes, no) => {
                 let c = self.expr(test, env, guard)?.scalar()?.boolean()?;
                 let (on, off) = self.conditions(guard, c, line)?;

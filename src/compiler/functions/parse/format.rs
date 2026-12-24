@@ -107,7 +107,9 @@ fn tree<'a>(input: &mut &[Piece<'a>], depth: usize, close: &str) -> Check<Vec<It
         };
         let nested = tree(input, depth + 1, right)?;
         let braces = left == "{";
-        let block = braces && nested.iter().any(|i| i.first() == ";" || i.is_block());
+        let block = braces
+            && (nested.iter().all(|i| matches!(i, Item::Note(..)))
+                || nested.iter().any(|i| i.first() == ";" || i.is_block()));
         // Keep a short guard clause or one simple assignment on a line.
         let one = block
             && (nested.len() <= 5 || nested.first().is_some_and(|x| x.first() == "return"))
@@ -261,7 +263,9 @@ impl Writer {
         if !g.items.is_empty() {
             if multiline {
                 self.line(1);
-                let layout = if g.block {
+                // The outer match is a statement block to its parent, but
+                // its children are comma-separated arms, even when empty.
+                let layout = if g.block && !g.items.iter().any(|i| i.first() == "=>") {
                     Layout::Body
                 } else {
                     Layout::Fields

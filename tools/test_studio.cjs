@@ -133,6 +133,10 @@ async function check(browser,base,width,offline) {
   assert.equal(await output(),"3\n-2");
   await click("guest");assert.match(await output(),/2 · Ok · -2/);
   assert.ok((await download("proof","checked")).length>100000);
+  await select("slots");
+  await click("faults");
+  assert.match(await output(),/4 · Ok · some\(0\)\n5 · Late \(fallback, state reset\) · none\n6 · Ok · none\n7 · Ok · none/);
+  await click("faults");assert.match(await output(),/some\(12\)$/);
   await select("motion");
   await click("faults");
   assert.match(await output(),/3 · Ok .*\n4 · Late \(fallback, state reset\).*\n5 · Ok · Motion \{ dx: 5, dy: 6 \}/);

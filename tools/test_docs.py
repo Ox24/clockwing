@@ -58,6 +58,13 @@ class Examples(unittest.TestCase):
                             demo.write_bytes(source.replace("xs[0]","0").encode())
                             run("check",demo)
                             self.assertIn("Postcondition",run("test",demo,"programs/maximum.cwt",success=False))
+                        elif "fn access(" in source:
+                            self.assertEqual(demo.read_bytes(),(ROOT/"programs/slots.cw").read_bytes())
+                            self.assertEqual(run("eval",demo,"access(Request.Reserve,0,0)",
+                                                 "access(Request.Release,0,12)","access(Request.Release,0,0)").splitlines(),
+                                             ["some(0)","some(0)","none"])
+                            self.assertIn("13 checks",run("test",demo,"programs/slots.cwt"))
+                            self.assertIn("352 us / 500 us",run("check",demo,WORK))
                         elif "fn prefix(" in source:
                             self.assertEqual(demo.read_bytes(),(ROOT/"programs/prefix.cw").read_bytes())
                             self.assertEqual(run("eval",demo,*(f"prefix([3,-2,7,9],{k})" for k in (3,0,4))).splitlines(),
@@ -156,8 +163,12 @@ class Examples(unittest.TestCase):
             fragment = next(p for p in parts if p.startswith("var n = value;"))
             encoder = (ROOT/"programs/varint.cw").read_text(encoding="utf-8")
             self.assertIn(fragment, "\n".join(line[4:] for line in encoder.splitlines()))
+            arm = next(p for p in parts if p.startswith("match old {"))
+            owners = (ROOT/"programs/slots.cw").read_text(encoding="utf-8")
+            self.assertIn(arm, "\n".join(line[12:] for line in owners.splitlines()))
             table = (ROOT/"paper/language_programs.tex").read_text(encoding="utf-8").splitlines()
-            self.assertEqual(len(table), 13)
+            self.assertEqual(len(table), 14)
+            self.assertTrue(any("slots & Slot ownership & 161 & 40 & 5,112 & 352 & 500" in x for x in table))
             self.assertTrue(any("prefix & Running totals & 67 & 26 & 3,205 & 164 & 200" in x for x in table))
             self.assertTrue(any("search & First match & 97 & 35 & 3,455 & 224 & 250" in x for x in table))
 

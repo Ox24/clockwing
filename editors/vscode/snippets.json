@@ -46,6 +46,18 @@
     ],
     "description": "Handle an optional value"
   },
+  "Handle an optional value with statements": {
+    "prefix": "matchcase",
+    "body": [
+      "match ${1:get(xs, index)} {",
+      "\tsome(${2:value}) => {",
+      "\t\t${3:return $2;}",
+      "\t},",
+      "\tnone => { ${4:return 0;} },",
+      "}"
+    ],
+    "description": "Bind the payload in one arm and handle absence in the other"
+  },
   "Attach a release policy": {
     "prefix": "entry",
     "body": "entry ${1:process} ${2|every,sporadic|} ${3:1ms} deadline ${4:200us} fallback ${5:0};",

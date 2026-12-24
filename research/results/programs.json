@@ -1,5 +1,5 @@
 {
-  "executions": 650000,
+  "executions": 700000,
   "paths": [
     "native",
     "V8 direct",
@@ -240,6 +240,27 @@
         "8": 206
       }
     },
+    "slots": {
+      "deadline_us": 500,
+      "direct_sha256": "289fe50aecbfe01148114553f92779cdeb278b91f1f61afa2e5ad5b99df96729",
+      "guest_bytes": 5112,
+      "input_sha256": "d14d6a23add5ad2df5fdcc5d8c766e1fc3c48816064ca9c2e7392005cf7f023b",
+      "output_sha256": "75597d1e7c9cbdd52e4286ca9124de9573256e4589ab1c45800c6df10eda88ce",
+      "response_us": 352,
+      "reused": 40,
+      "rows": 10000,
+      "slots": 161,
+      "source_sha256": "d71222d3c0be84f74707ff771db37392dd88f29a7ea09ca19e3a3aa9c2c00474",
+      "status": {
+        "0": 9279,
+        "1": 103,
+        "2": 103,
+        "3": 103,
+        "6": 103,
+        "7": 103,
+        "8": 206
+      }
+    },
     "stream": {
       "deadline_us": 210,
       "direct_sha256": "2e8973401ae4f98bc9bc696e1b36ac4be08b07d0ea3f46f8c40535c1d395567e",
@@ -283,5 +304,5 @@
       }
     }
   },
-  "rows": 130000
+  "rows": 140000
 }

@@ -90,6 +90,8 @@ enum Action {
     For(String, Expr, Option<Expr>, Vec<Line>),
     While(Expr, usize, Vec<Line>),
     If(Expr, Vec<Line>, Vec<Line>),
+    Match(Expr, Vec<(Atom, Vec<Line>)>),
+    Unpack(Expr, String, Vec<Line>, Vec<Line>),
     Return(Expr),
 }
 

@@ -9,6 +9,13 @@ struct Token<'a> {
     line: usize,
     column: usize,
 }
+// The expression and statement forms have exactly the same patterns,
+// including nominal enum identity, exhaustiveness and optional binding.
+enum Arms<T> {
+    Labels(Vec<(Atom, T)>),
+    Optional(String, T, T),
+}
+
 struct Reader<'a> {
     words: Vec<Token<'a>>,
     index: usize,
@@ -644,6 +651,13 @@ impl<'a> Reader<'a> {
                     }
                 }
                 "if" => self.branch(d)?,
+                "match" => {
+                    let (key, arms) = self.alternatives(0, |reader| reader.body(d))?;
+                    match arms {
+                        Arms::Labels(labels) => Action::Match(key, labels),
+                        Arms::Optional(k, yes, no) => Action::Unpack(key, k, yes, no),
+                    }
+                }
                 "for" => {
                     self.take()?;
                     let n = self.name()?;
@@ -790,10 +804,14 @@ impl<'a> Reader<'a> {
         Ok((e.case(idx), e.cases.len()))
     }
 
-    fn alternatives(&mut self, d: usize) -> Check<Node> {
+    fn alternatives<T>(
+        &mut self,
+        depth: usize,
+        read: impl Fn(&mut Self) -> Check<T>,
+    ) -> Check<(Expr, Arms<T>)> {
         let at = self.focus();
         self.want("match")?;
-        let x = self.expr(0, d + 1)?;
+        let x = self.expr(0, depth)?;
         self.want("{")?;
         if matches!(self.peek(), "some" | "none") {
             let (mut value, mut empty) = (None, None);
@@ -804,11 +822,11 @@ impl<'a> Reader<'a> {
                         let name = self.name()?;
                         self.want(")")?;
                         self.want("=>")?;
-                        value = Some((name, self.expr(0, d + 1)?));
+                        value = Some((name, read(self)?));
                     }
                     "none" if empty.is_none() => {
                         self.want("=>")?;
-                        empty = Some(self.expr(0, d + 1)?);
+                        empty = Some(read(self)?);
                     }
                     _ => {
                         return Err("optional match expects one some(name) and one none arm".into())
@@ -824,9 +842,9 @@ impl<'a> Reader<'a> {
             })?;
             let no = empty
                 .ok_or_else(|| at.annotate(1, "non-exhaustive match — missing none".into()))?;
-            return Ok(Node::Unpack(Box::new(x), name, Box::new(yes), Box::new(no)));
+            return Ok((x, Arms::Optional(name, yes, no)));
         }
-        let mut arms: Vec<(Atom, Expr)> = vec![];
+        let mut arms: Vec<(Atom, T)> = vec![];
         let mut count = 0;
         let mut enum_name = String::new();
         while !self.eat("}") {
@@ -842,7 +860,7 @@ impl<'a> Reader<'a> {
             }
             count = total;
             self.want("=>")?;
-            arms.push((case, self.expr(0, d + 1)?));
+            arms.push((case, read(self)?));
             if !self.eat(",") {
                 self.want("}")?;
                 break;
@@ -865,7 +883,7 @@ impl<'a> Reader<'a> {
             }
             return Err(at.annotate(1, msg));
         }
-        Ok(Node::Match(Box::new(x), arms))
+        Ok((x, Arms::Labels(arms)))
     }
 
     fn expr(&mut self, min: u8, d: usize) -> Check<Expr> {
@@ -903,7 +921,15 @@ impl<'a> Reader<'a> {
                 };
                 Node::Reduce(op, n, Box::new(x), end, Box::new(self.braced(d)?))
             }
-            "match" => self.alternatives(d)?,
+            "match" => {
+                let (x, arms) = self.alternatives(d + 1, |reader| reader.expr(0, d + 1))?;
+                match arms {
+                    Arms::Labels(ys) => Node::Match(Box::new(x), ys),
+                    Arms::Optional(k, a, b) => {
+                        Node::Unpack(Box::new(x), k, Box::new(a), Box::new(b))
+                    }
+                }
+            }
             "none" => {
                 self.take()?;
                 self.want("(")?;

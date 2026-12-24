@@ -23,6 +23,18 @@
     "calls": ["pending([80, 255, 7, 0])", "pending([13, 0, 0, 255])", "pending([254; 4])"],
     "results": ["87", "13", "1016"]
   },
+  "slots": {
+    "name": "Resource ownership",
+    "about": "Reserve, inspect and release either of two slots. Only the current owner can release a slot. Follow the nested cases in the trace and compare some(0) with none.",
+    "calls": [
+      "access(Request.Reserve, 0, 0)",
+      "access(Request.Reserve, 1, 12)",
+      "access(Request.Release, 0, 12)",
+      "access(Request.Release, 0, 0)",
+      "access(Request.Inspect, 1, 0)"
+    ],
+    "results": ["some(0)", "some(12)", "some(0)", "none", "some(12)"]
+  },
   "frames": {
     "name": "Buffer statistics",
     "about": "Reduce a fixed buffer to a record. Change one sample or edit a postcondition.",

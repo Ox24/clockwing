@@ -47,18 +47,23 @@ statement   = ("let" | "var") name [ ":" type ] "=" expression ";"
             | "let" name [ ":" type ] "=" "step" call ";"
             | name { selector } update expression ";"
             | conditional
+            | "match" expression "{" items(case) "}"
             | "for" binder block
             | "while" expression "limit" count block
             | ("break" | "continue") ";"
             | "assert" expression ";"
             | "return" expression ";"
 conditional = "if" expression block [ "else" (block | conditional) ]
+case        = pattern "=>" block
+pattern     = label | "some" "(" name ")" | "none"
 binder      = name "in" expression [ ".." expression ]
 update      = "=" | "+=" | "-=" | "*=" | "/=" | "%="
 selector    = "." name | "[" expression "]"
 ```
 
 No local may shadow another live local, parameter or state binding. A step introduces a private child by the name on the left. It must occur once, at function-body level, before a possible early return. A function with explicit state or child steps cannot be called as a pure expression. A bare call has no statement form. Bind the value or use it directly in an expression.
+
+In a `match` statement every arm has a block, including `{}` for a case with no effect. In a `match` expression each arm supplies a value. Both forms evaluate the subject once, require every case exactly once and select by the original subject. There is no fallthrough between cases. Commas separate cases. A binding from `some(name)` is immutable and visible only inside that arm. Only the selected path can change state, transfer control or fail an assertion. Every path contributes to the static cost.
 
 A binder evaluates the array expression or the two integer endpoints once. An array contributes its elements in order. The range `a..b` contributes each integer `i` in increasing order for which `a <= i && i < b`. On a given call, `a >= b` gives zero iterations. For an empty range, `all` gives `true`, `any` gives `false` and `sum` gives `0`. A reduction checks its body at every selected position, even when a Boolean result is already determined.
 
@@ -87,7 +92,7 @@ primary     = signed | "true" | "false" | name | "result" | label
             | ("all" | "any" | "sum") binder valueBlock
 valueBlock  = "{" expression "}"
 label       = typeName "." name
-arm         = (label | "some" "(" name ")" | "none") "=>" expression
+arm         = pattern "=>" expression
 initField   = name [ ":" expression ]
 call        = callable "(" list(expression) ")"
 callable    = name | "len" | "min" | "max" | "clamp" | "abs" | "get"

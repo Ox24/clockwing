@@ -18,6 +18,42 @@ SUITE = ROOT / "programs"
 def variants():
     for path in sorted(SUITE.glob("*.cw")):
         yield path.stem, path.read_text(encoding="utf-8"), True
+    # Each arm is a separate lexical scope. Expressions and statement
+    # bodies share the label checks but have distinct result rules.
+    header = ("enum E {A,B} enum F {A,B} "
+              "fn cases(t:E,x:u8?)->u8 {")
+    for title, body, valid in [
+        ("enum all return", "match t {E.B=>{return 1;},E.A=>{return 0;}}", True),
+        ("optional all return", "match x {none=>{return 0;},some(n)=>{return n;},}", True),
+        ("optional fallthrough", "var y=0;match x {some(n)=>{y=n;},none=>{}}return y;", True),
+        ("optional continuation scope", "match x {none=>{return 0;},some(n)=>{}}let n=1;return n;", True),
+        ("nested cases", "match t {E.A=>{match x{none=>{return 0;},some(v)=>{return v;}}},E.B=>{}}return 5;", True),
+        ("separate locals", "match t {E.A=>{let v=1;},E.B=>{let v=2;}}return 0;", True),
+        ("empty arms", "match t {E.B=>{},E.A=>{},}return 0;", True),
+        ("transfers in arms", "for e in [t,t]{match e{E.A=>{continue;},E.B=>{break;}}}return 3;", True),
+        ("captured label", "var a=t;match a{E.A=>{a=E.B;},E.B=>{return 2;}}return 3;", True),
+        ("single tag", "match t{E.A=>{}}return 0;", False),
+        ("missing option case", "match x{none=>{}}return 0;", False),
+        ("duplicate label", "match t{E.A=>{},E.A=>{}}return 0;", False),
+        ("duplicate empty", "match x{none=>{},none=>{}}return 0;", False),
+        ("two label types", "match t{E.A=>{},F.B=>{}}return 0;", False),
+        ("wrong label type", "match t{F.A=>{},F.B=>{}}return 0;", False),
+        ("wrong optional type", "match t{some(v)=>{},none=>{}}return 0;", False),
+        ("wrong enum subject", "match x{E.A=>{},E.B=>{}}return 0;", False),
+        ("case needs block", "match t{E.A=>1,E.B=>{return 2;}}return 0;", False),
+        ("case needs comma", "match t{E.A=>{}E.B=>{}}return 0;", False),
+        ("empty match", "match t{}return 0;", False),
+        ("fallthrough after partial return", "match t{E.A=>{return 1;},E.B=>{}}", False),
+        ("unreachable match tail", "match x{some(z)=>{return z;},none=>{return 2;}}return 0;", False),
+        ("payload shadow", "match x{some(t)=>{},none=>{}}return 0;", False),
+        ("payload leak", "match x{some(v)=>{},none=>{return 1;}}return v;", False),
+        ("payload in another arm", "match x{some(v)=>{},none=>{return v;}}return 1;", False),
+        ("arm local leak", "match t{E.A=>{let a=1;},E.B=>{return 2;}}return a;", False),
+        ("arm break outside loop", "match t{E.A=>{break;},E.B=>{}}return 0;", False),
+        ("arm continue outside loop", "match x{some(z)=>{},none=>{continue;}}return 0;", False),
+        ("arm assignment to payload", "match x{some(z)=>{z=1;},none=>{}}return 0;", False),
+    ]:
+        yield title, header+body+"}", valid
     banks = (ROOT / "projects/banks.cw").read_text(encoding="utf-8")
     yield "nested step owners", banks, True
     motion = (SUITE / "motion.cw").read_text(encoding="utf-8")

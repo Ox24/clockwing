@@ -31,6 +31,11 @@ async function main(){
   assert.deepEqual(replay.statuses,[0,0,0,7,0]);
   assert.match(replay.summary,/Late \(fallback, state reset\)/);
   assert.match(replay.summary,/5 · Ok · Motion \{ dx: 5, dy: 6 \}/);
+  const resources=guest.play(engine,read("programs/slots.cw"),read(host),read("programs/slots.cwr"));
+  assert.equal(resources.frames,text("simulate","programs/slots.cw",host,"programs/slots.cwr","--frames"));
+  assert.equal(resources.summary,text("simulate","programs/slots.cw",host,"programs/slots.cwr"));
+  assert.deepEqual(resources.statuses,[0,0,0,0,7,0,0]);
+  assert.match(resources.summary,/4 · Ok · some\(0\)\n5 · Late \(fallback, state reset\) · none\n6 · Ok · none\n7 · Ok · none/);
   const pts=examples.motion.calls[0];
   const stamps=["1 2 0 0 10 50","1 2 1 0 10 50","1 1 1 0 10 9","1 1 1 0 10 4294967295","1 1 1 4294967295 10 20"];
   assert.deepEqual(guest.play(engine,motion,read(host),stamps.map(x=>x+" | "+pts).join("\n")).statuses,[1,2,6,7,8]);
