@@ -42,6 +42,46 @@ pub(super) fn read(s: &str) -> Check<Unit> {
     Ok(Unit::Multiple(project))
 }
 
+pub(super) fn format_file(args: &[String]) -> Check<()> {
+    use std::io::Write;
+    let [path, options @ ..] = args else {
+        return Err(super::HELP.into());
+    };
+    let from = Path::new(path);
+    let extension = from.extension().and_then(|x| x.to_str());
+    if !matches!(extension, Some("cw" | "cwt")) {
+        return Err("format a single structured .cw or .cwt file".into());
+    }
+    let input = plain(from, 65536)?;
+    let formatted = clockwing_lang::format_source(&input)?;
+    match options {
+        [] => std::io::stdout()
+            .lock()
+            .write_all(formatted.as_bytes())
+            .map_err(|why| why.to_string()),
+        [flag] if flag == "--check" => {
+            if input == formatted {
+                Ok(())
+            } else {
+                let row = input
+                    .split_inclusive('\n')
+                    .zip(formatted.split_inclusive('\n'))
+                    .take_while(|(a, b)| a == b)
+                    .count()
+                    + 1;
+                Err(format!("{path} — formatting differs at line {row}"))
+            }
+        }
+        [flag, out] if flag == "--out" => {
+            if from.extension() != Path::new(out).extension() {
+                return Err("use the same extension for the formatted file".into());
+            }
+            super::deployment::put(Path::new(""), out, formatted.as_bytes())
+        }
+        _ => Err(super::HELP.into()),
+    }
+}
+
 pub(super) fn link(input: &str, output: &str) -> Check<String> {
     let Unit::Multiple(project) = read(input)? else {
         return Err("expected a .cwp project".into());

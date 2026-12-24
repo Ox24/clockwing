@@ -12,6 +12,7 @@ const HELP: &str = concat!(
     "Clockwing ",
     env!("CARGO_PKG_VERSION"),
     "   times in microseconds
+  clockwing fmt FILE [--check | --out NEW_FILE]
   clockwing link PROJECT.cwp NEW_FILE.cw
   clockwing eval FILE 'function(args)' [...]
   clockwing trace FILE [--frames] 'function(args)' [...]
@@ -358,8 +359,13 @@ fn emit_wasm(a: &[String]) -> Check<()> {
 
 fn main() -> ExitCode {
     let args = env::args().skip(1).collect::<Vec<_>>();
-    if args.first().is_some_and(|s| s == "wasm") {
-        return match emit_wasm(&args) {
+    if let Some(command @ ("wasm" | "fmt")) = args.first().map(String::as_str) {
+        let written = if command == "fmt" {
+            units::format_file(&args[1..])
+        } else {
+            emit_wasm(&args)
+        };
+        return match written {
             Ok(()) => ExitCode::SUCCESS,
             Err(message) => {
                 eprintln!("{message}");

@@ -37,6 +37,20 @@ clockwing check programs/maximum.cw
 
 The calls return `8` and `-2`. The test file also covers repeated values and the integer endpoints. Try replacing `xs[0]` with `0` in a copy. Type checking still succeeds. The test on the negative buffer and the second postcondition both catch the defect.
 
+## Format a source file
+
+Use **Format** in the [editor](https://ox24.github.io/clockwing/editor.html) or **Format tests** in the Tests panel. Alt + Shift + F acts on the focused editor. Undo the layout with the same button or Ctrl/⌘ + Z before editing again. Each source file in a project can be formatted separately.
+
+```sh
+clockwing fmt programs/maximum.cw
+clockwing fmt programs/maximum.cw --check
+clockwing fmt programs/search.cwt --out formatted.cwt
+```
+
+The first command prints a preview. The second exits unsuccessfully if the file differs from that layout. The third creates a new file and refuses to replace an existing one. The formatter uses four spaces, line feeds and a target width of 96 columns. It accepts a single structured `.cw` unit or `.cwt` suite, including a unit whose types are defined elsewhere. It checks balanced delimiters and uses the compiler lexer to confirm that the token sequence, comment text and attachment to surrounding tokens survived. Trailing horizontal whitespace is removed. Formatting does not validate names or types.
+
+A source-bound proof identifies the exact bytes you checked. After reformatting, rerun verification even if the executable is unchanged.
+
 ## Decide what to verify
 
 Use the CLI from a trusted source. The proof commands use Z3 and Lean on the path. For a first run with only the compiler, use `eval`, `test` and `check`. Run the following in a checkout or extracted kit with a new destination directory.

@@ -46,7 +46,7 @@
             <span id="dirty" title="Changed since opening this example" hidden>Edited</span>
           </div>
           <div class="source-buttons">
-            <button id="save">Save file ↓</button><button id="reset">Reset</button>
+            <button id="pretty" aria-keyshortcuts="Alt+Shift+F">Format</button><button id="save">Save file ↓</button><button id="reset">Reset</button>
           </div>
         </div>
         <div class="writing">
@@ -82,7 +82,7 @@
         <div class="pane" id="testsPane" hidden>
           <label for="tests">Unit tests · cases.cwt</label>
           <textarea id="tests" class="edit" rows="8" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>
-          <button id="test" class="button">Run tests</button>
+          <div class="commands"><button id="test" class="button">Run tests</button><button id="prettyTests" class="secondary" aria-keyshortcuts="Alt+Shift+F">Format tests</button></div>
           <p class="hint">Each test gets fresh state. Calls inside one test share the same history.</p>
         </div>
         <div class="pane" id="timingPane" hidden>
@@ -124,7 +124,7 @@
       <p id="context"></p>
       <div class="options"><button id="sourceZip" class="secondary">Save project ↓</button><button class="button" id="proof">Export proof inputs ↓</button></div>
     </div>
-    <p id="keys">Ctrl or ⌘ + Enter runs the selected action. Edits stay in this tab until you close or reload it.</p>
+    <p id="keys">Ctrl or ⌘ + Enter runs the selected action. Alt + Shift + F formats source or tests. Edits stay in this tab until you close or reload it.</p>
     <details class="help">
       <summary>Working with files and test cases</summary>
       <div class="help-text">

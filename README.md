@@ -42,6 +42,7 @@ entry maximum deadline 120us fallback 0;
 Open [the editor](https://ox24.github.io/clockwing/editor.html?example=maximum) or run these commands from a checkout or extracted kit with `clockwing` on the path.
 
 ```sh
+clockwing fmt programs/maximum.cw --check
 clockwing eval programs/maximum.cw 'maximum([8, -3, 5, 2])' 'maximum([-8, -3, -5, -2])'
 clockwing test programs/maximum.cw programs/maximum.cwt
 clockwing check programs/maximum.cw

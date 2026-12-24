@@ -1,6 +1,9 @@
 //! A token stream with source locations. Newlines have no grammatical role.
 use super::*;
 
+mod format;
+pub use format::format_source;
+
 struct Token<'a> {
     word: &'a str,
     line: usize,

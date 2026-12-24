@@ -104,7 +104,85 @@
     ].join("\n");
     ui("dirty").hidden=!draft.edited;
   }
+  // One reversible layout change. Keep the saved selection and scroll
+  // position local to this file, and drop it as soon as the text changes.
+  let previousLayout = null;
+  function clearLayout() {
+    previousLayout=null;
+    ui("pretty").textContent="Format";
+    ui("prettyTests").textContent="Format tests";
+  }
+  function positionAfterLayout(before,after,offset) {
+    // Whitespace is the only thing the formatter may edit.
+    const count=before.slice(0,offset).replace(/\s/g,"").length;
+    if (!count) return 0;
+    let seen=0;
+    for (let i=0;i<after.length;i++) if (!/\s/.test(after[i]) && ++seen===count) return i+1;
+    return after.length;
+  }
+  function layout(id) {
+    const field=ui(id);
+    const button=ui(id==="code"?"pretty":"prettyTests");
+    if (button.hidden) return;
+    try {
+      const undo=previousLayout?.id===id?previousLayout:null;
+      const before=field.value;
+      const after=undo?undo.text:checked(engine.evaluate(46,before));
+      if (before===after) {
+        status("Already formatted","The current layout is unchanged.");
+        return;
+      }
+      const saved={id,text:before,edited:draft.edited,top:field.scrollTop,left:field.scrollLeft,
+        start:field.selectionStart,end:field.selectionEnd,direction:field.selectionDirection};
+      const restore=undo||{
+        start:positionAfterLayout(before,after,saved.start),
+        end:positionAfterLayout(before,after,saved.end),
+        direction:saved.direction,top:saved.top,left:0
+      };
+      field.value=after;
+      field.focus({preventScroll:true});
+      field.setSelectionRange(restore.start,restore.end,restore.direction);
+      field.scrollTop=restore.top;
+      field.scrollLeft=restore.left;
+      field.dispatchEvent(new Event("input",{bubbles:true}));
+      if (undo) {
+        draft.edited=undo.edited;
+        listing();
+        status("Layout restored","The previous text is back.");
+      } else {
+        previousLayout=saved;
+        button.textContent="Undo format";
+        status("Formatted","Tokens and comments are unchanged. "+(id==="code"
+          ?"Check the source again before exporting a proof.":"Run the tests to check the edited file."));
+      }
+    } catch (e) { rejected(e); }
+  }
+  function editingKey(e) {
+    if (e.isComposing || !["code","tests"].includes(e.target.id)) return;
+    const field=e.target;
+    if (e.altKey && e.shiftKey && e.key.toLowerCase()==="f") {
+      e.preventDefault(); layout(field.id); return;
+    }
+    if ((e.ctrlKey||e.metaKey) && !e.shiftKey && e.key.toLowerCase()==="z" && previousLayout?.id===field.id) {
+      e.preventDefault(); layout(field.id); return;
+    }
+    if (e.key!=="Enter" || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey ||
+        field.selectionStart!==field.selectionEnd || (field===code && draft.path.endsWith(".cwp"))) return;
+    const pos=field.selectionStart;
+    const line=field.value.slice(field.value.lastIndexOf("\n",pos-1)+1,pos);
+    const pad=line.match(/^[ \t]*/)[0];
+    const opens=!line.includes("//") && /[{[(]\s*$/.test(line);
+    if (!opens && !pad) return;
+    const between=opens && /^[}\])]/.test(field.value.slice(pos));
+    const first="\n"+pad+(opens?"    ":"");
+    e.preventDefault();
+    field.setRangeText(first+(between?"\n"+pad:""),pos,pos,"end");
+    field.setSelectionRange(pos+first.length,pos+first.length);
+    field.dispatchEvent(new Event("input",{bubbles:true}));
+  }
   function file(path) {
+    clearLayout();
+    ui("pretty").hidden=path.endsWith(".cwp");
     draft.path=path;
     ui("file").value=path;
     ui("fileName").textContent=path;
@@ -128,6 +206,7 @@
     file(draft.path);
   }
   function written() {
+    clearLayout();
     draft.edited=true;
     listing();
     ui("function").hidden=true;
@@ -408,6 +487,9 @@
       files(); promptText();
       status("Entry changed","Check this configuration before making a claim.","waiting");
     };
+    ui("pretty").onclick=()=>layout("code");
+    ui("prettyTests").onclick=()=>layout("tests");
+    ui("work").addEventListener("keydown",editingKey);
     ui("save").onclick=()=>save(draft.path,code.value);
     ui("reset").onclick=()=>{
       if (draft.edited && !window.confirm("Discard this example’s edits, including calls, tests and host settings?")) return;

@@ -84,6 +84,16 @@ async function main(){
     const base="programs/"+name;
     const source=read(base+".cw");
     const checks=read(base+".cwt");
+    const formatted=success(evaluate(46,source));
+    const suite=success(evaluate(46,checks));
+    assert.equal(formatted,run("fmt",base+".cw").toString());
+    assert.equal(suite,run("fmt",base+".cwt").toString());
+    assert.equal(success(evaluate(46,formatted)),formatted);
+    assert.equal(success(evaluate(46,suite)),suite);
+    assert.equal(success(evaluate(36,formatted,suite)),success(evaluate(36,source,checks)));
+    if (!example.library) {
+      assert.equal(success(evaluate(9,formatted,read(host))),success(evaluate(9,source,read(host))));
+    }
     assert.equal(success(evaluate(32,source)),text("check",base+".cw"));
     assert.equal(success(evaluate(31,source,example.calls.join("\n"))),example.results.join("\n"));
     const events=success(evaluate(45,source,example.calls.join("\n")));
@@ -102,6 +112,9 @@ async function main(){
     const file="programs/"+program+".cw";
     assert.equal(success(evaluate(39,read(file))),text("explore",file));
   }
+  fail(evaluate(46, "fn open(x:u8)->u8 {return x;"));
+  fail(evaluate(46, "task Legacy period 1000 deadline 100 fresh 100"));
+  fail(evaluate(46, "fn keep"+"(".repeat(120)+")".repeat(120)));
   const short=read("programs/varint.cw").replace("limit 2","limit 1");
   const witness=evaluate(39,short);
   fail(witness);
@@ -141,6 +154,6 @@ async function main(){
     fs.unlinkSync(guest);
   }
   fs.rmdirSync(work);
-  console.log("The CLI and browser agree on calls, fault recovery, tests, contract candidates, project files, guest bytes and proof text.");
+  console.log("The CLI and browser agree on formatting, calls, fault recovery, tests, contract candidates, project files, guest bytes and proof text.");
 }
 main().catch(e=>{ console.error(String(e).slice(0,500)); process.exitCode=1; });

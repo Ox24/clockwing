@@ -13,6 +13,7 @@ mod value;
 pub use execute::{compare_return, evaluate, simulate, test_program, trace_calls, Simulation};
 pub(crate) use execute::{failing_call, trace_source};
 pub use lower::compile;
+pub use parse::format_source;
 use value::{Atom, Data, Enumeration, Source, Type};
 
 const MAX_AGGREGATE: usize = 128;
