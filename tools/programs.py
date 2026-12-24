@@ -1,0 +1,117 @@
+"""Build, replay and independently check the structured program suite."""
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+EXE = ".exe" if os.name == "nt" else ""
+HOST = Path("profiles/local.host")
+FILES = ("program.rs", "direct.wasm", "portable.wasm", "Origin.lean", "listing.txt",
+         "obligations.smt2", "report.txt")
+
+
+def cases():
+    examples = json.loads((ROOT / "programs/examples.json").read_bytes())
+    assert set(examples) == {p.stem for p in (ROOT / "programs").glob("*.cw")}
+    return examples
+
+
+def asset():
+    programs = cases()
+    for name, item in programs.items():
+        item["source"] = (ROOT / "programs" / f"{name}.cw").read_text(encoding="utf-8")
+    bundle = {"programs": programs, "host": (ROOT / HOST).read_text(encoding="utf-8")}
+    return ("window.ClockwingPrograms=" + json.dumps(bundle) + ";\n").encode()
+
+
+def run(*cmd):
+    p = subprocess.run([str(x) for x in cmd], stdout=subprocess.PIPE, check=True, timeout=1200)
+    return p.stdout
+
+
+def native(folder, target, arm=False, portable=True):
+    """The native reference is optional. The direct compiler does not call rustc."""
+    options = ["rustc", "--edition=2021", "-Copt-level=s", "-Coverflow-checks=yes", "-Cpanic=abort",
+               f"--remap-path-prefix={ROOT}=."]
+    source = folder / "program.rs"
+    if portable:
+        run(*options, "--target", "wasm32-unknown-unknown", "--crate-type=cdylib", "-Cstrip=symbols",
+            "-Clink-arg=--max-memory=131072", "-Clink-arg=-zstack-size=65536",
+            source, "-o", target / "portable.wasm")
+    rlib = target / "libgenerated.rlib"
+    run(*options, "--crate-name=generated", "--crate-type=rlib", source, "-o", rlib)
+    if arm:
+        run(*options, "--target", "thumbv7em-none-eabihf", "--crate-name=generated",
+            "--crate-type=rlib", source, "-o", target / "libgenerated-arm.rlib")
+    runner = target / ("runner" + EXE)
+    run(*options, "tools/runner.rs", "--extern", f"generated={rlib}", "-o", runner)
+    return runner
+
+
+def generate(cli, out, verify=False, arm=False, kit=False, full=False):
+    for name, spec in cases().items():
+        src = Path("programs") / (name + ".cw")
+        print("Checking", src, flush=True)
+        actual = run(cli, "eval", src, *spec["calls"]).decode("utf-8").splitlines()
+        assert actual == spec["results"], (name, spec["results"], actual)
+        run(cli, "check", src)
+        if verify and (full or spec.get("library") or name == "filter"):
+            assert b"LibraryProof.verified" in run(cli, "verify", src)
+        if spec.get("library"):
+            continue
+        base = out / name
+        if not kit:
+            base.mkdir(parents=True, exist_ok=True)
+
+        def artifact(file, mode, *args):
+            data = run(cli, mode, src, *args)
+            if not file.endswith(".wasm"):
+                data = data.replace(b"\r\n", b"\n")
+            if kit:
+                assert data == (base / file).read_bytes(), (base, file)
+            else:
+                (base / file).write_bytes(data)
+
+        artifact("program.rs", "build", HOST)
+        artifact("direct.wasm", "wasm", HOST)
+        artifact("listing.txt", "ir")
+        artifact("obligations.smt2", "smt")
+        artifact("report.txt", "check", HOST)
+        artifact("Origin.lean", "attest", HOST, base / "direct.wasm", "--lean")
+        if not kit:
+            native(base, base, arm)
+        if verify:
+            proof = run("z3", "-T:20", base / "obligations.smt2")
+            assert proof.split() == [b"sat", b"unsat"], (src, proof)
+            extra = ["--example", spec["example"]] if "example" in spec else []
+            checked = run(sys.executable, "tools/review.py", src, HOST, base / "direct.wasm", *extra)
+            assert b"Lean checked the source" in checked
+            if full or name == "stream":
+                check = run(cli, "attest", src, HOST, base / "direct.wasm", "--check", base / "Origin.lean")
+                assert b"Origin.from_source" in check
+            print("  Source, feasibility, behavior, memory, host and guest checked", flush=True)
+    if verify:
+        with tempfile.TemporaryDirectory() as work:
+            for src in ("frames", "packets", "filter"):
+                folder = Path(work) / src
+                if full:
+                    run(cli, "verify", f"programs/{src}.cw", HOST, "--emit", folder)
+                    for left, right in [("Origin.lean", "Origin.lean"), ("program.wasm", "direct.wasm")]:
+                        assert (folder / left).read_bytes() == (out / src / right).read_bytes()
+
+
+if __name__ == "__main__":
+    os.chdir(ROOT)
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--kit", action="store_true")
+    ap.add_argument("--verify", action="store_true")
+    ap.add_argument("--arm", action="store_true")
+    ap.add_argument("--full", action="store_true", help="Also check every generated proof with the CLI")
+    args = ap.parse_args()
+    tool = ROOT / ("" if args.kit else "target/release") / ("clockwing" + EXE)
+    folder = ROOT / ("programs/generated" if args.kit else "dist/programs")
+    generate(tool, folder, args.verify or args.full, args.arm, args.kit, args.full)

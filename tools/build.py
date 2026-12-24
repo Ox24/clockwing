@@ -3,6 +3,7 @@ import argparse
 import delivery
 import devices
 import systems
+import programs
 import json
 import os
 from pathlib import Path
@@ -151,6 +152,7 @@ def main():
     timed_network(args.verify)
     delivery.generate(CLI, OUT, args.verify)
     systems.generate(CLI, OUT, args.verify)
+    programs.generate(CLI, OUT/"programs", args.verify, args.arm)
     run("node", "tools/differential.mjs")
     run("node", "tools/wasm_cases.mjs")
 

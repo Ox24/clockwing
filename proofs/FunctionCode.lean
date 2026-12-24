@@ -28,6 +28,15 @@ def callBuiltin (call : Invoke) (n : Nat) (args : List Data) (g : Atom) : Emit D
     return .one (← binaryOp .min low h)
   call n args g
 
+def branchResult (g key : Atom) (run : Atom → Term → Emit Data)
+    (arms : List (Atom × Term)) : Emit Data := do
+  let values ← arms.mapM fun (label,x) => do
+    let test ← binaryOp .eq key label
+    let active ← if g == truth then pure test else binaryOp .and g test
+    return (test,← run active x)
+  let (_,last)::rest := values.reverse | failure
+  rest.foldlM (fun acc (test,x) => choose test x acc) last
+
 def eval (m : Table) (call : Invoke) (env : Scope) : Nat → Atom → Term → Emit Data
   | 0, _, _ => failure
   | n+1, g, t => do
@@ -42,6 +51,9 @@ def eval (m : Table) (call : Invoke) (env : Scope) : Nat → Atom → Term → E
       return .one (← binaryOp k a b)
     | .invert x => return .one (← invert (← scalar (← run x)))
     | .neg x => return .one (← binaryOp .sub (lit 0) (← scalar (← run x)))
+    | .cases x arms =>
+      let a ← scalar (← run x)
+      branchResult g a (eval m call env n) arms
     | .pick c x y =>
       let test ← scalar (← run c)
       let (yes,no) ← paths g test

@@ -4,6 +4,10 @@ use super::*;
 
 fn show(t: &Type, values: &mut impl Iterator<Item = i32>) -> String {
     match t {
+        Type::Enum(e) => {
+            let code = values.next().expect("checked enum result") as usize;
+            format!("{}.{}", e.name, e.cases[code])
+        }
         Type::Scalar(ty) => {
             let v = values
                 .next()

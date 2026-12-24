@@ -189,6 +189,16 @@ def moduleItem (doc : Module) (tag : Tree) (id : Nat) (xs : Seq) : Option (Modul
     guard (same (sym "=") eq)
     let (t,r) ← typeOf m 8 ys
     return ({next with table := {m with types := (id,t)::m.types}},← semicolon r)
+  if same (kw "enum") tag then
+    let .body labels :: rest := xs | none
+    let names ← (← pieces labels).mapM fun part => do
+      let [n] := part | none
+      name n
+    guard (0 < names.length && names.length ≤ 32)
+    guard names.Nodup
+    let t := Data.one ⟨⟨false,0,Int.ofNat (names.length - 1)⟩,.blank,id⟩
+    let table := {m with types := (id,t)::m.types, enums := (id,names)::m.enums}
+    return ({next with table},rest)
   if same (kw "struct") tag then
     let .body fs :: ys := xs | none
     let t ← bounded (.record id (← typed m fs))

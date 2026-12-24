@@ -50,7 +50,7 @@ fn lex(text: &str) -> Check<Vec<Token<'_>>> {
             } else if rest.starts_with("..=") {
                 3
             } else if [
-                "..", "->", "==", "!=", "<=", ">=", "&&", "||", "+=", "-=", "*=", "/=",
+                "..", "->", "=>", "==", "!=", "<=", ">=", "&&", "||", "+=", "-=", "*=", "/=",
             ]
             .iter()
             .any(|op| rest.starts_with(op))
@@ -180,6 +180,8 @@ impl<'a> Reader<'a> {
                     | "fn"
                     | "const"
                     | "type"
+                    | "enum"
+                    | "match"
                     | "struct"
                     | "entry"
                     | "for"
@@ -333,6 +335,33 @@ impl<'a> Reader<'a> {
                     self.want(";")?;
                     self.module.constants.insert(n, v);
                 }
+                "enum" => {
+                    let name = self.decl()?;
+                    self.want("{")?;
+                    let mut cases = vec![];
+                    while !self.eat("}") {
+                        let label = self.name()?;
+                        if cases.contains(&label) {
+                            return Err(format!("duplicate case '{label}' in {name}"));
+                        }
+                        cases.push(label);
+                        if !self.eat(",") {
+                            self.want("}")?;
+                            break;
+                        }
+                    }
+                    if !(1..=32).contains(&cases.len()) {
+                        return Err("enum needs 1 to 32 cases".into());
+                    }
+                    let e = Enumeration {
+                        id: self.module.types.len(),
+                        name: name.clone(),
+                        cases,
+                    };
+                    self.module
+                        .types
+                        .insert(name, Type::Enum(std::rc::Rc::new(e)));
+                }
                 "struct" => {
                     let n = self.decl()?;
                     self.want("{")?;
@@ -382,7 +411,7 @@ impl<'a> Reader<'a> {
                 "pub" => return Err("declare a function with 'fn' and bind it with 'entry'".into()),
                 other => {
                     return Err(format!(
-                        "expected a type, const, struct, fn or entry, found '{other}'"
+                        "expected a type, const, struct, enum, fn or entry, found '{other}'"
                     ))
                 }
             }
@@ -577,6 +606,52 @@ impl<'a> Reader<'a> {
         }
         Ok(terms)
     }
+    fn case(&mut self, ty: &str) -> Check<(Atom, usize)> {
+        self.want(".")?;
+        let label = self.name()?;
+        let Some(Type::Enum(e)) = self.module.types.get(ty) else {
+            return Err(format!("expected an enum name, found '{ty}'"));
+        };
+        let idx = e
+            .cases
+            .iter()
+            .position(|k| k == &label)
+            .ok_or_else(|| format!("unknown case '{ty}.{label}'"))?;
+        Ok((e.case(idx), e.cases.len()))
+    }
+
+    fn alternatives(&mut self, d: usize) -> Check<Node> {
+        self.want("match")?;
+        let x = self.expr(0, d + 1)?;
+        self.want("{")?;
+        let mut arms: Vec<(Atom, Expr)> = vec![];
+        let mut count = 0;
+        while !self.eat("}") {
+            let name = self.name()?;
+            let (case, total) = self.case(&name)?;
+            if arms.first().is_some_and(|(t, _)| t.tag != case.tag) {
+                return Err("match must use one enum".into());
+            }
+            if arms.iter().any(|(t, _)| *t == case) {
+                return Err("duplicate case in match".into());
+            }
+            count = total;
+            self.want("=>")?;
+            arms.push((case, self.expr(0, d + 1)?));
+            if !self.eat(",") {
+                self.want("}")?;
+                break;
+            }
+        }
+        if arms.is_empty() || arms.len() != count {
+            return Err(format!(
+                "non-exhaustive match — covered {} of {count} cases",
+                arms.len()
+            ));
+        }
+        Ok(Node::Match(Box::new(x), arms))
+    }
+
     fn expr(&mut self, min: u8, d: usize) -> Check<Expr> {
         if d > MAX_DEPTH {
             return Err("expression nesting exceeds 32".into());
@@ -588,6 +663,7 @@ impl<'a> Reader<'a> {
         let line = self.line();
         let word = self.peek();
         let left = match word {
+            "match" => self.alternatives(d)?,
             "true" | "false" => {
                 self.take()?;
                 Node::Const(Data::bool(word == "true"))
@@ -650,6 +726,10 @@ impl<'a> Reader<'a> {
                 };
                 if self.eat("(") {
                     Node::Call(name, self.list(")", d)?)
+                } else if matches!(self.module.types.get(&name), Some(Type::Enum(_)))
+                    && self.peek() == "."
+                {
+                    Node::Const(Data::One(self.case(&name)?.0))
                 } else if matches!(self.module.types.get(&name), Some(Type::Record(..)))
                     && self.eat("{")
                 {

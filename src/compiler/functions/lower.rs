@@ -97,6 +97,7 @@ impl Builder<'_> {
         Ok(Atom {
             ty,
             source: Source::Reg(id),
+            tag: None,
         })
     }
     fn slot(&mut self, a: Atom, line: usize) -> Check<u8> {

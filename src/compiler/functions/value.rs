@@ -2,8 +2,34 @@
 //! of an earlier instruction. Record order is always declaration order.
 use super::*;
 
+/// Nominal identity is private to the module. Only the bounded tag
+/// reaches the guest. Source code cannot cast it to or from an integer.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Enumeration {
+    pub id: usize,
+    pub name: String,
+    pub cases: Vec<String>,
+}
+
+impl Enumeration {
+    pub fn ty(&self) -> Ty {
+        Ty {
+            bit: false,
+            lo: 0,
+            hi: (self.cases.len() - 1) as i32,
+        }
+    }
+    pub fn case(&self, n: usize) -> Atom {
+        Atom {
+            tag: Some(self.id),
+            ..Atom::literal(n as i32, false)
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Type {
+    Enum(std::rc::Rc<Enumeration>),
     Scalar(Ty),
     Array(usize, Box<Type>),
     Record(String, Vec<(String, Type)>),
@@ -18,6 +44,7 @@ pub(super) enum Source {
 pub(super) struct Atom {
     pub ty: Ty,
     pub source: Source,
+    pub tag: Option<usize>,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Data {
@@ -41,14 +68,14 @@ impl Type {
     }
     fn depth(&self) -> usize {
         match self {
-            Self::Scalar(_) => 1,
+            Self::Enum(_) | Self::Scalar(_) => 1,
             Self::Array(_, x) => 1 + x.depth(),
             Self::Record(_, fields) => 1 + fields.iter().map(|(_, x)| x.depth()).max().unwrap_or(0),
         }
     }
     pub fn size(&self) -> usize {
         match self {
-            Self::Scalar(_) => 1,
+            Self::Enum(_) | Self::Scalar(_) => 1,
             Self::Array(n, x) => n * x.size(),
             Self::Record(_, fields) => fields.iter().map(|(_, x)| x.size()).sum(),
         }
@@ -62,6 +89,7 @@ impl Type {
     }
     pub fn zero(&self) -> Data {
         match self {
+            Self::Enum(e) => Data::One(e.case(0)),
             Self::Scalar(ty) => Data::One(Atom::literal(0.clamp(ty.lo, ty.hi), ty.bit)),
             Self::Array(n, x) => Data::Array(vec![x.zero(); *n]),
             Self::Record(name, x) => Data::Record(
@@ -76,6 +104,10 @@ impl Type {
         f: &mut impl FnMut(&str, Ty) -> Check<Atom>,
     ) -> Check<Data> {
         match self {
+            Self::Enum(e) => Ok(Data::One(Atom {
+                tag: Some(e.id),
+                ..f(name, e.ty())?
+            })),
             Self::Scalar(ty) => Ok(Data::One(f(name, *ty)?)),
             Self::Array(n, t) => Ok(Data::Array(
                 (0..*n)
@@ -93,7 +125,8 @@ impl Type {
     }
     pub fn accepts(&self, value: &Data) -> Check<()> {
         match (self, value) {
-            (Self::Scalar(ty), Data::One(a)) => a.ty.fits(*ty),
+            (Self::Scalar(ty), Data::One(a)) if a.tag.is_none() => a.ty.fits(*ty),
+            (Self::Enum(e), Data::One(a)) if a.tag == Some(e.id) => a.ty.fits(e.ty()),
             (Self::Array(n, t), Data::Array(xs)) if *n == xs.len() => {
                 xs.iter().try_for_each(|x| t.accepts(x))
             }
@@ -127,6 +160,7 @@ impl Atom {
                 }
             },
             source: Source::Const(n),
+            tag: None,
         }
     }
     pub fn number(self) -> Check<i32> {
@@ -137,7 +171,7 @@ impl Atom {
         }
     }
     pub fn integer(self) -> Check<Self> {
-        if self.ty.bit {
+        if self.ty.bit || self.tag.is_some() {
             Err("expected an integer".into())
         } else {
             Ok(self)
@@ -165,7 +199,7 @@ impl Data {
     }
     pub fn is_like(&self, other: &Self) -> bool {
         match (self, other) {
-            (Self::One(x), Self::One(y)) => x.ty.bit == y.ty.bit,
+            (Self::One(x), Self::One(y)) => x.ty.bit == y.ty.bit && x.tag == y.tag,
             (Self::Array(x), Self::Array(y)) => x.len() == y.len() && x[0].is_like(&y[0]),
             (Self::Record(x, _), Self::Record(y, _)) => x == y,
             _ => false,

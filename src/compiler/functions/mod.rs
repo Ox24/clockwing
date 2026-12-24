@@ -10,7 +10,7 @@ mod parse;
 mod value;
 pub use execute::evaluate;
 pub use lower::compile;
-use value::{Atom, Data, Source, Type};
+use value::{Atom, Data, Enumeration, Source, Type};
 
 const MAX_AGGREGATE: usize = 128;
 const MAX_DEPTH: usize = 32;
@@ -102,6 +102,7 @@ enum Node {
     Not(Box<Expr>),
     Binary(Bin, Box<Expr>, Box<Expr>),
     Choice(Box<Expr>, Box<Expr>, Box<Expr>),
+    Match(Box<Expr>, Vec<(Atom, Expr)>),
 }
 
 impl Expr {
@@ -113,6 +114,9 @@ impl Expr {
             Array(items) | Call(_, items) => items.iter().map(|x| x.depth).max().unwrap_or(0),
             Repeat(x, _) | Neg(x) | Not(x) => x.depth,
             Binary(_, a, b) => a.depth.max(b.depth),
+            Match(x, arms) => x
+                .depth
+                .max(arms.iter().map(|(_, a)| a.depth).max().unwrap_or(0)),
             Choice(c, a, b) => a.depth.max(b.depth).max(c.depth),
             Access(x, m) => x.depth.max(match m.as_ref() {
                 Member::Index(i) => i.depth,

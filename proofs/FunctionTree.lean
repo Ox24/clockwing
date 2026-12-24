@@ -37,7 +37,7 @@ def step (p : Pending) (rev : Line) (c : Nat) : Option (Pending × Line) :=
   | .sign a =>
     if a == 47 && c == 47 then some (.comment,rev)
     else if a == 46 && c == 46 then some (.sign (key ".." - 128),rev)
-    else if pair a c || (a == 45 && c == 62) ||
+    else if pair a c || ((a == 45 || a == 61) && c == 62) ||
             (c == 61 && (a == 43 || a == 45 || a == 42 || a == 47 || a == key ".." - 128))
          then some (.blank,.op (128*(128+a)+c)::rev)
     else restart
@@ -84,7 +84,7 @@ def nameOf : Tree → Option Nat
 def name (x : Tree) : Option Nat := do
   let k ← nameOf x
   let banned := ["if","else","true","false","let","var","state","fn","const","type",
-    "struct","entry","for","while","loop","break","continue","in","return","requires",
+    "struct","enum","match","entry","for","while","loop","break","continue","in","return","requires",
     "ensures","assert","result","after","int","min","max","clamp","abs","len",
     "bool","i8","u8","i16","u16","i32"]
   guard (!(banned.map key).contains k)

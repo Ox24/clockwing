@@ -253,3 +253,49 @@ theorem safe (code : List Instr) (image state : Values)
 
 #print axioms safe
 end ClockwingBounds
+
+namespace ClockwingPredicates
+
+-- Move equality with a constant through a join before considering a
+-- branch split. These equivalences hold for *all* integers.
+theorem if_eq (p : Prop) [Decidable p] (x y z : Int) :
+    (if p then x else y) = z ↔ (p ∧ x = z) ∨ (¬ p ∧ y = z) := by
+  by_cases h : p <;> simp [h]
+
+theorem max_eq (a b k : Int) :
+    max a b = k ↔ (a ≤ k ∧ b ≤ k) ∧ (a = k ∨ b = k) := by omega
+
+theorem min_eq (a b k : Int) :
+    min a b = k ↔ (k ≤ a ∧ k ≤ b) ∧ (a = k ∨ b = k) := by omega
+
+theorem sub_eq (a b k : Int) : a - b = k ↔ b = a - k := by omega
+
+theorem upper (p : Prop) [Decidable p] : (if p then (1:Int) else 0) ≤ 1 := by
+  split <;> omega
+theorem lower (p : Prop) [Decidable p] : 0 ≤ (if p then (1:Int) else 0) := by
+  split <;> omega
+theorem one_le (p : Prop) [Decidable p] : 1 ≤ (if p then (1:Int) else 0) ↔ p := by
+  by_cases h : p <;> simp [h]
+theorem le_zero (p : Prop) [Decidable p] : (if p then (1:Int) else 0) ≤ 0 ↔ ¬p := by
+  by_cases h : p <;> simp [h]
+theorem le_min (a b k : Int) : k ≤ min a b ↔ k ≤ a ∧ k ≤ b := by omega
+theorem max_le (a b k : Int) : max a b ≤ k ↔ a ≤ k ∧ b ≤ k := by omega
+theorem min_le (a b k : Int) : min a b ≤ k ↔ a ≤ k ∨ b ≤ k := by omega
+theorem le_max (a b k : Int) : k ≤ max a b ↔ k ≤ a ∨ k ≤ b := by omega
+theorem one_sub (x : Int) : 1 - x ≤ 1 ↔ 0 ≤ x := by omega
+
+end ClockwingPredicates
+
+/-- Normalize integer tests through joins before invoking the linear
+    arithmetic procedure. The kernel checks the resulting proof.
+    Keep the raw formula as a fallback for division or range arguments. -/
+macro "clockwing_predicates" : tactic => `(tactic|
+  first
+  | simp only [ne_eq,ClockwingPredicates.if_eq,ClockwingPredicates.max_eq,ClockwingPredicates.min_eq,
+    ClockwingPredicates.sub_eq,ClockwingPredicates.upper,ClockwingPredicates.lower,ClockwingPredicates.one_le,ClockwingPredicates.le_zero,
+    ClockwingPredicates.le_min,ClockwingPredicates.max_le,ClockwingPredicates.min_le,ClockwingPredicates.le_max,ClockwingPredicates.one_sub,
+    Int.reduceEq,Int.reduceLE,Int.reduceSub,and_true,true_and,false_and,and_false,or_false,false_or,
+    true_or,or_true,not_false_eq_true,not_true] <;> omega
+  | simp [ClockwingIR.truncDiv, ClockwingIR.fits] <;> omega
+  | simp only [ClockwingIR.truncDiv,ClockwingIR.fits,true_and] <;> omega
+  | omega)

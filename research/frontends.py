@@ -1,0 +1,134 @@
+"""Check both source readers against a hand-labelled acceptance corpus.
+
+The independent process consumes bytes. No compiler output, proof template,
+or expected decision is passed to the Lean reader.
+"""
+import argparse
+from pathlib import Path
+import json
+import os
+import re
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+SUITE = ROOT / "programs"
+
+
+def variants():
+    for path in sorted(SUITE.glob("*.cw")):
+        yield path.stem, path.read_text(encoding="utf-8"), True
+    base = (SUITE / "frames.cw").read_text(encoding="utf-8")
+    stream = (SUITE / "stream.cw").read_text(encoding="utf-8")
+    signal = (SUITE / "filter.cw").read_text(encoding="utf-8")
+    for title, old, new in [
+        ("single invocation", "every 1ms", ""),
+        ("minimum gap", "every 1ms", "sporadic 2ms"),
+        ("microseconds", "every 1ms", "every 1000 us"),
+        ("explicit return type", "var total =", "var total: i32 ="),
+        ("negative division", "total / N", "total / -4"),
+        ("comment bytes", "const N", "// α and # and code-like words\nconst N"),
+        ("swapped fields", "low: lo, high: hi", "high: hi, low: lo"),
+    ]:
+        assert old in base
+        yield title, base.replace(old, new), True
+    for title, src, old, new in [
+        ("deadline beyond period", base, "200us", "1001us"),
+        ("zero deadline", base, "200us", "0us"),
+        ("two entries", base, "entry summarize", "entry no deadline 1s fallback 1; entry summarize"),
+        ("duration overflow", base, "1ms", "5000s"),
+        ("duplicate binding", base, "var hi", "var lo"),
+        ("write immutable value", base, "var hi", "let hi"),
+        ("missing return", base, "return Stats { low: lo, high: hi, mean: total / N };", ""),
+        ("missing record field", base, "high: hi,", ""),
+        ("duplicate record field", base, "high: hi,", "low: hi,"),
+        ("wrong initializer type", base, "const N =", "const N: bool ="),
+        ("record tag", base, "fallback Stats", "fallback Spare"),
+        ("array bounds", base, "xs[0]", "xs[N]"),
+        ("variable loop", base, "x in xs", "x in 0..xs[0]"),
+        ("zero iterations", base, "x in xs", "x in 1..1"),
+        ("late declaration", base, "var hi", "state hi"),
+        ("return type", base, "mean: Sample", "mean: bool"),
+        ("invalid result reference", base, "result.low", "after(lo)"),
+        ("missing match arm", stream, "Event.Timeout => Status.Waiting,", ""),
+        ("duplicate arm", stream, "Event.Timeout =>", "Event.Restart =>"),
+        ("case from other enum", stream, "Event.Restart =>", "Status.Accepted =>"),
+        ("integer discriminant", stream, "match event", "match seq"),
+        ("cross enum equality", stream, "event != Event.Timeout", "event != Status.Gap"),
+        ("invalid enum fallback", stream, "fallback Status.Waiting", "fallback 2"),
+        ("enum arithmetic", stream, "seq + 1", "seq + Event.Data"),
+        ("mutable state capture", signal, "return acc / 8", "return history[0]"),
+        ("function budget", signal, "24 ops", "1 ops"),
+        ("direct recursion", signal, "return acc / 8", "return smooth(frame)"),
+        ("misplaced state", signal, "state history", "let x2 = 0; state history"),
+        ("history size", signal, "[Sample; 4]", "[Sample; 17]"),
+        ("call arity", signal, "smooth(history)", "smooth(history,x)"),
+        ("clipped result", signal, "acc / 8", "acc / 7"),
+    ]:
+        assert old in src
+        yield title, src.replace(old, new), False
+    for title, body, valid in [
+        ("guarded early exit", "if x == 0 {return 1;} return x;", True),
+        ("dynamic update", "var a = [0; 4]; a[x] = 3; return a[x];", True),
+        ("compound update", "var a = [1; 4]; a[x] += x; return a[2];", True),
+        ("clamp", "return clamp(x+2,1,3);", True),
+        ("signed product", "return (x-2)*(x-1);", True),
+        ("safe division", "return (x-2)/(x+1);", True),
+        ("dynamic divisor", "return 3/x;", False),
+        ("hidden divisor", "return if x == 0 {1} else {1/x};", False),
+        ("overflow", "return 2147483647+x;", False),
+        ("division overflow", "return -2147483648 / -1;", False),
+        ("oversize array", "let a=[x;129]; return a[0];", False),
+        ("reversed clamp", "return clamp(x,3,1);", False),
+        ("loop return", "for i in 0..4 {return x;} return 0;", False),
+        ("bad update", "var a = [0; 3]; a[x] = 3; return x;", False),
+        ("over budget", "var y=0; for i in 0..128 { y += x + 1; } return y;", False),
+        ("local escape", "if x == 1 { let y = x; } return y;", False),
+        ("uncallable path", "if true {return x;} else {return x;} return 0;", False),
+        ("unreachable expression", "return x; assert false;", False),
+        ("forgotten return", "if x > 0 {return 2;}", False),
+        ("state in helper", "return sticky(x);", False),
+    ]:
+        code = f"fn f(x: int[0..=3]) -> i32 {{ {body} }}"
+        if title == "state in helper":
+            code = "fn sticky(x: u8) -> u8 {state old: u8=0; old=x;return old;} " + code
+        yield title, code, valid
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--kit", action="store_true")
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
+    os.chdir(ROOT)
+    executable = ROOT / ("" if args.kit else "target/release") / ("clockwing.exe" if os.name == "nt" else "clockwing")
+    reports = []
+    subprocess.run(["lake", "build", "Library"], check=True, stdout=subprocess.PIPE, timeout=600)
+    with tempfile.TemporaryDirectory() as work:
+        paths = []
+        for n, (label, source, expected) in enumerate(variants()):
+            path = Path(work)/f"{n}.cw"
+            path.write_bytes(source.encode())
+            paths.append(path)
+            native = subprocess.run([executable,"check",path], capture_output=True, timeout=10)
+            assert native.returncode == int(not expected), (label, native.stdout[:250], native.stderr[:250])
+            counts = re.findall(r"· (\d+) operations",native.stdout.decode("utf-8"))
+            result = "accept "+" ".join(counts) if expected else "reject"
+            reports.append(dict(case=label, result=result))
+        checked = subprocess.run(["lake","env","lean","--tstack=65536","-j1","--run",
+                                  "tools/ReadPrograms.lean",*paths], check=True,
+                                 stdout=subprocess.PIPE, timeout=240)
+        for actual, expected in zip(checked.stdout.decode().splitlines(), reports, strict=True):
+            assert actual == expected["result"], (expected, actual)
+    rejected = sum(x["result"] == "reject" for x in reports)
+    print(len(reports), "labelled programs,", rejected,"required rejections. Both readers agree.")
+    path = Path("research/results/frontends.json")
+    data = {"rejected": rejected,"accepted": len(reports)-rejected,"cases":reports}
+    if args.check:
+        assert json.loads(path.read_bytes()) == data
+    else:
+        path.write_bytes((json.dumps(data,indent=2)+"\n").encode())
+
+
+if __name__ == "__main__":
+    main()

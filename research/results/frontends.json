@@ -1,0 +1,266 @@
+{
+  "rejected": 45,
+  "accepted": 20,
+  "cases": [
+    {
+      "case": "blend",
+      "result": "accept 15 57"
+    },
+    {
+      "case": "dispatch",
+      "result": "accept 6 59"
+    },
+    {
+      "case": "filter",
+      "result": "accept 20 27"
+    },
+    {
+      "case": "frames",
+      "result": "accept 28"
+    },
+    {
+      "case": "library",
+      "result": "accept 21 44"
+    },
+    {
+      "case": "packets",
+      "result": "accept 51"
+    },
+    {
+      "case": "stream",
+      "result": "accept 56"
+    },
+    {
+      "case": "single invocation",
+      "result": "accept 28"
+    },
+    {
+      "case": "minimum gap",
+      "result": "accept 28"
+    },
+    {
+      "case": "microseconds",
+      "result": "accept 28"
+    },
+    {
+      "case": "explicit return type",
+      "result": "accept 28"
+    },
+    {
+      "case": "negative division",
+      "result": "accept 28"
+    },
+    {
+      "case": "comment bytes",
+      "result": "accept 28"
+    },
+    {
+      "case": "swapped fields",
+      "result": "accept 28"
+    },
+    {
+      "case": "deadline beyond period",
+      "result": "reject"
+    },
+    {
+      "case": "zero deadline",
+      "result": "reject"
+    },
+    {
+      "case": "two entries",
+      "result": "reject"
+    },
+    {
+      "case": "duration overflow",
+      "result": "reject"
+    },
+    {
+      "case": "duplicate binding",
+      "result": "reject"
+    },
+    {
+      "case": "write immutable value",
+      "result": "reject"
+    },
+    {
+      "case": "missing return",
+      "result": "reject"
+    },
+    {
+      "case": "missing record field",
+      "result": "reject"
+    },
+    {
+      "case": "duplicate record field",
+      "result": "reject"
+    },
+    {
+      "case": "wrong initializer type",
+      "result": "reject"
+    },
+    {
+      "case": "record tag",
+      "result": "reject"
+    },
+    {
+      "case": "array bounds",
+      "result": "reject"
+    },
+    {
+      "case": "variable loop",
+      "result": "reject"
+    },
+    {
+      "case": "zero iterations",
+      "result": "reject"
+    },
+    {
+      "case": "late declaration",
+      "result": "reject"
+    },
+    {
+      "case": "return type",
+      "result": "reject"
+    },
+    {
+      "case": "invalid result reference",
+      "result": "reject"
+    },
+    {
+      "case": "missing match arm",
+      "result": "reject"
+    },
+    {
+      "case": "duplicate arm",
+      "result": "reject"
+    },
+    {
+      "case": "case from other enum",
+      "result": "reject"
+    },
+    {
+      "case": "integer discriminant",
+      "result": "reject"
+    },
+    {
+      "case": "cross enum equality",
+      "result": "reject"
+    },
+    {
+      "case": "invalid enum fallback",
+      "result": "reject"
+    },
+    {
+      "case": "enum arithmetic",
+      "result": "reject"
+    },
+    {
+      "case": "mutable state capture",
+      "result": "reject"
+    },
+    {
+      "case": "function budget",
+      "result": "reject"
+    },
+    {
+      "case": "direct recursion",
+      "result": "reject"
+    },
+    {
+      "case": "misplaced state",
+      "result": "reject"
+    },
+    {
+      "case": "history size",
+      "result": "reject"
+    },
+    {
+      "case": "call arity",
+      "result": "reject"
+    },
+    {
+      "case": "clipped result",
+      "result": "reject"
+    },
+    {
+      "case": "guarded early exit",
+      "result": "accept 7"
+    },
+    {
+      "case": "dynamic update",
+      "result": "accept 31"
+    },
+    {
+      "case": "compound update",
+      "result": "accept 26"
+    },
+    {
+      "case": "clamp",
+      "result": "accept 8"
+    },
+    {
+      "case": "signed product",
+      "result": "accept 7"
+    },
+    {
+      "case": "safe division",
+      "result": "accept 7"
+    },
+    {
+      "case": "dynamic divisor",
+      "result": "reject"
+    },
+    {
+      "case": "hidden divisor",
+      "result": "reject"
+    },
+    {
+      "case": "overflow",
+      "result": "reject"
+    },
+    {
+      "case": "division overflow",
+      "result": "reject"
+    },
+    {
+      "case": "oversize array",
+      "result": "reject"
+    },
+    {
+      "case": "reversed clamp",
+      "result": "reject"
+    },
+    {
+      "case": "loop return",
+      "result": "reject"
+    },
+    {
+      "case": "bad update",
+      "result": "reject"
+    },
+    {
+      "case": "over budget",
+      "result": "reject"
+    },
+    {
+      "case": "local escape",
+      "result": "reject"
+    },
+    {
+      "case": "uncallable path",
+      "result": "reject"
+    },
+    {
+      "case": "unreachable expression",
+      "result": "reject"
+    },
+    {
+      "case": "forgotten return",
+      "result": "reject"
+    },
+    {
+      "case": "state in helper",
+      "result": "reject"
+    }
+  ]
+}

@@ -12,7 +12,7 @@ def spend : Emit Unit := do
   set {g with steps := g.steps + 1}
 
 def emit (ty : Ty) (op : Instr) : Emit Atom := do
-  return ⟨ty,.reg (← push op)⟩
+  return ⟨ty,.reg (← push op),0⟩
 
 def slot (a : Atom) : Emit Nat :=
   match a.ref with
@@ -23,6 +23,8 @@ def slot (a : Atom) : Emit Nat :=
 def bool (x : Atom) : Emit Unit := guard (accepts bit x.ty)
 def scalar (v : Data) : Emit Atom := need (atom v)
 def binaryOp (op : Binary) (a b : Atom) : Emit Atom := do
+  guard (a.tag == b.tag)
+  if a.tag != 0 then guard (op == .eq || op == .ne)
   let ty ← need (combine op a.ty b.ty)
   if let (.lit x,.lit y) := (a.ref,b.ref) then return lit (calculate op x y) ty.bit
   let l ← slot a
@@ -55,7 +57,9 @@ def obligation (make : Nat → Instr) (g c : Atom) : Emit Unit := do
     names even when the initializer used a different order. -/
 def zipData (f : Atom → Atom → Emit Atom) : Nat → Data → Data → Emit Data
   | 0, _, _ => failure
-  | _+1, .one a, .one b => do return .one (← f a b)
+  | _+1, .one a, .one b => do
+    guard (a.tag == b.tag)
+    return .one {(← f a b) with tag := a.tag}
   | n+1, .array xs, .array ys => do
     guard (xs.length == ys.length)
     let zs ← (xs.zip ys).mapM fun (a,b) => zipData f n a b
@@ -83,7 +87,7 @@ def choose (c : Atom) (a b : Data) : Emit Data := do
   zipData (select c) 8 a b
 
 def indexOK (i : Atom) (xs : List Data) : Emit Unit :=
-  guard (!i.ty.bit && 0 ≤ i.ty.lo && i.ty.hi < xs.length)
+  guard (!i.ty.bit && i.tag == 0 && 0 ≤ i.ty.lo && i.ty.hi < xs.length)
 
 def indexed (v : Data) (i : Atom) : Emit Data := do
   let .array xs := v | failure

@@ -138,7 +138,7 @@ pub(crate) fn build(p: &Program, embed: bool) -> String {
           ClockwingLower.Logic.value,ClockwingLower.Logic.readReg,ClockwingLower.Logic.asks,
           calculate,List.getD,List.getElem?_cons_zero,List.getElem?_cons_succ,
           Option.getD,Nat.reduceAdd,Nat.sub_zero,Nat.reduceSub,true_and,and_true]
-        all_goals first | simp [truncDiv, fits] <;> omega | simp only [truncDiv,fits,true_and] <;> omega | omega
+        all_goals clockwing_predicates
   | rw [bridge]
     unfold contract
     first

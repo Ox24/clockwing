@@ -263,3 +263,112 @@ fn malformed_programs_and_non_total_computations_are_rejected() {
         "nesting",
     );
 }
+
+const STREAM: &str = include_str!("../programs/stream.cw");
+
+#[test]
+fn nominal_cases_and_exhaustive_matching() {
+    assert_eq!(
+        eval(
+            STREAM,
+            &[
+                "receive(Event.Data, 1)",
+                "receive(Event.Restart, 254)",
+                "receive(Event.Data, 255)",
+                "receive(Event.Data, 0)",
+                "receive(Event.Data, 2)",
+                "receive(Event.Timeout, 50)"
+            ]
+        ),
+        "Status.Gap\nStatus.Accepted\nStatus.Accepted\nStatus.Accepted\nStatus.Gap\nStatus.Waiting"
+    );
+    for bad in [
+        "receive(0,0)",
+        "receive(Status.Accepted,0)",
+        "receive(Event.Wrong,0)",
+    ] {
+        assert!(evaluate(STREAM, &[bad.into()]).is_err());
+    }
+    for (before, after, why) in [
+        (
+            "Event.Timeout => Status.Waiting,",
+            "",
+            "non-exhaustive match",
+        ),
+        (
+            "Event.Timeout => Status.Waiting,",
+            "Event.Data => Status.Waiting,",
+            "duplicate case",
+        ),
+        (
+            "Event.Timeout => Status.Waiting,",
+            "Status.Waiting => Status.Waiting,",
+            "one enum",
+        ),
+        (
+            "fallback Status.Waiting",
+            "fallback Event.Data",
+            "invalid fallback",
+        ),
+        ("match event", "match seq", "same declaration"),
+        (
+            "event != Event.Timeout",
+            "event != Status.Waiting",
+            "same declaration",
+        ),
+        (
+            "event != Event.Timeout",
+            "event > Event.Data",
+            "same declaration",
+        ),
+        ("return status;", "return 2;", "return from"),
+        (
+            "Event.Restart => Status.Accepted",
+            "Event.Restart => Event.Data",
+            "different types",
+        ),
+        (
+            "Data, Restart, Timeout",
+            "Data, Data, Timeout",
+            "duplicate case",
+        ),
+        ("seq + 1", "seq + Event.Data", "same declaration"),
+    ] {
+        rejects(&STREAM.replace(before, after), why);
+    }
+    let alias = "enum Channel { A, B } type Lane = Channel;
+      fn toggle(x: Lane) -> Channel {
+        state y: Channel = Lane.B;
+        y = match x { Lane.B => Channel.A, Channel.A => Lane.B };
+        return y;
+      }
+      entry toggle deadline 75us fallback Channel.B;";
+    assert_eq!(
+        eval(alias, &["toggle(Channel.A)", "toggle(Lane.B)"]),
+        "Channel.B\nChannel.A"
+    );
+    rejects(&alias.replace("match x", "match y + 1"), "same declaration");
+    rejects(
+        &alias.replace("return y;", "return [x, y][x];"),
+        "expected an integer",
+    );
+    let bare =
+        "enum Kind { Single } fn echo(k: Kind) -> Kind { return match k { Kind.Single => k }; }";
+    assert_eq!(eval(bare, &["echo(Kind.Single)"]), "Kind.Single");
+}
+
+#[test]
+fn whole_module_checks_include_definitions_outside_the_selected_entry() {
+    let bad = "fn unused(x: u8) -> u8 { return x + 1; }";
+    let good = "fn id(x: u8) -> u8 { return x; }";
+    let mixed = format!("{good} {bad} entry id deadline 1ms fallback 0;");
+    assert_eq!(eval(&mixed, &["id(7)"]), "7");
+    let error = clockwing_lang::check_definitions(&mixed).unwrap_err();
+    assert!(error.contains("unused") && error.contains("escapes"));
+    assert!(clockwing_lang::check_definitions(LIB)
+        .unwrap()
+        .contains("nearest"));
+    assert!(
+        clockwing_lang::check_definitions(&mixed.replace("entry id", "entry missing")).is_err()
+    );
+}

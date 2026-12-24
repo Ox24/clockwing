@@ -2,6 +2,9 @@ use super::*;
 
 impl Builder<'_> {
     pub(super) fn bin(&mut self, op: Bin, x: Atom, y: Atom, line: usize) -> Check<Atom> {
+        if x.tag != y.tag || x.tag.is_some() && !matches!(op, Bin::Eq | Bin::Ne) {
+            return Err("enum values only support equality within the same declaration".into());
+        }
         let ty = x.ty.binary(op, y.ty)?;
         if let (Source::Const(l), Source::Const(r)) = (x.source, y.source) {
             return Ok(Atom::literal(
@@ -57,7 +60,10 @@ impl Builder<'_> {
                 let pred = self.slot(c, line)?;
                 let yes = self.slot(*x, line)?;
                 let no = self.slot(*y, line)?;
-                Ok(Data::One(self.emit(Op::Select(pred, yes, no), ty, line)?))
+                Ok(Data::One(Atom {
+                    tag: x.tag,
+                    ..self.emit(Op::Select(pred, yes, no), ty, line)?
+                }))
             }
             (Data::Array(a), Data::Array(b)) => Ok(Data::Array(
                 a.iter()
@@ -169,6 +175,24 @@ impl Builder<'_> {
                 let left = self.expr(a, env, guard)?.scalar()?;
                 let right = self.expr(b, env, guard)?.scalar()?;
                 Data::One(self.bin(*op, left, right, line)?)
+            }
+            Node::Match(key, arms) => {
+                let subject = self.expr(key, env, guard)?.scalar()?;
+                let mut values = Vec::with_capacity(arms.len());
+                for (tag, expr) in arms {
+                    let test = self.bin(Bin::Eq, subject, *tag, line)?;
+                    let active = if guard == truth() {
+                        test
+                    } else {
+                        self.bin(Bin::And, guard, test, line)?
+                    };
+                    values.push((test, self.expr(expr, env, active)?));
+                }
+                let (_, mut result) = values.pop().ok_or("match needs an arm")?;
+                for (test, item) in values.into_iter().rev() {
+                    result = self.choose(test, &item, &result, line)?;
+                }
+                result
             }
             Node::Choice(c, a, b) => {
                 let test = self.expr(c, env, guard)?.scalar()?.boolean()?;

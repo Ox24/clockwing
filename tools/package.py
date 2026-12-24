@@ -16,8 +16,10 @@ import zipfile
 
 if __package__:
     from .toolchain import embedded, portable
+    from . import programs
 else:
     from toolchain import embedded, portable
+    import programs
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
@@ -27,7 +29,7 @@ NAME = "clockwing-" + VERSION
 FILES = ("task.rs", "task.wasm", "direct.wasm", "Module.lean", "Delivery.lean", "Origin.lean", "Expansion.lean", "Timing.lean", "Scan.lean", "scan.smt2",
          "admission.txt", "listing.txt", "replay.txt", "guard.v", "Guard.lean")
 SOURCE_PATHS = ("Cargo.toml", "Cargo.lock", "lakefile.toml", "lake-manifest.json", "README.md", "CITATION.cff", "lean-toolchain",
-                "src", "tests", "kernel", "devices", "blocks", "systems", "hosts", "examples", "networks", "timed", "profiles", "traces", "proofs",
+                "src", "tests", "kernel", "devices", "blocks", "systems", "programs", "hosts", "examples", "networks", "timed", "profiles", "traces", "proofs",
                 "research", "validation", "tools", "paper", "output/pdf", "brand", "docs", "site")
 
 
@@ -121,6 +123,10 @@ def main():
         if f"traces/{task.stem}.bus" in common:
             common[f"generated/{task.stem}/capture.txt"] = (DIST / task.stem / "capture.txt").read_bytes()
     common["generated/diverter/Quote.lean"] = (DIST / "diverter/Quote.lean").read_bytes()
+    for name, example in programs.cases().items():
+        if not example.get("library"):
+            for file in programs.FILES:
+                common[f"programs/generated/{name}/{file}"] = (DIST/"programs"/name/file).read_bytes()
     for group in ("timed", "blocks"):
         for task in sorted(Path(p) for p in common if p.startswith(group + "/") and p.endswith(".cw")):
             for name in FILES:

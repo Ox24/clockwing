@@ -15,6 +15,7 @@ deriving DecidableEq
 structure Atom where
   ty : Ty
   ref : Place
+  tag : Nat
 deriving DecidableEq
 
 inductive Data where
@@ -24,9 +25,9 @@ inductive Data where
 
 abbrev Bind := List (Nat × Data)
 
-def leaf (ty : Ty) : Data := .one ⟨ty,.blank⟩
-def lit (i : Int) (flag : Bool := false) : Atom :=
-  ⟨if flag then bit else ⟨false,i,i⟩, .lit i⟩
+def leaf (ty : Ty) : Data := .one ⟨ty,.blank,0⟩
+def lit (i : Int) (flag : Bool := false) (tag : Nat := 0) : Atom :=
+  ⟨if flag then bit else ⟨false,i,i⟩, .lit i,tag⟩
 def truth := lit 1 true
 def atom : Data → Option Atom
   | .one a => some a
@@ -37,7 +38,7 @@ def number (a : Atom) : Option Int := do
   return i
 def integral (v : Data) : Option Int := do
   let a ← atom v
-  guard (!a.ty.bit)
+  guard (!a.ty.bit && a.tag == 0)
   number a
 
 def named (n : Nat) : Option Data :=
@@ -65,7 +66,7 @@ def bounded (v : Data) : Option Data := do
 def fits : Nat → Bool → Data → Data → Bool
   | 0, _, _, _ => false
   | _+1, full, .one a, .one b =>
-    if full then accepts a.ty b.ty else a.ty.bit == b.ty.bit
+    a.tag == b.tag && (if full then accepts a.ty b.ty else a.ty.bit == b.ty.bit)
   | d+1, full, .array a, .array b =>
     a.length == b.length && (a.zip b).all fun p => fits d full p.1 p.2
   | d+1, full, .record t a, .record u b =>
@@ -101,6 +102,14 @@ def field (x : Data) (n : Nat) : Option Data := do
 structure Table where
   types : Bind := []
   consts : Bind := []
+  enums : List (Nat × List Nat) := []
+
+def variant (m : Table) (t : Nat) (k : Tree) : Option Atom := do
+  let .one a ← m.types.lookup t | none
+  let values ← m.enums.lookup a.tag
+  let i := values.idxOf (← name k)
+  guard (i < values.length)
+  return lit i false a.tag
 
 def uint (m : Table) : Tree → Option Nat
   | .tok (.num n) => some n

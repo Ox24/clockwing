@@ -15,6 +15,7 @@ inductive Term where
   | member (a : Term) (k : Nat)
   | index (a i : Term)
   | invoke (n : Nat) (args : List Term)
+  | cases (x : Term) (arms : List (Atom × Term))
   | many (a : Term) (n : Nat)
   | vec (xs : List Term)
   | record (t : Data) (fields : List (Nat × Term))
@@ -41,6 +42,18 @@ def pairValue (parse : Parser) (xs : Seq) : Option (Nat × Term) := do
   guard (same (sym ":") colon)
   return (f,← closed parse ys)
 
+def arms (m : Table) (parse : Parser) (items : Seq) : Option (List (Atom × Term)) := do
+  let pairs ← (← pieces items).mapM fun xs => do
+    let t :: dot :: k :: arrow :: tail := xs | none
+    guard (same (sym ".") dot && same (sym "=>") arrow)
+    let label ← variant m (← name t) k
+    return (label,← closed parse tail)
+  let (first,_) :: _ := pairs | none
+  let labels ← m.enums.lookup first.tag
+  guard (pairs.length == labels.length && pairs.all (fun p => p.1.tag == first.tag))
+  guard (pairs.map (fun p => p.1.ref)).Nodup
+  return pairs
+
 def primary (m : Table) (parse unary : Parser) : Parser := fun input => do
   let first :: xs := input | none
   match first with
@@ -58,11 +71,18 @@ def primary (m : Table) (parse unary : Parser) : Parser := fun input => do
   | .tok (.word n) =>
     if n == key "true" || n == key "false" then
       return (.val (lit (if n == key "true" then 1 else 0) true),xs)
+    if n == key "match" then
+      let (x,.body items::tail) ← parse xs | none
+      return (.cases x (← arms m parse items),tail)
     if n == key "if" then
       let (c, .body a :: e :: .body b :: rest) ← parse xs | none
       guard (same (kw "else") e)
       return (.pick c (← closed parse a) (← closed parse b),rest)
     guard ((name first).isSome || (["min","max","clamp","len","abs","result","after"].map key).contains n)
+    if let dot::k::rest := xs then
+      if same (sym ".") dot then
+        if let some (.one t) := m.types.lookup n then
+          if t.tag != 0 then return (.val (← variant m n k),rest)
     if let .par args :: tail := xs then
       return (.invoke n (← (← pieces args).mapM (closed parse)),tail)
     if let .body fs :: tail := xs then
