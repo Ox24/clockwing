@@ -417,10 +417,45 @@ macro "clockwing_paths" : tactic => `(tactic|
    all_goals omega
    done))
 
+namespace ClockwingDiscriminants
+open Lean Lean.Elab.Tactic
+
+/-- Look for an integer range restriction on a single input. Under a
+    precondition the bound may already follow from the admitted domain.
+    Generate its equality as a separate goal before using any rewrite. -/
+private def restrictedInput (c : Expr) : Bool :=
+  (c.isAppOfArity ``Min.min 4 || c.isAppOfArity ``Max.max 4) &&
+    (c.getArg! 2).getAppFn.isFVar && !(c.getArg! 3).hasFVar
+
+elab "clockwing_clip_goal" : tactic => liftMetaTactic fun g => g.withContext do
+  let some e := (← g.getType).find? restrictedInput
+    | throwError "no direct restriction of an input"
+  let eq ← Meta.mkEq e (e.getArg! 2)
+  let proof ← Meta.mkFreshExprMVar eq .syntheticOpaque
+  let (_,next) ← g.note `bound proof (some eq)
+  pure [proof.mvarId!,next]
+
+end ClockwingDiscriminants
+
+macro "clockwing_clip" : tactic => `(tactic|
+  (clockwing_clip_goal
+   · omega
+   simp only [*]))
+
+macro "clockwing_restrictions" : tactic => `(tactic|
+  (intro env
+   simp only [ne_eq,ClockwingPredicates.pack,ClockwingPredicates.is_on] at env
+   clockwing_clip
+   iterate 7
+     all_goals try clockwing_clip
+   all_goals (revert env; clockwing_paths)
+   done))
+
 /-- Solve independent checks separately. An assertion used to refine a
     later path still has to hold in the original environment. -/
 macro "clockwing_predicates" : tactic => `(tactic|
   first
+  | clockwing_restrictions
   | clockwing_paths
   | clockwing_joins
   | (intro env

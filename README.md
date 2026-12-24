@@ -110,6 +110,8 @@ The search returns `some(1)` and `none`. [Step through the first call](https://o
 | [Motion](programs/motion.cw) and [mailbox project](projects/mailbox/) | Independent instances with `step` and reusable multi-file libraries |
 | [Priority selection](programs/dispatch.cw) and [batch processing](programs/batch.cw) | Tie-breaking, `break` and `continue` with assertions over the result |
 
+For a stronger claim, compare the code against an independent definition. The [Lean examples](docs/specifications.md) prove equivalence to a standard first-index search and show that the differences returned by `motion` reconstruct the last point over an arbitrary finite history. Two deliberately edited programs still satisfy their own contracts. Lean proves concrete counterexamples to their external specifications.
+
 ## Choose how the program runs
 
 The [mailbox library](projects/mailbox/library.cwp) has no timing policy. Its [periodic](projects/mailbox/periodic.cwp) and [sporadic](projects/mailbox/arrival.cwp) projects supply different entry declarations. An entry with only a deadline describes an isolated call. It makes no claim about how quickly two calls can arrive.

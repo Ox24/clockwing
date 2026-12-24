@@ -25,6 +25,7 @@ In a Windows kit replace `./clockwing` with `.\clockwing.exe` in PowerShell. Use
 ```sh
 ./clockwing eval programs/maximum.cw 'maximum([-8, -3, -5, -2])'
 ./clockwing test programs/search.cw programs/search.cwt
+./clockwing trace programs/search.cw 'find([1,4,0,4],4)'
 ./clockwing explore programs/search.cw
 ./clockwing simulate programs/motion.cw profiles/local.host programs/motion.cwr
 ./clockwing test projects/mailbox/library.cwp projects/mailbox/cases.cwt
@@ -46,6 +47,8 @@ python tools/review.py programs/maximum.cw profiles/local.host checked-maximum/p
 ```
 
 These checks establish different facts. The first covers all functions, the second checks whether the written contract fixes the result, and the third binds one timed entry to a particular binary. The final command runs the independent reviewer on data files. Use the fixed reviewer from a trusted source. Never execute Lean files received from an untrusted build. For a shared processor use the [event](docs/events.md) or [periodic](docs/systems.md) verification procedure.
+
+The [external specification examples](docs/specifications.md) include a first-index search, signed division and an identity over entire histories of successful calls. Run `python tools/programs.py --kit --proof` to check their Lean theorems and two counterexamples to edited functions.
 
 ## Periodic I/O and supporting tools
 

@@ -39,7 +39,7 @@
 
 ## File and proof scope
 
-- A [structured file](functions.md) contains ordinary functions and an optional entry. [The library theorem](../proofs/Library.lean) quantifies over each definition recovered by the source reader. Entry verification instead follows the selected function and everything it calls. Run both before publishing a reusable library and its deployment.
+- A [structured file](functions.md) contains ordinary functions and an optional entry. [The library theorem](../proofs/Library.lean) quantifies over each definition recovered by the source reader. Entry verification instead follows the selected function and everything it calls. Run both before publishing a reusable library and its deployment. A [supplemental theorem](specifications.md) can tie the same source to an independent mathematical specification, including a property over a finite sequence of calls.
 - With functions, `verify FILE HOST` checks the same entry as the `--emit` form without saving its files. In the [original notation](language.md), `verify TASK HOST` runs admission, the two solver queries and the functional and timing Lean proposals. Add `--emit DIR` to include the direct guest or use `attest` for a supplied file.
 - A [project](functions.md#multiple-files) adds ordered source boundaries. The checker reads the project manifest and each source. A standalone linked file only supports a claim about its own bytes.
 - The [independent reader](../proofs/Functions.lean) gives meaning to structured source by expansion. It uses its own token trees, resolution, guarded flow and range rules. The reader and its definitions are part of what one must review. No theorem presently derives that expansion from a second statement-by-statement semantics.

@@ -72,22 +72,59 @@ def native(folder, target, arm=False, portable=True):
     return runner
 
 
-def extension(cli):
-    """Wrap a proof generated here with a fixed, reviewed source theorem."""
-    base = run(cli,"verify","programs/channel.cw","--lean").replace(b"\r\n",b"\n")
-    proof = base + b"\n" + Path("programs/Channel.lean.inc").read_bytes()
-    check = subprocess.run(["lean","--tstack=65536","-j1","--stdin"],input=proof,
-                           stdout=subprocess.PIPE,timeout=900)
+PROOFS = {
+    "Channel": ("quotient", "channel", "exact_source"),
+    "Search": ("first_index", "implementation", "exact_source"),
+    "Motion": ("exact_source", "accumulated", "reconstruction"),
+}
+# The edited functions pass their own source checks. For each one Lean
+# must prove the NEGATION of the unchanged external specification.
+COUNTEREXAMPLES = {
+    "Search": ("    ensures { match result {",
+               "    requires { key != 7 }\n    ensures { match result {", "excluded_key"),
+    "Motion": ("step difference(p.x)", "step difference(p.y)", "wrong_axis"),
+}
+
+
+def author(cli, module, negative=False):
+    """Check only the reviewed proof supplements from this trusted tree."""
+    src = ROOT / "programs" / (module.lower()+".cw")
+    spec = src.with_name(module+".lean.inc").read_bytes()
+    claims = PROOFS[module]
+    if negative:
+        before, after, theorem = COUNTEREXAMPLES[module]
+        s = src.read_bytes().decode("utf-8")
+        assert s.count(before) == 1
+        marker = b"-- End of shared specification."
+        assert spec.count(marker) == 1
+        spec = spec.split(marker)[0] + src.with_name(module+".reject.lean.inc").read_bytes()
+        claims = (theorem,)
+        with tempfile.TemporaryDirectory() as work:
+            modified = Path(work) / src.name
+            modified.write_bytes(s.replace(before, after).encode())
+            base = run(cli, "verify", modified, "--lean")
+    else:
+        base = run(cli, "verify", src, "--lean")
+    proof = base.replace(b"\r\n", b"\n") + b"\n" + spec
+    check = subprocess.run(["lean", "--tstack=65536", "-j1", "--stdin"], input=proof,
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=900)
     log = check.stdout
     if check.returncode or b"sorry" in log or b"warning:" in log or b"error:" in log:
-        raise RuntimeError(log.decode("utf-8","replace")[-2000:])
+        raise RuntimeError(log.decode("utf-8", "replace")[-4000:])
     for line in log.splitlines():
         if b"depends on axioms: [" in line:
             axioms = set(line.split(b"depends on axioms: [")[1].removesuffix(b"]").split(b", "))
-            assert axioms <= {b"propext",b"Classical.choice",b"Quot.sound"}, line
-    for theorem in ("LibraryProof.verified","Channel.quotient","Channel.channel","Channel.exact_source"):
+            assert axioms <= {b"propext", b"Classical.choice", b"Quot.sound"}, line
+    for theorem in ("LibraryProof.verified", *(module + "." + claim for claim in claims)):
         assert f"'{theorem}'".encode() in log
-    print("Lean checked the signed quotient and indexed selection for all legal inputs.",flush=True)
+    print("Lean checked", module, ", ".join(claims), flush=True)
+
+
+def extension(cli):
+    for module in PROOFS:
+        author(cli, module)
+    for module in COUNTEREXAMPLES:
+        author(cli, module, negative=True)
 
 
 def generate(cli, out, verify=False, arm=False, kit=False, full=False):
@@ -150,7 +187,7 @@ if __name__ == "__main__":
     ap.add_argument("--kit", action="store_true")
     ap.add_argument("--verify", action="store_true")
     ap.add_argument("--arm", action="store_true")
-    ap.add_argument("--proof",action="store_true",help="Only check the author proof for channel.cw")
+    ap.add_argument("--proof",action="store_true",help="Check three external specifications and two proved counterexamples")
     ap.add_argument("--full", action="store_true", help="Also check every generated proof with the CLI")
     args = ap.parse_args()
     tool = ROOT / ("" if args.kit else "target/release") / ("clockwing" + EXE)

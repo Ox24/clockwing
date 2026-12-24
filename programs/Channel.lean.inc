@@ -49,16 +49,6 @@ private theorem arithmetic (x y : Int) (lower : -2147483648 ≤ x) :
     by_cases e : x = -2147483648 <;>
       simp [calculated,ratio,sign,neg,zero,h,ClockwingBounds.quotient_eq,Int.min_def,e]
 
-/-- Collect the address and actual value of every output write in order.
-    Literal pooling can move a write without changing its meaning. -/
-def writes (vals : Values) (pc : Nat) : List Instr → List (Nat × Int)
-  | [] => []
-  | .write addr _ _ _ _ _ :: rest => (addr, vals pc) :: writes vals (pc+1) rest
-  | _ :: rest => writes vals (pc+1) rest
-
-def output (code : List Instr) (a old : Values) : List (Nat × Int) :=
-  writes (actual a old 0 [] code) 0 code
-
 /-- The presence flag must be at offset 0, the payload at offset 1.
     The equality constrains the whole output list, including its length. -/
 def returned (p : Pair) : List (Nat × Int) := [(0,p.1),(1,p.2)]
@@ -66,7 +56,7 @@ def returned (p : Pair) : List (Nat × Int) := [(0,p.1),(1,p.2)]
 /-- Definitional equality here follows the complete instruction list,
     including selects. A change to a divisor or return register breaks it. -/
 theorem quotient (a old : Values) (lower : -2147483648 ≤ a 0) :
-    output Definition0.Scan.program a old = returned (ratio (a 0) (a 4)) := by
+    Functions.returned Definition0.Scan.program a old = returned (ratio (a 0) (a 4)) := by
   change returned (calculated (a 0) (a 4)) = _
   exact congrArg returned (arithmetic _ _ lower)
 
@@ -81,7 +71,7 @@ private def selected (a : Values) : Pair :=
 theorem channel (a old : Values)
     (h0 : -2147483648 ≤ a 4) (h1 : -2147483648 ≤ a 8)
     (h2 : -2147483648 ≤ a 12) (h3 : -2147483648 ≤ a 16) :
-    output Definition1.Scan.program a old = returned (reference a) := by
+    Functions.returned Definition1.Scan.program a old = returned (reference a) := by
   change returned (selected a) = _
   apply congrArg returned
   by_cases x0 : a 0 = 0
@@ -95,17 +85,32 @@ theorem channel (a old : Values)
   have outside : a 0 ≠ min (max (a 0) 0) 3 := by omega
   simp [selected,reference,x0,x1,x2,x3,outside]
 
+def signed32 (x : Int) : Prop := -2147483648 ≤ x ∧ x ≤ 2147483647
+def operands (a _old : Values) : Prop := signed32 (a 0) ∧ signed32 (a 4)
+def legal (a _old : Values) : Prop :=
+  (-32768 ≤ a 0 ∧ a 0 ≤ 32767) ∧
+  signed32 (a 4) ∧ signed32 (a 8) ∧ signed32 (a 12) ∧ signed32 (a 16) ∧ signed32 (a 20)
+
+def computes (spec : Values → Pair) (a _old : Values)
+    (out next : Functions.Assignments) : Prop :=
+  out = returned (spec a) ∧ next = []
+
 theorem exact_source :
-    Functions.Checked source ∧
-    ∃ (helper main : Image), Functions.units source = some [helper,main] ∧
-    helper.header.name = key "quotient" ∧ main.header.name = key "channel" ∧
-    (∀ a old, domain a old 0 [] helper.code → output helper.code a old = returned (ratio (a 0) (a 4))) ∧
-    (∀ a old, domain a old 0 [] main.code → output main.code a old = returned (reference a)) := by
-  refine ⟨verified,_,_,expanded,by decide +kernel,by decide +kernel,?_,?_⟩
-  · intro a old pre
-    exact quotient a old pre.1.1
-  · intro a old pre
-    exact channel a old pre.2.1.1 pre.2.2.1.1 pre.2.2.2.1.1 pre.2.2.2.2.1.1
+    Functions.Refines source "quotient" operands (computes fun a => ratio (a 0) (a 4)) ∧
+    Functions.Refines source "channel" legal (computes reference) := by
+  constructor
+  · apply Functions.refines verified expanded Definition0.expected (by simp) (by decide +kernel)
+    · intro a old
+      change domain a old 0 [] Definition0.Scan.program ↔ _
+      simp only [Definition0.Scan.program,domain,asks,and_true,true_and,operands,signed32]
+    · intro a old pre
+      exact ⟨quotient a old pre.1.1,rfl⟩
+  · apply Functions.refines verified expanded Definition1.expected (by simp) (by decide +kernel)
+    · intro a old
+      change domain a old 0 [] Definition1.Scan.program ↔ _
+      simp only [Definition1.Scan.program,domain,asks,and_true,true_and,legal,signed32]
+    · intro a old pre
+      exact ⟨channel a old pre.2.1.1 pre.2.2.1.1 pre.2.2.2.1.1 pre.2.2.2.2.1.1,rfl⟩
 
 #print axioms quotient
 #print axioms channel
