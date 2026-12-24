@@ -49,24 +49,26 @@ private theorem arithmetic (x y : Int) (lower : -2147483648 ≤ x) :
     by_cases e : x = -2147483648 <;>
       simp [calculated,ratio,sign,neg,zero,h,ClockwingBounds.quotient_eq,Int.min_def,e]
 
-/-- Read the two actual write instructions by position. The proof checks
-    that these are the two documented output offsets in that order. -/
-def output (code : List Instr) (a old : Values) (k : Nat) : Pair :=
-  let vals := actual a old 0 [] code
-  (vals k,vals (k+1))
+/-- Collect the address and actual value of every output write in order.
+    Literal pooling can move a write without changing its meaning. -/
+def writes (vals : Values) (pc : Nat) : List Instr → List (Nat × Int)
+  | [] => []
+  | .write addr _ _ _ _ _ :: rest => (addr, vals pc) :: writes vals (pc+1) rest
+  | _ :: rest => writes vals (pc+1) rest
 
-def writes (code : List Instr) (k : Nat) : Prop :=
-  code[k]?.map (fun op => match op with
-    | .write addr _ _ _ _ _ => some addr | _ => none) = some (some 0) ∧
-  code[k+1]?.map (fun op => match op with
-    | .write addr _ _ _ _ _ => some addr | _ => none) = some (some 1)
+def output (code : List Instr) (a old : Values) : List (Nat × Int) :=
+  writes (actual a old 0 [] code) 0 code
+
+/-- The presence flag must be at offset 0, the payload at offset 1.
+    The equality constrains the whole output list, including its length. -/
+def returned (p : Pair) : List (Nat × Int) := [(0,p.1),(1,p.2)]
 
 /-- Definitional equality here follows the complete instruction list,
     including selects. A change to a divisor or return register breaks it. -/
 theorem quotient (a old : Values) (lower : -2147483648 ≤ a 0) :
-    output Definition0.Scan.program a old 27 = ratio (a 0) (a 4) := by
-  change calculated (a 0) (a 4) = _
-  exact arithmetic _ _ lower
+    output Definition0.Scan.program a old = returned (ratio (a 0) (a 4)) := by
+  change returned (calculated (a 0) (a 4)) = _
+  exact congrArg returned (arithmetic _ _ lower)
 
 private def selected (a : Values) : Pair :=
   let key := min (max (a 0) 0) 3
@@ -79,8 +81,9 @@ private def selected (a : Values) : Pair :=
 theorem channel (a old : Values)
     (h0 : -2147483648 ≤ a 4) (h1 : -2147483648 ≤ a 8)
     (h2 : -2147483648 ≤ a 12) (h3 : -2147483648 ≤ a 16) :
-    output Definition1.Scan.program a old 76 = reference a := by
-  change selected a = _
+    output Definition1.Scan.program a old = returned (reference a) := by
+  change returned (selected a) = _
+  apply congrArg returned
   by_cases x0 : a 0 = 0
   · simpa [selected,reference,x0] using arithmetic _ (a 20) h0
   by_cases x1 : a 0 = 1
@@ -96,12 +99,9 @@ theorem exact_source :
     Functions.Checked source ∧
     ∃ (helper main : Image), Functions.units source = some [helper,main] ∧
     helper.header.name = key "quotient" ∧ main.header.name = key "channel" ∧
-    writes helper.code 27 ∧ writes main.code 76 ∧
-    (∀ a old, domain a old 0 [] helper.code → output helper.code a old 27 = ratio (a 0) (a 4)) ∧
-    (∀ a old, domain a old 0 [] main.code → output main.code a old 76 = reference a) := by
-  refine ⟨verified,_,_,expanded,by decide +kernel,by decide +kernel,?_,?_,?_,?_⟩
-  · unfold writes; decide +kernel
-  · unfold writes; decide +kernel
+    (∀ a old, domain a old 0 [] helper.code → output helper.code a old = returned (ratio (a 0) (a 4))) ∧
+    (∀ a old, domain a old 0 [] main.code → output main.code a old = returned (reference a)) := by
+  refine ⟨verified,_,_,expanded,by decide +kernel,by decide +kernel,?_,?_⟩
   · intro a old pre
     exact quotient a old pre.1.1
   · intro a old pre
