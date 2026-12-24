@@ -14,7 +14,7 @@ function check(path,proofPath){
   const expected=inspect(readFileSync(path),true);
   const supplied=readFileSync(proofPath,"utf8").replaceAll("\r\n","\n");
   if(expected!==supplied)throw Error("Module.lean differs from the certificate regenerated for these bytes");
-  const result=spawnSync("lean",["--stdin"],{input:expected,encoding:"utf8",timeout:120_000,windowsHide:true});
+  const result=spawnSync("lean",["--tstack=65536","--stdin"],{input:expected,encoding:"utf8",timeout:120_000,windowsHide:true});
   if(result.error)throw result.error;
   const output=result.stdout+result.stderr;
   if(result.status!==0||/warning:|error:|sorryAx/.test(output)||

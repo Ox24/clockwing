@@ -110,7 +110,7 @@ python tools/site.py
 
 The full build uses Python 3.10+, Node 20+, Lean and Z3. It emits native and Wasm targets, replays 50,000 scans against an independent oracle and checks generated proofs. Open `dist/offline/index.html` to try the workbench without a server. For a compile-only bare-metal ARM check, install `rustup target add thumbv7em-none-eabihf` and add `--arm` to the build command.
 
-The timing study independently checks 7,680 synthetic configurations by enumerating 4.8 million phases. Moving the phase admits 1,401 additional configurations on this grid. [Reproduction and limitations](research/README.md) · [Paper and figures](paper/README.md) · [Design decisions](docs/design.md) · [Brand files](brand)
+The timing study independently checks 7,680 synthetic configurations by enumerating 4.8 million phases. Moving the phase admits 1,401 additional configurations on this grid. [Reproduction and limitations](research/README.md) · [Paper and figures](paper/README.md) · [Design decisions](docs/design.md) · [Rattle, AnTT and Lean](docs/rattle.md) · [Brand files](brand)
 
 ![A swallow reaches a timing edge over a factory riverbank.](brand/swallow.png)
 

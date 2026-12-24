@@ -66,7 +66,7 @@ for(const example of examples){
   const directBytes=readFileSync(dir+"direct.wasm");
   structure[name]=inspect(directBytes);
   const moduleProof=readFileSync(dir+"Module.lean","utf8");
-  assert.deepEqual(JSON.parse(moduleProof.match(/^def published : List Nat := (\[.*\])$/m)[1]),[...directBytes]);
+  assert.deepEqual(JSON.parse(moduleProof.match(/^def published : List Nat := List.flatten (\[.*\])$/m)[1]).flat(),[...directBytes]);
   const direct=instance(dir+"direct.wasm");
   assert.equal(compiler.evaluate(9),0);
   const hex=Buffer.from(compiler.memory.buffer,compiler.result_ptr(),compiler.result_len()).toString();

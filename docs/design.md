@@ -12,6 +12,8 @@ A motor controller, a filter and an audio envelope tracker can all be expressed 
 
 ## Alternatives considered
 
+The [Rattle comparison](rattle.md) follows the reference toolchain from contracts to its machine model and explains why Clockwing divides proof work between a domain checker, Lean and Z3.
+
 | Approach | What carries over | Decision |
 |---|---|---|
 | [Rattle](https://github.com/anthropics/rattle) and [AnTT](https://github.com/anthropics/rattle/tree/main/antt) | Explicit contracts, proof obligations over an intermediate representation and a named trust boundary. AnTT implements cubical type theory. Rattle describes verified lowering and trusts the source front end. | Timing and freshness need a host model even with correct machine code. A full dependent language and verified backend exceed this prototype's scope. |

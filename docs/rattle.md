@@ -1,0 +1,42 @@
+# What carries over from Rattle?
+
+**Keep the contracts near the program and check the compiler's claims independently.** Clockwing borrows that idea from Rattle. Its unit of work is one bounded scan. A controller also needs an answer to a physical question. Which sample is the output about, and how old could it be when the device sees it?
+
+This comparison refers to [Rattle revision 3237c14](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/README.md), including the [compiler](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/README.md), [AnTT](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/antt/README.md), the [backend refinement statement](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/compiler/backend/refinement/README.md) and the [threat model](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/THREAT_MODEL.md). It is a reading of that implementation and its stated guarantees. Clockwing has its own source, compiler, proofs and experiments.
+
+## One contract, several meanings of “checked”
+
+Rattle uses AnTT, a proof assistant based on Cartesian cubical type theory. A Rattle function can state what callers must establish and what follows if the function returns. The compiler constructs obligations over MIR, its intermediate representation. Routine proofs can come from automated checks. The user can also supply proof terms. The verified backend relates behaviors of the resulting executable to behaviors of that MIR under the stated machine assumptions. The source-to-MIR translation still matters. The [bootstrap notes](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/README.md#bootstrapping) also distinguish the backend source proof from trust in the compiler binary that actually runs.
+
+Rattle's [threat model](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/THREAT_MODEL.md) explicitly sets time and memory use outside its guarantee. Even a total computation can miss a deadline if its processor is interrupted. A successful system call can precede physical actuation by several bus cycles.
+
+| Question | Rattle approach | Clockwing approach |
+|---|---|---|
+| What does the program promise? | AnTT contracts on functions | Input and state ranges, executable `requires` and `ensures`, period, deadline, age and fallback |
+| Where is the contract interpreted? | Formal MIR semantics | A straight-line register list and a Lean interpretation of decoded inputs and state |
+| How is it checked? | AnTT checks generated or handwritten proofs | A small checker for bounded arithmetic and layout, a finite state explorer, Z3 queries and Lean proofs |
+| What happens on a violated assumption? | The guarantee depends on the specified preconditions and environment | The host supplies metadata. A rejected scan resets state and requests a complete fallback image. The host still needs an independent fault response |
+| How far does the proof reach? | Backend refinement under an x86/Linux model, subject to the stated exclusions | Checked listing facts, controller words, timing rules and a control-tree bound for specific Wasm bytes. A data-semantics proof across lowering remains open |
+| How are delays treated? | An environmental concern outside the stated time guarantee | Explicit costs for wake-up, fixed work, instructions, publication, communication, phase and clock error |
+
+The difference matters when reviewing a change. Suppose an engineer replaces a limiter with a function that always returns the lower bound. Its output remains in range. The second postcondition in [the limiter](../examples/limit.cw) requires an already valid request to pass through unchanged. It catches this otherwise plausible implementation. Now suppose the arithmetic is correct but the host reads an axis sample one cycle late. The limiter proof cannot catch that. A generation and age check belongs at the snapshot boundary.
+
+## Why Lean here?
+
+The timing theory consists largely of integer intervals, endpoint witnesses, monotonicity and short inductions. Lean's standard library suffices. The compiler generates readable propositions, verifies concrete encodings by reduction and uses integer arithmetic tactics for the example obligations. Checking runs during development. A deployed task neither needs Lean installed nor invokes a solver.
+
+| Candidate | Reason to use it | Reason to limit its role |
+|---|---|---|
+| AnTT | Natural fit for direct integration with Rattle contracts, its proof ecosystem and machine model | That machine model would still need separate real-time and I/O assumptions. The current task algebra uses little of the additional type theory |
+| Lean 4 | Independent kernel checking of the general timing theorems, individual obligations and byte reconstruction | Automation can fail on nonlinear user contracts. Lean cannot supply timing bounds for an unmeasured runtime |
+| Z3 | Fast counterexample search, including over large integer domains | Models can include unreachable old states. Check initialization separately and reject inconclusive answers |
+| A dedicated checker | Good diagnostics, a small browser build, and exact finite search where the state space fits | It adds trusted code. Compare its outputs with independent proofs and enumerations |
+| A new proof assistant | A specialized logic could be useful if existing provers cannot express the contracts | The current claims already fit Lean. Building and validating another proof kernel would add a large independent research problem |
+
+A successful `verify` checks all three source-side obligations together after admission. The [module checker](wasm.md) separately relates a control tree to a particular direct Wasm file. [The trust boundary](verification.md#trust-boundary) lists the remaining assumptions.
+
+## Where the analogy stops
+
+A module with exactly the predicted control paths could still compute the wrong value. An output that is correct and timely in guest memory could be published late. An output published on time could be unsafe for the plant. These are three separate review questions.
+
+The next compiler-proof milestone is a refinement from the register transition to a typed Wasm execution model, including signed arithmetic, byte layout, fault precedence, staging and reset. The next timing milestone requires a named processor, engine, scheduler and transport, with bounded handoff and independent observation. The [research paper](../output/pdf/clockwing.pdf) separates those milestones from the results available today.

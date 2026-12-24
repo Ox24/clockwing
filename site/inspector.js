@@ -146,6 +146,9 @@ function inspect(data,proof=""){
 
 function lean(bytes,functions,init,slots,scan,base){
   base=base.replaceAll("\r\n","\n");
+  // Avoid a deeply nested literal when elaborating the certificate.
+  const chunks=data=>JSON.stringify(Array.from({length:Math.ceil(data.length/48)},(_,i)=>
+    [...data.subarray(48*i,48*i+48)]));
   const names=["put","get","begin","finish","word"];
   const symbols=["putFn","getFn","beginFn","finishFn","wordFn"];
   const defs=names.map((name,i)=>"def "+symbols[i]+" : Flow := "+functions[name].flow).join("\n");
@@ -158,13 +161,13 @@ set_option maxRecDepth 16384
 set_option linter.unusedVariables false
 
 ${defs}
-def initial : List Nat := [${[...init].join(",")}]
-def published : List Nat := [${[...bytes].join(",")}]
+def initial : List Nat := List.flatten ${chunks(init)}
+def published : List Nat := List.flatten ${chunks(bytes)}
 
 theorem restricted : (${symbols.map(s=>"allowed "+s).join(" && ")}) = true := by decide
 
 theorem exact_bytes :
-    moduleBytes ${symbols.join(" ")} ${slots} initial = published := by decide
+    moduleBytes ${symbols.join(" ")} ${slots} initial = published := by rfl
 
 theorem counts : ${statements} := by decide
 

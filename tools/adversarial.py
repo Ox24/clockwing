@@ -30,7 +30,7 @@ def main():
         def lean(text, passed, matches=None):
             path = root / "Candidate.lean"
             path.write_bytes(text.encode())
-            report = execute(["lean", str(path)], passed)
+            report = execute(["lean", "--tstack=65536", str(path)], passed)
             if matches and matches not in report:
                 raise AssertionError(report[:700])
             if passed:
@@ -92,7 +92,8 @@ write lamp = armed
         print("Rejected 73 us deadline, 104 us skew, 71-slot ceiling and shortened listing")
 
         module = Path("dist/diverter/Module.lean").read_text(encoding="utf-8")
-        lean(replace(module, "published : List Nat := [0,97", "published : List Nat := [0,98"),
+        lean(replace(module, "published : List Nat := List.flatten [[0,97",
+                     "published : List Nat := List.flatten [[0,98"),
              False, "error:")
         lean(replace(module, "x + y ≤ 174", "x + y ≤ 173"), False, "error:")
         lean(replace(module, "(.atom 32 [0])", "(.atom 3 [64])"), False, "error:")
