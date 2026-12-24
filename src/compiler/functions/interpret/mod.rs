@@ -104,6 +104,7 @@ enum Transfer {
 
 struct Run<'src, 'a> {
     module: &'src Module,
+    definition: usize,
     state: &'a mut Store,
     log: &'a mut Log,
     layout: Vec<(String, &'src Type)>,
@@ -117,11 +118,12 @@ impl<'src> Run<'src, '_> {
     }
 
     fn call(&mut self, name: &str, args: Vec<Value>, alias: Option<&str>) -> Eval<Value> {
-        let f = self
+        let (definition, f) = self
             .module
             .functions
             .iter()
-            .find(|f| f.name == name)
+            .enumerate()
+            .find(|(_, f)| f.name == name)
             .ok_or("unknown function")?;
         if self.depth >= MAX_FRAMES {
             return Err("call depth exceeded".into());
@@ -133,7 +135,9 @@ impl<'src> Run<'src, '_> {
         }
         self.event(f.line, "call", format_args!("{name}"))?;
         self.depth += 1;
+        let caller = std::mem::replace(&mut self.definition, definition);
         let result = self.invoke(f, args);
+        self.definition = caller;
         self.depth -= 1;
         self.path.truncate(base);
         result
@@ -240,6 +244,7 @@ impl Session {
         let state = self.states.entry(name.to_owned()).or_default();
         let mut run = Run {
             module: &self.module,
+            definition: 0,
             state,
             log: &mut self.log,
             layout: vec![],

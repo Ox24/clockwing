@@ -76,8 +76,7 @@ def primary (m : Table) (parse unary : Parser) : Parser := fun input => do
   | .par body => return (← closed parse body,xs)
   | .arr items =>
     if let some (x,tail) := cut (sym ";") [] items then
-      let [n] := tail | none
-      return (.many (← closed parse x) (← uint m n), xs)
+      return (.many (← closed parse x) (← Static.natural m tail), xs)
     guard (!items.isEmpty)
     return (.vec (← (← pieces items).mapM (closed parse)),xs)
   | .body _ => none
@@ -118,7 +117,7 @@ def primary (m : Table) (parse unary : Parser) : Parser := fun input => do
       if same (sym ".") dot then
         if let some (.one t) := m.types.lookup n then
           if t.tag != 0 then return (.val (← variant m n k),rest)
-    if let .arr [size] :: .par args :: tail := xs then
+    if let .arr size :: .par args :: tail := xs then
       let id ← Family.target m n size
       return (.invoke id (← (← pieces args).mapM (closed parse)),tail)
     if let .par args :: tail := xs then
@@ -169,19 +168,43 @@ def terms (m : Table) : Nat → Bool → Parser
 
 def expr (m : Table) : Parser := terms m 33 false
 
+/-- Reuse the same arithmetic for scalar subexpressions of aggregate
+    initializers. The ordinary parser has already resolved precedence. -/
+def constant (m : Table) : Nat → Term → Option Static.Expr
+  | 0, _ => none
+  | _+1, .val a => do return .numeral (← integral (.one a))
+  | _+1, .read k => do return .numeral (← integral (← m.consts.lookup k))
+  | _+1, .invoke n [.read k] => do
+    guard (n == key "len")
+    Static.lengthOf m k
+  | d+1, .neg x => do return .binary .sub (.numeral 0) (← constant m d x)
+  | d+1, .op f a b => do
+    let op ← match f with
+      | .add => some Static.Op.add
+      | .sub => some .sub
+      | .mul => some .mul
+      | .div => some .div
+      | _ => none
+    return .binary op (← constant m d a) (← constant m d b)
+  | d+1, .remainder a b => do return .binary .rem (← constant m d a) (← constant m d b)
+  | _, _ => none
+
+def folded (m : Table) (x : Term) : Option Data := do
+  return .one (lit (← Static.evaluate (← constant m 32 x)))
+
 def literal (m : Table) : Nat → Term → Option Data
   | 0, _ => none
   | _+1, .val x => some (.one x)
   | _+1, .missing v => some v
   | n+1, .invoke k [x] => do
-    guard (k == key "some")
-    optionValue (.one truth) (← literal m n x)
+    if k == key "some" then optionValue (.one truth) (← literal m n x)
+    else folded m (.invoke k [x])
   | _+1, .read k => m.consts.lookup k
   | n+1, .vec xs => do array (← xs.mapM (literal m n))
   | n+1, .many x k => do copies (← literal m n x) k
   | n+1, .record t fs => do
     record t (← fs.mapM fun (k,x) => do return (k,← literal m n x))
-  | _, _ => none
+  | _, x => folded m x
 
 def initial (m : Table) (xs : Seq) : Option (Data × Seq) := do
   let (e,tail) ← expr m xs

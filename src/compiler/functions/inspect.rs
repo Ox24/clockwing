@@ -60,7 +60,10 @@ pub(crate) fn inspect_source(source: &str, rows: bool, files: SourceMap) -> Chec
             .map(|(k, t)| format!("{k}: {}", t.spelling()))
             .collect::<Vec<_>>()
             .join(", ");
-        let signature = format!("{name}({args}) -> {}", f.output.spelling());
+        let mut signature = format!("{name}({args}) -> {}", f.output.spelling());
+        if let Some(cap) = f.budget {
+            write!(signature, " budget {cap} ops").unwrap();
+        }
         let input = bytes(&p.inputs);
         let output = bytes(&p.outputs);
         let pre = f.requires.len();

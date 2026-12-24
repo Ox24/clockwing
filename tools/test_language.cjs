@@ -77,6 +77,16 @@ async function main(){
     assert.match(trial,/Matches the implementation/);
     assert.equal(trial,text("contract",file,"--call",x.calls[0],"--candidate",x.results[0]));
   }
+  const segments=read("programs/segments.cw");
+  assert.match(success(evaluate(47,segments)),/offsets\[4\].*budget 28 ops\t28\t/);
+  assert.equal(success(evaluate(31,segments,"segment[(2+3)%3]([1, 2], 1, 3)")),
+               "some(Span { start: 1, stop: 3 })");
+  for (const bad of [segments.replace("4 + 6 * N","4 + 5 * N"),
+                     segments.replace("255 * N","2147483647 + N - 1"),
+                     segments.replace("N - 1","N - N / (N - 3)"),
+                     segments.replace("N + 1","N + 1 / 0"),
+                     segments.replace("deadline 300us","deadline 2147483647 + 1us")])
+    fail(evaluate(47,bad));
   const center=read("programs/center.cw");
   const listing=success(evaluate(47,center)).split("\n");
   assert.equal(listing.length,8);

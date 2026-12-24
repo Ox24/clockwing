@@ -23,6 +23,16 @@
     "calls": ["pending([80, 255, 7, 0])", "pending([13, 0, 0, 255])", "pending([254; 4])"],
     "results": ["87", "13", "1016"]
   },
+  "segments": {
+    "name": "Variable-length items",
+    "about": "Find one span in a buffer. The type limits the index. A truncated buffer returns none, even if the requested span would fit.",
+    "calls": [
+      "segment[4]([200, 8, 7, 9], 1, 224)",
+      "segment[4]([200, 8, 7, 9], 1, 223)",
+      "segment[4]([2, 0, 5, 1], 1, 8)"
+    ],
+    "results": ["some(Span { start: 200, stop: 208 })", "none", "some(Span { start: 2, stop: 2 })"]
+  },
   "center": {
     "name": "Buffer lengths",
     "about": "Two functions work for one to four samples. The entry uses four. Change the length in a call and use Run calls, or check every size in the tests.",

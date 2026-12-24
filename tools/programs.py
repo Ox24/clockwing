@@ -156,7 +156,7 @@ def generate(cli, out, verify=False, arm=False, kit=False, full=False):
         assert actual == spec["results"], (name, spec["results"], actual)
         run(cli, "check", src)
         assert b"functional calls only" in run(cli, "test", src, src.with_suffix(".cwt"))
-        if verify and (full or spec.get("library") or name in ("filter", "center")):
+        if verify and (full or spec.get("library") or name in ("filter", "center", "segments")):
             assert b"LibraryProof.verified" in run(cli, "verify", src)
         if spec.get("library"):
             continue

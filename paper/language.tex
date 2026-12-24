@@ -40,7 +40,7 @@ Research preprint \enspace$\cdot$\enspace Version 0.8.0 \enspace$\cdot$\enspace 
 \maketitle
 
 \begin{abstract}
-We present Clockwing, a small programming language for computations with hard deadlines. Programmers write functions over bounded values, combine stateful instances and specify results independently of release policy. We investigate three questions. Does the implementation satisfy its contract? Does that contract determine the result a caller observes? Can every invocation hand its result or fallback to the host by the deadline? A Rust compiler emits a fixed-memory WebAssembly module. A separate Lean reader reconstructs the program from source bytes. We check functional obligations, characterize the freedom left by the specification and validate the particular module against the reconstructed program. For periodic reservations and sporadic handlers on one processor, proofs compose the file guarantees with bounds on processor service, dispatch and publication. A fault-path example gives a machine-checked deadline violation after a one-nanosecond increase in a single cost. In a separate study of 28 contracts with optional data, 24 determine the returned value but only three determine every stored result field. Across fifteen programs, 750,000 executions agree with independent functional oracles. These experiments test the implementation. A hard deadline on physical equipment additionally requires justified bounds for its host, processor and communication path.
+We present Clockwing, a small programming language for computations with hard deadlines. Programmers write functions over bounded values, combine stateful instances and specify results independently of release policy. We investigate three questions. Does the implementation satisfy its contract? Does that contract determine the result a caller observes? Can every invocation hand its result or fallback to the host by the deadline? A Rust compiler emits a fixed-memory WebAssembly module. A separate Lean reader reconstructs the program from source bytes. We check functional obligations, characterize the freedom left by the specification and validate the particular module against the reconstructed program. For periodic reservations and sporadic handlers on one processor, proofs compose the file guarantees with bounds on processor service, dispatch and publication. A fault-path example gives a machine-checked deadline violation after a one-nanosecond increase in a single cost. In a separate study of 28 contracts with optional data, 24 determine the returned value but only three determine every stored result field. Across sixteen programs, 800,000 executions agree with independent functional oracles. These experiments test the implementation. A hard deadline on physical equipment additionally requires justified bounds for its host, processor and communication path.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -273,6 +273,26 @@ The call \code{center[3]([2,-7,0])} returns $[3,-6,1]$. The sum $-5$ divided by 
 
 The size is fixed before execution. The \code{inspect} command lists the four signatures of each function, their source locations and resource counts. Instantiations of \code{center} use 17, 35, 46 and 57 operations in order of increasing size. Only the last has a release policy. An ordinary call with a different size neither changes the entry nor inherits its time guarantee.
 
+\subsection{Sizes, indexing and missing data}
+
+Suppose a buffer contains $N$ items of known lengths. The array of boundaries needs $N+1$ entries. Only indices through $N-1$ identify an item. The following two signatures from \code{segments.cw} express these constraints. Here \code{ITEMS} is four, \code{Position} is an integer from zero through 1,020 and \code{Span} is a pair of positions.
+
+\begin{source}
+\begin{verbatim}
+fn offsets[N in 1..=ITEMS](sizes: [u8; N])
+    -> [int[0..=255 * N]; N + 1]
+    budget 4 + 6 * N ops
+
+fn segment[N in 1..=ITEMS](
+    sizes: [u8; N], index: int[0..=N - 1],
+    available: Position) -> Span?
+\end{verbatim}
+\end{source}
+
+The first function computes prefix sums. Its contract fixes the first boundary at zero and the difference between adjacent boundaries at the corresponding length. The caller uses the last boundary to check the length of the entire message. It returns an absent result if the message is truncated, even when the requested item precedes the missing bytes. For lengths $[2,0,5,1]$ and index one, eight available bytes yield a present span $[2,2)$. Seven bytes yield absence. A zero-length item and a missing message therefore have different representations.
+
+The four standalone instances of \code{offsets} use 10, 16, 22 and 28 operations. Their declared budgets are exact. The complete four-item entry takes 106 operations including its own contracts. Under the local profile its response bound is 242\us{}. The checker admits a deadline of 242\us{} and rejects 241\us{}. A local operation budget alone cannot establish that deadline.
+
 \subsection{Private state and composition}
 
 A pure call is an expression. A stateful call is an instance introduced by \code{step}. In the following complete program, \code{dx} and \code{dy} each have their own previous sample.
@@ -471,6 +491,19 @@ On that path $\pi(i)=i$. Off that path it is a legal index. This transformation 
 Expanding a bounded loop repeats a bounded statement transformation. For loops containing transfers, a private control value distinguishes normal execution, advance, loop exit and function return. The iteration consumes advance, the surrounding loop consumes exit, and return propagates to the function boundary with its value. Guarded continuations suppress subsequent effects. Normalized expressions, joins and the final control check consume the same operation budget as handwritten expressions. An early return can remove work in the source semantics without improving the cost bound of the expanded guest.
 
 A call creates a fresh environment for the callee. Recursion is unavailable. The checker uses the parameter declarations when checking callee bodies, so a narrow use cannot hide a failure on the rest of the declared domain. Each call site has to establish the callee's preconditions when active. At the outer boundary, a failed precondition triggers the error policy. These distinct roles are important when a helper written for a restricted domain is reused.
+
+\subsection{Arithmetic in declarations}
+
+Integer endpoints, array lengths, size arguments, loop limits, budgets and durations may depend on earlier constants and a size binding. The reader resolves names in the declaration environment and substitutes the lengths of named constant arrays. This leaves an expression tree of integer literals, addition, subtraction, multiplication, division and remainder. Let $M(e)$ denote evaluation over mathematical integers with division toward zero and the corresponding signed remainder. Write $L(e)$ if every divisor is nonzero and the value of every subtree, including the root, lies in $[-2^{31},2^{31}-1]$.
+
+\begin{lemma}[Exact static evaluation]
+The independent evaluator returns $v$ for a tree $e$ exactly when $L(e)$ and $M(e)=v$.
+\end{lemma}
+\begin{IEEEproof}
+For a literal, the evaluator checks the interval directly. At a binary node, success requires both recursive results. By induction these are the two mathematical operands and both subtrees satisfy $L$. The divisor test establishes definedness, and the final check gives the interval at the root. Conversely, $L$ supplies both induction hypotheses, the divisor condition and the final check. The result is the value of the mathematical operation. Lean checks both directions in \code{Static.exact\_value} and connects them to the signed reader and count reader in \code{Constants.lean}.
+\end{IEEEproof}
+
+For example, $2{,}147{,}483{,}647+1-1$ fails at the addition. A bare decimal count has a separate unsigned 32-bit rule, so a long duration needs no signed intermediate. A count computed by an expression must also be nonnegative. Size and duration restrictions apply after evaluation.
 
 \subsection{Coverage of a function family}
 
@@ -1081,7 +1114,7 @@ The harness uses Rust 1.90.0, Lean 4.19.0, Z3 4.15.3 and WebAssembly execution i
 
 \subsection{Structured programs and their cost}
 
-Table~\ref{tab:programs} reports all fifteen deployed function examples. Each uses the same local profile. We also check a library of point operations with no entry and a multi-file bounded mailbox in alternative deployments. The latter exercises persistent array updates, compaction, empty and full behavior, and recovery after a rejected invocation. The test compares queue behavior against a separate deque for all $4^7=16{,}384$ sequences of seven actions.
+Table~\ref{tab:programs} reports all sixteen deployed function examples. Each uses the same local profile. We also check a library of point operations with no entry and a multi-file bounded mailbox in alternative deployments. The latter exercises persistent array updates, compaction, empty and full behavior, and recovery after a rejected invocation. The test compares queue behavior against a separate deque for all $4^7=16{,}384$ sequences of seven actions.
 
 \begin{table}[t]
 \centering\footnotesize
@@ -1102,11 +1135,11 @@ A separate test compares two formulations of a four-term filter. With $J=18$\us{
 
 \subsection{Independent reading and execution}
 
-The Rust and Lean front ends agree on 281 labeled cases, including 114 accepted and 167 required rejections. Accepted cases must also agree on the operation counts of the definitions. Rejections include bad paths, partial matches, invalid loop transfers and out-of-range intermediates. Equal counts cannot establish equal semantics. For a particular shipped guest the independent source and file proof supplies the stronger check in Section~\ref{sec:checks}.
+The Rust and Lean front ends agree on 400 labeled cases, including 173 accepted and 227 required rejections. Accepted cases must also agree on the operation counts of the definitions. Rejections include partial matches, invalid transfers, forward references and out-of-range intermediates. Both implementations originally resolved some names against declarations appearing later in the file. The labeled cases now enforce definition-site scope. Equal counts cannot establish equal semantics. For a particular shipped guest the independent source and file proof supplies the stronger check in Section~\ref{sec:checks}.
 
-For each of the fifteen entries we generated 10,000 calls using deterministic boundary cases and a pseudorandom sequence reset to seed 12,032,026 per program. Starting after the first 97 calls, a repeating 97-call pattern inserts malformed data, sequence mismatches, bad timing, expired samples, equality cases at the deadline and freshness boundary, and a precondition failure where applicable. An independent Python function computes the expected response, including the state reset on faults. A row contains six 32-bit metadata fields and a 128-byte input. The answer consists of a status and 128 bytes, including padding.
+For each of the sixteen entries we generated 10,000 calls using deterministic boundary cases and a pseudorandom sequence reset to seed 12,032,026 per program. Starting after the first 97 calls, a repeating 97-call pattern inserts malformed data, sequence mismatches, bad timing, expired samples, equality cases at the deadline and freshness boundary, and a precondition failure where applicable. An independent Python function computes the expected response, including the state reset on faults. A row contains six 32-bit metadata fields and a 128-byte input. The answer consists of a status and 128 bytes, including padding.
 
-We compared each answer against five execution paths. These were native compiled code, a direct guest and a Rust-generated guest in V8, and both guests in Wasmtime. Of 150,000 row positions, 139,083 produced a normal status and 10,917 a fault. All 750,000 evaluations agreed byte for byte. They share inputs and portions of the implementation, so the five paths are correlated checks. This experiment supplies neither a statistical failure rate nor a timing bound.
+We compared each answer against five execution paths. These were native compiled code, a direct guest and a Rust-generated guest in V8, and both guests in Wasmtime. Of 160,000 row positions, 148,362 produced a normal status and 11,638 a fault. All 800,000 evaluations agreed byte for byte. They share inputs and portions of the implementation, so the five paths are correlated checks. This experiment supplies neither a statistical failure rate nor a timing bound.
 
 \subsection{Does specialization add runtime work?}
 

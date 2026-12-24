@@ -9,7 +9,7 @@ Names and punctuation are case sensitive. Terminals appear in double quotes belo
 ```ebnf
 module      = { declaration } [ entry ] EOF
 declaration = "type" name "=" type ";"
-            | "const" name [ ":" type ] "=" literal ";"
+            | "const" name [ ":" type ] "=" initial ";"
             | "enum" name "{" items(name) "}"
             | "struct" name "{" items(field) "}"
             | function
@@ -19,29 +19,43 @@ function    = "fn" name [ dimension ] "(" list(field) ")" "->" type
               { "requires" "{" expression "}" }
               { "ensures" "{" expression "}" }
               "{" { state } { statement } "}"
-state       = "state" name ":" type "=" literal ";"
+state       = "state" name ":" type "=" initial ";"
 dimension   = "[" name "in" count "..=" count "]"
 target      = name [ "[" count "]" ]
 entry       = "entry" target [ ("every" | "sporadic") duration ]
-              "deadline" duration [ "fresh" duration ] "fallback" literal ";"
+              "deadline" duration [ "fresh" duration ] "fallback" initial ";"
 type        = base { "?" }
 base        = "bool" | "u8" | "i8" | "u16" | "i16" | "i32"
-            | "int" "[" signed "..=" signed "]"
+            | "int" "[" static "..=" static "]"
             | "[" type ";" count "]" | typeName
 duration    = count ("us" | "ms" | "s")
-signed      = [ "-" ] count
-count       = digits | unsignedConstantName
+count       = digits | static
+static      = term { ("+" | "-") term }
+term        = factor { ("*" | "/" | "%") factor }
+factor      = digits | integerConstant | "-" factor | "(" static ")"
+            | "len" "(" arrayConstant ")"
+initial     = value(static)
+literal     = value([ "-" ] digits)
+value(X)    = X | "true" | "false" | label | constantName
+            | "[" items(value(X)) "]" | "[" value(X) ";" count "]"
+            | typeName "{" items(name [ ":" value(X) ]) "}"
+            | "some" "(" value(X) ")" | "none" "(" type ")"
+            | "(" value(X) ")"
 digits      = digit { digit }
 name        = letter { letter | digit | "_" }
 list(X)     = [ items(X) ]
 items(X)    = X { "," X } [ "," ]
 ```
 
-At least one function is required. The entry, if present, must refer to a declared function. There are no mutual or recursive calls. `duration` permits whitespace between number and unit. `count` is an unsigned 32-bit decimal number or a nonnegative integer constant. Signed literals and range endpoints must fit in a signed 32-bit integer.
+At least one function is required. Constants, types and callees must be declared before use. A function sees declarations preceding its definition. The entry must name a declared function. There are no mutual or recursive calls. A duration permits whitespace before the unit.
 
 A [size parameter](functions.md#reuse-a-function-across-buffer-sizes) denotes a different constant in each member of the declared family. Its name must be fresh. It is in scope from the parameter list to the end of the function. Its range must be nonempty and contain at most 32 consecutive members in 1 through 128. The module may contain at most 128 concrete functions after expansion. A family needs an explicit size at every call and entry. A size is a `count`, including the enclosing size parameter when in scope. It cannot depend on a runtime argument. Decimal spellings with leading zeros name the same member.
 
-Initializers, fallbacks and test arguments are literals. This subset includes signed integers, Booleans, enum labels, previously declared constants, arrays including repeated values, records, `some(literal)` and `none(type)`. Arithmetic belongs in an executable expression. A record abbreviation `Point { x, y }` uses the values named `x` and `y`.
+A [static expression](functions.md#calculate-types-and-budgets) can use earlier integer constants, a size parameter, and the length of an earlier array constant. Multiplication, division and remainder bind more tightly than addition and subtraction. Operators at one level associate to the left. Division truncates toward zero. Zero divisors and any intermediate result outside the signed 32-bit range are errors. A minus and its digits can form one literal, including `-2147483648`.
+
+A `count` must be nonnegative and may have tighter limits at its use site. A bare decimal count can use all 32 unsigned bits. Parentheses and arithmetic use signed evaluation. A single time unit applies to the whole count, so `200 + 7 * 6us` denotes 242 µs. A complete duration after conversion must be in 1 through 4,294,967,295 µs. There is no unit conversion within an expression.
+
+Constant declarations, state seeds and fallbacks accept static arithmetic inside values. Functional arguments, expected results and candidate values use literals. Their size arguments and repetition counts still use `count`. A record abbreviation `Point { x, y }` uses the values named `x` and `y`.
 
 ## Statements
 
@@ -86,7 +100,7 @@ ordering    = additive { ("<" | "<=" | ">" | ">=") additive }
 additive    = product { ("+" | "-") product }
 product     = unary { ("*" | "/" | "%") unary }
 unary       = ("!" | "-") unary | primary { selector }
-primary     = signed | "true" | "false" | name | "result" | label
+primary     = digits | "true" | "false" | name | "result" | label
             | "(" expression ")"
             | "[" items(expression) "]" | "[" expression ";" count "]"
             | typeName "{" items(initField) "}"

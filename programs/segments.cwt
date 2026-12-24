@@ -1,0 +1,21 @@
+test offsets_at_all_lengths {
+    expect offsets[1]([0]) == [0, 0];
+    expect offsets[2]([255, 0]) == [0, 255, 255];
+    expect offsets[3]([1, 0, 3]) == [0, 1, 1, 4];
+    expect offsets[ITEMS]([255; ITEMS]) == [0, 255, 510, 765, 1020];
+}
+
+test slices {
+    expect segment[1]([0], 0, 0) == some(Span { start: 0, stop: 0 });
+    expect segment[2]([0, 5], 0, 5) == some(Span { start: 0, stop: 0 });
+    expect segment[3]([0, 5, 8], 1, 13) == some(Span { start: 0, stop: 5 });
+    expect segment[2 + 2]([200, 8, 7, 9], 1, 224) == some(Span { start: 200, stop: 208 });
+    expect segment[ITEMS]([255; ITEMS], 3, LIMIT) == some(Span { start: 765, stop: 1020 });
+}
+
+test truncated {
+    expect segment[1]([2], 0, 1) == none(Span);
+    expect segment[2]([5, 1], 0, 5) == none(Span);
+    expect segment[3]([2, 0, 1], 1, 2) == none(Span);
+    expect segment[4]([200, 8, 7, 9], 1, 223) == none(Span);
+}

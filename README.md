@@ -108,6 +108,7 @@ The search returns `some(1)` and `none`. [Step through the first call](https://o
 | Example | What to look for |
 |---|---|
 | [Buffer centering](programs/center.cw) | `fn center[N in 1..=4]` works at four lengths. [Inspect the signatures](https://ox24.github.io/clockwing/editor.html?example=center&panel=functions), call `center[3]([2,-7,0])` or [check the entire family](docs/functions.md#reuse-a-function-across-buffer-sizes). |
+| [Buffer parsing](programs/segments.cw) | Compute `N + 1` boundaries, require an index in `0..=N - 1` and distinguish an empty item from a truncated message. [Check a budget that depends on the buffer size](docs/functions.md#calculate-types-and-budgets). |
 | [Running totals](programs/prefix.cw) | Input-dependent loop bounds, indexed writes, a nested sum and a [proof of the iteration rule](proofs/Iterations.lean) |
 | [Resource ownership](programs/slots.cw) | Nested `match` blocks, independent state updates, an early return and a contract protecting the untouched slot. [Follow the decisions](https://ox24.github.io/clockwing/editor.html?example=slots&panel=trace) |
 | [Integer encoder](programs/varint.cw) | A data-dependent `while` with a proved limit and writes to a fixed buffer |

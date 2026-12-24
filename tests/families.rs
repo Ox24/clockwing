@@ -195,7 +195,7 @@ fn finite_bounds_are_checked_before_a_call_or_entry_is_instantiated() {
         "pick[5]([0;5])",
         "pick[2]([1])",
         "pick[N]([1,2])",
-        "pick[1+1]([1,2])",
+        "pick[1+1]([1,2,3])",
     ] {
         assert!(evaluate(src, &[call.into()]).is_err(), "{call}");
     }

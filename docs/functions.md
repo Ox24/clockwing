@@ -86,9 +86,68 @@ clockwing verify programs/center.cw profiles/local.host
 
 **Choose the proof scope.** The library command `verify FILE` checks eight definitions here. The [coverage theorem](../proofs/Families.lean) connects a successful proof to every size of each family. An unused size with an unsatisfied contract prevents library verification. `contract FILE --require-unique` checks that the specified entry has at most one permitted result per admissible context. `verify FILE HOST` checks the deployed entry, including its expanded calls, against a host and actual guest. It supplies no deployment guarantee for another size.
 
-**Choose the size before execution.** Use a positive integer, a previously declared integer constant or the enclosing size parameter. Each function can declare one inclusive range of up to 32 sizes between 1 and 128. Parameters may appear in types, constant positions, contracts and the body. An earlier family can be called at a fixed size or the enclosing size. Forward calls, recursion, omitted sizes and runtime size arguments are rejected. A size adds no argument to the executable. The ordinary storage and expansion bounds still apply to every member checked.
+**Choose the size before execution.** Use a positive integer or a static expression involving earlier constants or the enclosing size parameter. Each function can declare one inclusive range of up to 32 sizes between 1 and 128. Parameters may appear in types, constant positions, contracts and the body. An earlier family can be called at a fixed size or the enclosing size. Forward calls, recursion, omitted sizes and runtime size arguments are rejected. A size adds no argument to the executable. The ordinary storage and expansion bounds still apply to every member checked.
 
 During functional evaluation, `previous[1]` and `previous[2]` own separate histories. `previous[02]` and `previous[2]` refer to the same member. A [child step](#state-and-composition) owns a history per instance, even when two steps call the same size.
+
+## Calculate types and budgets
+
+[Run the buffer parser](https://ox24.github.io/clockwing/editor.html?example=segments&panel=functions). A list of `N` item lengths describes `N + 1` boundaries, including the end of the last item. [segments.cw](../programs/segments.cw) uses this relationship in the return type of `offsets` and in the argument type of `segment`. A caller cannot ask for item 4 in a four-item buffer. The amount of data available is only known at run time, so `segment` returns an optional span.
+
+```clockwing
+// Locate one span in a buffer described by item lengths.
+const ITEMS = 4;
+const LIMIT = ITEMS * 255;
+type Position = int[0..=LIMIT];
+struct Span { start: Position, stop: Position }
+
+fn offsets[N in 1..=ITEMS](sizes: [u8; N]) -> [int[0..=255 * N]; N + 1] budget 4 + 6 * N ops
+    ensures { result[0] == 0 }
+    ensures { all i in 0..N { result[i + 1] - result[i] == sizes[i] } }
+{
+    var out = [0; N + 1];
+    for i in 0..N {
+        out[i + 1] = out[i] + sizes[i];
+    }
+    return out;
+}
+
+fn segment[N in 1..=ITEMS](sizes: [u8; N], index: int[0..=N - 1], available: Position) -> Span?
+    ensures {
+        match result {
+            none => sum x in sizes { x } > available,
+            some(s) => sum x in sizes { x } <= available &&
+                s.start == sum i in 0..N { if i < index { sizes[i] } else { 0 } } &&
+                s.stop == s.start + sizes[index] && s.stop <= available,
+        }
+    }
+{
+    let bounds = offsets[N](sizes);
+    if bounds[N] > available { return none(Span); }
+    return some(Span { start: bounds[index], stop: bounds[index + 1] });
+}
+
+entry segment[ITEMS] sporadic 2ms deadline 300us fallback none(Span);
+```
+
+```sh
+clockwing inspect programs/segments.cw
+clockwing eval programs/segments.cw 'segment[4]([200,8,7,9],1,224)'
+clockwing eval programs/segments.cw 'segment[4]([200,8,7,9],1,223)'
+clockwing eval programs/segments.cw 'segment[4]([2,0,5,1],1,8)'
+clockwing test programs/segments.cw programs/segments.cwt
+clockwing verify programs/segments.cw
+clockwing contract programs/segments.cw --require-unique
+clockwing check programs/segments.cw profiles/local.host
+```
+
+The first call returns `some(Span { start: 200, stop: 208 })`. The second returns `none`. Although the requested item is present, one byte is missing from the complete buffer. The third returns `some(Span { start: 2, stop: 2 })`. This item is empty and the buffer is valid. The contract specifies all three outcomes.
+
+The standalone operation counts for `offsets` are 10, 16, 22 and 28. Each meets its budget of `4 + 6 * N` exactly. That budget applies to one function. The deadline covers the complete entry and its host costs. Under the example profile, `segment[4]` uses 106 operations and has a 242 µs response bound. Setting the deadline to `242us` passes. Setting it to `241us` fails.
+
+**Static arithmetic.** Array lengths, integer bounds, loop limits, size arguments, durations and budgets can use `+`, `-`, `*`, `/`, `%`, parentheses, earlier integer constants and `len` of an earlier array constant. A function sees the declarations preceding its definition, even when called from later in the file. The compiler evaluates these expressions before emitting any instructions. There is no call to user code at this stage. In executable code, `len(xs)` also accepts a parameter of fixed array type.
+
+The [arithmetic proof](../proofs/Constants.lean) checks every intermediate result. A constant such as `2147483647 + 1 - 1` fails at the addition. Division truncates toward zero and any zero divisor is an error. See the [grammar](syntax.md#declarations) for the distinction between an unsigned count and a signed expression.
 
 ## Format a source file
 

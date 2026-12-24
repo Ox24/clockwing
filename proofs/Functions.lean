@@ -134,8 +134,9 @@ def publishCall (ev : Evaluation) (f : Function) (g : Atom) (path : Option (List
   if root then recordWriters res
   completeCall ev f g path before vars old res
 
-def applyFunction (m : Table) (h : Header) (applyEarlier : Apply) (f : Function)
+def applyFunction (h : Header) (applyEarlier : Apply) (f : Function)
     (args : List Data) (g : Atom) (path : Option (List Nat)) : Emit Data := do
+  let m := f.declared
   let before ← get
   let root := path == some []
   guard (before.invoked < 128 && (path.isSome || f.cells.isEmpty))
@@ -160,18 +161,18 @@ def applyFunction (m : Table) (h : Header) (applyEarlier : Apply) (f : Function)
   let (vars,some v) ← block m ev step 32 scope g true code | failure
   publishCall ev f g path before vars scope v
 
-def invoke (m : Table) (h : Header) : Nat → List Function → Apply
+def invoke (h : Header) : Nat → List Function → Apply
   | 0 => fun _ _ _ _ _ => failure
   | n+1 => fun fs id args g path => do
     let (f,earlier) ← need (resolve id fs)
-    applyFunction m h (invoke m h n earlier) f args g path
+    applyFunction h (invoke h n earlier) f args g path
 
 def run (doc : Module) (h : Header) (fallback : Data) : Emit Unit := do
   let (f,fs) ← need (resolve h.name doc.functions)
   guard (conforms f.out fallback)
   let args ← f.args.mapM fun (_,ty) => zipData input 8 ty ty
   let _ ← zipData output 8 f.out fallback
-  let _ ← applyFunction doc.table h (invoke doc.table h 11 fs) f args truth (some [])
+  let _ ← applyFunction h (invoke h 11 fs) f args truth (some [])
   let state ← get
   guard (state.outIndex == state.outputs.length && state.nextIndex == state.cells.length)
 

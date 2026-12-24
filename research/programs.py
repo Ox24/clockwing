@@ -24,6 +24,7 @@ ROWS = 10_000
 # Values are packed without ABI padding. Only bool occupies one byte.
 # name → (arguments, results, deadline, fallback, malformed first component).
 SPEC = {
+    "segments": ("6i", "B2i", 300, (0,0,0), 256),
     "center": ("4i", "4i", 200, (0,0,0,0), 32768),
     "maximum": ("4i", "i", 120, (0,), 32768),
     "search": ("5i", "Bi", 250, (0,0), 8),
@@ -75,6 +76,11 @@ def stimulus(name, index, state, draw):
         if index < 4:
             return [-32768, 32767] if index%2==0 else [32767, -32768]
         return [draw(65536)-32768,draw(65536)-32768]
+    if name == "segments":
+        xs = [255 if index & (1<<i) else 0 for i in range(4)] if index < 16 else [draw(256) for _ in range(4)]
+        total = sum(xs)
+        size = (total,max(0,total-1),min(1020,total+1),draw(1021))[pos%4]
+        return [*xs,(index//4)%4,size]
     if name in ("maximum","center"):
         if index < 16:
             return [32767 if index & (1<<i) else -32768 for i in range(4)]
@@ -142,6 +148,12 @@ def oracle(name, xs, state):
         previous = state[:2]
         state[:2] = xs
         return [a-b for a,b in zip(xs,previous,strict=True)]
+    if name == "segments":
+        index,available = xs[-2:]
+        items = xs[:4]
+        if sum(items) > available:
+            return [0,0,0]
+        return [1,sum(items[:index]),sum(items[:index+1])]
     if name == "center":
         bias = signed_divide(sum(xs), len(xs))
         return [x-bias for x in xs]

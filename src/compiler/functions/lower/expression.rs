@@ -209,9 +209,15 @@ impl Builder<'_> {
             Node::Const(v) => v.clone(),
             Node::Name(n) => env
                 .get(n)
-                .or_else(|| self.module.constants.get(n))
+                .or_else(|| self.module.constant(n, self.index))
                 .cloned()
-                .ok_or_else(|| format!("unknown value '{n}'"))?,
+                .ok_or_else(|| {
+                    if self.module.constant_at.contains_key(n) {
+                        format!("constant '{n}' is declared later — move it before this function")
+                    } else {
+                        format!("unknown value '{n}'")
+                    }
+                })?,
             Node::Array(xs) => {
                 let mut out = vec![];
                 let mut count = 0;

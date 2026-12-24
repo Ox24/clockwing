@@ -75,7 +75,7 @@ private theorem added {doc next : Module} {id : Nat} {spec items tail : Seq}
   simp only [expand,bindSome,guardSome] at h
   split at h <;> try contradiction
   simp only [bindSome,guardSome] at h
-  obtain ⟨k,_,_,_,lo,_,hi,_,_,_,_,_,rows,all,h⟩ := h
+  obtain ⟨k,_,_,_,_,_,lo,_,hi,_,_,_,_,_,rows,all,h⟩ := h
   split at h <;> try contradiction
   simp only [bindSome,guardSome] at h
   obtain ⟨_,_,e⟩ := h

@@ -118,13 +118,116 @@ def variant (m : Table) (t : Nat) (k : Tree) : Option Atom := do
   guard (i < values.length)
   return lit i false a.tag
 
-def uint (m : Table) : Tree → Option Nat
-  | .tok (.num n) => some n
-  | .tok (.word k) => do
+/- The static grammar is deliberately smaller than the expression
+   language. There is no invocation, lookup through state or data-dependent
+   iteration. Static operands are mathematical integers during checking. -/
+namespace Static
+
+inductive Op where
+  | add | sub | mul | div | rem
+  deriving DecidableEq
+
+inductive Expr where
+  | numeral (value : Int)
+  | binary (op : Op) (a b : Expr)
+
+def operation (op : Op) (a b : Int) : Int :=
+  match op with
+  | .add => a+b
+  | .sub => a-b
+  | .mul => a*b
+  | .div => a.tdiv b
+  | .rem => a.tmod b
+
+def allowed (op : Op) (b : Int) : Bool :=
+  if op == .div || op == .rem then b != 0 else true
+
+def checked (n : Int) : Option Int := do
+  guard (-2147483648 ≤ n && n ≤ 2147483647)
+  return n
+
+def evaluate : Expr → Option Int
+  | .numeral n => checked n
+  | .binary op x y => do
+    let a ← evaluate x
+    let b ← evaluate y
+    guard (allowed op b)
+    checked (operation op a b)
+
+def lengthOf (m : Table) (k : Nat) : Option Expr := do
+  let .array xs ← m.consts.lookup k | none
+  return .numeral xs.length
+
+abbrev Read := Seq → Option (Expr × Seq)
+
+def factor (m : Table) (nested unary : Read) : Read
+  | .tok (.num n) :: rest => some (.numeral n, rest)
+  | .tok (.word k) :: rest => do
+    if k == key "len" then
+      let .par [x] :: tail := rest | none
+      return (← lengthOf m (← name x),tail)
     let v ← integral (← m.consts.lookup k)
-    guard (0 ≤ v)
-    return v.toNat
+    return (.numeral v,rest)
+  | .par items :: rest => do
+    let (x,[]) ← nested items | none
+    return (x,rest)
+  | k :: tail => do
+    guard (same (sym "-") k)
+    if let .tok (.num n) :: rest := tail then return (.numeral (-(Int.ofNat n)),rest)
+    let (x,rest) ← unary tail
+    return (.binary .sub (.numeral 0) x,rest)
+  | [] => none
+
+def operator (add : Bool) (x : Tree) : Option Op :=
+  if add then
+    if same (sym "+") x then some .add else if same (sym "-") x then some .sub else none
+  else
+    if same (sym "*") x then some .mul else if same (sym "/") x then some .div
+    else if same (sym "%") x then some .rem else none
+
+def more (add : Bool) (sub : Read) : Nat → Expr → Read
+  | 0, _, _ => none
+  | _+1, x, [] => some (x,[])
+  | n+1, x, k :: tail => do
+    if let some op := operator add k then
+      let (y,rest) ← sub tail
+      more add sub n (.binary op x y) rest
+    else return (x,k::tail)
+
+def layer (add : Bool) (sub : Read) : Read := fun xs => do
+  let (x,rest) ← sub xs
+  more add sub 33 x rest
+
+def terms (m : Table) : Nat → Bool → Read
+  | 0 => fun _ _ => none
+  | n+1 => fun simple =>
+    let sub := factor m (terms m n false) (terms m n true)
+    if simple then sub else layer true (layer false sub)
+
+def integer (m : Table) (xs : Seq) : Option Int := do
+  let (x,[]) ← terms m 33 false xs | none
+  evaluate x
+
+/-- An isolated unsigned count keeps the full 32-bit range of a duration
+    or budget. Any compound expression must fit signed arithmetic. -/
+def digits : Seq → Option (Nat × Seq)
+  | .tok (.num n) :: tail =>
+    let continued := tail.head?.any fun k => (operator true k).isSome || (operator false k).isSome
+    if !continued && n ≤ 4294967295 then some (n,tail) else none
   | _ => none
+
+def count (m : Table) (xs : Seq) : Option (Nat × Seq) := do
+  if let some raw := digits xs then return raw
+  let (x,rest) ← terms m 33 false xs
+  let value ← evaluate x
+  guard (value ≥ 0)
+  return (value.toNat,rest)
+
+def natural (m : Table) (xs : Seq) : Option Nat := do
+  let (n,[]) ← count m xs | none
+  return n
+
+end Static
 
 namespace Family
 
@@ -145,20 +248,13 @@ def sizes (lo hi : Nat) : List Nat := List.range' lo (hi + 1 - lo)
 
 /-- The table contains only completed families. Hence no member
     can call another member of its own family, even at a smaller size. -/
-def target (m : Table) (base : Nat) (size : Tree) : Option Nat := do
+def target (m : Table) (base : Nat) (size : Seq) : Option Nat := do
   let (lo,hi) ← m.families.lookup base
-  let n ← uint m size
+  let n ← Static.natural m size
   guard (lo ≤ n && n ≤ hi)
   return memberKey base n
 
 end Family
-
-def int (m : Table) : Seq → Option Int
-  | [x] => do return Int.ofNat (← uint m x)
-  | [s,x] => do
-    guard (same (sym "-") s)
-    return -(Int.ofNat (← uint m x))
-  | _ => none
 
 /-- No source record can use tag zero or fields zero and one.
     This private representation is inaccessible through field selection. -/
@@ -180,14 +276,14 @@ def optionalTypes (ty : Data) : Seq → Option (Data × Seq)
 def typeOf (m : Table) : Nat → Seq → Option (Data × Seq)
   | 0, _ => none
   | d+1, .arr parts :: rest => do
-    let (a,[sep,n]) ← typeOf m d parts | none
+    let (a,sep::ns) ← typeOf m d parts | none
     guard (same (sym ";") sep)
-    optionalTypes (← copies a (← uint m n)) rest
+    optionalTypes (← copies a (← Static.natural m ns)) rest
   | _+1, .tok (.word k) :: xs => do
     if k == key "int" then
       let .arr range :: rest := xs | none
       let (l,r) ← cut (sym "..=") [] range
-      let ty ← signed (← int m l) (← int m r)
+      let ty ← signed (← Static.integer m l) (← Static.integer m r)
       return ← optionalTypes (leaf ty) rest
     let t ← named k <|> m.types.lookup k
     optionalTypes t xs

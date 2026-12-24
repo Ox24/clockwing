@@ -65,7 +65,9 @@ impl Run<'_, '_> {
                 } else {
                     Value::literal(
                         self.module,
-                        self.module.constants.get(n).ok_or("unknown identifier")?,
+                        self.module
+                            .constant(n, self.definition)
+                            .ok_or("unknown identifier")?,
                     )?
                 }
             }

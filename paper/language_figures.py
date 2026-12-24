@@ -80,12 +80,13 @@ def functions():
         "channel": "Checked ratio",
         "dispatch": "Job selection", "filter": "FIR filter", "frames": "Buffer statistics",
         "maximum": "Maximum", "motion": "Two histories", "packets": "Route packet",
-        "prefix": "Running totals", "search": "First match", "slots": "Slot ownership",
+        "prefix": "Running totals", "search": "First match", "segments": "Buffer spans",
+        "slots": "Slot ownership",
         "stream": "Sequence check", "varint": "Encode integer",
     }
     programs = runs["programs"]
     assert set(programs) == set(labels)
-    assert (readers["accepted"], readers["rejected"]) == (114, 167)
+    assert (readers["accepted"], readers["rejected"]) == (173, 227)
     sizes = load("families")
     assert sizes["pairs"] == len(sizes["rows"]) == 40
     assert sizes["programs"] == 2*sizes["pairs"] == 80
@@ -119,9 +120,9 @@ def functions():
         assert 30 + 2*p["slots"] == p["response_us"] <= p["deadline_us"]
         lines.append(f"{name} & {description} & {p['slots']} & {p['reused']} & "
                      f"{p['guest_bytes']:,} & {p['response_us']} & {p['deadline_us']} " + r"\\")
-    assert sum(x["rows"] for x in programs.values()) == runs["rows"] == 150_000
-    assert sum(x["status"]["0"] for x in programs.values()) == 139_083
-    assert runs["rows"] * len(runs["paths"]) == runs["executions"] == 750_000
+    assert sum(x["rows"] for x in programs.values()) == runs["rows"] == 160_000
+    assert sum(x["status"]["0"] for x in programs.values()) == 148_362
+    assert runs["rows"] * len(runs["paths"]) == runs["executions"] == 800_000
     (f.HERE/"language_programs.tex").write_bytes(("\n".join(lines)+"\n").encode())
     assert len(relations["variants"]) == 16 and relations["assignment_rows"] == 21_248
     assert [relations["variants"][i]["contexts_with_output_choice"] for i in [3,7,15]] == [18,0,0]
@@ -339,5 +340,5 @@ if __name__=="__main__":
     trace()
     slots(data)
     edge(data)
-    print("15 structured entries, 750,000 executions, 40 specialization pairs and 242,500 contract assignments checked")
+    print("16 structured entries, 800,000 executions, 40 specialization pairs and 242,500 contract assignments checked")
     print("14 task guests, 100,504 block cases and 125,000 service replays checked")

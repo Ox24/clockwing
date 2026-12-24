@@ -1,6 +1,7 @@
 //! A token stream with source locations. Newlines have no grammatical role.
 use super::*;
 
+mod constant;
 mod format;
 pub use format::format_source;
 
@@ -142,7 +143,7 @@ fn calls<'a>(m: &Module, text: &'a str) -> Check<Reader<'a>> {
 
 pub(super) fn answer(m: &Module, text: &str) -> Check<Data> {
     let mut r = calls(m, text)?;
-    let v = r.initial().map_err(|why| r.locate(why))?;
+    let v = r.initial(false).map_err(|why| r.locate(why))?;
     if !r.peek().is_empty() {
         return Err(r.locate("unexpected text after proposed return value".into()));
     }
@@ -178,7 +179,9 @@ impl<'a> Reader<'a> {
         let args = self.list(")", 0)?;
         Ok((
             name,
-            args.iter().map(|x| self.literal(x)).collect::<Check<_>>()?,
+            args.iter()
+                .map(|x| self.literal(x, false))
+                .collect::<Check<_>>()?,
         ))
     }
     fn tests(&mut self) -> Check<Vec<(String, Vec<Expectation>)>> {
@@ -208,7 +211,7 @@ impl<'a> Reader<'a> {
                     None
                 } else {
                     self.want("==")?;
-                    Some(self.initial()?)
+                    Some(self.initial(false)?)
                 };
                 self.want(";")?;
                 steps.push(Expectation {
@@ -357,24 +360,6 @@ impl<'a> Reader<'a> {
         }
         Ok(name)
     }
-    fn nat(&mut self) -> Check<u32> {
-        let word = self.take()?;
-        if let Some(Data::One(a)) = self.module.constants.get(word) {
-            return a
-                .integer()?
-                .number()?
-                .try_into()
-                .map_err(|_| "expected a nonnegative constant".into());
-        }
-        word.parse()
-            .map_err(|_| format!("expected an unsigned 32-bit constant, found '{word}'"))
-    }
-    fn signed(&mut self) -> Check<i32> {
-        let neg = self.eat("-");
-        let v = i64::from(self.nat()?);
-        i32::try_from(if neg { -v } else { v })
-            .map_err(|_| "literal outside signed 32-bit range".into())
-    }
     fn duration(&mut self) -> Check<u32> {
         let n = self.nat()?;
         let scale = match self.take()? {
@@ -480,12 +465,15 @@ impl<'a> Reader<'a> {
                     };
                     self.want("=")?;
                     let pos = self.focus();
-                    let v = self.initial()?;
+                    let v = self.initial(true)?;
                     if let Some(t) = ty {
                         t.accepts(&v)
                             .map_err(|why| pos.annotate(line, format!("constant '{n}' — {why}")))?
                     }
                     self.want(";")?;
+                    self.module
+                        .constant_at
+                        .insert(n.clone(), self.module.functions.len());
                     self.module.constants.insert(n, v);
                 }
                 "enum" => {
@@ -547,7 +535,7 @@ impl<'a> Reader<'a> {
                         deadline
                     };
                     self.want("fallback")?;
-                    let fallback = self.initial()?;
+                    let fallback = self.initial(true)?;
                     self.want(";")?;
                     self.module.entry = Some(Entry {
                         line,
@@ -588,9 +576,7 @@ impl<'a> Reader<'a> {
             return Ok(base);
         }
         let (lo, hi) = bounds.ok_or_else(|| format!("'{base}' is not an earlier size family"))?;
-        let size = self
-            .nat()
-            .map_err(|_| format!("size of '{base}' must be a nonnegative integer constant"))?;
+        let size = self.nat()?;
         self.want("]")?;
         if !(lo..=hi).contains(&size) {
             return Err(format!(
@@ -684,7 +670,7 @@ impl<'a> Reader<'a> {
             let t = self.ty(0)?;
             self.want("=")?;
             let pos = self.focus();
-            let init = self.initial()?;
+            let init = self.initial(true)?;
             self.want(";")?;
             t.accepts(&init)
                 .map_err(|why| pos.annotate(at, format!("initial value of '{n}' — {why}")))?;
@@ -1056,7 +1042,7 @@ impl<'a> Reader<'a> {
                 self.take()?;
                 Node::Neg(Box::new(self.expr(7, d + 1)?))
             }
-            "-" => Node::Const(Data::int(self.signed()?)),
+            "-" => Node::Const(Data::int(self.signed_literal()?)),
             "(" => {
                 self.take()?;
                 let x = self.expr(0, d + 1)?;
@@ -1090,7 +1076,7 @@ impl<'a> Reader<'a> {
                 Node::Choice(Box::new(c), Box::new(a), Box::new(b))
             }
             w if w.as_bytes().first().is_some_and(u8::is_ascii_digit) => {
-                Node::Const(Data::int(self.signed()?))
+                Node::Const(Data::int(self.signed_literal()?))
             }
             _ => {
                 let name = if matches!(
@@ -1110,15 +1096,7 @@ impl<'a> Reader<'a> {
                 } else {
                     self.name()?
                 };
-                let sized = self.peek() == "["
-                    && self
-                        .words
-                        .get(self.index + 2)
-                        .is_some_and(|t| t.word == "]")
-                    && self
-                        .words
-                        .get(self.index + 3)
-                        .is_some_and(|t| t.word == "(");
+                let sized = self.qualified();
                 if sized || self.peek() == "(" {
                     let name = self.target(name)?;
                     self.want("(")?;
@@ -1178,15 +1156,15 @@ impl<'a> Reader<'a> {
         }
         Ok(x)
     }
-    fn initial(&mut self) -> Check<Data> {
+    fn initial(&mut self, fold: bool) -> Check<Data> {
         let x = self.expr(0, 0)?;
-        self.literal(&x)
+        self.literal(&x, fold)
     }
-    fn literal(&self, x: &Expr) -> Check<Data> {
+    fn literal(&self, x: &Expr, fold: bool) -> Check<Data> {
         match &x.node {
             Node::Const(v) => Ok(v.clone()),
             Node::Call(n, args) if n == "some" && args.len() == 1 => {
-                Data::optional(Atom::literal(1, true), self.literal(&args[0])?)
+                Data::optional(Atom::literal(1, true), self.literal(&args[0], fold)?)
             }
             Node::Name(n) => self
                 .module
@@ -1194,17 +1172,20 @@ impl<'a> Reader<'a> {
                 .get(n)
                 .cloned()
                 .ok_or_else(|| format!("expected a literal or constant, found '{n}'")),
-            Node::Array(xs) => {
-                Data::array(xs.iter().map(|x| self.literal(x)).collect::<Check<_>>()?)
-            }
-            Node::Repeat(x, n) => self.literal(x)?.repeat(*n),
+            Node::Array(xs) => Data::array(
+                xs.iter()
+                    .map(|x| self.literal(x, fold))
+                    .collect::<Check<_>>()?,
+            ),
+            Node::Repeat(x, n) => self.literal(x, fold)?.repeat(*n),
             Node::Record(name, items) => Data::record(
                 &self.module.types[name],
                 items
                     .iter()
-                    .map(|(k, x)| Ok((k.clone(), self.literal(x)?)))
+                    .map(|(k, x)| Ok((k.clone(), self.literal(x, fold)?)))
                     .collect::<Check<_>>()?,
             ),
+            _ if fold => self.arithmetic(x).map(Data::int),
             _ => Err("expected a literal, constant, array or record initializer".into()),
         }
     }

@@ -39,6 +39,8 @@ structure Function where
   post : List Term
   cells : List (Nat × Data × Data)
   code : Commands
+  /-- Immutable declaration environment. Later declarations cannot change a body. -/
+  declared : Table
   dimension : Option (Nat × Nat) := none
 
 structure Module where
@@ -104,9 +106,9 @@ def command (m : Table) (parse : BlockReader) (t : Tree) (xs : Seq) : Option (Co
         return (.optional x id yes no,tail)
     return (.dispatch x (← arms m readArm items),tail)
   if same (kw "while") t then
-    let (c,k::count::.body loop::rest) ← expr m xs | none
+    let (c,k::args) ← expr m xs | none
     guard (same (kw "limit") k)
-    let n ← uint m count
+    let (n,.body loop::rest) ← Static.count m args | none
     guard (1 ≤ n && n ≤ 128)
     return (.bounded c n (← parse loop),rest)
   if same (kw "for") t then
@@ -178,16 +180,17 @@ def function (m : Table) (id : Nat) (xs : Seq) : Option (Function × Seq) := do
   guard (params.all fun p => (m.consts.lookup p.1).isNone)
   let (out,tail) ← typeOf m 8 ys
   let readCap := fun (ts : Seq) => do
-    if let k :: n :: u :: rest := ts then
+    if let k :: args := ts then
       if same (kw "budget") k then
+        let (n,u::rest) ← Static.count m args | none
         guard (same (kw "ops") u)
-        return (some (← uint m n),rest)
+        return (some n,rest)
     return (none,ts)
   let (cap,ts) ← readCap tail
   let (pre,rs) ← conditions m (kw "requires") [] ts
   let (post,.body items::rest) ← conditions m (kw "ensures") [] rs | none
   let (cells,actions) ← stateRows m (items.length+1) [] items
-  return (⟨id,params,out,cap,pre,post,cells,← body m 17 actions,none⟩,rest)
+  return (⟨id,params,out,cap,pre,post,cells,← body m 17 actions,m,none⟩,rest)
 
 namespace Family
 
@@ -200,12 +203,13 @@ def member (m : Table) (id k : Nat) (items : Seq) (n : Nat) : Option (Function �
     declared size. Preserve declaration order in the resulting module,
     whose lookup list has the most recent function at the front. -/
 def expand (doc : Module) (id : Nat) (spec items : Seq) : Option (Module × Seq) := do
-  let [param,sep,a,dots,b] := spec | none
+  let param::sep::bounds := spec | none
   let k ← name param
-  guard (!doc.names.contains k && same (kw "in") sep && same (sym "..=") dots)
+  guard (!doc.names.contains k && same (kw "in") sep)
+  let (a,b) ← cut (sym "..=") [] bounds
   let m := doc.table
-  let lo ← uint m a
-  let hi ← uint m b
+  let lo ← Static.natural m a
+  let hi ← Static.natural m b
   guard (1 ≤ lo && lo ≤ hi && hi ≤ 128 && hi - lo < 32)
   let ns := sizes lo hi
   guard (ns.length + doc.functions.length ≤ 128)
@@ -217,14 +221,12 @@ def expand (doc : Module) (id : Nat) (spec items : Seq) : Option (Module × Seq)
 
 end Family
 
-def duration (m : Table) : Seq → Option (Nat × Seq)
-  | k :: unit :: tail => do
-    let n ← uint m k
-    let scale := if same (kw "us") unit then 1 else if same (kw "ms") unit then 1000
-      else if same (kw "s") unit then 1000000 else 0
-    guard (n > 0 && scale > 0 && n * scale ≤ 4294967295)
-    return (n * scale,tail)
-  | _ => none
+def duration (m : Table) (xs : Seq) : Option (Nat × Seq) := do
+  let (n,unit::tail) ← Static.count m xs | none
+  let scale := if same (kw "us") unit then 1 else if same (kw "ms") unit then 1000
+    else if same (kw "s") unit then 1000000 else 0
+  guard (n > 0 && scale > 0 && n * scale ≤ 4294967295)
+  return (n * scale,tail)
 
 def activation (m : Table) (id : Nat) (xs : Seq) : Option (Header × Data) := do
   let x :: tail := xs | none
@@ -283,7 +285,7 @@ def declarations : Nat → Module → Seq → Option (Module × Option (Header �
     let id ← name k
     if same (kw "entry") t then
       let (target,rest) ← match xs with
-        | .arr [n] :: rest => do pure (← Family.target doc.table id n,rest)
+        | .arr n :: rest => do pure (← Family.target doc.table id n,rest)
         | _ => do
           guard (doc.table.families.lookup id).isNone
           pure (id,xs)

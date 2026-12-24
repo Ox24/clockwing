@@ -157,6 +157,13 @@ async function check(browser,base,width,offline) {
   await input("calls","encode(1)");
   assert(await page.isHidden("#stepper"));
   assert.equal(await page.locator("#ink .hl").count(),0);
+  await select("segments");await click("check");
+  await page.selectOption("#function","offsets[3]");
+  assert.match(await text("signature"),/int\[0\.\.=765\]; 4\] budget 22 ops/);
+  await input("code",(await source()).replace("4 + 6 * N","4 + 5 * N"));
+  await click("check");assert.equal(await verdict(),"Check failed");
+  assert.match(await output(),/offsets\[1\].*over its budget/);
+  await click("locate");assert.match(await selection("code"),/fn offsets/);
   await select("library");await click("explore");
   await page.selectOption("#function","nearest");await click("explore");
   assert.equal(await verdict(),"Limit reached");

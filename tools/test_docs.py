@@ -65,6 +65,18 @@ class Examples(unittest.TestCase):
                             self.assertIn("144 us / 200 us",run("check",demo,WORK))
                             self.assertEqual(len(run("inspect",demo,"--rows").splitlines()),8)
                             self.assertIn("65536 admitted",run("explore",demo,"mean[1]"))
+                        elif "fn segment[" in source:
+                            self.assertEqual(demo.read_bytes(),(ROOT/"programs/segments.cw").read_bytes())
+                            for args, result in [
+                                ("[200,8,7,9],1,224", "some(Span { start: 200, stop: 208 })"),
+                                ("[200,8,7,9],1,223", "none"),
+                                ("[2,0,5,1],1,8", "some(Span { start: 2, stop: 2 })"),
+                            ]:
+                                self.assertEqual(run("eval",demo,f"segment[4]({args})").strip(),result)
+                            self.assertIn("13 checks",run("test",demo,"programs/segments.cwt"))
+                            for d in [300,242,241]:
+                                demo.write_bytes(source.replace("300us",f"{d}us").encode())
+                                self.assertIn(f"242 us / {d} us",run("check",demo,WORK,success=d>=242))
                         elif "fn access(" in source:
                             self.assertEqual(demo.read_bytes(),(ROOT/"programs/slots.cw").read_bytes())
                             self.assertEqual(run("eval",demo,"access(Request.Reserve,0,0)",
@@ -143,8 +155,21 @@ class Examples(unittest.TestCase):
             s = re.sub(r"//[^\n]*", "", s)
             return re.findall(r"\w+|\.\.=|==|<=|>=|!=|->|=>|\|\||&&|\.\.|\S", s)
         sources = [p for p in parts if re.search(r"^fn ", p, re.M)]
-        self.assertEqual(len(sources), 5)
+        self.assertEqual(len(sources), 6)
+        signatures = next(p for p in sources if p.startswith("fn offsets[")).split("\n\n")
+        master_spans = (ROOT/"programs/segments.cw").read_text(encoding="utf-8")
+        original = [line for line in master_spans.splitlines() if line.startswith("fn ")]
+        self.assertEqual(len(original), 2)
+        self.assertEqual(list(map(tokens,signatures)), list(map(tokens,original)))
+        wrapped = master_spans
+        for line, printed in zip(original, signatures):
+            wrapped = wrapped.replace(line, printed)
         with TemporaryDirectory() as work:
+            spans = Path(work)/"segments.cw"
+            spans.write_bytes(wrapped.encode())
+            self.assertIn(b"13 checks",subprocess.run(
+                [CLI,"test",spans,"programs/segments.cwt"], cwd=ROOT, timeout=60, check=True,
+                capture_output=True).stdout)
             for name, cue in (("maximum","fn maximum("), ("motion","fn motion("), ("search","fn find("),
                               ("prefix","fn prefix("), ("center","fn center[")):
                 with self.subTest(program=name):
@@ -174,7 +199,8 @@ class Examples(unittest.TestCase):
             owners = (ROOT/"programs/slots.cw").read_text(encoding="utf-8")
             self.assertIn(arm, "\n".join(line[12:] for line in owners.splitlines()))
             table = (ROOT/"paper/language_programs.tex").read_text(encoding="utf-8").splitlines()
-            self.assertEqual(len(table), 15)
+            self.assertEqual(len(table), 16)
+            self.assertTrue(any("segments & Buffer spans & 106 & 26 & 4,462 & 242 & 300" in x for x in table))
             self.assertTrue(any("center & Buffer centering & 57 & 2 & 3,786 & 144 & 200" in x for x in table))
             self.assertTrue(any("slots & Slot ownership & 161 & 40 & 5,112 & 352 & 500" in x for x in table))
             self.assertTrue(any("prefix & Running totals & 67 & 26 & 3,205 & 164 & 200" in x for x in table))

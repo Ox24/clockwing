@@ -47,11 +47,24 @@ pub struct FunctionCost {
 struct Module {
     types: BTreeMap<String, Type>,
     constants: BTreeMap<String, Data>,
+    // The first function which can use each module constant. Bodies are
+    // lowered after parsing the file, but names are resolved at definition.
+    constant_at: BTreeMap<String, usize>,
     // Completed families only. A member may call an earlier family but
     // cannot refer to its own declaration, even at another size.
     families: BTreeMap<String, (u32, u32)>,
     functions: Vec<Function>,
     entry: Option<Entry>,
+}
+
+impl Module {
+    fn constant(&self, name: &str, definition: usize) -> Option<&Data> {
+        let start = *self.constant_at.get(name)?;
+        if start > definition {
+            return None;
+        }
+        self.constants.get(name)
+    }
 }
 
 struct Entry {

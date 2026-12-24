@@ -18,6 +18,24 @@ SUITE = ROOT / "programs"
 def variants():
     for path in sorted(SUITE.glob("*.cw")):
         yield path.stem, path.read_text(encoding="utf-8"), True
+    # Functions resolve constants at their definitions, including in contracts.
+    for label, src, ok in [
+        ("forward constant in result","fn read()->u8{return LATER;}const LATER=42;entry read deadline 200us fallback 0;",False),
+        ("forward constant in requirement","fn f(x:u8)->u8 requires{x<BOUND}{return x;}const BOUND=3;",False),
+        ("forward constant in guarantee","fn f()->u8 ensures{result==R}{return 3;}const R=3;",False),
+        ("forward array in guard","fn f(i:u8)->u8{if i<len(A){return A[i];}return 0;}const A=[4,5];",False),
+        ("forward array in loop","fn f()->i32{var total=0;for x in DATA{total+=x;}return total;}const DATA=[4,5];",False),
+        ("forward name via later caller","fn a()->u8{return K;}const K=1;fn b()->u8{return a();}entry b deadline 200us fallback 0;",False),
+        ("forward name in size family","fn n[K in 1..=4]()->u8{return K+LATER;}const LATER=4;",False),
+        ("forward value in alias","const X=FUTURE;const FUTURE=1;fn f()->u8{return X;}",False),
+        ("earlier parameter later global","fn f(Y:u8)->u8{return Y;}const Y=1;fn g()->u8{return f(Y);}",True),
+        ("earlier binding later global","fn f()->u8{let X=3;return X;}const X=1;fn g()->u8{return f()+X;}",True),
+        ("restored after early call","const A=11;fn a()->u8{return A;}const B=7;fn b()->u8{return a()+B;}",True),
+        ("same token in distinct roles","fn n[K in 1..=4]()->u8{return K;}const K=2;fn g()->u8{return n[4]()+K;}",True),
+        ("later name available at entry","fn f()->u8{return 3;}const X=1;entry f deadline (100+X)us fallback X;",True),
+        ("earlier constant in length guard","const A=[4,5];fn f(i:u8)->u8{if i<len(A){return A[i];}return 0;}",True),
+    ]:
+        yield label,src,ok
     # Specialize every declared size including those the entry never uses.
     fam = "fn first[N in 1..=4](xs:[u8;N])->u8 {return xs[0];} "
     for label, src, ok in [
@@ -59,7 +77,7 @@ def variants():
         ("family and plain function",fam+"fn first()->u8{return 0;}",False),
         ("plain and family","fn first()->u8{return 0;}"+fam,False),
         ("specialization needs literal or constant",fam+"fn bad(x:u8)->u8{return first[x]([1]);}",False),
-        ("expression as size",fam+"fn bad()->u8{return first[1+1]([1,2]);}",False),
+        ("expression as size",fam+"fn call()->u8{return first[1+1]([1,2]);}",True),
         ("too many dimensions",fam.replace("1..=4","1..=4,K in 1..=4"),False),
         ("self family call",fam.replace("return xs[0]","return first[1]([1])"),False),
         ("later family call","fn bad()->u8{return first[1]([1]);}"+fam,False),
@@ -73,6 +91,61 @@ def variants():
         ("instance capacity","".join(f"fn z{i}[N in 1..=32]()->u8{{return N;}}" for i in range(5)),False),
     ]:
         yield label, src, ok
+    # Each valid constant is forced through a singleton return type, so
+    # matching operation counts alone cannot hide a wrong arithmetic answer.
+    for expression, expected in [
+        ("1+2*3",7), ("(1+2)*3",9), ("1-2-3",-4), ("30/4/2",3),
+        ("-9/4",-2), ("9/-4",-2), ("-9/-4",2), ("-9%4",-1),
+        ("9%-4",1), ("-9%-4",-1), ("-9%4*3+1",-2), ("-(3+4)",-7),
+        ("-2147483648%-1",0), ("-2147483648/1",-2147483648),
+        ("2147483647-3",2147483644), ("3*-2--5",-1),
+        ("N+len(DATA)*2",8), ("len(DATA)-N",1), ("N*(N+1)-1",5),
+    ]:
+        src=(f"const DATA=[4,5,6];const N=2;const A={expression};"
+             f"fn value()->int[{expected}..={expected}]{{return A;}}")
+        yield f"constant {expression}",src,True
+        yield f"constant range {expression}",(f"const DATA=[4,5,6];const N=2;"
+              f"fn value()->int[{expression}..={expression}]{{return {expected};}}"),True
+    for expr in ["1/0","1%0","1/(2-2)","7%(4-2*2)","2147483647+1",
+                 "2147483647+1-1", "-2147483648-1", "50000*50000/50000",
+                 "-2147483648/-1","-(-2147483648)","-(2147483648)","-2147483649",
+                 "true+1","1==1","len(N)","len(MISSING)","DATA*2","DATA[0]","-DATA"]:
+        header="const DATA=[1,2];const N=2;"
+        yield f"invalid constant {expr}",header+f"const A:i32={expr};fn f()->i32{{return A;}}",False
+        yield f"invalid size {expr}",header+f"fn f(a:[u8;{expr}])->u8{{return a[0];}}",False
+    array="const DATA=[2,4,8];const N=len(DATA);"
+    sized=fam.replace("N","D")
+    for label, src, ok in [
+        ("calculated size interval","fn f[K in N-2..=N+1](p:int[1-K..=K-1])->i32{return p;}",True),
+        ("calculated repetition","fn f(x:u8)->[u8;N*2]{return [x; N+N];}",True),
+        ("size result of call",sized+"fn f()->u8{return first[N+1]([0;2*2]);}",True),
+        ("size result in entry",sized+"entry first[(N-1)*2] deadline N*100us fallback 1+2;",True),
+        ("calculated group","fn f(a:[u8;len(DATA)])->u8{return a[N-1];}",True),
+        ("calculated offset bound","fn f[K in 1..=4](a:[u8;K],i:int[0..=K-1])->u8{return a[i];}",True),
+        ("size-dependent state","fn f[K in 1..=4]()->[u8;K+1]{state v:[u8;K+1]=[K-1;K+1];return v;}",True),
+        ("aggregate constant arithmetic","struct P{a:u8,b:i8?}const V=P{a:2*N,b:some(-N)};fn f()->P{return V;}",True),
+        ("calculated loop budget","fn f()->u8 budget N*30 ops {var n=0;while n<2 limit N-1{n+=1;}return n;}",True),
+        ("calculated times","fn f()->u8{return 0;}entry f every (N+1)ms deadline N*100us fresh 40+150us fallback 1+1;",True),
+        ("maximum duration","fn f()->u8{return 0;}entry f deadline 4294967295us fallback 0;",True),
+        ("prior constant can be negative","const A=-N;fn f()->int[A..=-1]{return A;}",True),
+        ("literal buffer still indexed","fn f(a:[u8;N],i:int[0..=N-1])->u8{return a[i];}",True),
+        ("call size cannot read locals",sized+"fn f()->u8{let a=1;return first[a+1]([1;2]);}",False),
+        ("size cannot read state","fn f()->u8{state k:u8=1;let a=[0;k+1];return a[0];}",False),
+        ("length of runtime data","fn f(x:[u8;2])->u8{let a=[1;len(x)];return a[0];}",False),
+        ("zero member in family sizes","fn f[K in 1..=4](x:[i8;K-1])->i8{return 1;}",False),
+        ("reversed index in family","fn f[K in 1..=4](x:int[0..=K-2])->i32{return x;}",False),
+        ("unreachable bad family arithmetic","fn f[K in 1..=4](x:[i8;12/((K-2)*(K-2))])->i8{return 1;}entry f[4] deadline 1ms fallback 0;",False),
+        ("division by zero in budget","fn f()->u8 budget 1/(N-3) ops {return 1;}",False),
+        ("zero arithmetic limit","fn f()->u8{while false limit 3-N{}return 1;}",False),
+        ("compound time overflows","fn f()->u8{return 0;}entry f deadline 2147483647+1us fallback 0;",False),
+        ("premature duration unit","fn f()->u8{return 0;}entry f deadline 1ms+1us fallback 0;",False),
+        ("time unit multiplication overflow","fn f()->u8{return 0;}entry f deadline (5000-N)s fallback 0;",False),
+        ("initializer cannot call user code","fn a()->u8{return 0;}const V=a()+1;fn f()->u8{return V;}",False),
+        ("constant arithmetic in call exceeds family",sized+"fn f()->u8{return first[N*2]([1;6]);}",False),
+        ("array size from later constant","type T=[u8;LAST+1];const LAST=3;fn f(x:T)->u8{return x[0];}",False),
+        ("enum constant is not an integer","enum E{A,B}const D=E.A;type T=[u8;D+1];fn f()->u8{return 1;}",False),
+    ]:
+        yield label,array+src,ok
     # Each arm is a separate lexical scope. Expressions and statement
     # bodies share the label checks but have distinct result rules.
     header = ("enum E {A,B} enum F {A,B} "

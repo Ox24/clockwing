@@ -8,10 +8,10 @@ The studies separate four questions. Do the two source readers agree on selected
 
 | Study | Unit and method | Recorded result | Limit |
 |---|---|---|---|
-| [Source readers](results/frontends.json) | Hand-labelled source variants, passed independently as bytes to Rust and Lean | Both accept 114 and reject 167 | Agreement on finite examples cannot establish language equivalence |
+| [Source readers](results/frontends.json) | Hand-labelled source variants, passed independently as bytes to Rust and Lean | Both accept 173 and reject 227 | Agreement on finite examples cannot establish language equivalence |
 | [Control flow](results/control.json) | 384 generated programs × 256 data arrays × 4 prior states, each with a setup call | All 786,432 calls agree, including 148,224 assertion failures | Checks a finite family of nested loops and transfers |
 | [Size specialization](results/families.json) | Five algorithms at eight lengths, each compared with a fixed-size definition | All 40 module pairs are byte-identical, with matching costs and replies across 20,480 calls | Equivalence of the tested compilations only |
-| [Executables](results/programs.json) | 15 entry programs × 10,000 calls × 5 execution paths | All 750,000 statuses and 128-byte result images match the Python oracle | The paths share source and compiler logic. Calls include histories and deliberate faults. They are not independent statistical samples. |
+| [Executables](results/programs.json) | 16 entry programs × 10,000 calls × 5 execution paths | All 800,000 statuses and 128-byte result images match the Python oracle | The paths share source and compiler logic. Calls include histories and deliberate faults. They are not independent statistical samples. |
 | [Specification changes](results/contracts.json) | 16 sets of clauses, each observed at two scopes | Two determine the output, one also determines state | This mutation study uses one transition system |
 | [Event admission](results/events.json) | 7 service losses × 24 start budgets × 33 dispatch prices | 5,544 individually admissible cases, 1,778 accepted together | Grid coverage is neither an acceptance probability nor a measured timing distribution |
 
@@ -30,9 +30,17 @@ python tools/test_projects.py --full
 python tools/test_events_review.py
 ```
 
-The first eight commands also support `--kit` in a native archive. Retain the Rust compiler for the native comparison. For the source-reader study, [the driver](frontends.py) labels acceptance of the checked source structure. A false user assertion can be well formed. Functional validity is a separate check. [The execution driver](programs.py) builds inputs and reference responses independently with integer formulas, state transitions and fixed byte packing. It calls generated Rust natively and runs direct and Rust-compiled WebAssembly on both V8 and Wasmtime. The cases include malformed values, invalid input, sequence errors, time reversal, late and stale responses, an exact deadline and recovery after a fault. The 150,000 expected responses include 139,083 successes and 10,917 faults. Digests bind the stimuli, expected output, source and direct guest.
+The first eight commands also support `--kit` in a native archive. Retain the Rust compiler for the native comparison. For the source-reader study, [the driver](frontends.py) labels acceptance of the checked source structure. A false user assertion can be well formed. Functional validity is a separate check. [The execution driver](programs.py) builds inputs and reference responses independently with integer formulas, state transitions and fixed byte packing. It calls generated Rust natively and runs direct and Rust-compiled WebAssembly on both V8 and Wasmtime. The cases include malformed values, invalid input, sequence errors, time reversal, late and stale responses, an exact deadline and recovery after a fault. The 160,000 expected responses include 148,362 successes and 11,638 faults. Digests bind the stimuli, expected output, source and direct guest.
 
 For [FIFO arrivals](events.mjs), compare admission with independent arithmetic and replay 65,536 arrivals with both tie orders. A start at the 35,000 ns limit is admitted. Raising entry cost by 1 ns in that case makes the worst start too late. [The fixed review](results/events-review.json) checks the source, profiles, manifest, initialization and two actual modules. Its theorem quantifies over permitted arrival sequences. The test trace supplies regression evidence only.
+
+## Constant evaluation
+
+In [the native tests](../tests/constants.rs), each of five binary operators takes all pairs of 16 signed operands, including both endpoints of the 32-bit range and values around the multiplication overflow threshold. The expected value comes from 64-bit arithmetic with a separate range and divisor check. The same 1,280 combinations appear in initializers and interval types. Additional cases distinguish overflow in a subexpression from a valid final result. [The Lean proof](../proofs/Constants.lean) treats arbitrary integer expression trees.
+
+The [reader comparison](frontends.py) labels constants declared before and after a function in different ways. This matters when an earlier function is called from a position where a new global name has become visible. Both implementations originally accepted a forward reference in a body. The regression cases now check this rule explicitly because agreement alone missed the error.
+
+For the [buffer parser](../programs/segments.cw), the four lengths take all combinations of eight values. The test tries every index and seven choices of available bytes for each length vector. These 114,688 checks target the boundary between a valid empty span and incomplete input. The per-program execution table reports a separate 10,000 rows for this entry.
 
 ## Size specialization
 

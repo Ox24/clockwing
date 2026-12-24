@@ -1,6 +1,6 @@
 {
-  "rejected": 167,
-  "accepted": 114,
+  "rejected": 227,
+  "accepted": 173,
   "cases": [
     {
       "case": "batch",
@@ -55,6 +55,10 @@
       "result": "accept 97"
     },
     {
+      "case": "segments",
+      "result": "accept 10 16 22 28 42 62 84 106"
+    },
+    {
       "case": "slots",
       "result": "accept 161"
     },
@@ -65,6 +69,62 @@
     {
       "case": "varint",
       "result": "accept 80"
+    },
+    {
+      "case": "forward constant in result",
+      "result": "reject"
+    },
+    {
+      "case": "forward constant in requirement",
+      "result": "reject"
+    },
+    {
+      "case": "forward constant in guarantee",
+      "result": "reject"
+    },
+    {
+      "case": "forward array in guard",
+      "result": "reject"
+    },
+    {
+      "case": "forward array in loop",
+      "result": "reject"
+    },
+    {
+      "case": "forward name via later caller",
+      "result": "reject"
+    },
+    {
+      "case": "forward name in size family",
+      "result": "reject"
+    },
+    {
+      "case": "forward value in alias",
+      "result": "reject"
+    },
+    {
+      "case": "earlier parameter later global",
+      "result": "accept 2 2"
+    },
+    {
+      "case": "earlier binding later global",
+      "result": "accept 2 2"
+    },
+    {
+      "case": "restored after early call",
+      "result": "accept 2 2"
+    },
+    {
+      "case": "same token in distinct roles",
+      "result": "accept 2 2 2 2 2"
+    },
+    {
+      "case": "later name available at entry",
+      "result": "accept 2"
+    },
+    {
+      "case": "earlier constant in length guard",
+      "result": "accept 14"
     },
     {
       "case": "every length independent",
@@ -220,7 +280,7 @@
     },
     {
       "case": "expression as size",
-      "result": "reject"
+      "result": "accept 2 3 4 5 3"
     },
     {
       "case": "too many dimensions",
@@ -264,6 +324,422 @@
     },
     {
       "case": "instance capacity",
+      "result": "reject"
+    },
+    {
+      "case": "constant 1+2*3",
+      "result": "accept 2"
+    },
+    {
+      "case": "constant range 1+2*3",
+      "result": "accept 2"
+    },
+    {
+      "case": "constant (1+2)*3",
+      "result": "accept 2"
+    },
+    {
+      "case": "constant range (1+2)*3",
+      "result": "accept 2"
+    },
+    {
+      "case": "constant 1-2-3",
+      "result": "accept 2"
+    },
+    {
+      "case": "constant range 1-2-3",
+      "result": "accept 2"
+    },
+    {
+      "case": "constant 30/4/2",
+      "result": "accept 2"
+    },
+    {
+      "case": "constant range 30/4/2",
+      "result": "accept 2"
+    },
+    {
+      "case": "constant -9/4",
+      "result": "accept 2"
+    },
+    {
+      "case": "constant range -9/4",
+      "result": "accept 2"
+    },
+    {
+      "case": "constant 9/-4",
+      "result": "accept 2"
+    },
+    {
+      "case": "constant range 9/-4",
+      "result": "accept 2"
+    },
+    {
+      "case": "constant -9/-4",
+      "result": "accept 2"
+    },
+    {
+      "case": "constant range -9/-4",
+      "result": "accept 2"
+    },
+    {
+      "case": "constant -9%4",
+      "result": "accept 2"
+    },
+    {
+      "case": "constant range -9%4",
+      "result": "accept 2"
+    },
+    {
+      "case": "constant 9%-4",
+      "result": "accept 2"
+    },
+    {
+      "case": "constant range 9%-4",
+      "result": "accept 2"
+    },
+    {
+      "case": "constant -9%-4",
+      "result": "accept 2"
+    },
+    {
+      "case": "constant range -9%-4",
+      "result": "accept 2"
+    },
+    {
+      "case": "constant -9%4*3+1",
+      "result": "accept 2"
+    },
+    {
+      "case": "constant range -9%4*3+1",
+      "result": "accept 2"
+    },
+    {
+      "case": "constant -(3+4)",
+      "result": "accept 2"
+    },
+    {
+      "case": "constant range -(3+4)",
+      "result": "accept 2"
+    },
+    {
+      "case": "constant -2147483648%-1",
+      "result": "accept 2"
+    },
+    {
+      "case": "constant range -2147483648%-1",
+      "result": "accept 2"
+    },
+    {
+      "case": "constant -2147483648/1",
+      "result": "accept 2"
+    },
+    {
+      "case": "constant range -2147483648/1",
+      "result": "accept 2"
+    },
+    {
+      "case": "constant 2147483647-3",
+      "result": "accept 2"
+    },
+    {
+      "case": "constant range 2147483647-3",
+      "result": "accept 2"
+    },
+    {
+      "case": "constant 3*-2--5",
+      "result": "accept 2"
+    },
+    {
+      "case": "constant range 3*-2--5",
+      "result": "accept 2"
+    },
+    {
+      "case": "constant N+len(DATA)*2",
+      "result": "accept 2"
+    },
+    {
+      "case": "constant range N+len(DATA)*2",
+      "result": "accept 2"
+    },
+    {
+      "case": "constant len(DATA)-N",
+      "result": "accept 2"
+    },
+    {
+      "case": "constant range len(DATA)-N",
+      "result": "accept 2"
+    },
+    {
+      "case": "constant N*(N+1)-1",
+      "result": "accept 2"
+    },
+    {
+      "case": "constant range N*(N+1)-1",
+      "result": "accept 2"
+    },
+    {
+      "case": "invalid constant 1/0",
+      "result": "reject"
+    },
+    {
+      "case": "invalid size 1/0",
+      "result": "reject"
+    },
+    {
+      "case": "invalid constant 1%0",
+      "result": "reject"
+    },
+    {
+      "case": "invalid size 1%0",
+      "result": "reject"
+    },
+    {
+      "case": "invalid constant 1/(2-2)",
+      "result": "reject"
+    },
+    {
+      "case": "invalid size 1/(2-2)",
+      "result": "reject"
+    },
+    {
+      "case": "invalid constant 7%(4-2*2)",
+      "result": "reject"
+    },
+    {
+      "case": "invalid size 7%(4-2*2)",
+      "result": "reject"
+    },
+    {
+      "case": "invalid constant 2147483647+1",
+      "result": "reject"
+    },
+    {
+      "case": "invalid size 2147483647+1",
+      "result": "reject"
+    },
+    {
+      "case": "invalid constant 2147483647+1-1",
+      "result": "reject"
+    },
+    {
+      "case": "invalid size 2147483647+1-1",
+      "result": "reject"
+    },
+    {
+      "case": "invalid constant -2147483648-1",
+      "result": "reject"
+    },
+    {
+      "case": "invalid size -2147483648-1",
+      "result": "reject"
+    },
+    {
+      "case": "invalid constant 50000*50000/50000",
+      "result": "reject"
+    },
+    {
+      "case": "invalid size 50000*50000/50000",
+      "result": "reject"
+    },
+    {
+      "case": "invalid constant -2147483648/-1",
+      "result": "reject"
+    },
+    {
+      "case": "invalid size -2147483648/-1",
+      "result": "reject"
+    },
+    {
+      "case": "invalid constant -(-2147483648)",
+      "result": "reject"
+    },
+    {
+      "case": "invalid size -(-2147483648)",
+      "result": "reject"
+    },
+    {
+      "case": "invalid constant -(2147483648)",
+      "result": "reject"
+    },
+    {
+      "case": "invalid size -(2147483648)",
+      "result": "reject"
+    },
+    {
+      "case": "invalid constant -2147483649",
+      "result": "reject"
+    },
+    {
+      "case": "invalid size -2147483649",
+      "result": "reject"
+    },
+    {
+      "case": "invalid constant true+1",
+      "result": "reject"
+    },
+    {
+      "case": "invalid size true+1",
+      "result": "reject"
+    },
+    {
+      "case": "invalid constant 1==1",
+      "result": "reject"
+    },
+    {
+      "case": "invalid size 1==1",
+      "result": "reject"
+    },
+    {
+      "case": "invalid constant len(N)",
+      "result": "reject"
+    },
+    {
+      "case": "invalid size len(N)",
+      "result": "reject"
+    },
+    {
+      "case": "invalid constant len(MISSING)",
+      "result": "reject"
+    },
+    {
+      "case": "invalid size len(MISSING)",
+      "result": "reject"
+    },
+    {
+      "case": "invalid constant DATA*2",
+      "result": "reject"
+    },
+    {
+      "case": "invalid size DATA*2",
+      "result": "reject"
+    },
+    {
+      "case": "invalid constant DATA[0]",
+      "result": "reject"
+    },
+    {
+      "case": "invalid size DATA[0]",
+      "result": "reject"
+    },
+    {
+      "case": "invalid constant -DATA",
+      "result": "reject"
+    },
+    {
+      "case": "invalid size -DATA",
+      "result": "reject"
+    },
+    {
+      "case": "calculated size interval",
+      "result": "accept 2 2 2 2"
+    },
+    {
+      "case": "calculated repetition",
+      "result": "accept 7"
+    },
+    {
+      "case": "size result of call",
+      "result": "accept 2 3 4 5 5"
+    },
+    {
+      "case": "size result in entry",
+      "result": "accept 2 3 4 5"
+    },
+    {
+      "case": "calculated group",
+      "result": "accept 4"
+    },
+    {
+      "case": "calculated offset bound",
+      "result": "accept 3 7 11 15"
+    },
+    {
+      "case": "size-dependent state",
+      "result": "accept 6 9 12 15"
+    },
+    {
+      "case": "aggregate constant arithmetic",
+      "result": "accept 6"
+    },
+    {
+      "case": "calculated loop budget",
+      "result": "accept 4"
+    },
+    {
+      "case": "calculated times",
+      "result": "accept 2"
+    },
+    {
+      "case": "maximum duration",
+      "result": "accept 2"
+    },
+    {
+      "case": "prior constant can be negative",
+      "result": "accept 2"
+    },
+    {
+      "case": "literal buffer still indexed",
+      "result": "accept 11"
+    },
+    {
+      "case": "call size cannot read locals",
+      "result": "reject"
+    },
+    {
+      "case": "size cannot read state",
+      "result": "reject"
+    },
+    {
+      "case": "length of runtime data",
+      "result": "reject"
+    },
+    {
+      "case": "zero member in family sizes",
+      "result": "reject"
+    },
+    {
+      "case": "reversed index in family",
+      "result": "reject"
+    },
+    {
+      "case": "unreachable bad family arithmetic",
+      "result": "reject"
+    },
+    {
+      "case": "division by zero in budget",
+      "result": "reject"
+    },
+    {
+      "case": "zero arithmetic limit",
+      "result": "reject"
+    },
+    {
+      "case": "compound time overflows",
+      "result": "reject"
+    },
+    {
+      "case": "premature duration unit",
+      "result": "reject"
+    },
+    {
+      "case": "time unit multiplication overflow",
+      "result": "reject"
+    },
+    {
+      "case": "initializer cannot call user code",
+      "result": "reject"
+    },
+    {
+      "case": "constant arithmetic in call exceeds family",
+      "result": "reject"
+    },
+    {
+      "case": "array size from later constant",
+      "result": "reject"
+    },
+    {
+      "case": "enum constant is not an integer",
       "result": "reject"
     },
     {

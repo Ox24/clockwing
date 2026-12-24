@@ -39,7 +39,7 @@ fn range(k: Bin, lo: i32, hi: i32, v: i32) -> (i64, i64) {
 
 impl Builder<'_> {
     fn known(&self, env: &Env, expr: &Expr) -> Option<i32> {
-        let read = |n: &str| env.get(n).or_else(|| self.module.constants.get(n));
+        let read = |n: &str| env.get(n).or_else(|| self.module.constant(n, self.index));
         let data = match &expr.node {
             Node::Const(x) => x,
             Node::Name(n) => read(n)?,
