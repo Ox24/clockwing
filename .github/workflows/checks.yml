@@ -31,11 +31,16 @@ jobs:
           lean proofs/IR.lean
           lean proofs/Rules.lean
           lean proofs/Wasm.lean
+          lean proofs/Trace.lean
       - name: Check Lean, Z3, native, WebAssembly and bare-metal ARM targets
         run: |
           python3 tools/build.py --verify --arm
           python3 tools/adversarial.py
           "$RUNNER_TEMP/solver/bin/python" research/cross_engine.py --compare research/results/wasmtime.json
+      - name: Validate direct Wasm data semantics and reject changed binaries
+        run: |
+          "$RUNNER_TEMP/solver/bin/python" validation/check.py --compare research/results/validation.json
+          "$RUNNER_TEMP/solver/bin/python" validation/test_validation.py
       - name: Reproduce the timing study
         run: |
           python3 research/study.py

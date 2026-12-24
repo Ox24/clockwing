@@ -77,6 +77,10 @@ The local comparison checks the corpus, expected outputs and exact direct Wasm b
 
 [Binary inspection results](results/wasm.json) describe the five direct modules. For each file, reconstruct its instruction tree using the [independent inspector](../site/inspector.js), compare its bytes and check the [Lean proof](../proofs/Wasm.lean). The diverter needs at most 116 counted operations for `begin` and 58 for `finish`. The [counting rule](../docs/wasm.md) ignores delimiters and host overhead. An additional [test](../tools/wasm_cases.mjs) covers 63 signed arithmetic cases, the 256-slot limit and negative controls that are valid Wasm outside the restricted subset. These tests are separate from the 50,000 rows.
 
+## Per-module translation validation
+
+The [post-release study](../validation/README.md) used the same five direct modules, verified against separate local CWV1 references. Each has an accepting initial scan and ten unsatisfiable counterexample queries. The [record](results/validation.json) includes the module and reference digests. The negative controls include 13 valid one-byte substitutions with unchanged structural reports and a wrong divisor that can trap. The one-microsecond deadline counterexample was replayed in Wasmtime.
+
 ## Desktop timing observations
 
 The [probe](../examples/probe.rs) uses an ordinary Windows x86-64 process, a release build, monotonic timestamps, absolute 1 ms release targets and a sleep for the remaining time. It catches up without skipping overdue targets. A constant, fresh in-memory input isolates scheduling and scan overhead from transport. It takes three measurements per cycle, buffers all rows before printing, and makes no real-time scheduling requests. The columns measure from nominal release to wake, wake to the final gate timestamp, and gate timestamp to the return of a mock handoff. The intervals include instrumentation. The host workload and power settings were uncontrolled.

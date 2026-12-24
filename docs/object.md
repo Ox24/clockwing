@@ -31,6 +31,10 @@ A word serialized as four bytes uses little-endian order. The first seven unsign
 
 In order from 16, the binary operations are addition, subtraction, multiplication, division, minimum, maximum, equality, inequality, less, less or equal, greater, greater or equal, conjunction and disjunction. Boolean inputs and outputs use one byte in the logical image. A physical bit mapping belongs to the host. A full table uses `7 + 4 × 256 = 1,031` words. This is separate from the machine's 1,280-byte mutable workspace and the size of the expanded read-only instruction array. The compiler can eliminate unused constants.
 
+## Checking the instructions themselves
+
+For direct modules the [translation validator](../validation/README.md) goes beyond reading the table. Starting from the separate Lean reference, it compares the executable WebAssembly instructions to an independent CWV1 step. Changing the code and retaining an unchanged table is a [negative control](../validation/test_validation.py).
+
 ## Remaining trust
 
 This is a check on a data representation. The executable kernel, Rust constant evaluation, frontend, proof generators, optimizer, linker and the actual target are outside the equivalence claim. A malicious program could present one table for inspection while executing another. Independently build from reviewed source and bind the release to the intended host configuration. The expander is for compiler-produced constants. Never treat it as a validator or a dynamic loader for arbitrary words.

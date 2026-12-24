@@ -9,6 +9,7 @@
 | `vc` + Lean | Can Lean prove the emitted scan proposition? | Kernel accepts the proof | Conditional on preconditions and translation |
 | `lean` + Lean | Do these numeric assumptions imply the timing bounds? | Checked instance and general lemmas | No machine timing measurement |
 | `wasm` + [module inspector](wasm.md) | Are the direct module bytes in the restricted subset? | Lean checks the serialization and path bound | Erases values and engine cost |
+| [Translation validation](../validation/README.md) | Does one direct module implement its CWV1 transaction? | Symbolic agreement for values, traps, state and fault outputs | Python models and solver trusted, separate from Lean |
 | `schedule` | Can any two independent reservation windows intersect? | All pairs separated for all releases | Single common clock, one lane, fixed phases |
 | `place` | Where can the first task run around fixed peers? | Earliest possible phase and update ceiling | No rearrangement of existing tasks |
 | `run` | What happens on a given trace? | One result per well-formed row | Samples only |
@@ -83,4 +84,4 @@ The reported ceiling allows the candidate phase to move while all other slots re
 
 [Rattle's verified compiler example](https://github.com/anthropics/rattle/tree/main/rattle/examples/exprc) connects a functional contract to executable behavior under a machine model. Its [threat model](https://github.com/anthropics/rattle/blob/main/rattle/docs/THREAT_MODEL.md) explicitly excludes timing and memory consumption. Clockwing uses similar source contracts and takes on an explicit timing model, with a different extent of verification.
 
-Review the requirements, front end, IR-to-logic translations, emitted terms, Rust kernel, compiler and linker, Wasm implementation, target model, drivers and supervisor. Lean checks the emitted mathematics. The target comparison reads the original words from each compiled controller. A translation error can still cause it to check the wrong obligation. Compiler-to-binary refinement, a verified bus implementation, WCET analysis and a machine safety case remain open. Executing a fallback requires a responsive host.
+Review the requirements, front end, IR-to-logic translations, emitted terms, Rust kernel, compiler and linker, Wasm implementation, target model, drivers and supervisor. Lean checks the emitted mathematics. The target comparison reads the original words from each compiled controller. A translation error can still cause it to check the wrong obligation. The per-module [data check](../validation/README.md) supplements these proofs. A kernel-checked end-to-end compiler refinement, a verified bus implementation, WCET analysis and a machine safety case remain open. Executing a fallback requires a responsive host.

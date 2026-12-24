@@ -39,6 +39,10 @@ node tools/inspect_wasm.mjs generated/diverter/direct.wasm --check generated/div
 
 Expect Lean to list the theorems and their logical dependencies. Z3 should report `sat` then `unsat`. See `docs/verification.md` and `docs/object.md`. The exact source revision and full reproduction scripts are available at the URL in `SOURCE.txt`. The paper is in `workbench/clockwing.pdf`.
 
+## Optional data check
+
+With Python 3.10+ and the pinned dependencies in `validation/README.md`, run `python validation/check.py --compare research/results/validation.json` to check every direct module against the generated reference in this kit. Use a fresh reference from a trusted source build for independent review. The full mutation tests need the repository and a release build.
+
 ## Limits
 
 These are research tools for offline experiments. The timing and memory checks are conditional. The host, external clocks, drivers, deployment stack and physical outputs need separate validation. A timely fallback cannot be guaranteed by a stalled task. Never connect this preview to live equipment.

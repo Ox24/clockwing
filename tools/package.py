@@ -73,7 +73,9 @@ def main():
     for pattern in ["docs/*.md", "proofs/*.lean", "profiles/*.host", "examples/*.cw", "traces/*.trace", "traces/*.bus",
                     "lean-toolchain", "CITATION.cff", "research/results/desktop/*.csv",
                     "research/results/desktop/*.json", "research/results/summary.json",
-                    "research/results/wasm.json", "site/inspector.js", "tools/inspect_wasm.mjs"]:
+                    "research/results/wasm.json", "site/inspector.js", "tools/inspect_wasm.mjs",
+                    "validation/check.py", "validation/reference.py", "validation/wasm.py",
+                    "validation/README.md", "research/results/validation.json"]:
         for p in ROOT.glob(pattern):
             common[p.relative_to(ROOT).as_posix()] = p.read_bytes()
     for task in sorted((ROOT / "examples").glob("*.cw")):

@@ -52,6 +52,10 @@ node tools/inspect_wasm.mjs direct.wasm --lean > Module.lean
 node tools/inspect_wasm.mjs direct.wasm --check Module.lean
 ```
 
+### Does the binary compute the right values?
+
+The [translation validator](validation/README.md) checks a direct Wasm file against the controller words in a separately generated and checked `Timing.lean`. It compares all 128 output bytes, retained state, fault priority and possible traps over symbolic inputs. All five [released controllers](research/results/validation.json) passed. The validator also caught 13 single-byte changes that left the path counts unchanged. One lowered the diverter deadline by just 1 µs.
+
 ## Why deadlines alone miss errors
 
 The diverter runs every 1,000 µs. Its assumed response bound is 74 µs, leaving 106 µs before its deadline. At a phase of 100 µs a late sensor message can still be in flight. At 300 µs the axis sample can already be too old by publication. Between **115 and 291 µs** both conditions hold for every modeled event time with ±15 µs clock error. The best phase for tolerating clock error is 203 µs.

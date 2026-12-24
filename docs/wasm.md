@@ -66,6 +66,10 @@ The [released results](../research/results/wasm.json) for the diverter give thes
 
 The scan alone has at most 174 counted operations. Transferring both complete images brings the guest count to 2,478. A three-input, two-output transfer uses at most 222. The inspector reads the module without running its code. In the direct backend the inspected CWV1 table is a copy. The executable instructions are emitted separately from the same IR.
 
+## Data semantics
+
+The [supplementary translation validator](../validation/README.md) checks the direct module against a separately generated CWV1 reference. It models the stack, memory, accessors, fault codes, integer arithmetic and both transaction calls in Z3. It detects a one-byte deadline edit even when the path counts and embedded table are unchanged. The [history theorem](../proofs/Trace.lean) proves conditional composition of individual call obligations. Its hypotheses are separate from the solver verdicts.
+
 ## Converting counts to a deployment constraint
 
 Let `p` and `g` denote the number of input and output byte calls. If a target analysis establishes an upper price `L` nanoseconds per counted operation for this particular module and engine, then the following tests can be used for the example. All uncounted work needs a separate bound. Charge each expense exactly once.
@@ -78,4 +82,4 @@ wake_delay_ns                 ≤ 20,000
 
 The first line covers the assumed fixed cost plus 17 IR slots. The second covers the tail. Host calls, engine transitions, delimiter handling, time reads, interference, scheduling, adapter work, coherent publication and any physical endpoint must be included in the applicable bounds. A different module changes the counts. A different processor or engine can change the price. The supplied profile has **no established price** for either Wasm backend.
 
-Lean proves the control-tree bound and byte reconstruction, with a separate scan theorem over the logical IR. There is no mechanized proof that the lowered Wasm implements those data semantics or that the abstract paths simulate the full WebAssembly specification. The encoder, byte interpretation, engine and host remain trusted. The differential tests compare actual executions. Engine traps, an unresponsive thread or failure to publish must be handled independently.
+Lean proves the control-tree bound and byte reconstruction, with a separate scan theorem over the logical IR. A full Lean refinement from IR through the official WebAssembly semantics remains open. The encoder, byte interpretation, engine and host remain trusted. The differential tests compare actual executions. Engine traps, an unresponsive thread or failure to publish must be handled independently.
