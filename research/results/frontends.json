@@ -1,6 +1,6 @@
 {
-  "rejected": 67,
-  "accepted": 43,
+  "rejected": 75,
+  "accepted": 45,
   "cases": [
     {
       "case": "blend",
@@ -27,6 +27,10 @@
       "result": "accept 21 44"
     },
     {
+      "case": "motion",
+      "result": "accept 10 20"
+    },
+    {
       "case": "packets",
       "result": "accept 51"
     },
@@ -37,6 +41,42 @@
     {
       "case": "varint",
       "result": "accept 112"
+    },
+    {
+      "case": "nested step owners",
+      "result": "accept 8 17 38"
+    },
+    {
+      "case": "hidden stateful call",
+      "result": "reject"
+    },
+    {
+      "case": "step in branch",
+      "result": "reject"
+    },
+    {
+      "case": "step after possible exit",
+      "result": "reject"
+    },
+    {
+      "case": "step in loop",
+      "result": "reject"
+    },
+    {
+      "case": "mutable instance",
+      "result": "reject"
+    },
+    {
+      "case": "duplicate instance",
+      "result": "reject"
+    },
+    {
+      "case": "unknown instance",
+      "result": "reject"
+    },
+    {
+      "case": "not a step",
+      "result": "reject"
     },
     {
       "case": "single invocation",

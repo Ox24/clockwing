@@ -714,3 +714,119 @@ fn literal_arguments_do_not_invalidate_guarded_helpers() {
         "50\n100\n9"
     );
 }
+
+const MOTION: &str = include_str!("../programs/motion.cw");
+
+#[test]
+fn explicit_stateful_steps_allocate_separate_owners_and_commit_together() {
+    let p = compile(MOTION).unwrap();
+    assert_eq!(p.states, ["dx.previous", "dy.previous"]);
+    assert_eq!(p.instances.len(), 2);
+    for (i, c) in p.instances.iter().enumerate() {
+        assert_eq!(c.cells, i..i + 1);
+        for slot in c.slots.clone() {
+            assert_eq!(p.owner(slot).unwrap().path, c.path)
+        }
+    }
+    clockwing_lang::test_program(MOTION, include_str!("../programs/motion.cwt")).unwrap();
+    let task = p.task(0);
+    let mut m = Machine::new(&task);
+    let args = p.image(&[7, -9]).unwrap();
+    assert_eq!(
+        m.prepare(&task, &args, Stamp::default()).finish(0).fault,
+        Fault::Ok
+    );
+    assert_eq!(&m.state()[..2], &[7, -9]);
+    let fail = m
+        .prepare(&task, &p.image(&[2, 3]).unwrap(), Stamp::default())
+        .finish(p.deadline + 1);
+    assert_eq!(fail.fault, Fault::Late);
+    assert_eq!(&m.state()[..2], &[0, 0]);
+    let gated = MOTION.replace(
+        "ensures { result",
+        "requires { sample >= 0 } ensures { result",
+    );
+    let g = compile(&gated).unwrap();
+    let gt = g.task(0);
+    let mut machine = Machine::new(&gt);
+    let reply = machine.prepare(&gt, &args, Stamp::default()).finish(0);
+    assert_eq!(reply.fault, Fault::Assertion);
+    assert_eq!(&machine.state()[..2], &[0, 0]);
+}
+
+const NESTED: &str = include_str!("../projects/banks.cw");
+
+#[test]
+fn nested_instances_keep_parent_and_child_addresses_distinct() {
+    let p = compile(NESTED).unwrap();
+    assert_eq!(
+        p.states,
+        [
+            "other",
+            "left.held",
+            "left.a.last",
+            "left.b.last",
+            "right.held",
+            "right.a.last",
+            "right.b.last"
+        ]
+    );
+    assert_eq!(
+        eval(NESTED, &["banks(1,2)", "banks(7,8)", "banks(21,22)"]),
+        "[[3, 3], [3, 3]]\n[[1, 9], [2, 9]]\n[[7, 1], [8, 2]]"
+    );
+    let mut touched = 0;
+    for (pc, op) in p.code.iter().enumerate() {
+        use clockwing_lang::core::Op;
+        if let Op::Old(i) | Op::Next(i, _) = op {
+            let name = &p.states[*i as usize];
+            if let Some(owner) = p.owner(pc) {
+                assert!(name.starts_with(&format!("{}.", owner.path)));
+                assert!(owner.cells.contains(&(*i as usize)));
+            } else {
+                assert_eq!(name, "other")
+            }
+            touched += 1;
+        }
+    }
+    assert_eq!(touched, 14);
+}
+
+#[test]
+fn state_is_explicit_and_never_advanced_under_an_implicit_condition() {
+    for (before, after, why) in [
+        ("let dx = step", "let dx =", "owns state"),
+        ("let dx = step", "var dx = step", "top level"),
+        (
+            "let dx = step",
+            "if p.x==0 { return Motion {dx:0,dy:0}; } let dx=step",
+            "exactly once",
+        ),
+        (
+            "let dx = step",
+            "if p.x==0 {let u=step difference(p.x);} let dx=step",
+            "top level",
+        ),
+        (
+            "let dx = step",
+            "for i in 0..2 {let u=step difference(p.x);} let dx=step",
+            "top level",
+        ),
+        (
+            "step difference(p.x)",
+            "step difference(p.x)+1",
+            "direct call",
+        ),
+        ("step difference(p.x)", "step missing(p.x)", "unknown step"),
+        ("let dy", "let dx", "duplicate binding"),
+    ] {
+        rejects(&MOTION.replace(before, after), why)
+    }
+    let pure="fn f(x:u8)->u8 {return x;} fn g(x:u8)->u8 {let n=step f(x);return n;} entry g deadline 1ms fallback 0;";
+    rejects(pure, "no state");
+    rejects(&NESTED.replace("step pair(x)", "pair(x)"), "owns state");
+    let full = "fn track(x:u8)->u8{ state a:[u8;9]=[0;9];a[0]=x;return a[1];}
+        fn pair(x:u8)->u8{let a=step track(x);let b=step track(x);return a;}
+        entry pair deadline 1ms fallback 0;";
+    rejects(full, "16 scalar cells");
+}

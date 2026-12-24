@@ -11,6 +11,7 @@ inductive Part where
   | field (n : Nat)
 
 inductive Command where
+  | step (alias : Nat) (ty : Option Data) (callee : Nat) (args : List Term)
   | bind (n : Nat) (writable : Bool) (ty : Option Data) (x : Term)
   | assign (n : Nat) (path : List Part) (op : Option Binary) (x : Term)
   | test (x : Term)
@@ -107,6 +108,11 @@ def command (m : Table) (parse : BlockReader) (t : Tree) (xs : Seq) : Option (Co
     let k :: tail := xs | none
     let (ty,eq::ts) ← annotation m tail | none
     guard (same (sym "=") eq)
+    if let tag :: args := ts then
+      if same (kw "step") tag then
+        guard (same (kw "let") t)
+        let (.invoke id params,ys) ← rhs m args | none
+        return (.step (← name k) ty id params,ys)
     let (e,ys) ← rhs m ts
     return (.bind (← name k) (same (kw "var") t) ty e,ys)
   let id ← name t

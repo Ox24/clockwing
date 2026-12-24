@@ -1,0 +1,5 @@
+test independent_histories {
+    expect banks(1, 2) == [[3, 3], [3, 3]];
+    expect banks(7, 8) == [[1, 9], [2, 9]];
+    expect banks(21, 22) == [[7, 1], [8, 2]];
+}

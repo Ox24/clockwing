@@ -58,8 +58,14 @@ def check(cli, full):
         storage.write_bytes(saved.replace(b"xs[i]", b"typo[i]"))
         run("check",arrival,reject="storage.cw:")
         storage.write_bytes(saved)
+        banks = ROOT / "projects/banks.cw"
+        assert b"3 checks" in run("test",banks,banks.with_suffix(".cwt"))
         if full:
             review.prepare()
+            nested = root / "banks.wasm"
+            run("wasm",banks,HOST,nested)
+            assert b"Origin.from_source" in run("attest",banks,HOST,nested)
+            assert review.review(banks,HOST,nested)["theorem"] == "Review.result"
             assert b"ProjectProof.verified" in run("verify",library)
             dest = root / "checked"
             assert b"ProjectProof.verified" in run("verify", arrival, HOST, "--emit", dest)

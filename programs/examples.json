@@ -24,6 +24,20 @@
     ],
     "library": true
   },
+  "motion": {
+    "name": "Motion estimation",
+    "about": "Compute the differences between consecutive points. Each axis owns a private history, and both update together.",
+    "calls": [
+      "motion(Point { x: 5, y: -3 })",
+      "motion(Point { x: 4, y: 3 })",
+      "motion(Point { x: 4, y: 3 })"
+    ],
+    "results": [
+      "Motion { dx: 5, dy: -3 }",
+      "Motion { dx: -1, dy: 6 }",
+      "Motion { dx: 0, dy: 0 }"
+    ]
+  },
   "filter": {
     "name": "Digital filter",
     "about": "An impulse travels through four coefficients. Each call updates the private history. Run again to start fresh.",

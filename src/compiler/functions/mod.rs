@@ -71,6 +71,7 @@ struct Line {
 }
 
 enum Action {
+    Step(String, Option<Type>, String, Vec<Expr>),
     Bind(String, bool, Option<Type>, Expr),
     Set(String, Vec<Member>, Option<Bin>, Expr),
     Check(Expr),

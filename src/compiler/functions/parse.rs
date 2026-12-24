@@ -244,6 +244,7 @@ impl<'a> Reader<'a> {
                     | "let"
                     | "var"
                     | "state"
+                    | "step"
                     | "fn"
                     | "const"
                     | "type"
@@ -573,9 +574,23 @@ impl<'a> Reader<'a> {
                         None
                     };
                     self.want("=")?;
+                    let stateful = self.eat("step");
                     let e = self.expr(0, 0)?;
                     self.want(";")?;
-                    Action::Bind(n, writable, t, e)
+                    if stateful {
+                        if writable || d != 0 {
+                            return Err(
+                                "use 'let name = step f(...);' at the top level of the function"
+                                    .into(),
+                            );
+                        }
+                        let Node::Call(callee, args) = e.node else {
+                            return Err("step expects one direct call".into());
+                        };
+                        Action::Step(n, t, callee, args)
+                    } else {
+                        Action::Bind(n, writable, t, e)
+                    }
                 }
                 "if" => self.branch(d)?,
                 "for" => {

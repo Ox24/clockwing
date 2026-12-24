@@ -23,6 +23,7 @@ ROWS = 10_000
 # Values are packed without ABI padding. Only bool occupies one byte.
 # name → (arguments, results, deadline, fallback, malformed first component).
 SPEC = {
+    "motion": ("2i", "2i", 150, (0, 0), 32768),
     "frames": ("4i", "3i", 200, (0, 0, 0), -4096),
     "filter": ("i", "i", 125, (0,), 2048),
     "packets": ("iiB4i", "iB", 160, (0, 0), 4),
@@ -40,6 +41,10 @@ def signed_divide(v, n):
 
 def stimulus(name, index, state, draw):
     pos = index % 16
+    if name == "motion":
+        if index < 4:
+            return [-32768, 32767] if index%2==0 else [32767, -32768]
+        return [draw(65536)-32768,draw(65536)-32768]
     if name == "frames":
         endpoints = [-4095, 4095]
         if index < 16:
@@ -84,6 +89,10 @@ def stimulus(name, index, state, draw):
 
 
 def oracle(name, xs, state):
+    if name == "motion":
+        previous = state[:2]
+        state[:2] = xs
+        return [a-b for a,b in zip(xs,previous,strict=True)]
     if name == "frames":
         return [min(xs), max(xs), signed_divide(sum(xs), 4)]
     if name == "channel":

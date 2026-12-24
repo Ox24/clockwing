@@ -113,7 +113,12 @@ pub(crate) fn image(s: &mut String, p: &Program) {
         .enumerate()
         .map(|(i, (name, role))| {
             if !p.functions.is_empty() {
-                return format!("⟨[],{i},0⟩");
+                let scope = p
+                    .instances
+                    .iter()
+                    .rfind(|call| call.cells.contains(&i))
+                    .map_or("", |call| call.path.as_str());
+                return format!("⟨{},{i},0⟩", path(scope));
             }
             let (prefix, n) = scope(name);
             format!("⟨{},{},{role}⟩", path(prefix), key(n))

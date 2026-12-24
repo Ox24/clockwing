@@ -88,6 +88,15 @@ impl Program {
             }
         }
         for call in &self.instances {
+            if !self.functions.is_empty() {
+                writeln!(
+                    s,
+                    "step {} = {}  line {}  slots {:?}  cells {:?}",
+                    call.path, call.block, call.line, call.slots, call.cells
+                )
+                .unwrap();
+                continue;
+            }
             let ports = |pairs: &[(String, u8)]| {
                 pairs
                     .iter()

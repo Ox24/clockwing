@@ -51,6 +51,11 @@
     "body": "entry ${1:process} ${2|every,sporadic|} ${3:1ms} deadline ${4:200us} fallback ${5:0};",
     "description": "Attach a release policy"
   },
+  "Step an independent instance": {
+    "prefix": "step",
+    "body": "let ${1:dx} = step ${2:difference}(${3:p.x});",
+    "description": "Evaluate a private stateful function once per invocation"
+  },
   "Test a function": {
     "prefix": "test",
     "body": [

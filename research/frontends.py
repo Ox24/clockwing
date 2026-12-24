@@ -18,6 +18,21 @@ SUITE = ROOT / "programs"
 def variants():
     for path in sorted(SUITE.glob("*.cw")):
         yield path.stem, path.read_text(encoding="utf-8"), True
+    banks = (ROOT / "projects/banks.cw").read_text(encoding="utf-8")
+    yield "nested step owners", banks, True
+    motion = (SUITE / "motion.cw").read_text(encoding="utf-8")
+    for title, old, new in [
+        ("hidden stateful call", "step difference(p.x)", "difference(p.x)"),
+        ("step in branch", "let dx = step", "if p.x == 0 {let u=step difference(p.y);}let dx=step"),
+        ("step after possible exit", "let dx = step", "if p.x == 0 {return Motion {dx:0,dy:0};}let dx=step"),
+        ("step in loop", "let dx = step", "for i in 0..2 {let u=step difference(p.y);}let dx=step"),
+        ("mutable instance", "let dx = step", "var dx = step"),
+        ("duplicate instance", "let dy", "let dx"),
+        ("unknown instance", "step difference", "step later"),
+        ("not a step", "step difference(p.x)", "step difference(p.x)+1"),
+    ]:
+        assert old in motion
+        yield title, motion.replace(old,new), False
     base = (SUITE / "frames.cw").read_text(encoding="utf-8")
     stream = (SUITE / "stream.cw").read_text(encoding="utf-8")
     signal = (SUITE / "filter.cw").read_text(encoding="utf-8")

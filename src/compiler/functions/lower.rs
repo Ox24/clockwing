@@ -51,6 +51,8 @@ struct Builder<'m> {
     stack: usize,
     level: usize,
     blocks: usize,
+    // None is a pure call. An empty path denotes the outermost instance.
+    path: Option<String>,
 }
 
 fn located(line: usize, why: String) -> String {
@@ -146,7 +148,7 @@ impl Builder<'_> {
             q.write(&mut self.p.fallback, x.number()?);
             Ok(x)
         })?;
-        self.call(index, args, truth(), f.line, true)?;
+        self.call(index, args, truth(), f.line, Some(String::new()))?;
         Ok(())
     }
     // Check an inlined callee under its declared argument ranges. E.g.
@@ -175,7 +177,11 @@ impl Builder<'_> {
                 if k >= STATES {
                     return Err("persistent state exceeds 16 scalar cells".into());
                 }
-                self.p.states.push(key.to_owned());
+                let label = match self.path.as_deref() {
+                    None | Some("") => key.to_owned(),
+                    Some(prefix) => format!("{prefix}.{key}"),
+                };
+                self.p.states.push(label);
                 self.p.state_ranges.push((ty.lo, ty.hi));
                 self.p.initial[k] = initial.next().ok_or("missing initial value")?.number()?;
                 self.emit(Op::Old(k as u8), ty, *line)
@@ -184,15 +190,14 @@ impl Builder<'_> {
         }
         Ok(())
     }
-    fn publish(
+    fn stage(
         &mut self,
         f: &Function,
         after: &Env,
         checks: &mut Env,
-        value: &Data,
+        mut old_index: usize,
         line: usize,
-    ) -> Check<Data> {
-        let mut old_index = 0;
+    ) -> Check<()> {
         for (name, ty, _, _) in &f.cells {
             let mut items = after
                 .get(name)
@@ -204,10 +209,13 @@ impl Builder<'_> {
                 let reg = self.slot(a, line)?;
                 let k = old_index;
                 old_index += 1;
-                self.emit(Op::Next(k, reg), ty, line)
+                self.emit(Op::Next(k as u8, reg), ty, line)
             })?;
             checks.bind(&format!("after.{name}"), staged, false, None)?;
         }
+        Ok(())
+    }
+    fn publish(&mut self, f: &Function, value: &Data, line: usize) -> Check<Data> {
         let mut items = value.atoms().into_iter().enumerate();
         f.output.instantiate("result", &mut |_, ty| {
             let (j, a) = items.next().ok_or("missing return value")?;
@@ -221,16 +229,34 @@ impl Builder<'_> {
         args: Vec<Data>,
         guard: Atom,
         line: usize,
-        root: bool,
+        path: Option<String>,
     ) -> Check<Data> {
         if self.stack >= MAX_FRAMES || self.p.functions.len() >= 128 {
             return Err("expansion exceeds 12 nested calls or 128 total calls".into());
         }
         let f = &self.module.functions[index];
-        if !root && !f.cells.is_empty() {
-            return Err(format!("'{}' owns state and must be an entry", f.name));
+        if path.is_none() && !f.cells.is_empty() {
+            return Err(format!(
+                "'{}' owns state — use 'let name = step {}(...);'",
+                f.name, f.name
+            ));
         }
+        let root = path.as_deref() == Some("");
         let start = if root { 0 } else { self.p.code.len() };
+        let base = self.p.states.len();
+        let instance = path.as_ref().filter(|n| !n.is_empty()).map(|name| {
+            self.p.instances.push(crate::Instance {
+                path: name.clone(),
+                block: f.name.clone(),
+                line,
+                slots: start..start,
+                cells: base..base,
+                inputs: vec![],
+                outputs: vec![],
+            });
+            self.p.instances.len() - 1
+        });
+        let caller = std::mem::replace(&mut self.path, path);
         let record = self.p.functions.len();
         self.p.functions.push(FunctionCost {
             name: f.name.clone(),
@@ -252,7 +278,7 @@ impl Builder<'_> {
                 .map_err(|why| format!("argument '{key}' — {why}"))?;
             scope.bind(key, value, false, Some(ty))?;
         }
-        if root {
+        if self.path.is_some() {
             self.state(f, &mut scope)?
         }
         for x in &f.requires {
@@ -274,9 +300,12 @@ impl Builder<'_> {
         f.output
             .accepts(&data)
             .map_err(|why| format!("return from '{}' — {why}", f.name))?;
+        let at = f.code.last().map_or(f.line, |s| s.line);
+        if self.path.is_some() {
+            self.stage(f, &scope, &mut checks, base, at)?;
+        }
         let result = if root {
-            let at = f.code.last().map_or(f.line, |s| s.line);
-            self.publish(f, &scope, &mut checks, &data, at)?
+            self.publish(f, &data, at)?
         } else {
             data
         };
@@ -301,6 +330,14 @@ impl Builder<'_> {
                 ));
             }
         }
+        if let Some(i) = instance {
+            if base == self.p.states.len() {
+                return Err(format!("'{}' has no state — use an ordinary call", f.name));
+            }
+            self.p.instances[i].slots.end = end;
+            self.p.instances[i].cells.end = self.p.states.len();
+        }
+        self.path = caller;
         self.stack -= 1;
         self.index = previous;
         Ok(result)
@@ -329,6 +366,7 @@ pub(super) fn expand(module: &Module, entry: &Entry) -> Check<Program> {
         stack: 0,
         level: 0,
         blocks: 0,
+        path: None,
     };
     b.compile(entry)?;
     Ok(b.p)

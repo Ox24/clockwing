@@ -187,11 +187,20 @@ def branches (m : Table) (go : RunBody) (env : Scope) (g : Atom) (allow : Bool)
   | some l,some r => return (common,some (← choose c l r))
   | _,_ => failure
 
-def execute (m : Table) (ev : Evaluation) (go : RunBody) (g : Atom)
+abbrev Step := Nat → Nat → List Data → Emit Data
+
+def execute (m : Table) (ev : Evaluation) (step : Option Step) (go : RunBody) (g : Atom)
     (allow : Bool) (env : Scope) (cmd : Command) (tail : Commands) : Emit Result := do
   spend
   let run := ev env g
   match cmd with
+  | .step name ty id xs =>
+    let some activate := step | failure
+    guard (g == truth)
+    let args ← xs.mapM run
+    guard ((← need (args.mapM atoms)).flatten.length ≤ 128)
+    let v ← activate name id args
+    return (← insert env name v false ty,none)
   | .bind k w ty x => return (← insert env k (← run x) w ty,none)
   | .assign id path op x => return (← assign m run env id path op x,none)
   | .test x =>
@@ -221,18 +230,18 @@ def execute (m : Table) (ev : Evaluation) (go : RunBody) (g : Atom)
     return (env,some (← run x))
   | .branch test a b => branches m go env g allow test (← scalar (← run test)) a b tail
 
-def sequence (m : Table) (ev : Evaluation) (go : RunBody) (g : Atom)
+def sequence (m : Table) (ev : Evaluation) (step : Option Step) (go : RunBody) (g : Atom)
     (allow : Bool) (env : Scope) : Commands → Emit Result
   | [] => pure (env,none)
   | cmd::tail => do
-    let (next,result) ← execute m ev go g allow env cmd tail
+    let (next,result) ← execute m ev step go g allow env cmd tail
     if result.isSome then return (next,result)
-    sequence m ev go g allow next tail
+    sequence m ev step go g allow next tail
 
-def block (m : Table) (ev : Evaluation) : Nat → RunBody
+def block (m : Table) (ev : Evaluation) (step : Option Step) : Nat → RunBody
   | 0 => fun _ _ _ _ => failure
   | n+1 => fun env g allow code => do
-    let (vars,v) ← sequence m ev (block m ev n) g allow env code
+    let (vars,v) ← sequence m ev step (block m ev none n) g allow env code
     return (vars.take env.length,v)
 
 end ClockwingFront.Functions

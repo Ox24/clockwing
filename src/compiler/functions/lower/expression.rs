@@ -337,7 +337,7 @@ impl Builder<'_> {
                     _ => {
                         let id=self.module.functions[..self.index].iter().position(|f|f.name==*name)
                             .ok_or_else(||format!("unknown function '{name}' — declare it before use, recursion is forbidden"))?;
-                        self.call(id, values, guard, line, false)
+                        self.call(id, values, guard, line, None)
                             .map_err(|why| format!("calling '{name}' — {why}"))?
                     }
                 }

@@ -83,7 +83,7 @@ def nameOf : Tree → Option Nat
 
 def name (x : Tree) : Option Nat := do
   let k ← nameOf x
-  let banned := ["if","else","true","false","let","var","state","fn","const","type",
+  let banned := ["if","else","true","false","let","var","state","step","fn","const","type",
     "struct","enum","match","entry","for","while","loop","break","continue","in","return","requires",
     "ensures","assert","result","after","int","min","max","clamp","abs","len",
     "bool","i8","u8","i16","u16","i32","get","checked_div","some","none"]

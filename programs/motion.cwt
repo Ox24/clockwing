@@ -1,0 +1,12 @@
+test separate_histories {
+    expect motion(Point { x: 5, y: -3 }) == Motion { dx: 5, dy: -3 };
+    expect motion(Point { x: 4, y: 3 }) == Motion { dx: -1, dy: 6 };
+    expect motion(Point { x: 4, y: 3 }) == Motion { dx: 0, dy: 0 };
+}
+
+test extremes {
+    expect motion(Point { x: -32768, y: 32767 }) == Motion { dx: -32768, dy: 32767 };
+    expect motion(Point { x: 32767, y: -32768 }) == Motion { dx: 65535, dy: -65535 };
+    expect difference(-8) == -8;
+    expect difference(-5) == 3;
+}

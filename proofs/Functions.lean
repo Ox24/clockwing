@@ -28,10 +28,10 @@ def output (t init : Atom) : Emit Atom := do
   set {g with outputs := f::g.outputs}
   return init
 
-def saved (h : Header) (t init : Atom) : Emit Atom := do
+def saved (h : Header) (path : List Nat) (t init : Atom) : Emit Atom := do
   let g ← get
   let seed ← need (number init)
-  let k ← cell h ⟨[],g.cells.length,0⟩ t.ty seed
+  let k ← cell h ⟨path,g.cells.length,0⟩ t.ty seed
   emit t.ty (.old k t.ty.lo t.ty.hi seed)
 
 def nextCell (t a : Atom) : Emit Atom := do
@@ -45,17 +45,21 @@ def publish (t a : Atom) : Emit Atom := do
   set {g with outIndex := g.outIndex+1}
   emit t.ty (.write f.addr (← slot a) t.ty.lo t.ty.hi t.ty.bit f.seed)
 
-def initCells (h : Header) (f : Function) (scope : Scope) : Emit Scope :=
+def initCells (h : Header) (path : List Nat) (f : Function) (scope : Scope) : Emit Scope :=
   f.cells.foldlM (fun env (k,t,v) => do
-    let current ← zipData (saved h) 8 t v
+    let current ← zipData (saved h path) 8 t v
     insert env k current true (some t)) scope
 
-def writes (f : Function) (env checks : Scope) (v : Data) : Emit (Scope × Data) := do
+def stage (f : Function) (env checks : Scope) (base : Nat) : Emit Scope := do
+  let g ← get
+  set {g with nextIndex := base}
   let next ← f.cells.foldlM (fun vars (k,t,_) => do
     let x ← need (lookup env k)
     let after ← zipData nextCell 8 t x
     insert vars (staged k) after false none) checks
-  return (next, ← zipData publish 8 f.out v)
+  let last ← get
+  set {last with nextIndex := last.cells.length}
+  return next
 
 /-- Resolving a name discards all later declarations and the callee
     itself. The body can only invoke strictly earlier definitions. -/
@@ -70,51 +74,66 @@ def parameter (t a : Atom) : Emit Atom := do
   | .reg _ => return {a with ty := t.ty}
   | .blank => failure
 
-def applyFunction (m : Table) (h : Header) (call : Invoke) (f : Function)
-    (args : List Data) (g : Atom) (root : Bool) : Emit Data := do
+/-- A pure call has no storage capability. Some [] is the entry.
+    A named step extends the parent's lexical path exactly once. -/
+abbrev Apply := Nat → List Data → Atom → Option (List Nat) → Emit Data
+
+def applyFunction (m : Table) (h : Header) (applyEarlier : Apply) (f : Function)
+    (args : List Data) (g : Atom) (path : Option (List Nat)) : Emit Data := do
   let before ← get
-  guard (before.invoked < 128 && (root || f.cells.isEmpty))
+  let root := path == some []
+  guard (before.invoked < 128 && (path.isSome || f.cells.isEmpty))
   set {before with invoked := before.invoked + 1}
   let start := if root then 0 else before.size
   guard (args.length == f.args.length)
   let frame ← (f.args.zip args).foldlM (fun acc ((k,ty),v) => do
     guard (conforms ty v)
     insert acc k (← zipData parameter 8 ty v) false (some ty)) []
-  let scope ← initCells h f frame
+  let scope ← initCells h (path.getD []) f frame
+  let call : Invoke := fun id xs on => applyEarlier id xs on none
+  let step : Option Step := path.map fun here => fun name id xs =>
+    applyEarlier id xs truth (some (here ++ [name]))
   let ev : Evaluation := fun env => eval m call env 64
   for x in f.pre do
     let c ← scalar (← ev scope g x)
     obligation (if root then .require else .check) g c
   let scope ← f.pre.foldlM (fun acc x => refinePath m acc x true) scope
-  let (vars,some v) ← block m ev 32 scope g true f.code | failure
+  let (vars,some v) ← block m ev step 32 scope g true f.code | failure
   guard (conforms f.out v)
-  let (old,res) ← if root then writes f vars scope v else pure (scope,v)
+  let old ← if path.isSome then stage f vars scope before.cells.length else pure scope
+  let res ← if root then zipData publish 8 f.out v else pure v
   let post ← insert old (key "result") res false none
   for x in f.post do
     let c ← scalar (← ev post g x)
     obligation (if root then .ensure else .check) g c
-  if let some cap := f.cap then guard ((← get).size - start ≤ cap)
+  let current ← get
+  if let some cap := f.cap then guard (current.size - start ≤ cap)
+  if path.isSome && !root then
+    guard (before.cells.length < current.cells.length)
+    let node : Call := ⟨path.getD [],f.id,before.size,current.size,
+      before.cells.length,current.cells.length,[],[]⟩
+    set {current with calls := node::current.calls}
   return res
 
-def invoke (m : Table) (h : Header) : Nat → List Function → Invoke
-  | 0 => fun _ _ _ _ => failure
-  | n+1 => fun fs id args g => do
+def invoke (m : Table) (h : Header) : Nat → List Function → Apply
+  | 0 => fun _ _ _ _ _ => failure
+  | n+1 => fun fs id args g path => do
     let (f,earlier) ← need (resolve id fs)
-    applyFunction m h (invoke m h n earlier) f args g false
+    applyFunction m h (invoke m h n earlier) f args g path
 
 def run (doc : Module) (h : Header) (fallback : Data) : Emit Unit := do
   let (f,fs) ← need (resolve h.name doc.functions)
   guard (conforms f.out fallback)
   let args ← f.args.mapM fun (_,ty) => zipData input 8 ty ty
   let _ ← zipData output 8 f.out fallback
-  let _ ← applyFunction doc.table h (invoke doc.table h 11 fs) f args truth true
+  let _ ← applyFunction doc.table h (invoke doc.table h 11 fs) f args truth (some [])
   let state ← get
   guard (state.outIndex == state.outputs.length && state.nextIndex == state.cells.length)
 
 def elaborate (doc : Module) (h : Header) (fallback : Data) : Option Image := do
   let (_,g) ← (run doc h fallback).run {}
   return ⟨h,g.ops.reverse,g.inputs.reverse,g.outputs.reverse,g.cells.reverse,
-          g.owners.reverse,[],[]⟩
+          g.owners.reverse,g.calls.reverse,[]⟩
 
 def read (source : List Nat) : Option Image := do
   let (doc,h,fallback) ← parse source

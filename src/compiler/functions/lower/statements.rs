@@ -103,6 +103,40 @@ impl Builder<'_> {
     ) -> Check<Option<Data>> {
         let line = s.line;
         match &s.action {
+            Action::Step(alias, ty, name, args) => {
+                let parent = self
+                    .path
+                    .as_deref()
+                    .ok_or("stateful function requires an explicit step at its call site")?;
+                if self.blocks != self.stack || guard != truth() {
+                    return Err("step must execute exactly once before any early return".into());
+                }
+                let path = if parent.is_empty() {
+                    alias.clone()
+                } else {
+                    format!("{parent}.{alias}")
+                };
+                let id = self.module.functions[..self.index]
+                    .iter()
+                    .position(|f| f.name == *name)
+                    .ok_or_else(|| {
+                        format!("unknown step function '{name}' — declare it before use")
+                    })?;
+                let mut values = vec![];
+                let mut count = 0;
+                for x in args {
+                    let v = self.expr(x, env, guard)?;
+                    count += v.size();
+                    if count > MAX_AGGREGATE {
+                        return Err("step exceeds 128 scalar arguments".into());
+                    }
+                    values.push(v);
+                }
+                let value = self
+                    .call(id, values, guard, line, Some(path))
+                    .map_err(|why| format!("stepping '{name}' — {why}"))?;
+                env.bind(alias, value, false, ty.as_ref())?;
+            }
             Action::Bind(n, writable, ty, x) => {
                 let value = self.expr(x, env, guard)?;
                 env.bind(n, value, *writable, ty.as_ref())?;
