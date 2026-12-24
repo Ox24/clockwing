@@ -8,6 +8,7 @@ from gzip import GzipFile
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
+from posixpath import dirname, join, normpath
 import re
 import subprocess
 import tarfile
@@ -20,6 +21,43 @@ VERSION = re.search(r'^version = "([^"]+)"', (ROOT / "Cargo.toml").read_text(), 
 NAME = "clockwing-" + VERSION
 FILES = ("task.rs", "task.wasm", "direct.wasm", "Module.lean", "Timing.lean", "Scan.lean", "scan.smt2",
          "admission.txt", "listing.txt", "replay.txt")
+SOURCE_PATHS = ("Cargo.toml", "Cargo.lock", "README.md", "CITATION.cff", "lean-toolchain",
+                "src", "tests", "kernel", "examples", "networks", "profiles", "traces", "proofs",
+                "research", "validation", "tools", "paper", "output/pdf", "brand", "docs", "site")
+
+
+def sources(revision):
+    # Do not glob a checkout. Only committed files under the release roots
+    # can become sources, even when the build directory contains other work.
+    result = {}
+    data = subprocess.check_output(["git", "archive", "--format=tar", revision, "--", *SOURCE_PATHS], cwd=ROOT)
+    with tarfile.open(fileobj=BytesIO(data), mode="r:") as tree:
+        for entry in tree:
+            if entry.isdir():
+                continue
+            if not entry.isfile() or normpath(entry.name) != entry.name or entry.name.startswith(("/", "..")):
+                raise ValueError(f"Unexpected source entry {entry.name}")
+            content = tree.extractfile(entry).read()
+            if content != (ROOT/entry.name).read_bytes():
+                raise RuntimeError(f"Checkout differs from {revision} in {entry.name}")
+            result[entry.name] = content
+    result["START.md"] = result.pop("tools/START.md")
+    return result
+
+
+def check_links(files):
+    # The guide is read at the kit root and all relative Markdown paths
+    # must resolve without a connection, including links to source files.
+    folders = {dirname(p) for p in files}
+    for path, data in files.items():
+        if not path.endswith(".md"):
+            continue
+        for ref in re.findall(r'\]\(([^)#?]+)', data.decode("utf-8")):
+            if ref.startswith(("https://", "http://", "mailto:")):
+                continue
+            dest = normpath(join(dirname(path), ref))
+            if dest not in files and dest not in folders:
+                raise RuntimeError(f"Missing local kit link in {path} to {ref}")
 
 
 def digest(files):
@@ -69,33 +107,24 @@ def main():
     args = parser.parse_args()
     DEST.mkdir(parents=True, exist_ok=True)
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-    common = {"SOURCE.txt": f"https://github.com/Ox24/clockwing/tree/{revision}\n".encode()}
-    for pattern in ["docs/*.md", "proofs/*.lean", "profiles/*.host", "examples/*.cw", "traces/*.trace", "traces/*.bus",
-                    "lean-toolchain", "CITATION.cff", "research/results/desktop/*.csv",
-                    "research/results/desktop/*.json", "research/results/summary.json",
-                    "research/results/wasm.json", "site/inspector.js", "tools/inspect_wasm.mjs",
-                    "validation/check.py", "validation/reference.py", "validation/wasm.py",
-                    "validation/README.md", "research/results/validation.json",
-                    "networks/*.cw", "networks/*.host", "networks/*.trace", "networks/*.route",
-                    "research/results/route*.csv", "research/results/route.json",
-                    "research/results/route-validation.json"]:
-        for p in ROOT.glob(pattern):
-            common[p.relative_to(ROOT).as_posix()] = p.read_bytes()
-    for task in sorted((ROOT / "examples").glob("*.cw")):
+    common = sources(revision)
+    common["SOURCE.txt"] = f"https://github.com/Ox24/clockwing/tree/{revision}\n".encode()
+    for task in sorted(Path(p) for p in common if p.startswith("examples/") and p.endswith(".cw")):
         for name in FILES:
             common[f"generated/{task.stem}/{name}"] = (DIST / task.stem / name).read_bytes()
-        if (ROOT / "traces" / (task.stem + ".bus")).exists():
+        if f"traces/{task.stem}.bus" in common:
             common[f"generated/{task.stem}/capture.txt"] = (DIST / task.stem / "capture.txt").read_bytes()
-    for node in sorted((ROOT/"networks").glob("*.cw")):
+    for node in sorted(Path(p) for p in common if p.startswith("networks/") and p.endswith(".cw")):
         for file in ("direct.wasm", "Timing.lean", "Scan.lean", "scan.smt2", "Module.lean"):
             common[f"networks/generated/{node.stem}/{file}"] = (DIST/"networks"/node.stem/file).read_bytes()
     for file in ("Route.lean", "replay.csv", "timing.txt"):
         common["networks/generated/"+file] = (DIST/"networks"/file).read_bytes()
     site = DIST / "offline"
-    for pattern in ("*.html", "*.js", "*.css", "Route.lean", "brand/*.svg", "brand/swallow.png",
-                    "clockwing.pdf", "clockwing-routes.pdf", "citation.bib", "route-citation.bib"):
-        for p in site.glob(pattern):
-            common["workbench/" + p.relative_to(site).as_posix()] = p.read_bytes()
+    for asset in ("index.html", "lab.html", "route.html", "route.js", "route.css", "route-data.js",
+                  "engine.js", "inspector.js", "lab.js", "style.css", "timing.js", "Route.lean",
+                  "brand/icon.svg", "brand/clockwing.svg", "brand/banner.svg", "brand/banner-dark.svg",
+                  "brand/swallow.png", "clockwing.pdf", "clockwing-routes.pdf", "citation.bib", "route-citation.bib"):
+        common["workbench/" + asset] = (site / asset).read_bytes()
     if b"window.clockwingOffline=" not in common["workbench/engine.js"]:
         raise RuntimeError("Run python tools/site.py before packing")
     packages = []
@@ -105,7 +134,7 @@ def main():
         if common["workbench/" + name] != paper.read_bytes():
             raise RuntimeError(f"Workbench copy of {name} is stale")
         packages.append(paper)
-    common["START.md"] = (ROOT / "tools/START.md").read_bytes()
+    check_links(common)
     packages.append(archive(common, "offline"))
     if args.windows:
         exe = args.windows.read_bytes()

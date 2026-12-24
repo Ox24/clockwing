@@ -184,8 +184,12 @@ def suite(kit=None, network=False):
                     files[key[1]] = archive.read(info)
     results = {}
     sources = ROOT/("networks" if network else "examples")
-    local = ROOT/"dist" if (ROOT/"Cargo.toml").is_file() else ROOT/prefix
-    if network and (ROOT/"Cargo.toml").is_file():
+    # Archives include buildable sources. Use the bundled references until
+    # the first rebuild. Comparing a separate ZIP always requires a local
+    # build and must never silently use the ZIP's own reference words.
+    bundled = kit is None and (ROOT/"SOURCE.txt").is_file() and not (ROOT/"dist").exists()
+    local = ROOT/prefix if bundled else ROOT/"dist"
+    if network and not bundled:
         local = local/"networks"
     for source in sorted(sources.glob("*.cw")):
         name = source.stem

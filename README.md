@@ -29,7 +29,7 @@ ensures low <= result(command) && result(command) <= high
 ensures request < low || request > high || result(command) == request
 ```
 
-Install Rust 1.90 or later, or use the Windows or Linux CLI from the release. The compiler and kernel have no external crate dependencies. All time fields use integer microseconds.
+Install Rust 1.90 or later, or use the Windows or Linux CLI from the release. All kits contain the source and proofs. With the native Rust toolchain installed, `cargo test --workspace --locked --offline` works directly in an extracted kit. The compiler and kernel have no external crate dependencies. All time fields use integer microseconds.
 
 ```sh
 cargo run -- check examples/limit.cw profiles/local.host

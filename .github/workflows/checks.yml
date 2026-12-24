@@ -67,6 +67,7 @@ jobs:
           tar -xzf dist/release/clockwing-*-linux-x86_64.tar.gz -C "$RUNNER_TEMP/kit"
           cd "$RUNNER_TEMP/kit"/clockwing-*-linux-x86_64
           sha256sum --quiet -c CONTENTS.sha256
+          cargo +1.90.0 test --workspace --locked --offline -q
           ./clockwing bus examples/diverter.cw profiles/pac.host traces/diverter.bus | diff -u generated/diverter/capture.txt -
           ./clockwing verify examples/limit.cw profiles/local.host
           ./clockwing route networks/cooling.route --verify

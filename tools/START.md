@@ -44,11 +44,22 @@ node tools/inspect_wasm.mjs generated/diverter/direct.wasm --check generated/div
 ./clockwing route networks/cooling.route --verify
 ```
 
-Expect Lean to list the theorems and their logical dependencies. Z3 should report `sat` then `unsat`. See `docs/verification.md` and `docs/object.md`. The exact source revision and full reproduction scripts are available at the URL in `SOURCE.txt`. The [first paper](workbench/clockwing.pdf) covers the single-consumer timing study. Both papers have BibTeX entries in `workbench/`.
+Expect Lean to list the theorems and their logical dependencies. Z3 should report `sat` then `unsat`. See `docs/verification.md` and `docs/object.md`. The source revision is recorded in `SOURCE.txt`. The source, scripts, research tables and figure generators are included. The [first paper](workbench/clockwing.pdf) covers the single-consumer timing study. Both papers have BibTeX entries in `workbench/`.
+
+## Rebuild without a connection
+
+With Rust 1.90 and its native toolchain already installed, you can build and test in a copy of the extracted kit. The compiler and scan kernel have no external crate dependencies.
+
+```sh
+cargo test --workspace --locked --offline
+cargo build --release --locked --offline --bin clockwing
+```
+
+See [README.md](README.md) for the full build, which also needs the Rust Wasm target, Python, Node, Z3 and Lean. The included `site/` folder is build input. Use `workbench/` for the ready-to-run pages. Release packaging itself needs a Git checkout. Run checksum verification before rebuilding because some scripts regenerate the included tables.
 
 ## Optional data check
 
-With Python 3.10+ and the pinned dependencies in `validation/README.md`, run `python validation/check.py --compare research/results/validation.json` to check the five individual direct modules. Run `python validation/check.py --network --compare research/results/route-validation.json` for the three connected ones. Use a fresh reference from a trusted source build for independent review. The full mutation tests need the repository and a release build.
+With Python 3.10+ and the pinned dependencies in `validation/README.md`, run `python validation/check.py --compare research/results/validation.json` to check the five individual direct modules. Run `python validation/check.py --network --compare research/results/route-validation.json` for the three connected ones. Use a fresh reference from a trusted source build for independent review. The mutation tests require a release build. With no `dist/` directory, the kit checks the bundled references. After a full build it uses `dist/`. The `--kit` comparison always requires separate local build outputs.
 
 ## Limits
 

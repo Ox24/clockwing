@@ -6,7 +6,7 @@ This is **translation validation**. Check a particular compilation against an in
 
 ## Reproduce the checks
 
-For a kit containing this supplement, install the two Python dependencies below and run `python validation/check.py --compare research/results/validation.json` from the extracted directory. This uses the bundled references. The full experiments and negative controls require the current source checkout.
+For a kit containing this supplement, install the two Python dependencies below and run `python validation/check.py --compare research/results/validation.json` from the extracted directory. With no `dist/` directory, this uses the bundled references. After a full build it reads `dist/`. The `--kit` comparison always requires a separate build. A kit also contains the sources for the full experiments and negative controls.
 
 Use the current repository. Run the [full build](../README.md#build-and-reproduce) with `--verify` first. Install the two Python dependencies in a virtual environment. From the project root run
 
