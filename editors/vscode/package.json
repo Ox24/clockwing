@@ -33,7 +33,8 @@
         ],
         "extensions": [
           ".cw",
-          ".cwt"
+          ".cwt",
+          ".cwr"
         ],
         "configuration": "./language.json"
       },

@@ -14,6 +14,7 @@ const HELP: &str = concat!(
     "   times in microseconds
   clockwing link PROJECT.cwp NEW_FILE.cw
   clockwing eval FILE 'function(args)' [...]
+  clockwing simulate FILE HOST FILE.cwr [--frames]
   clockwing explore FILE [FUNCTION]
   clockwing test FILE TESTS.cwt
   clockwing check FILE [HOST]
@@ -28,7 +29,7 @@ const HELP: &str = concat!(
   clockwing route ROUTE [--verify | --lean | --sweep | --replay TRACE]
   clockwing place TASK HOST [FIXED_TASK FIXED_HOST ...]
   clockwing prove TASK [maximum transitions, default 100000]
-  clockwing contract TASK --case VALUES
+  clockwing contract TASK --case VALUES [--candidate VALUES]
   clockwing contract TASK [--state] [--finite | --smt | --verify | --lean | --check FILE]
   clockwing contract TASK [--state] --require-unique
   clockwing run TASK HOST TRACE
@@ -146,6 +147,19 @@ fn run(a: &[String]) -> Check<String> {
             return Err(HELP.into());
         }
         return clockwing_lang::test_program(&units::read(&a[1])?, &read(&a[2])?);
+    }
+    if a[0] == "simulate" {
+        if a.len() != 4 && !(a.len() == 5 && a[4] == "--frames") {
+            return Err(HELP.into());
+        }
+        let src = units::read(&a[1])?;
+        let host = Profile::parse(&read(&a[2])?)?;
+        let simulation = clockwing_lang::simulate(&src, &host, &read(&a[3])?)?;
+        return Ok(if a.len() == 5 {
+            simulation.frames
+        } else {
+            simulation.summary
+        });
     }
     if a[0] == "eval" {
         return clockwing_lang::evaluate(&units::read(&a[1])?, &a[2..]);

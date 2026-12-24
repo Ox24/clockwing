@@ -1,6 +1,8 @@
 //! Evaluate a function without an activation policy, clock, profile or
 //! hardware. Calls with the same name retain that instance's private state.
 use super::*;
+mod simulation;
+pub use simulation::{simulate, Simulation};
 
 fn show(t: &Type, values: &mut impl Iterator<Item = i32>) -> String {
     render(t, values, false)
@@ -150,16 +152,7 @@ fn invoke<'a>(
         .iter()
         .find(|f| f.name == name)
         .ok_or_else(|| format!("no function named '{name}'"))?;
-    if function.params.len() != args.len() {
-        return Err(format!(
-            "'{name}' expects {} arguments",
-            function.params.len()
-        ));
-    }
-    for ((n, t), v) in function.params.iter().zip(&args) {
-        t.accepts(v)
-            .map_err(|why| format!("argument {n} — {why}"))?
-    }
+    let data = arguments(function, &args)?;
     if !machines.contains_key(&name) {
         // A functional test uses zero elapsed time. The internal sentinel
         // values here are never used for admission, scheduling or proof.
@@ -181,11 +174,6 @@ fn invoke<'a>(
         machines.insert(name.clone(), (p, m));
     }
     let (p, m) = machines.get_mut(&name).unwrap();
-    let data = args
-        .iter()
-        .flat_map(Data::atoms)
-        .map(Atom::number)
-        .collect::<Check<Vec<_>>>()?;
     let image = p.image(&data)?;
     let task = p.task(0);
     let frame = m.prepare(&task, &image, Stamp::default()).finish(0);
@@ -199,6 +187,24 @@ fn invoke<'a>(
         values,
         fault: frame.fault,
     })
+}
+
+fn arguments(function: &Function, args: &[Data]) -> Check<Vec<i32>> {
+    let name = &function.name;
+    if function.params.len() != args.len() {
+        return Err(format!(
+            "'{name}' expects {} arguments",
+            function.params.len()
+        ));
+    }
+    for ((n, t), v) in function.params.iter().zip(args) {
+        t.accepts(v)
+            .map_err(|why| format!("argument {n} — {why}"))?
+    }
+    args.iter()
+        .flat_map(Data::atoms)
+        .map(Atom::number)
+        .collect()
 }
 
 /// Return a pasteable example only after checking that it fails in a

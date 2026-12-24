@@ -2,7 +2,9 @@ use crate::{core::*, Check};
 use std::collections::{BTreeMap, BTreeSet};
 mod functions;
 mod instances;
-pub use functions::{check_definitions, evaluate, test_program, FunctionCost, Release};
+pub use functions::{
+    check_definitions, evaluate, simulate, test_program, FunctionCost, Release, Simulation,
+};
 pub(crate) use functions::{definitions, failing_call};
 mod temporal;
 pub use instances::Instance;

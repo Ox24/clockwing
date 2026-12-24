@@ -12,13 +12,17 @@ ensures { any x in xs { x == result } }
 To see why both clauses matter, take `[8, -3, 5, 2]`. An upper bound alone admits 8 and 9. Requiring that the answer occur in the array rules out 9. Two permitted results must each be no smaller than the other. The full contract determines the answer for every array.
 
 ```sh
+clockwing contract programs/maximum.cw --case '8,-3,5,2' --candidate 9
 clockwing contract programs/maximum.cw --require-unique
 python tools/review_contract.py programs/maximum.cw
 ```
 
+The first command reports `excluded at line 3` for one proposed answer. The next two check uniqueness for every admitted input. Use `--candidate` to test a specific assignment even when the table of all alternatives would exceed 4,096 rows. List the returned scalars first, then all next-state cells in declaration order. The case lists arguments, then old state. Boolean values use 0 and 1. These checks use the packed representation, including any payload behind an absent tag.
+
 Save a copy as `upper.cw` and remove the second clause. The program still computes the same result. Prove that the specification allows the alternative.
 
 ```sh
+clockwing contract upper.cw --case '8,-3,5,2' --candidate 9
 clockwing contract upper.cw --verify
 python tools/review_contract.py upper.cw --case '8,-3,5,2' --alternative 9
 ```

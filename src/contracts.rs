@@ -14,6 +14,9 @@ pub(super) fn run(p: &Program, source: &str, rest: &[String]) -> Check<String> {
         ["--case", raw] if scope == Scope::Outputs => {
             return clockwing_lang::contract::cases(p, raw)
         }
+        ["--case", raw, "--candidate", values] if scope == Scope::Outputs => {
+            return clockwing_lang::contract::candidate(p, raw, values)
+        }
         ["--finite"] => return explore(p, scope, 100_000),
         ["--smt"] => return Ok(query(p, scope)),
         [] | ["--lean" | "--verify" | "--require-unique"] | ["--check", _] => (),

@@ -1,0 +1,7 @@
+// Each line calls the entry. Unstamped calls use the modelled bound.
+motion(Point { x: 8, y: 3 })
+motion(Point { x: 9, y: 1 })
+// Expected sequence, received sequence, valid, age, start, gate (µs).
+2 2 1 0 10 140 | motion(Point { x: 12, y: 6 })   // publication at 150
+3 3 1 0 10 141 | motion(Point { x: 30, y: 40 })  // too late, reset
+motion(Point { x: 5, y: 6 })

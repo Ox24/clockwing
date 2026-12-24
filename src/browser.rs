@@ -116,6 +116,10 @@ fn execute(mode: u32, source: &[u8], metrics: &mut Vec<i64>) -> Check<String> {
     }
     let mut parts = s.splitn(4, '\0');
     let source = parts.next().unwrap();
+    if mode == 41 {
+        let h = Profile::parse(parts.next().unwrap_or(""))?;
+        return Ok(crate::simulate(source, &h, parts.next().unwrap_or(""))?.frames);
+    }
     if mode == 39 {
         return crate::contract::examine(
             source,
@@ -144,6 +148,13 @@ fn execute(mode: u32, source: &[u8], metrics: &mut Vec<i64>) -> Check<String> {
     if mode == 1 {
         let c = prove(&p, 50_000)?;
         return Ok(format!("Exhaustive check passed\n{} reachable states\n{} transitions\n{} rejected by preconditions",c.states,c.transitions,c.refused));
+    }
+    if mode == 40 {
+        return crate::contract::candidate(
+            &p,
+            parts.next().unwrap_or(""),
+            parts.next().unwrap_or(""),
+        );
     }
     if mode == 30 {
         return crate::contract::cases(&p, parts.next().unwrap_or(""));

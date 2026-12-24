@@ -188,6 +188,28 @@ For a local entry the example [host](../profiles/local.host) reserves 10 µs for
 
 The runtime checks validity, sequence, input ranges and the entry preconditions. On a completed call, it checks elapsed time and age with the reserved commit tail included. A fault returns the declared fallback and a separate fault code, even when the fallback also happens to be a normal return value. A job that never gets CPU time cannot run its fallback. An independent timeout or output mechanism may be required. Read [failure handling](guard.md), [periodic deployment](systems.md), [sporadic FIFO deployment](events.md) and [communication paths](routes.md) before treating a local result as a system claim.
 
+### Simulate timed calls
+
+The [motion example](../programs/motion.cw) keeps one history per axis. The first two calls in [its script](../programs/motion.cwr) run normally. The third publishes exactly at the deadline. The fourth misses by one microsecond. The fifth uses the initial histories because the late call reset the entire instance.
+
+```sh
+clockwing simulate programs/motion.cw profiles/local.host programs/motion.cwr
+```
+
+```text
+1 · Ok · Motion { dx: 8, dy: 3 }
+2 · Ok · Motion { dx: 1, dy: -2 }
+3 · Ok · Motion { dx: 3, dy: 5 }
+4 · Late (fallback, state reset) · Motion { dx: 0, dy: 0 }
+5 · Ok · Motion { dx: 5, dy: 6 }
+```
+
+Each nonempty line of a `.cwr` file calls the entry once. Add a `//` comment or prefix a call with six unsigned integers and `|`. For example, `3 3 1 0 10 141 | motion(Point { x: 30, y: 40 })` supplies the expected sequence, received sequence, validity flag, age at the snapshot, start offset and completion check offset. Both offsets are relative to the same release. The last three fields are in microseconds. The runtime reserves another 10 µs for commit under this host. The completion check can detect a miss. It cannot retroactively deliver an output by its deadline.
+
+By default the two sequence numbers equal the zero-based call index. Validity is 1, age is zero, start is the host jitter bound and the check occurs at the response bound less the commit allowance. The simulator checks the host first. Explicit stamps can then violate its assumptions for fault injection. There is no wall clock, arrival schedule or interference model in this replay. See [events](events.md) for admission across multiple event sources.
+
+Use `--frames` for a tab-separated trace. Each row contains the six input fields, numeric status, two 128-byte images in hex and the readable result. The [web editor](https://ox24.github.io/clockwing/editor.html) also runs the compiled WebAssembly and compares its status and all output bytes on every call.
+
 ## Multiple files
 
 The [mailbox project](../projects/mailbox/) combines a fixed queue, an enumeration of operations and a result with an optional payload. The same library backs a periodic and an event-driven application. To inspect its event-driven form, open [arrival.cwp](../projects/mailbox/arrival.cwp).

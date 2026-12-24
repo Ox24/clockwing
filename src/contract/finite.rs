@@ -175,6 +175,16 @@ pub fn explore(p: &Program, scope: Scope, limit: usize) -> Check<String> {
 /// Inputs use declaration order, then old state in cell order. A clocked
 /// program takes its snapshot offset before those values.
 pub fn cases(p: &Program, raw: &str) -> Check<String> {
+    table(p, raw, None)
+}
+
+/// Evaluate just one proposed assignment. This does not require the
+/// product of the result ranges to be enumerable.
+pub fn candidate(p: &Program, raw: &str, values: &str) -> Check<String> {
+    table(p, raw, Some(values))
+}
+
+fn table(p: &Program, raw: &str, values: Option<&str>) -> Check<String> {
     let mut env = vec![0; p.code.len()];
     let mut reads = vec![];
     let mut writes = vec![];
@@ -242,16 +252,37 @@ pub fn cases(p: &Program, raw: &str) -> Check<String> {
     });
     let mut table = "status".to_string();
     let mut choices = vec![0; p.code.len()];
+    let provided = values.map(|text| text.split(',').map(str::trim).collect::<Vec<_>>());
+    if provided.as_ref().is_some_and(|xs| xs.len() != writes.len()) {
+        let labels = writes
+            .iter()
+            .map(|a| name(p, p.code[a.slot]))
+            .collect::<Vec<_>>()
+            .join(", ");
+        return Err(format!(
+            "Expected {} candidate values in this order · {labels}",
+            writes.len()
+        ));
+    }
     let mut total = 1u64;
-    for a in &writes {
+    for (i, a) in writes.iter().enumerate() {
         total = total.saturating_mul((i64::from(a.high) - i64::from(a.low) + 1) as u64);
-        if total > 4096 {
+        if provided.is_none() && total > 4096 {
             return Err(
-                "This table exceeds 4,096 assignments. Use the symbolic contract check.".into(),
+                "This table exceeds 4,096 assignments. Use --candidate VALUES or the symbolic contract check.".into(),
             );
         }
-        choices[a.slot] = a.first;
-        write!(table, "\t{}", name(p, p.code[a.slot])).unwrap();
+        let label = name(p, p.code[a.slot]);
+        choices[a.slot] = if let Some(fields) = &provided {
+            fields[i]
+                .parse::<i32>()
+                .ok()
+                .filter(|n| (a.low..=a.high).contains(n))
+                .ok_or_else(|| format!("{label} requires an integer in [{}, {}]", a.low, a.high))?
+        } else {
+            a.first
+        };
+        write!(table, "\t{label}").unwrap();
     }
     table.push('\n');
     let mut scratch = actual.clone();
@@ -272,7 +303,7 @@ pub fn cases(p: &Program, raw: &str) -> Check<String> {
         if table.len() > 1024 * 1024 {
             return Err("Table exceeds 1 MiB. Use the symbolic contract check.".into());
         }
-        if !step(&writes, &mut choices) {
+        if provided.is_some() || !step(&writes, &mut choices) {
             break;
         }
     }

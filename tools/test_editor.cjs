@@ -22,7 +22,9 @@ async function main() {
   });
   const get = async name=>registry.loadGrammar("source.clockwing"+name);
   const grammar=await get(""), project=await get("-project");
+  assert(pkg.contributes.languages[0].extensions.includes(".cwr"));
   const entries = [
+    [grammar,"2 2 1 0 10 150 | motion(Point {x: 3, y: 1})",["motion","entity.name.function"]],
     [grammar,"fn integrate(x: i16, y: u8?) -> i32 {",["integrate","entity.name.function"],["i16","storage.type.numeric"],["?","keyword.operator"]],
     [grammar,"    while n > 0 limit 8 { // return",["while","keyword.control"],["// return","comment.line.double-slash"]],
     [grammar,"assert all i in 0..4 { xs[i] > 0 };",["all","keyword.control.fold"]],
@@ -43,7 +45,7 @@ async function main() {
   let count=0;
   for (const folder of sources) {
     for (const file of fs.readdirSync(folder)) {
-      if(!/\.cw[tps]?$/.test(file))continue;
+      if(!/\.cw[tpsr]?$/.test(file))continue;
       const lang=/\.cw[ps]$/.test(file)?project:grammar;
       for(const row of fs.readFileSync(path.join(folder,file),"utf8").split(/\r?\n/)){
         const result=lang.tokenizeLine(row,tm.INITIAL,200);

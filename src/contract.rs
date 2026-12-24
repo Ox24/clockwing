@@ -5,7 +5,7 @@ use crate::{core::Op, Check, Program};
 use std::fmt::Write;
 
 mod finite;
-pub use finite::{cases, examine, explore};
+pub use finite::{candidate, cases, examine, explore};
 /// Shared offline and browser bound for a single functional search.
 pub const MAX_CASES: usize = 500_000;
 
