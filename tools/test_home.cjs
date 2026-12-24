@@ -117,6 +117,22 @@ async function check(browser,base,width,offline) {
   assert.equal(await plain.innerText("#sample"),read("programs/maximum.cw").trimEnd());
   assert.match(await plain.innerText("#caution"),/simulated I\/O/);
   assert(await plain.locator("noscript").count());
+  const roadmap=plain.locator("nav a[href='roadmap.html']");
+  assert(await roadmap.isVisible());
+  await roadmap.click();
+  await plain.waitForURL(/roadmap\.html$/);
+  assert.equal(await plain.innerText("h1"),"Language roadmap");
+  assert.equal(await plain.locator("#support article").count(),6);
+  assert.equal(await plain.locator("#cycle li").count(),4);
+  assert.match(await plain.innerText("#support"),/simulated I\/O/);
+  assert.match(await plain.innerText("#next"),/What has to pass/);
+  assert(await plain.locator("nav a[aria-current=page]").isVisible());
+  for(const id of ["support","next","planned","research","cycle"]) {
+    assert(await plain.locator("#"+id).isVisible());
+    assert(await plain.locator(".overview a[href='#"+id+"']").isVisible());
+  }
+  assert(await plain.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"Roadmap width "+width);
+  if(!offline)await plain.screenshot({path:out+"/roadmap"+width+".png",fullPage:true});
   await plain.close();
   console.log(offline?"offline":"web",width,"source, typed calls, all examples, contract, deadline and editor links");
 }

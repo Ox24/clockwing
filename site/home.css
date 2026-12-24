@@ -161,6 +161,10 @@
 @media (max-width:510px) {
   .welcome nav>div {display:grid;grid-template-columns:repeat(3,max-content);gap:10px 12px}
   .welcome nav>div>a[href="#proof"] {display:inline}
+  .welcome nav>div>a[href="#design"] {display:none}
+  .welcome nav>div>a[href="#design"]~a[href="#paper"] {text-align:left}
+  .welcome nav>div>a[href="#design"]~a[href="roadmap.html"] {text-align:center}
+  .welcome nav>div>a[href="#design"]~a[href="editor.html"] {text-align:right}
   .welcome nav>div>a:nth-child(3n+2) {text-align:center}
   .welcome nav>div>a:nth-child(3n) {text-align:right}
   .welcome .version-brand {display:none}

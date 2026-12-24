@@ -1,0 +1,60 @@
+# Clockwing development roadmap
+
+[Public roadmap](https://ox24.github.io/clockwing/roadmap.html) · [Current release](https://github.com/Ox24/clockwing/releases/tag/v0.8.0) · [Release history](https://github.com/Ox24/clockwing/releases) · [Builds](https://github.com/Ox24/clockwing/actions)
+
+Clockwing 0.8.0 is a research preview. Use simulated I/O in an isolated environment. The [execution notice](https://ox24.github.io/clockwing/#caution) applies to the tools, examples and generated programs.
+
+This file tracks decisions and acceptance tests. The release tag records what shipped. Targets may move when a design changes or a proof fails.
+
+## Released in 0.8.0
+
+| Area | What you can do | Evidence and limits |
+|---|---|---|
+| Programs | Write and call typed functions, use local variables, arrays, records, optional values and enums with data. Split a program across files. | [Programming guide](functions.md) and [multi-file examples](../projects). Functions expand before execution. There is no recursive call stack or dynamic dispatch. |
+| Control flow | Use early returns, pattern matching, bounded loops, size parameters and integer expressions in types. | [Grammar](syntax.md) and [bounded encoder](../programs/varint.cw). A loop limit requires proof that the loop exits within the stated iteration count. |
+| Memory and errors | Keep private state per instance. Handle expected errors as values. Commit changes on success or reset on a detected fault and request the fallback. | [Structured limits](functions.md#limits-of-this-implementation) and [typed replies](../programs/credit.cw). A fixed guest page does not include host memory, queues or the engine stack. |
+| Contracts | Prove every definition, including unused helpers. Check whether a contract uniquely determines outputs and optionally new state. Review the delivered guest separately. | [Verification](verification.md) and [contract checks](contracts.md). A unique answer can still encode a wrong requirement. A failed proof attempt can be inconclusive. |
+| Timing | Analyze isolated invocations, periodic reservations and sporadic handlers on a shared FIFO queue. Include the fault path. | [Systems](systems.md) and [events](events.md). The models assume bounded execution, service and I/O. There is no general proof for an arbitrary scheduler. |
+| Communication | Analyze end-to-end freshness, sample delivery and clock uncertainty under specified bounds. Exercise process images and adapters. | [Routes](routes.md) and [host experiments](domain.md). The examples supply hypothetical bounds. A real network and devices require independent evidence. |
+| Developer tools | Create a project, inspect signatures, format, test, trace and simulate programs. Use the [editor](https://ox24.github.io/clockwing/editor.html) or [VS Code](../editors/README.md). | The browser executes the compiler and guest locally. Run the independent Lean checks separately. |
+
+The full [design rationale](models.md) explains why ordinary functions and activation policies are separate. See [0.7.0](https://github.com/Ox24/clockwing/releases/tag/v0.7.0) for the earlier task, block and periodic system model. These sources remain supported.
+
+## Next milestone · 0.8.1
+
+**Fixed-size array transformations.** Express the output of a transformation without allocating a temporary buffer in the source or managing an index by hand. The proposed `map` expression visits one element per statically known position. Its result has the same number of elements. The [centering function](../programs/center.cw) currently uses an explicit loop.
+
+Acceptance tests for this milestone
+
+- [ ] Specify name binding, evaluation order, result type, failure behavior and the work charged for each element.
+- [ ] Check the same syntax in the Rust and Lean readers. Reject variable output lengths, invalid indexing and an exceeded resource bound.
+- [ ] Compare the source interpreter, compiled execution and direct WebAssembly with explicit loops. Include nested arrays and values with more than one field.
+- [ ] Prove the relation between the fixed input positions and the generated result. Check an independently specified program and a deliberately wrong version.
+- [ ] Publish working examples, editor support, measured results, proof scope and upgrade notes together.
+
+## Planned work
+
+These priorities are ordered. They have no assigned release date.
+
+1. **Export counterexamples as tests.** The checker already replays symbolic counterexamples and suggests calls from initialization when possible. Export a reproducible case as a regression test. Keep a failure that requires an arbitrary prior state separate from a reachable call sequence. A timeout or unresolved goal must never produce a fabricated example.
+2. **Reusable libraries.** Give multi-file projects explicit public names and private helpers. Test two modules with the same private name, a missing export and a cyclic dependency. Bind the proof to the resolved files and check that modifying a dependency invalidates it.
+3. **Mixed release policies.** Study scheduled work and sporadic arrivals on the same processor. Require an interference bound covering every legal arrival, a queue bound, a fault path and a reproducible deadline miss before offering this as an admission check.
+
+## Open research
+
+| Question | Evidence needed before claiming support |
+|---|---|
+| Which costs can be justified on a particular target? | Identify processor, runtime, scheduler, build and I/O path. Justify worst-case costs, service and interference. Replay adverse traces to challenge the assumptions. A measured maximum alone cannot justify a hard upper bound. |
+| Can a component safely cross a machine boundary? | Compose clock offset, drift, network delay, loss and recovery bounds. Replay delayed and repeated messages through multiple nodes. Include an example that meets every local deadline but violates the end-to-end requirement. |
+| Can larger programs stay practical to verify? | Compare current expansion with a modular proof of bounded work, including stored values and generated bytes. Report checking cost and counterexamples on unrelated workloads. |
+
+The current target deliberately excludes guest heap allocation, blocking I/O, recursion and unbounded loops. Raising a limit requires a new argument about work and storage. There is no announced production or safety certification milestone.
+
+## Release cycle
+
+Releases follow completed work. Small compatible changes can ship as patch releases. A change to source meaning or a deployment contract needs a migration note and a separate compatibility review. There is no calendar promise or stable 1.0 ABI.
+
+1. **Specify** the programming problem, semantics, limits and a failing example. Record the evidence that would justify the feature.
+2. **Implement and challenge** the compiler, reference execution and checker. Run positive and negative tests, including any affected resource or deadline boundary. Keep proofs, simulations and measurements distinct.
+3. **Review a candidate** against the [reproduction guide](../README.md#build-and-reproduce). Check example code and numbers in the paper, README, tutorials and editor. Match the tool versions, citation and roadmap to the candidate.
+4. **Publish and verify** the exact revision with release notes, packages and checksums. Inspect the downloaded tools, online and offline documentation, paper, project page, [research homepage](https://ox24.github.io/#clockwing) and [GitHub profile](https://github.com/Ox24). Move completed items to the release record and name the next milestone.

@@ -1,9 +1,11 @@
 """Catch drift in executable language examples and the reference links."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import json
 import os
 import re
 import subprocess
+import tomllib
 import unittest
 
 if __package__:
@@ -231,6 +233,35 @@ class Examples(unittest.TestCase):
             self.assertTrue(any("slots & Slot ownership & 161 & 40 & 5,112 & 352 & 500" in x for x in table))
             self.assertTrue(any("prefix & Running totals & 67 & 26 & 3,205 & 164 & 200" in x for x in table))
             self.assertTrue(any("search & First match & 97 & 35 & 3,455 & 224 & 250" in x for x in table))
+
+    def test_release_and_roadmap(self):
+        def read(name):
+            return (ROOT / name).read_text(encoding="utf-8")
+
+        version = tomllib.loads(read("Cargo.toml"))["package"]["version"]
+        package = next(p for p in tomllib.loads(read("Cargo.lock"))["package"] if p["name"] == "clockwing")
+        self.assertEqual(package["version"], version)
+        self.assertEqual(json.loads(read("editors/vscode/package.json"))["version"], version)
+        self.assertIn(f'version: "{version}"', read("CITATION.cff").splitlines())
+        for name in ("index", "core", "lab", "editor", "project", "studies", "roadmap"):
+            self.assertIn(version, read(f"site/{name}.html"), name)
+        for file in ("paper/README.md", "paper/language.tex", "paper/language-citation.bib"):
+            self.assertIn(version, read(file), file)
+        roadmap = read("docs/roadmap.md")
+        site = read("site/roadmap.html")
+        readme = read("README.md")
+        for text in (site, roadmap, readme):
+            self.assertIn("https://github.com/Ox24/clockwing/releases/tag/v" + version, text)
+        self.assertIn("## Released in " + version, roadmap)
+        target = re.search(r"^## Next milestone · (\d+\.\d+\.\d+)$", roadmap, re.M)
+        self.assertIsNotNone(target)
+        future = target[1]
+        self.assertGreater(tuple(map(int, future.split("."))), tuple(map(int, version.split("."))))
+        self.assertIn("Next · " + future, readme)
+        self.assertIn("Target " + future, site)
+        self.assertIn('href="roadmap.html"', read("site/index.html"))
+        self.assertIn("docs/roadmap.md", readme)
+        self.assertIn("docs/roadmap.md", site)
 
     def test_internal_links(self):
         for file in DOCS:

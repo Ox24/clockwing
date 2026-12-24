@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fbf8ef">
+  <meta name="description" content="Clockwing language support, known limits, next milestone, open research and the checks required for a release.">
+  <link rel="canonical" href="https://ox24.github.io/clockwing/roadmap.html">
+  <link rel="icon" href="brand/icon.svg">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="home.css">
+  <link rel="stylesheet" href="roadmap.css">
+  <title>Language roadmap · Clockwing</title>
+</head>
+<body class="welcome roadmap">
+<a class="skip" href="#main">Skip to roadmap</a>
+<header><nav class="wrap" aria-label="Main">
+  <a href="index.html" class="brand"><img src="brand/clockwing.svg" alt="Clockwing" width="181" height="36"></a>
+  <div><a href="index.html#language">Language</a><a href="index.html#proof">Verification</a><a href="index.html#deadlines">Deadlines</a><a href="roadmap.html" aria-current="page">Roadmap</a><a href="editor.html">Editor</a><a href="clockwing-language.pdf">Paper ↗</a><a href="https://github.com/Ox24/clockwing">GitHub ↗</a></div>
+</nav></header>
+<main id="main">
+<section class="wrap overview">
+  <p class="eyebrow"><span class="dot"></span> Clockwing &nbsp; / &nbsp; Research preview 0.8.0</p>
+  <h1>Language roadmap</h1>
+  <p class="standfirst">Clockwing 0.8.0 introduces typed functions, contracts and separate entry points for real-time work. The next step is to make array transformations easier to express while keeping their work and storage bounds explicit.</p>
+  <div class="more"><a href="#support">Language support</a><a href="#next">Next milestone</a><a href="#planned">Planned work</a><a href="#research">Open research</a><a href="#cycle">Release cycle</a></div>
+</section>
+<section class="chapter wrap" id="support">
+  <p class="eyebrow">Available &nbsp; / &nbsp; 0.8.0</p>
+  <h2>What you can build today</h2>
+  <p class="standfirst">Start with a function and test it without a scheduler. Add a deadline when you know how it will be called. Follow any example below to see the source or the assumptions behind a result.</p>
+  <div class="capabilities">
+    <div class="column-labels" aria-hidden="true"><span>Area</span><span>Supported</span><span>Current limits</span></div>
+    <article>
+      <h3>Programs</h3>
+      <p>Write typed functions over records, arrays and enums with data. Combine files and specialize functions by size. <a href="editor.html?example=center&amp;panel=functions">Inspect function signatures</a></p>
+      <p><strong>Limits</strong> Calls expand before execution. No recursion, dynamic dispatch or separate compilation.</p>
+    </article>
+    <article>
+      <h3>Control flow</h3>
+      <p>Use pattern matching, early returns, bounded loops and checked arithmetic. <a href="editor.html?example=varint&amp;panel=trace">Trace an encoder</a></p>
+      <p><strong>Limits</strong> Every loop has a finite bound. The expanded program may use at most 256 instructions, including its checks.</p>
+    </article>
+    <article>
+      <h3>State and errors</h3>
+      <p>Keep private state per instance and return errors as values. A detected fault discards staged changes and requests the fallback. <a href="editor.html?example=credit&amp;panel=tests">Try a typed reply</a></p>
+      <p><strong>Limits</strong> Up to 16 persistent scalar cells per instance tree. No guest heap or blocking I/O. Host memory needs separate accounting.</p>
+    </article>
+    <article>
+      <h3>Verification</h3>
+      <p>Check all definitions and whether contracts uniquely determine a result. Verify the exact WebAssembly bytes independently with Lean. <a href="index.html#proof">Review a proof</a></p>
+      <p><strong>Limits</strong> A unique result can still express the wrong requirement. The browser runs examples. The independent proof checker runs separately.</p>
+    </article>
+    <article>
+      <h3>Deadlines</h3>
+      <p>Analyze a call, periodic reservations or sporadic handlers on a shared queue. Include the fault path. <a href="events.html">Analyze event handlers</a></p>
+      <p><strong>Limits</strong> The scheduler model and worst-case costs must apply to the target. A missed deadline remains a failure even if a fallback runs.</p>
+    </article>
+    <article>
+      <h3>Communication</h3>
+      <p>Check freshness, delivery and clock uncertainty across nodes. Exercise process images and device adapters. <a href="route.html">Follow a message</a></p>
+      <p><strong>Limits</strong> The example network and I/O bounds are hypothetical. Physical devices and networks need independent evidence.</p>
+    </article>
+  </div>
+  <p class="preview-strip"><strong>Research preview.</strong> Use isolated tests and simulated I/O only. <a href="index.html#caution">Code execution, warranty and liability</a></p>
+  <div class="more"><a href="https://github.com/Ox24/clockwing/releases/tag/v0.8.0">Release 0.8.0 ↗</a><a href="https://github.com/Ox24/clockwing/blob/main/docs/functions.md#limits-of-this-implementation">Implementation limits ↗</a><a href="editor.html?example=start&amp;panel=tests">Start a project →</a></div>
+</section>
+<section class="chapter wrap" id="next">
+  <p class="eyebrow">Next milestone &nbsp; / &nbsp; Target 0.8.1</p>
+  <h2>Fixed-size array transformations</h2>
+  <div class="milestone">
+    <div>
+      <p>The buffer example uses a loop to fill an output array by index. The proposed <code>map</code> expression would produce one result for each input position. The compiler would know the length before execution.</p>
+      <p><a href="editor.html?example=center">Open the current implementation →</a></p>
+    </div>
+    <div>
+      <h3>What has to pass</h3>
+      <ul>
+        <li>Both language readers agree on shape, binding and evaluation order.</li>
+        <li>Source execution and WebAssembly agree with explicit loops, including nested arrays.</li>
+        <li>Proofs cover each position. Invalid lengths, indexing errors and resource overruns fail their checks.</li>
+      </ul>
+      <a href="https://github.com/Ox24/clockwing/blob/main/docs/roadmap.md">Track the acceptance tests ↗</a>
+    </div>
+  </div>
+</section>
+<section class="chapter wrap" id="planned">
+  <p class="eyebrow">Planned &nbsp; / &nbsp; In priority order</p>
+  <h2>After the next patch</h2>
+  <ol class="trio">
+    <li><h3>Replay proof failures</h3><p>Turn a reproducible counterexample into a regression test. Distinguish failures that need a particular prior state from calls that reproduce immediately.</p></li>
+    <li><h3>Reusable libraries</h3><p>Give modules public interfaces and private helpers. Make the independent checker reject a changed dependency.</p></li>
+    <li><h3>Mixed scheduling</h3><p>Check periodic jobs and sporadic handlers on the same processor. Account for interference, queue depth and recovery before admitting the combination.</p></li>
+  </ol>
+</section>
+<section class="chapter wrap" id="research">
+  <p class="eyebrow">Open research &nbsp; / &nbsp; No release assigned</p>
+  <h2>Evidence still needed</h2>
+  <dl class="questions">
+    <div><dt>Target timing</dt><dd>Which execution, runtime and interference bounds hold for a specific processor and operating system? A trace can disprove a proposed bound. Its largest observation cannot establish an upper bound.</dd></div>
+    <div><dt>Distributed systems</dt><dd>How do clock drift, packet loss and recovery affect a chain of deadlines across devices? Each component can finish on time while the end-to-end result is stale.</dd></div>
+    <div><dt>Larger programs</dt><dd>Can a proof for a library be reused without expanding every call, while preserving the connection to the delivered code and its resource bounds?</dd></div>
+  </dl>
+</section>
+<section class="chapter wrap" id="cycle">
+  <p class="eyebrow">Release cycle</p>
+  <h2>How a change ships</h2>
+  <p class="standfirst">A milestone ships when its checks pass. Small compatible changes can ship in a patch. A change to existing behavior requires a compatibility review and migration notes. Target versions can move.</p>
+  <ol class="cycle">
+    <li><h3>Specify</h3><p>Define the behavior, resource limits and a case that must fail.</p></li>
+    <li><h3>Implement and test</h3><p>Compare the compiler, source evaluator and guest. Check proofs and negative cases.</p></li>
+    <li><h3>Review</h3><p>Reproduce the results. Check the paper, README, editor, examples and roadmap against the candidate.</p></li>
+    <li><h3>Publish</h3><p>Tag the tested revision, publish checksums, test downloads and verify the live pages. Record the next milestone.</p></li>
+  </ol>
+  <div class="more"><a href="https://github.com/Ox24/clockwing/releases">Release history ↗</a><a href="https://github.com/Ox24/clockwing/actions">Build results ↗</a><a href="clockwing-language.pdf">Language paper ↗</a></div>
+</section>
+</main>
+<footer><div class="wrap row"><a href="index.html">← Clockwing</a><a href="https://ox24.github.io/#clockwing">Timur Tasci · Independent research ↗</a></div></footer>
+</body>
+</html>

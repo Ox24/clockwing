@@ -9,7 +9,7 @@
 
 Write a function, specify which results it may return and test it with ordinary values. When the function has to run on a deadline, give it an `entry`. The compiler checks the work and storage bounds and emits a fixed-memory WebAssembly module. A separate Lean checker reads the source, host assumptions and actual module to verify the result.
 
-[Try Clockwing](https://ox24.github.io/clockwing/editor.html) · [Read the paper](https://ox24.github.io/clockwing/clockwing-language.pdf) · [Download the tools](https://github.com/Ox24/clockwing/releases/latest) · [Language guide](docs/functions.md) · [Grammar](docs/syntax.md) · [Verification](docs/verification.md) · [Architecture](#design-decisions) · [Research](research/README.md)
+[Try Clockwing](https://ox24.github.io/clockwing/editor.html) · [Read the paper](https://ox24.github.io/clockwing/clockwing-language.pdf) · [Download the tools](https://github.com/Ox24/clockwing/releases/latest) · [Language guide](docs/functions.md) · [Grammar](docs/syntax.md) · [Verification](docs/verification.md) · [Architecture](#design-decisions) · [Roadmap](#development-roadmap) · [Research](research/README.md)
 
 > [!CAUTION]
 > **Research preview**
@@ -18,7 +18,7 @@ Write a function, specify which results it may return and test it with ordinary 
 >
 > Review the tools, examples and generated code before running them. You run them at your own risk. To the extent permitted by applicable law, the authors and contributors provide Clockwing without warranty and accept no liability for loss or damage arising from its use, including code execution. Mandatory rights and liabilities remain unaffected.
 
-**Hard real-time scope.** Every release must meet its deadline. The proof is conditional on explicit worst-case bounds for execution, scheduling, interference and I/O. The example profiles use hypothetical numbers. Hardware timing needs independent validation on the intended target.
+**Hard real-time scope.** Every admitted invocation must finish by its deadline, including any required fault response. The proof is conditional on explicit worst-case bounds for execution, scheduling, interference and I/O. The example profiles use hypothetical numbers. Hardware timing needs independent validation on the intended target.
 
 ## Start a project
 
@@ -159,6 +159,18 @@ Clockwing has its own grammar, type system, evaluation rules and compiler. Rust 
 - **Checkable evidence.** The proof chain ties the source and assumptions to a particular direct module in a restricted machine model. Real processor timing, operating system behavior, drivers and physical I/O need separate evidence.
 
 Read the [design rationale](docs/models.md), [implementation limits](docs/functions.md#limits-of-this-implementation), [comparison with Rattle and AnTT](docs/rattle.md) and [architecture](docs/design.md). The [I/O tutorials](docs/tutorials.md) cover explicit port layouts, distributed control, sampled timers and stopped tasks. The [host experiments](docs/domain.md) include C, EtherCAT and emulated ARM. [Editor support](editors/README.md) is available for VS Code.
+
+## Development roadmap
+
+**[Clockwing 0.8.0](https://github.com/Ox24/clockwing/releases/tag/v0.8.0)** supports typed functions, multi-file projects, contracts and deadline checks. The current backend expands bounded calls and loops. A structured program can use at most 256 instructions and 16 persistent scalar cells. Host memory, scheduling and I/O still need target-specific evidence.
+
+| Stage | Work |
+|---|---|
+| Next · 0.8.1 | Transform fixed-size arrays with `map`. Check each output position and compare with explicit loops. |
+| Planned | Export counterexamples as regression tests, give libraries private helpers and analyze mixed periodic and sporadic work. |
+| Open research | Justify execution costs on a specific machine, compose timing across devices and verify larger programs without expanding every call. |
+
+Small compatible changes ship as patches when the implementation, proof checks, examples, paper and tools agree. Each release records the tested revision, downloads and checksums. See the [support matrix and release cycle](https://ox24.github.io/clockwing/roadmap.html), [acceptance checklist](docs/roadmap.md) and [release history](https://github.com/Ox24/clockwing/releases).
 
 ## Build and reproduce
 
