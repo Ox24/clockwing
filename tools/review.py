@@ -1,4 +1,4 @@
-"""Recheck three data files with the fixed Lean reader and proof.
+"""Recheck source or project, host and guest with the fixed Lean reader and proof.
 
 Run from a trusted copy of Clockwing. Only source, profile and direct Wasm
 are supplied by the controller author. The proof script is fixed here.
@@ -43,8 +43,42 @@ def load_file(path, limit):
     return data
 
 
-def evidence(log):
+def load_project(path):
+    if path.is_symlink():
+        raise Rejected("expected a regular manifest")
+    raw = load_file(path, 16384)
+    labels = []
+    for line in raw.split(b"\n"):
+        words = line.split(b"#", 1)[0].split()
+        if not words:
+            continue
+        if (len(words) != 2 or words[0] != b"source"
+                or not re.fullmatch(rb"[a-z][a-z0-9_]{0,47}\.cw", words[1])
+                or re.fullmatch(rb"(con|aux|prn|nul|com[1-9]|lpt[1-9])\.cw", words[1])):
+            raise Rejected("invalid source filename or manifest syntax")
+        name = words[1].decode("ascii")
+        if name in labels or len(labels) >= 16:
+            raise Rejected("expected 1 to 16 distinct filenames")
+        labels.append(name)
+    if not labels:
+        raise Rejected("empty project manifest")
+    files = {}
+    linked = bytearray()
+    for name in labels:
+        src = path.with_name(name)
+        if src.is_symlink():
+            raise Rejected(f"expected a regular file for {name}")
+        files[name] = load_file(src, 65536)
+        linked.extend(files[name] + b"\n")
+        if len(linked) > 65536:
+            raise Rejected("linked source exceeds 64 KiB")
+    return bytes(linked), {"manifest": raw, **files}
+
+
+def evidence(log, project=False):
     required = set(CHECKS)
+    if project:
+        required.update(("linked","structured","project"))
     limits = None
     sizes = None
     for line in log.splitlines():
@@ -72,23 +106,41 @@ def evidence(log):
 
 
 def review(task, profile, binary, example=None):
-    data = {key: load_file(Path(path), cap)
-            for path, (key,cap) in zip((task,profile,binary),FILES,strict=True)}
+    extra = {}
+    if Path(task).suffix == ".cwp":
+        source, extra = load_project(Path(task))
+    else:
+        source = load_file(Path(task), FILES[0][1])
+    data = {"source": source, "profile": load_file(Path(profile), FILES[1][1]),
+            "binary": load_file(Path(binary), FILES[2][1])}
     env = os.environ.copy()
     env.pop("CW_EXAMPLE",None)
     if example is not None:
         if len(example) > 2048 or not re.fullmatch(r"[0-9]+(?:,-?[0-9]+)*", example):
             raise Rejected("expected an unsigned offset and comma-separated input integers")
         env["CW_EXAMPLE"] = example
-    # Freeze all three byte strings. The exact bytes used for each digest
+    # Freeze the byte strings. The exact bytes used for each digest
     # go to Lean, even if a caller replaces a source file during the check.
     with tempfile.TemporaryDirectory() as work:
         for key, raw in data.items():
             dest = Path(work)/key
             dest.write_bytes(raw)
             env["CW_"+key.upper()] = str(dest.resolve())
-        p = subprocess.run(["lake","env","lean","--tstack=65536","-j1",str(SCRIPT)],
-                           cwd=ROOT,env=env,capture_output=True,timeout=420)
+        command = ["lake","env","lean","--tstack=65536","-j1"]
+        script = None
+        if extra:
+            for i, (name, raw) in enumerate(extra.items(), -1):
+                key = "CW_MANIFEST" if i < 0 else f"CW_UNIT_{i}"
+                dest = Path(work) / key
+                dest.write_bytes(raw)
+                env[key] = str(dest.resolve())
+                if i >= 0:
+                    env[f"CW_NAME_{i}"] = name
+            command.append("--stdin")
+            script = SCRIPT.read_bytes() + b"\n" + (ROOT / "tools/ReviewProject.lean.inc").read_bytes()
+        else:
+            command.append(str(SCRIPT))
+        p = subprocess.run(command, input=script, cwd=ROOT, env=env, capture_output=True, timeout=420)
     log = (p.stdout+p.stderr).decode("utf-8","replace")
     if p.returncode:
         errors = [line for line in log.splitlines() if "error:" in line]
@@ -96,14 +148,15 @@ def review(task, profile, binary, example=None):
         if "decide" in head and "FirstScan" in log:
             head += "\nCheck the sample at initialization. Use --example OFFSET,VALUE,... for a different witness."
         raise Rejected(head[:500]+"\n"+log[:1050])
-    sizes, limits = evidence(log)
+    sizes, limits = evidence(log, bool(extra))
     if sizes != list(map(len,data.values())):
         raise Rejected("read sizes disagree with the supplied data")
+    data.update(extra)
     return {"sha256":{k:sha256(v).hexdigest() for k,v in data.items()},
-            "sizes":dict(zip(data,sizes,strict=True)),
+            "sizes":{k:len(v) for k,v in data.items()},
             "opcodes":dict(zip(("begin","finish","joint"),limits,strict=True)),
             "sample":example if example else "offset 0, nearest input values to zero",
-            "theorem":"Review.result"}
+            "theorem":"Review.project" if extra else "Review.result"}
 
 
 def main():
@@ -123,6 +176,8 @@ def main():
         print(json.dumps(report,indent=2))
     else:
         print("Lean checked the source, host assumptions, initial witness and direct WebAssembly file.")
+        if report["theorem"] == "Review.project":
+            print("Review.project includes the ordered manifest, every source file and the link.")
         for k,digest in report["sha256"].items():
             print(f"{k:7} {report['sizes'][k]:5} bytes  {digest}")
         print("Guest opcodes up to {begin} before, {finish} after, {joint} jointly.".format(**report["opcodes"]))

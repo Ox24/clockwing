@@ -1,0 +1,4 @@
+# Test and prove both functions without a clock.
+source types.cw
+source storage.cw
+source mailbox.cw

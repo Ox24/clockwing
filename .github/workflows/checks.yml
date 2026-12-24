@@ -55,6 +55,7 @@ jobs:
       - name: Check function semantics, independent parsers and sporadic deployments
         run: |
           python3 research/frontends.py --check
+          python3 tools/test_projects.py --full
           "$RUNNER_TEMP/solver/bin/python" research/programs.py --check
           node research/events.mjs --check
           python3 tools/test_events_review.py
@@ -145,6 +146,7 @@ jobs:
           python3 tools/review_contract.py examples/thermal.cw --case 60,0 --alternative 1,0
           python3 tools/systems.py --kit
           python3 tools/programs.py --kit
+          python3 tools/test_projects.py --kit
           python3 research/frontends.py --kit --check
           "$RUNNER_TEMP/solver/bin/python" research/programs.py --kit --check
           node research/events.mjs --kit --check

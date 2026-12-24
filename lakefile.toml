@@ -5,4 +5,4 @@ defaultTargets = ["Clockwing"]
 [[lean_lib]]
 name = "Clockwing"
 srcDir = "proofs"
-roots = ["Clockwing", "IR", "Trace", "Wasm", "Latch", "Domain", "Reading", "Register", "Labels", "Observation", "Lexer", "Syntax", "Expansion", "FunctionTree", "FunctionData", "FunctionExpr", "FunctionSyntax", "FunctionValues", "FunctionCode", "Functions", "Isolation", "Templates", "HostProfile", "Timer", "Rules", "Clockwing.Origin", "FirstScan", "ReviewInput", "Supply", "Clockwing.Dispatch", "Lane", "Clockwing.System", "Fifo", "Clockwing.Events", "Contract", "Intervals", "Library"]
+roots = ["Clockwing", "IR", "Trace", "Wasm", "Latch", "Domain", "Reading", "Register", "Labels", "Observation", "Lexer", "Syntax", "Expansion", "FunctionTree", "FunctionData", "FunctionExpr", "FunctionSyntax", "FunctionValues", "FunctionCode", "Functions", "Isolation", "Templates", "HostProfile", "Timer", "Rules", "Clockwing.Origin", "FirstScan", "ReviewInput", "Supply", "Clockwing.Dispatch", "Lane", "Clockwing.System", "Fifo", "Clockwing.Events", "Contract", "Intervals", "Library", "Project"]

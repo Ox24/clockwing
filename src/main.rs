@@ -6,11 +6,13 @@ mod contracts;
 mod delivery;
 mod deployment;
 mod route;
+mod units;
 
 const HELP: &str = concat!(
     "Clockwing ",
     env!("CARGO_PKG_VERSION"),
     "   times in microseconds
+  clockwing link PROJECT.cwp NEW_FILE.cw
   clockwing eval FILE 'function(args)' [...]
   clockwing test FILE TESTS.cwt
   clockwing check FILE [HOST]
@@ -129,14 +131,20 @@ fn run(a: &[String]) -> Check<String> {
     if a.len() < 2 {
         return Err(HELP.into());
     }
+    if a[0] == "link" {
+        if a.len() != 3 {
+            return Err(HELP.into());
+        }
+        return units::link(&a[1], &a[2]);
+    }
     if a[0] == "test" {
         if a.len() != 3 {
             return Err(HELP.into());
         }
-        return clockwing_lang::test_program(&read(&a[1])?, &read(&a[2])?);
+        return clockwing_lang::test_program(&units::read(&a[1])?, &read(&a[2])?);
     }
     if a[0] == "eval" {
-        return clockwing_lang::evaluate(&read(&a[1])?, &a[2..]);
+        return clockwing_lang::evaluate(&units::read(&a[1])?, &a[2..]);
     }
     if a[0] == "system" || a[0] == "events" {
         return deployment::run(&a[1..], a[0] == "events");
@@ -152,7 +160,7 @@ fn run(a: &[String]) -> Check<String> {
             .chunks_exact(2)
             .map(|pair| {
                 Ok((
-                    compile(&read(&pair[0])?)?,
+                    compile(&units::read(&pair[0])?)?,
                     Profile::parse(&read(&pair[1])?)?,
                 ))
             })
@@ -163,7 +171,7 @@ fn run(a: &[String]) -> Check<String> {
         }
         return clockwing_lang::schedule(&pairs);
     }
-    let source = read(&a[1])?;
+    let source = units::read(&a[1])?;
     if a[0] == "check" && a.len() == 2 {
         return clockwing_lang::check_definitions(&source);
     }
@@ -284,7 +292,7 @@ fn emit_wasm(a: &[String]) -> Check<()> {
     if !matches!(a.len(), 3 | 4) {
         return Err(HELP.into());
     }
-    let task = compile(&read(&a[1])?)?;
+    let task = compile(&units::read(&a[1])?)?;
     let profile = Profile::parse(&read(&a[2])?)?;
     let bytes = clockwing_lang::wasm(&task, &profile)?;
     if let Some(path) = a.get(3) {

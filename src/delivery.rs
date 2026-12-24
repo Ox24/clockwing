@@ -1,6 +1,8 @@
 //! Verify an external file without executing any controller or proof text
 //! supplied by the caller. Only a regenerated Lean script goes to stdin.
+use super::units::Unit;
 use super::{checker, feasible, HELP};
+use clockwing_lang::project::Claim;
 use clockwing_lang::{
     refine::{self, Bounds},
     Check, Profile, Program,
@@ -132,11 +134,11 @@ fn check_declarations(log: &str, b: &Bounds, clock: bool, quote: bool) -> Check<
 pub(super) fn expand(
     p: &Program,
     h: &Profile,
-    source: &str,
+    source: &Unit,
     profile: &str,
     args: &[String],
 ) -> Check<String> {
-    let script = refine::expansion(p, h, source, profile)?;
+    let script = source.proof(refine::expansion(p, h, source, profile)?, Claim::Expansion);
     match args {
         [] => (),
         [mode] if mode == "--lean" => return Ok(script),
@@ -145,19 +147,23 @@ pub(super) fn expand(
     }
     let log = checker("lean", &["--tstack=65536", "--stdin"], script)?;
     check_origin(&log, false)?;
-    Ok(format!("Checked {} source and {} profile bytes · {} instructions · {} instances · {} task cells\nLean checked the expansion, state ownership and conditional schedule. Use attest for functional obligations and the direct file.\n{log}",source.len(),profile.len(),p.code.len(),p.instances.len(),p.states.len()))
+    let project = source.validate(&log)?;
+    Ok(format!("{project}Checked {} source and {} profile bytes · {} instructions · {} instances · {} task cells\nLean checked the expansion, state ownership and conditional schedule. Use attest for functional obligations and the direct file.\n{log}",source.len(),profile.len(),p.code.len(),p.instances.len(),p.states.len()))
 }
 
 pub(super) fn run(
     p: &Program,
     h: &Profile,
     args: &[String],
-    texts: Option<(&str, &str)>,
+    texts: Option<(&Unit, &str)>,
 ) -> Check<String> {
     let file = &args[0];
     let bytes = binary(file, refine::MAX_BINARY)?;
     let proof = || match texts {
-        Some((source, profile)) => refine::attest(p, h, source, profile, &bytes),
+        Some((source, profile)) => Ok(source.proof(
+            refine::attest(p, h, source, profile, &bytes)?,
+            Claim::Delivered,
+        )),
         None => refine::certificate(p, h, &bytes),
     };
     let supplied = match &args[1..] {
@@ -185,7 +191,7 @@ pub(super) fn run(
 fn validate(
     p: &Program,
     h: &Profile,
-    texts: Option<(&str, &str)>,
+    texts: Option<(&Unit, &str)>,
     bytes: &[u8],
     script: String,
 ) -> Check<String> {
@@ -195,7 +201,8 @@ fn validate(
     check_declarations(&log, &bounds, p.clock().is_some(), false)?;
     if let Some((source, profile)) = texts {
         check_origin(&log, true)?;
-        return Ok(format!("Checked {} source, {} profile and {} WebAssembly bytes · Z3 feasibility and Lean proof\nIndependent expansion, private state, conditional schedule and verified behavior in the closed Wasm model\n{}\n{}",source.len(),profile.len(),bytes.len(),bounds.summary(true),log));
+        let project = source.validate(&log)?;
+        return Ok(format!("{project}Checked {} source, {} profile and {} WebAssembly bytes · Z3 feasibility and Lean proof\nIndependent expansion, private state, conditional schedule and verified behavior in the closed Wasm model\n{}\n{}",source.len(),profile.len(),bytes.len(),bounds.summary(true),log));
     }
     Ok(format!("Checked {} bytes · Z3 feasibility and Lean proof\nIR contract, state and output ranges, arbitrary call histories, timing gates, fallback, encoding and decoding in the closed Wasm model\n{}\n{}",bytes.len(),bounds.summary(true),log))
 }
@@ -221,12 +228,13 @@ pub(super) fn price(p: &Program, h: &Profile, args: &[String]) -> Check<String> 
     refine::price(p, h, &words)
 }
 
-pub(super) fn functions(source: &str, options: &[String]) -> Check<String> {
+pub(super) fn functions(source: &Unit, options: &[String]) -> Check<String> {
     let (script, summary) = clockwing_lang::contract::library(
         source,
         |q| checker("z3", &["-T:20", "-in"], q),
         feasible,
     )?;
+    let script = source.proof(script, Claim::Library);
     match options {
         [] => (),
         [flag] if flag == "--lean" => return Ok(script),
@@ -240,12 +248,13 @@ pub(super) fn functions(source: &str, options: &[String]) -> Check<String> {
             return Err(format!("missing checked theorem {item}"));
         }
     }
-    Ok(format!("{summary}Lean checked all function bodies against the source, including initial feasibility, range safety and contracts.\nTheorem LibraryProof.verified · no host or timing claim."))
+    let project = source.validate(&log)?;
+    Ok(format!("{summary}{project}Lean checked all function bodies against the source, including initial feasibility, range safety and contracts.\nTheorem LibraryProof.verified · no host or timing claim."))
 }
 
 pub(super) fn compiled(
     p: &Program,
-    source: &str,
+    source: &Unit,
     profile: &str,
     options: &[String],
 ) -> Check<String> {
@@ -258,7 +267,10 @@ pub(super) fn compiled(
     let report = clockwing_lang::analyze(p, &h);
     report.require()?;
     let bytes = clockwing_lang::wasm(p, &h)?;
-    let script = refine::attest(p, &h, source, profile, &bytes)?;
+    let script = source.proof(
+        refine::attest(p, &h, source, profile, &bytes)?,
+        Claim::Delivered,
+    );
     let text = validate(p, &h, Some((source, profile)), &bytes, script.clone())?;
     let mut result = format!("{}{}", report.display(p, &h), text);
     if let Some(dir) = dir {
@@ -274,6 +286,7 @@ pub(super) fn compiled(
         ] {
             put(dir, name, data)?;
         }
+        source.export(dir)?;
         result.push_str(&format!(
             "\nWrote source, host assumptions, guest, proof and report to {}.",
             dir.display()

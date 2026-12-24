@@ -29,7 +29,7 @@ NAME = "clockwing-" + VERSION
 FILES = ("task.rs", "task.wasm", "direct.wasm", "Module.lean", "Delivery.lean", "Origin.lean", "Expansion.lean", "Timing.lean", "Scan.lean", "scan.smt2",
          "admission.txt", "listing.txt", "replay.txt", "guard.v", "Guard.lean")
 SOURCE_PATHS = ("Cargo.toml", "Cargo.lock", "lakefile.toml", "lake-manifest.json", "README.md", "CITATION.cff", "lean-toolchain",
-                "src", "tests", "kernel", "devices", "blocks", "systems", "events", "programs", "hosts", "examples", "networks", "timed", "profiles", "traces", "proofs",
+                "src", "tests", "kernel", "devices", "blocks", "systems", "events", "programs", "projects", "hosts", "examples", "networks", "timed", "profiles", "traces", "proofs",
                 "research", "validation", "tools", "paper", "output/pdf", "brand", "docs", "site")
 
 

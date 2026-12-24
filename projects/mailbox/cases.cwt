@@ -1,0 +1,19 @@
+test capacity {
+    expect mailbox(Action.Take, 0) == Reply { status: Outcome.Empty, data: none(u8), size: 0 };
+    expect mailbox(Action.Send, 0) == Reply { status: Outcome.Stored, data: none(u8), size: 1 };
+    expect mailbox(Action.Send, 45) == Reply { status: Outcome.Stored, data: none(u8), size: 2 };
+    expect mailbox(Action.Send, 11) == Reply { status: Outcome.Stored, data: none(u8), size: 3 };
+    expect mailbox(Action.Send, 9) == Reply { status: Outcome.Stored, data: none(u8), size: 4 };
+    expect mailbox(Action.Send, 6) == Reply { status: Outcome.Full, data: none(u8), size: 4 };
+    expect mailbox(Action.Take, 0) == Reply { status: Outcome.Received, data: some(0), size: 3 };
+    expect mailbox(Action.Take, 0) == Reply { status: Outcome.Received, data: some(45), size: 2 };
+    expect mailbox(Action.Take, 0) == Reply { status: Outcome.Received, data: some(11), size: 1 };
+    expect mailbox(Action.Take, 0) == Reply { status: Outcome.Received, data: some(9), size: 0 };
+}
+
+test clear {
+    expect mailbox(Action.Send, 255) == Reply { status: Outcome.Stored, data: none(u8), size: 1 };
+    expect mailbox(Action.Clear, 0) == Reply { status: Outcome.Cleared, data: none(u8), size: 0 };
+    expect mailbox(Action.Take, 0) == Reply { status: Outcome.Empty, data: none(u8), size: 0 };
+    expect drop_first([3, 5, 6, 9]) == [5, 6, 9, 0];
+}

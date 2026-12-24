@@ -2,6 +2,7 @@
    proposes literal values, and the proof module rechecks each proposal by
    kernel reduction. No compiler function or external text is evaluated. -/
 import Clockwing.Events
+import Project
 import Lean
 
 open Lean Lean.Elab Lean.Elab.Command
@@ -82,6 +83,19 @@ private def populate (suffix : String) : CommandElabM Unit := do
   logInfo m!"Candidate guest limits {limits.head} before, {limits.tail} after, {limits.pair} jointly."
 
 elab "#clockwing_input" : command => populate ""
+
+/- Read only the fixed, frozen copies. Filenames are data and can never
+   control module resolution or contribute text to a proof script. -/
+elab "#clockwing_files" : command => do
+  let manifest ← file "CW_MANIFEST" 16384
+  let some labels := ClockwingProject.names manifest | throwError "invalid project manifest"
+  let mut files : ClockwingProject.Files := []
+  for i in [:labels.length] do
+    let some name ← IO.getEnv s!"CW_NAME_{i}" | throwError "missing filename"
+    let bytes ← file s!"CW_UNIT_{i}" 65536
+    files := files ++ [(name.toUTF8.data.toList.map UInt8.toNat, bytes)]
+  literal "manifest" manifest
+  literal "files" files
 
 elab "#clockwing_job" index:num : command => populate ("_" ++ toString index.getNat)
 
