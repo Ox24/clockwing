@@ -14,16 +14,18 @@
   <title>Clockwing · A language for real-time tasks</title>
   <script defer src="engine.js"></script>
   <script defer src="guard.js"></script>
+  <script defer src="inspector.js"></script>
+  <script defer src="paths.js"></script>
   <script defer src="timing.js"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header><nav class="wrap"><a href="index.html" class="brand"><img src="brand/clockwing.svg" alt="Clockwing" width="193" height="38"></a>
-<div><a href="#timing">Timing</a><a href="timer.html">Timers</a><a href="route.html">Routes</a><a href="#guard">Guard</a><a href="#proof">Proofs</a><a href="lab.html">Workbench</a><a href="#paper">Paper</a><a href="https://github.com/Ox24/clockwing">GitHub ↗</a></div></nav></header>
+<div><a href="#timing">Timing</a><a href="timer.html">Timers</a><a href="route.html">Routes</a><a href="#guard">Guard</a><a href="#proof">Proofs</a><a href="#wasm">Wasm</a><a href="lab.html">Workbench</a><a href="#paper">Paper</a><a href="https://github.com/Ox24/clockwing">GitHub ↗</a></div></nav></header>
 <main id="main">
 <section class="hero wrap">
   <div>
-    <p class="eyebrow"><span class="dot"></span> Research preview · 0.4.0</p>
+    <p class="eyebrow"><span class="dot"></span> Research preview · 0.5.0</p>
     <h1>On time, with<br>fresh data.</h1>
     <p class="intro">Clockwing is a small language for real-time tasks. Set a deadline, bound the age of your inputs and check both before a controller runs.</p>
     <div class="actions"><a class="button" href="lab.html">Run a program <span>→</span></a><a class="under" href="clockwing.pdf">Read the paper ↗</a></div>
@@ -159,8 +161,38 @@
     </div>
   </div>
 </section>
+<section class="section wrap" id="wasm">
+  <p class="eyebrow">06 &nbsp; / &nbsp; WebAssembly</p>
+  <div class="split">
+    <div>
+      <h2>Which scan does the most work?</h2>
+      <p>The filter reads 800 twice. After the first scan it holds 200. Its second result should be 350. Give it a sample that’s just one microsecond too old and the controller must reset instead.</p>
+      <p>The browser runs the compiled file beside a copy that counts instructions. Lean checks the maximum for those bytes across all call histories. Here the most expensive scan rejects the sample.</p>
+      <div class="actions"><a class="button" href="lab.html?task=level#paths">Inspect the binary →</a><a class="under" href="clockwing-refinement.pdf">Read the proof study ↗</a></div>
+      <p class="note"><a class="under" href="lab.html?task=diverter&amp;price=101#paths">Try a transfer 67 ns over budget ↗</a></p>
+    </div>
+    <div class="trial path-trial">
+      <div class="choices" role="group" aria-label="Second filter sample">
+        <button data-path="pass" disabled>89 µs old</button>
+        <button data-path="stale" disabled>90 µs old</button>
+        <button data-path="invalid" disabled>Bad input flag</button>
+      </div>
+      <div role="status">
+        <strong id="filterResult">Loading the filter…</strong>
+        <div class="opcodeBand" aria-hidden="true"><span id="filterBegin"></span><span id="filterEnd"></span></div>
+        <div class="filterKey"><span id="filterA"></span><span id="filterB"></span></div>
+        <div class="claimScans">
+          <div><span>Visible output</span><b id="filterValue">—</b></div>
+          <div><span>Maximum for this pair</span><b id="filterPeak">—</b></div>
+        </div>
+        <p id="filterWhy" class="note"></p>
+      </div>
+      <p class="note measureNote">Only <code>begin</code> and <code>finish</code> are counted here. The time values are test inputs. Each browser runs at its own speed.</p>
+    </div>
+  </div>
+</section>
 <section class="section wrap" id="paper">
-  <p class="eyebrow">06 &nbsp; / &nbsp; Research</p>
+  <p class="eyebrow">07 &nbsp; / &nbsp; Research</p>
   <div class="split study">
     <div>
       <h2>How much code still fits?</h2>
@@ -178,11 +210,11 @@
   </div>
 </section>
 <section class="section wrap">
-  <p class="eyebrow">07 &nbsp; / &nbsp; Get started</p><h2>Take the tools offline.</h2>
+  <p class="eyebrow">08 &nbsp; / &nbsp; Get started</p><h2>Take the tools offline.</h2>
   <p class="deck">Try the offline workbench, or download a Windows or Linux command-line kit with example programs, replay traces, standalone WebAssembly modules and proof files. The Rust workspace has no external crate dependencies.</p>
-  <div class="actions"><a class="button" href="https://github.com/Ox24/clockwing/releases/latest">Get Clockwing 0.4.0 ↗</a><a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/verification.md">Verification guide ↗</a><a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/hosts.md">PLC and PAC integration ↗</a></div>
+  <div class="actions"><a class="button" href="https://github.com/Ox24/clockwing/releases/latest">Get Clockwing 0.5.0 ↗</a><a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/verification.md">Verification guide ↗</a><a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/hosts.md">PLC and PAC integration ↗</a></div>
   <aside class="notice"><strong>Research use only.</strong> The results depend on supplied timing bounds. Live EtherCAT, hard real-time performance and machine safety have not been validated.</aside>
 </section>
 </main>
-<footer><div class="wrap row"><a href="https://ox24.github.io/">← Timur Tasci · Independent research</a><span>Clockwing 0.4.0</span></div></footer>
+<footer><div class="wrap row"><a href="https://ox24.github.io/">← Timur Tasci · Independent research</a><span>Clockwing 0.5.0</span></div></footer>
 </body></html>

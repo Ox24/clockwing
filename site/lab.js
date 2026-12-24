@@ -62,6 +62,7 @@ function showTrace(text,statusIndex=1){
   byId("rows").hidden=false;
 }
 loadEngine().then(({examples,evaluate})=>{
+  const meter=connectMeter(evaluate,values,save,example,options);
   for(const item of examples)example.add(new Option(labels[item.name][0],item.name));
   example.value=examples.some(item=>item.name===options.get("task"))?options.get("task"):"diverter";
   function act(mode){
@@ -85,6 +86,11 @@ loadEngine().then(({examples,evaluate})=>{
       showTrace(text);
     }else if(mode===1){
       report("Reachable states checked","pass",text,"All reachable states had at least one permitted input. The explorer uses valid zero-time snapshots.");
+    }else if(mode===15){
+      save("Delivery.lean",text);
+      const summary=evaluate(16,...values());
+      report("Generated Delivery.lean","pass",summary.text,
+        "Download direct.wasm with the same editor contents. See the experiment below for the local checking command.");
     }else if(mode===9||mode===10){
       const bytes=Uint8Array.from(text.match(/../g),b=>parseInt(b,16));
       try{
@@ -96,7 +102,7 @@ loadEngine().then(({examples,evaluate})=>{
           save(file,inspectController(bytes,template.text));
         }else save(file,bytes);
         report("Generated "+file,"pass",
-          bytes.length.toLocaleString()+" module bytes\nOne private 64 KiB memory page\nNo loops, calls, imports or memory growth\n\nPath bound in counted operations\n"+
+          bytes.length.toLocaleString()+" module bytes\nOne private 64 KiB memory page\nNo loops, calls, imports or memory growth\n\nIndependent bounds in counted operations\n"+
           stats.functions.begin.path_bound+" begin + "+stats.functions.finish.path_bound+" finish = "+stats.scan_path_bound+" per scan\n"+
           stats.full_transfer_path_bound.toLocaleString()+" with all 128 input and output bytes",
           mode===10?"Check the saved file with Lean. Counts exclude else and end delimiters, host calls and engine overhead.":"These counts do not measure elapsed time. Download the Wasm path bound to check the proof with Lean.");
@@ -132,6 +138,7 @@ loadEngine().then(({examples,evaluate})=>{
     act(capture?8:guard?12:schedule?5:claim?1:0);
     if(timed&&!schedule&&options.get("budget")==="3114")
       byId("context").textContent="The deadline still fits. The tighter response budget fails by 1 µs. Restore 3115 and check again.";
+    meter.load(preservePhase);
     if(byId("limits").open)checkLimits();
     if(claim)byId("context").textContent="The explorer has checked the assertion at the end of the program. Edit it and explore again, or reset the example.";
   }
@@ -149,12 +156,12 @@ loadEngine().then(({examples,evaluate})=>{
   example.onchange=()=>load(false);
   byId("reset").onclick=()=>load(false);
   byId("save").onclick=()=>save(byId("filename").textContent,byId(current).value);
-  byId("check").onclick=()=>act(0);
+  byId("check").onclick=()=>{act(0);meter.rebuild()};
   byId("run").onclick=()=>act(current==="bus"?8:current==="guard"?12:5);
   byId("prove").onclick=()=>act(1);
   byId("export").onclick=()=>act(Number(byId("artifact").value));
   files.forEach(k=>byId(k).oninput=()=>{
-    if(["source","profile"].includes(k))clearLimits();
+    if(["source","profile"].includes(k)){clearLimits();meter.invalidate()}
     report("Edited","", "Run a check to update this result.","");
   });
   load(true);

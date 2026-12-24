@@ -1,0 +1,261 @@
+\documentclass[conference,10pt,letterpaper]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb}
+\usepackage{newtxtext,newtxmath}
+\usepackage{graphicx,booktabs,array,microtype,url}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Which Scan Costs More? Verifying WebAssembly Instruction Counts for Periodic Controllers},pdfauthor={Timur Tasci},pdfsubject={Clockwing technical note 0.5.0},pdfkeywords={WebAssembly, real time, translation validation, Lean, controller}}
+\urlstyle{same}
+\makeatletter
+\let\inputrows\@@input
+\makeatother
+\newcommand{\cw}{\textsc{Clockwing}}
+\newcommand{\us}{\ensuremath{\,\mu\mathrm{s}}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newtheorem{theorem}{Theorem}
+\setlength{\emergencystretch}{1.2em}
+\setlength{\textfloatsep}{10pt plus 2pt minus 1pt}
+\setlength{\floatsep}{8pt plus 2pt minus 1pt}
+\pagestyle{plain}
+\raggedbottom
+\title{Which Scan Costs More?\\[3pt]
+\large Verifying WebAssembly Instruction Counts for Periodic Controllers}
+\author{\IEEEauthorblockN{Timur Tasci}
+\IEEEauthorblockA{Independent Researcher\\
+Clockwing technical note 0.5.0 \enspace$\cdot$\enspace 24 December 2026}}
+\begin{document}
+\maketitle
+\thispagestyle{plain}
+
+\begin{abstract}
+A filter computes its next output in 116 WebAssembly instructions. Accepting the result costs another 51. Rejecting it as stale costs 52. We study which paths through preparation and publication can occur together. A Lean certificate connects a register program, an executable model of five exported functions and a particular binary. It proves state and output invariants over arbitrary finite call histories. It also bounds the number of instructions on each side of the final time reading and checks a witness when available. For ten controllers the two maxima are attained simultaneously, including the cost of byte transfers. Seven attain the maximum on stale data alone among the cases tested. We derive a conditional admission test for a host with separate preparation and publication budgets. The instruction counts establish no processor execution times.
+\end{abstract}
+
+\begin{IEEEkeywords}
+periodic control, translation validation, WebAssembly, instruction count, timing contracts, Lean
+\end{IEEEkeywords}
+
+\section{A rejection at the last test}
+
+Suppose a programmable controller smooths an input $x$ with the recurrence $q'=\lfloor(3q+x)/4\rfloor$. It publishes $q'$ and stores the same value for the next scan. The input and state range from zero to 1,000. Starting from zero, two readings of 800 should produce 200 and 350. The second sample is 90\us{} old when read. Preparing takes 1\us{} in this example and the host reserves 10\us{} for the remaining work. A freshness limit of 100\us{} forces rejection. The controller must clear the state and publish zero.
+
+Which execution determines the work budget? Skipping a calculation can make a rejection cheap. Here the calculation is complete. Rejecting the result requires a late branch and a different set of stores. Figure~\ref{fig:paths} shows counts for the actual filter file. The two calls that perform the calculation and select the result share a fault code, a staged image and time metadata. Treating them independently introduces combinations that cannot execute.
+
+\begin{figure}[t]
+\centering\includegraphics[width=.98\columnwidth]{figures/paired.pdf}
+\caption{An upper estimate from independent control paths and five executions of the Level module. A sequence error rejects a mismatched job identifier. The longer stale path reaches the proved maximum. The bars count guest instructions, with equal weight per counted opcode.}
+\label{fig:paths}
+\end{figure}
+
+We address three questions. Can a checker relate these observations to a specific binary? How can the controller's functional contract improve a cost estimate? What must a host establish to turn a count into a deadline and freshness claim? The results apply to the direct \cw{} backend and its closed integer subset. The proof scripts, ten examples and measurements are included in the release~\cite{proofkit}.
+
+\subsection{Relation to prior work}
+
+Translation validation checks individual compilation results~\cite{translation}. Rattle uses AnTT to express contracts and establish refinement from executable behavior to intermediate code subject to machine assumptions~\cite{rattle}. Its threat model excludes time and memory use. We take the intermediate program as a review boundary, add a controller protocol and check the emitted file in Lean~\cite{lean}. The language and the verifier are separate implementations from Rattle.
+
+Mechanized WebAssembly semantics~\cite{watt} and the verification of CertiCoq-Wasm against WasmCert-Coq~\cite{certicoq} illustrate the stronger assurance available from connecting a compiler to a specification-level semantics. Our independently written interpreter handles the integer instructions and module layout used here. Its correspondence to the WebAssembly standard~\cite{wasmspec} is a remaining obligation.
+
+Work on verified worst-case execution-time analysis includes a verified estimator integrated with CompCert~\cite{wcetproof}. Wasm-WCET addresses resource-constrained systems with a cost model for an interpreter~\cite{wasm}. Our result concerns joint path feasibility in a split transaction. It supplies counts and obligations a target analysis can use. The distinction between control paths and processor timing is fundamental~\cite{wilhelm}.
+
+\section{What the certificate says}
+
+\subsection{The interface}
+
+A task is a list of at most 256 instructions in register order. Every operand names an earlier slot. There are no loops or calls in the list. The instructions read a sampled image and the previous state, compute signed integers and Boolean values, check conditions and stage writes. A next-state assignment never changes what a later read of the same state sees during this scan. This lets the program use a retained value without making the result depend on the order in which the host copies new state.
+
+The filter has four central lines. They use the old average, stage both writes and check the new output before publication.
+
+\begin{flushleft}\begin{minipage}{.99\columnwidth}\small\ttfamily
+let value = (3 * avg + raw) / 4\\
+next avg = value\\
+write filtered = value\\
+ensures result(filtered) <= 1000
+\end{minipage}\end{flushleft}
+
+The host writes the input image with \code{put}. It calls \code{begin} with the expected and received identifiers, validity flag, upper input age and observed start offset. The guest prepares a pending transaction. A zero return here means the call opened a job. It leaves the visible output and old state in place, even if a fault is already recorded.
+
+After a second clock reading, the host calls \code{finish} with an elapsed time from the nominal release. A zero status commits the staged output and next state. Any positive status writes the entire declared fallback and resets the state. An extra \code{begin} while busy or a \code{finish} while idle returns $-1$ without changing the open transaction. The remaining functions read one visible byte with \code{get} and a word of the embedded instruction table with \code{word}. Calls are sequential. Concurrent access to the same instance is outside this interface.
+
+The single private 64 KiB page starts with three 128-byte images for inputs, visible outputs and staged outputs. Two 64-byte banks hold current and next state. Four 32-bit words contain the pending flag, fault, age and start. The read-only table begins at byte 528. The data segment initializes outputs, state and table. The other locations are zero. Neither heap allocation nor memory growth occurs in the guest. The cost of the engine, native stack and surrounding process remains separate.
+
+\subsection{Two checks of the file}
+
+Let $\pi$ denote the concrete instruction list, declarations and limits, and $\sigma$ the complete byte string. The certificate checks that the proof of the register contract and the timing instance use the same listing. It verifies operand order, logical types, widths, target placement, initializer ranges and the table words. An independent lowering in Lean builds a stack tree $T(\pi)$. The kernel checks both equalities by reduction.
+\begin{align}
+  \operatorname{encode}(T(\pi)) &= \sigma,\\
+  \operatorname{read}(\sigma) &= \operatorname{some}(N(T(\pi))).
+\end{align}
+Here $N$ reassociates sequences and appends empty continuations. A separate proof shows that $N$ preserves execution, traps, early returns and counts. The reader obtains section boundaries, locals, instruction arguments, nesting and data from the bytes. It receives no grouping hints from the emitter. The encoder fixes the exact representation, including immediates. Agreement in one direction would leave the other implementation untested. Neither equality rules out a shared misunderstanding of the standard.
+
+\subsection{Histories and acceptance}
+
+The abstract machine retains an immutable snapshot for a pending job. Its implementation can reuse staging bytes from an earlier failed preparation. The simulation invariant requires that every possible closing time and every replacement of the next input give the correct return value, output and state. A proof by induction over the instructions tracks assigned destinations. On success every required destination was written. On failure the publication path reads fallback constants. Unwritten temporary bytes cannot leak into a later publication.
+
+For a snapshot $u$, let $H(u)$ express valid metadata and matching identifiers. Clocked programs also check their start limit and, after an accepted predecessor, the next local sequence number without wraparound. Let $A(u)$ denote the register domain, including field ranges and preconditions. For start $s$, input age $a$, elapsed reading $x$, tail reservation $R$, work budget $C$, deadline $D$ and freshness limit $F$, define
+\begin{align}
+w &= x+R-s,\\
+W &\equiv s\le x \ \land\ x+R\le D \ \land\ a+w\le F \nonumber\\
+  &\quad {}\land\ (\text{clocked}\Rightarrow w\le C).
+\end{align}
+All these quantities are integer microseconds. The subtraction is used only when $s\le x$.
+
+\begin{theorem}
+For a checked plan and matching bytes, every finite sequence of calls starting from the initialized file agrees with the abstract replies and visible state. At every pending job, for any subsequent input replacement and closing time, the returned status $v$ satisfies
+\[
+  v=0 \quad\Longleftrightarrow\quad H(u)\land A(u)\land W.
+\]
+If accepted, the arithmetic obligations and postconditions hold and the published values are the mathematical result. Otherwise the matching finish publishes the complete reset image. Declared state and output ranges are invariant.
+\end{theorem}
+
+\begin{IEEEproof}
+The packed-memory interpretation relates little-endian byte operations, including unaligned fields, to logical cells. Typed expressions preserve Boolean encodings. Intermediate arithmetic widens to 64 bits and division checks its divisor. The forward proof uses the register contract to establish the required bounds on a valid input. The converse follows the guards of a successful preparation back to its input and preconditions. The time gate then gives $W$. Every accepted write satisfies its declaration. The reset case uses the declaration checks. Induction over the abstract steps preserves the ranges, and simulation transfers the result to the decoded file. The corresponding lemmas are \code{transaction}, \code{enforced} and \code{certify}.
+\end{IEEEproof}
+
+For the register contract, the proof generator produces a mathematical formula and checks its definitional correspondence with interpretation of the listing. Z3~\cite{z3} separately checks initial feasibility and seeks a one-step violation. Initial feasibility matters because a contradiction in the preconditions makes an implication vacuous. It does not show that a useful input is available in every future state.
+
+\section{Counting feasible paths}
+
+Count one unit per executed opcode, including a branch test, load, store or return. Exclude the structural delimiters \code{else} and \code{end}, operand bytes and declarations. The metric charges no time for entering the engine. A structural pass tracks separate maxima for falling through and returning early. For a sequence $X,Y$, an early return either exits $X$ or traverses $X$ normally and exits $Y$. This gives a sound upper bound without assuming that each combination is feasible.
+
+\subsection{The two outcomes of preparation}
+
+Write $B_f$ for the structural fallthrough bound of \code{begin} and $B_*$ for its maximum over both exit modes. Let $m$ count publication destinations, including two continuity cells when a program is clocked. Write $c=1$ for a clocked program and zero otherwise.
+
+If the job already has a fault, publication costs $E=17+3m$. Otherwise, completing the time checks and committing costs $P=43+8c+4m$. Taking the stale branch costs $S=46+8c+3m$. The other time failures are no more expensive than $S$. The constant part includes pending-state bookkeeping and the final reply. A staged destination needs a load and a store with their addresses. A reset instead supplies a literal. The stale test adds three instructions but saves one per destination. Consequently
+\begin{equation}
+  S-P = 3-m. \label{eq:crossover}
+\end{equation}
+This crossover depends on the code shape. It need not survive a change of backend.
+
+\begin{theorem}
+An idle \code{begin} and matching \code{finish} execute at most
+\begin{equation}
+  M=\max\{B_f+\max(P,S),\ B_*+E\} \label{eq:joint}
+\end{equation}
+instructions in total. The bound also holds when the next input image changes between the two calls. The cost of intermediate calls must be charged separately.
+\end{theorem}
+
+\begin{IEEEproof}
+If preparation leaves the fault field zero, the path must have fallen through. Its cost is at most $B_f$. The pending finish costs at most $\max(P,S)$. Otherwise the structural bound $B_*$ suffices and the pending finish takes exactly the early reset path. The proof uses \code{fallthrough}, \code{exact\_ticks} and \code{coupled}. It only needs a well-formed packed idle memory, even with arbitrary old logical values.
+\end{IEEEproof}
+
+\subsection{A stronger preparation bound}
+
+For a host with a final time reading, the two sides of the reading have different budgets. To improve the first bound, cut the instruction list just after its last input, old-state read, clock read or precondition. Let $B_k$ be the structural bound of the preparation function for this prefix, with its own local count. Lean verifies that the prefix has valid instructions and the suffix adds no domain assumption.
+
+For a reachable idle state, an early return in the prefix costs at most $B_k$. A completed prefix establishes the entire domain using the previous-state invariant. Given healthy metadata, the register proof now rules out a subsequent arithmetic or assertion failure. Metadata failures occur in the initial checks. It follows that
+\begin{equation}
+ B=\max(B_k,B_f),\qquad L=\max(P,S)
+\end{equation}
+bound preparation and the matching finish separately. A broken state invariant can invalidate the improvement. The Level experiment below supplies a concrete example.
+
+\subsection{Witnesses with byte transfers}
+
+The checker tries a priming scan and a second job from a zero input image. For $m<3$ it sets the second age to the freshness limit, forcing stale rejection after a positive elapsed time. Otherwise it tries a fresh input. A successful witness must reach $M$ by exact reduction. If $B+L=M$, this one execution attains both individual bounds. When the search fails, the checker retains the upper bound and omits the corresponding exactness claim.
+
+For $i$ input byte writes and $o$ output byte reads, set
+\begin{align}
+  U &= 12i+B, & V &= L+6o,\\
+  Q &= 12i+M+6o. \label{eq:cost}
+\end{align}
+These bound the work before the time reading, after it and in total. A valid byte write takes 12 steps and a valid read takes six. Every pair of lists of in-range addresses admits a witness when the two maxima are simultaneous. Write the bytes already present at those addresses before the witnessed preparation. This preserves the complete starting image. Output reads leave memory unchanged. Thus the same execution attains $U$ and $V$ regardless of address order and repetitions. This says nothing about an application that further restricts the allowed inputs, ages or histories. The Lean results are \code{sharp\_split} and \code{full\_cost}.
+
+\section{From counts to host obligations}
+
+The host supplies a bound $J$ from the nominal release through a consistent snapshot. The application requires $J+C\le D$. A time reading separates an allowance $C-R$ before the reading from a reservation $R$ through the selected endpoint. This division is important in a distributed controller. A process image can be correct in memory while waiting for the bus to transmit it. Include that delay if the claim concerns the remote endpoint.
+
+Let $\alpha,\beta$ bound all other work before and after the reading in nanoseconds. They include engine transitions, costs omitted by the metric, clock reads, interference, adapter work and handoff. Let $p$ bound the cost in nanoseconds of any one counted operation for this artifact on the selected platform. The two tests are
+\begin{align}
+  \alpha+pU &\le 1000(C-R),\\
+  \beta+pV &\le 1000R.
+\end{align}
+When the fixed costs fit and both counts are positive, the greatest nonnegative integer $p$ satisfying them is
+\begin{equation}
+  p_{\max}=\min\left\{
+  \left\lfloor\frac{1000(C-R)-\alpha}{U}\right\rfloor,
+  \left\lfloor\frac{1000R-\beta}{V}\right\rfloor\right\}.
+  \label{eq:ceiling}
+\end{equation}
+Zero leaves no positive whole-nanosecond price. The equivalence is exact for these inequalities. It need not characterize physical feasibility. For example, an engine may execute several operations as one native instruction.
+
+\subsection{Integer clock readings}
+
+Let $j,f,b$ be the actual delay from nominal release to the snapshot, preparation duration and publication duration, all in nanoseconds. Define $\rho(z)=\lceil z/1000\rceil$. Use $s=\rho(j)$ and $x=s+\rho(f)$, and supply $a$ as an upper bound on the oldest relevant input age in microseconds at the snapshot. Account for uncertainties in what the host supplies. Rounding two absolute readings and subtracting them can lose nearly one microsecond. For instance, $\rho(999)-\rho(1)=0$ while $\rho(998)=1$. Readings must fit their fields.
+
+\begin{theorem}
+Assume the checked transfer begins after an idle reachable prefix. Let the actual front and back counts be $u,v'$. If $j\le1000J$, $f\le\alpha+pu$, $b\le\beta+pv'$, the readings satisfy the stated rule and $p\le p_{\max}$, then the handoff is within $D$. Every acceptance respects $F$ at that endpoint. If $H(u_s)$ and $A(u_s)$ hold for the snapshot $u_s$ and $a+C\le F$, the matching finish accepts.
+\end{theorem}
+
+\begin{IEEEproof}
+The transfer bounds imply $f\le1000(C-R)$ and $b\le1000R$. Thus $j+f+b\le1000D$. On acceptance the gate yields $a+\rho(f)+R\le F$. This bounds the physical age, including publication. Conversely $\rho(j)\le J$ and $\rho(f)+R\le C$ by integrality. The stronger age premise therefore gives $W$. Apply the acceptance equivalence. In Lean, \code{run\_file} combines the history, cost and timing results for the same execution. The \code{quote\_file} lemma checks the transfer counts and price threshold for a specific offer.
+\end{IEEEproof}
+
+\subsection{An update that fits in total}
+
+The Diverter task~\cite{tasci2026clockwing} uses $J=20$, $C=54$, $D=180$ and $R=10$ in microseconds. Its three inputs and two outputs are each one byte. Let $\alpha=8{,}000$ and $\beta=3{,}300$ ns. Then $U=148$, $V=67$ and $Q=215$. The first allowance accommodates 243 ns per operation and the second 100. At 101 ns the combined bound is only 33,015 ns, yet the publication expression reaches 10,067 ns. Surplus time before the reading cannot justify promising a shorter interval after it.
+
+\begin{figure}[t]
+\centering\includegraphics[width=.98\columnwidth]{figures/quote.pdf}
+\caption{Largest integer price for the Diverter example as output traffic increases. With 128 input writes the first test limits the price to 21 ns until the output test becomes at least as restrictive. Both curves then coincide. Prices and overheads are hypothetical.}
+\label{fig:price}
+\end{figure}
+
+For comparison, a complete copy of both 128-byte images costs at most 2,471 counted operations and reduces the threshold to 8 ns. Figure~\ref{fig:price} separates the effects of read and write counts. A platform with a bulk transfer primitive would need a different interface and proof.
+
+\section{Evaluation}
+
+\begin{table}[t]
+\centering
+\caption{Counts from ten direct binaries. The columns give destinations, independent structural sum, attainable preparation, successful and stale finish, exact pair maximum, and exact totals with field-only or complete byte transfers.}
+\label{tab:cost}
+\small\setlength{\tabcolsep}{3.3pt}
+\begin{tabular}{lrrrrrrrr}
+\toprule
+Task & $m$ & Sum & $B$ & $P$ & $S$ & $M$ & Fields & Full \\
+\midrule
+\inputrows path_counts.tex
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Checked files}
+
+The ten examples include five individual controllers, three nodes of a multi-rate line and two programs with sampled delays~\cite{tasci2026timer}. Their direct modules occupy 1,124 to 2,482 bytes each. The same Lean library checks every module. For the ten examples the arithmetic proof eliminates four preparation operations relative to the independent structural maximum. The publication proof eliminates $\min(m,3)$ more. Each pair maximum and both individual maxima have a reachable witness. Table~\ref{tab:cost} shows the results. The seven cases with one or two destinations take their longest path on stale data. Diverter ties. The two applications with timers spend more on committing.
+
+All ten examples have a simple initial witness. A separate control uses an unaligned input constrained to $[1,1000]$, a precondition requiring exactly 491 and an unaligned negative result. It admits a scan and the functional and upper-bound proofs succeed. The zero-image search fails, so the certificate omits a maximum claim. A further control fills the 256 slots with constants and one write to test proof construction at the table limit. These fixtures do not bound checking time for general contracts.
+
+\subsection{Independent arithmetic and executions}
+
+A Python decoder models the binary as bit-vector constraints. For each file it starts with arbitrary input, output, scratch and state values and an idle pending flag. It gives the five arguments of preparation and the elapsed reading unconstrained 32-bit values. Between the two calls it replaces the input with fresh symbolic bytes. It asks for a trap or protocol violation, a pair exceeding $M$, or a finish exceeding $L$. A fourth query asks for a preparation exceeding $B$ with just the declared state ranges assumed. All 40 queries are unsatisfiable in Z3 4.15.3. None of these results is an axiom in the Lean proof.
+
+Removing the state assumption from the fourth query produces a violation for Level alone. Place 2,000 in its old state and supply zero input. The mathematical value 1,500 violates the postcondition. Preparation takes 120 operations and records fault 10. The extra path is real from corrupted memory. The invariant excludes it after initialization through any interface history.
+
+For each binary we run six two-scan scenarios. After priming, the second job exercises acceptance, a stale sample, an invalid flag, an identifier mismatch, a late reading or a reversed clock. A disposable copy increments a counter before each counted operation and exposes it for observation. On both V8 and Wasmtime 51.0.0 we run the original and the instrumented module, writing and reading all 128 bytes in each direction per scan. Across $10\cdot6\cdot2\cdot2\cdot2=480$ scan executions the status and every visible byte agree for corresponding cases. The instrumented engines agree on the counts, including the full transfers. These observations complement the proof. Shared instrumentation errors remain possible.
+
+\subsection{Negative controls and interpretation}
+
+The parser and encoder each reject changing byte 528, counted from zero in the Diverter file, to lower its deadline constant from 180 to 179. The edit preserves the embedded table and all structural counts. With zero inputs, matching identifiers, valid data, zero initial age, zero start offset and a closing reading of $170\us$, the original admits $170+10=180\us$. The edited binary reports a late result. These are valid WebAssembly instructions in both files. Both checks also reject a change at byte 1,518 in the table alone. Further controls lower the proposed maximum by one or raise the proposed price by one. Lean rejects both statements. The command-line checker compares a supplied proof to a regenerated script before invoking Lean. Only the regenerated script is checked.
+
+The examples are a fixed engineering suite. Their distribution of fault paths is not a population estimate. All guarantees begin at a reviewed listing and the stated interpretation of the opcodes. The source parser, mapping of physical signals, clock quality, engine, runtime and target price require separate evidence. A task that stops before publication cannot enforce a deadline by itself. Independent supervision requires its own clock and output path~\cite{tasci2026guard}.
+
+\section{Reproduction}
+
+Use Lean 4.19.0 and the pinned tools listed in the distribution~\cite{proofkit}. The following commands build the proofs, exercise negative controls and compare computed results with the archived JSON.
+\begin{flushleft}\small\ttfamily
+lake build\\
+python tools/build.py --verify\\
+python tools/check\_delivery.py --full\\
+python research/paths.py --check
+\end{flushleft}
+The figure generator checks the case counts and hashes against the independent data validation records.
+
+\noindent\begin{minipage}{\columnwidth}
+The online example at \url{https://ox24.github.io/clockwing/} runs the filter. Choose an age of 89 or 90\us{} to exercise the two outcomes. The workbench exports standalone certificates for local checking. In the release kit the same experiment works without a network connection.
+\end{minipage}\par\medskip
+
+This independent technical note has not undergone peer review. OpenAI Codex assisted with the literature search, formulation, compiler, proofs, experiments, figures and text. The study involved no real-time kernel, live fieldbus, physical deployment or safety certification.
+
+\bibliographystyle{IEEEtran}
+\bibliography{citation,timer-citation,guard-citation,references,refinement}
+\end{document}

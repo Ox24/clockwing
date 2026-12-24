@@ -62,6 +62,9 @@ loadEngine().then(({examples,evaluate})=>{
   ready.onclick=()=>checkClaim(false);
   never.onclick=()=>checkClaim(true);
   checkClaim(false);
+  try{startFilter(examples.find(e=>e.name==="level"),evaluate)}catch(e){
+    byId("filterResult").textContent="Filter unavailable. "+e.message;
+  }
   try{startGuard(task,evaluate)}catch(e){
     byId("guardResult").textContent="Guard unavailable. "+e.message;
   }
@@ -69,3 +72,38 @@ loadEngine().then(({examples,evaluate})=>{
   byId("verdict").textContent="The compiler could not load. Use the offline kit or reload this page.";
   byId("claimResult").textContent="Explorer unavailable.";
 });
+
+function startFilter(task,evaluate){
+  const module=evaluate(9,task.source,task.profile);
+  const bound=evaluate(16,task.source,task.profile);
+  if(!module.ok||!bound.ok)throw Error("Check the Level example.");
+  const bytes=Uint8Array.from(module.text.match(/../g),b=>parseInt(b,16));
+  const buttons=[...document.querySelectorAll("[data-path]")];
+  const peak=bound.metrics[3], input=new Uint8Array(128);
+  new DataView(input.buffer).setInt32(0,800,true);
+  function paint(name){
+    const machine=pathProbe.subject(bytes,inspectController);
+    machine.cycle([0,0,1,0,0],1,input);
+    const invalid=name==="invalid";
+    const age=name==="stale"?90:89;
+    const run=machine.cycle([1,1,+!invalid,age,0],1,input);
+    const value=new DataView(Uint8Array.from(run.output).buffer).getInt32(0,true);
+    const result=byId("filterResult");
+    result.className=run.status===0?"pass":"fail";
+    result.textContent=run.label+" · "+run.total+" opcodes";
+    byId("filterValue").textContent=String(value);
+    byId("filterPeak").textContent=peak+" opcodes";
+    byId("filterBegin").style.width=(100*run.begin/peak)+"%";
+    byId("filterEnd").style.width=(100*run.finish/peak)+"%";
+    byId("filterA").textContent=run.begin+" begin";
+    byId("filterB").textContent=run.finish+" finish";
+    byId("filterWhy").textContent=invalid?
+      "The input flag fails before the filter runs. The controller restores its initial state and writes zero.":
+      age+" µs at the snapshot + 1 µs of work + 10 µs reserved for publication = "+(age+11)+" µs. "+
+      (run.status===0?"Exactly at the 100 µs limit, the filter publishes 350.":
+        "That exceeds the 100 µs limit. The stale branch resets the state and writes zero.");
+    buttons.forEach(b=>b.setAttribute("aria-pressed",String(name===b.dataset.path)));
+  }
+  buttons.forEach(b=>{b.disabled=false;b.onclick=()=>paint(b.dataset.path)});
+  paint("stale");
+}

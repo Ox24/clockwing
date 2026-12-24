@@ -38,6 +38,8 @@ In order from 16, the binary operations are addition, subtraction, multiplicatio
 
 For direct modules the [translation validator](../validation/README.md) goes beyond reading the table. Starting from the separate Lean reference, it compares the executable WebAssembly instructions to an independent CWV1 step. Changing the code and retaining an unchanged table is a [negative control](../validation/test_validation.py).
 
+[`clockwing refine`](refinement.md) also checks the complete direct file with Lean. It relates the table, logical instruction list, raw bytes and observed calls. It checks executable code and data separately so a correct table cannot excuse a different deadline instruction. This result applies only to the closed direct backend.
+
 ## Remaining trust
 
-This is a check on a data representation. The executable kernel, Rust constant evaluation, frontend, proof generators, optimizer, linker and the actual target are outside the equivalence claim. A malicious program could present one table for inspection while executing another. Independently build from reviewed source and bind the release to the intended host configuration. The expander is for compiler-produced constants. Never treat it as a validator or a dynamic loader for arbitrary words.
+The CWV1 comparison alone checks a data representation. The executable kernel, Rust constant evaluation, frontend, proof generators, optimizer, linker and the actual target are outside the equivalence claim. A malicious program could present one table for inspection while executing another. Independently build from reviewed source and bind the release to the intended host configuration. The expander is for compiler-produced constants. Never treat it as a validator or a dynamic loader for arbitrary words.

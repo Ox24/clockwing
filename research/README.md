@@ -166,3 +166,24 @@ The last command checks the five historical tasks using the rebuilt kernel. The 
 The two-node [route](../timed/warm.route) uses a 2 kHz producer and 1 kHz receiver. Its reference replay drops one chosen generation, verifies the preceding generation cannot substitute for it and tests resumption. The 256 and 3,256 µs bounds cover current and potentially influential observations during successful operation.
 
 The release preserves the existing studies. This supplementary experiment uses the same AI assistance and independent preprint status described above. No industrial hardware was involved.
+
+## Executable paths in version 0.5.0
+
+[Which Scan Costs More?](../output/pdf/clockwing-refinement.pdf) starts with two questions. Does the exact WebAssembly file agree with a reviewed register program? Which paths can the host actually take, including the publication of a fallback?
+
+Rebuild with the reference versions and use the Python environment for [translation validation](../validation/README.md#reproduce-the-checks). Keep this separate from the Yosys environment.
+
+```sh
+lake build
+python tools/build.py --verify
+python tools/check_delivery.py --full
+python research/paths.py --check
+python paper/refinement_figures.py
+```
+
+- [Proof generation](../tools/delivery.py) compares literal bytes to the ten actual modules and checks the common library and individual instances with Lean. [Negative controls](../tools/check_delivery.py) change the deadline immediate and the final data byte separately, falsify a count and a price, and supply extra proof text for comparison. Controls also exercise an unaligned task whose input must equal 491 and a full 256-slot program. `lake build` checks the individual modules with the same version of Lean.
+- [The symbolic experiment](paths.py) asks whether any of four failures can occur per binary. They are a trap or protocol violation, an excessive joint count, an excessive matching finish count, and an excessive preparation count with in-range state. The first three use arbitrary old state. All 40 queries are unsatisfiable. Remove the invariant from the fourth query and one controller admits a longer run. Level sees old state 2,000 and input 0, computes 1,500, records a postcondition violation and spends 120 instructions on preparation. The 116 bound is valid for histories starting at initialization.
+- [V8](counts.cjs) and Wasmtime each run a stock module and a metered copy with a counter before every counted opcode. Each case starts with a new instance and two zero-input scans, writing and reading 128 bytes each time. The second job exercises acceptance, stale input, invalid source, sequence mismatch, a late gate or clock reversal. Across 480 executions, corresponding status values and all 128 output bytes agree, as do the instrumented counts. The two engines share the meter transformation. The Lean proof reads the original bytes, so it has no dependence on that transformation.
+- [The archive](results/paths.json) contains the file digests, exact counts, witness outcomes and transfer sizes. Seven controllers have a strictly higher stale charge than a successful publication. Diverter ties. The two clocked tasks have more destinations and cost more on success. Adding independent structural maxima overstates the actual joint peak by five to seven operations. These are unit-weight counts. A uniform nanosecond price, clock readings and fixed stage budgets require external evidence.
+
+The direct controllers are byte-identical to the files in the earlier data validation records. The new claim is the connection from a particular file to the scan, history and timing obligations in a restricted semantics. The [proof guide](../docs/refinement.md) names the statements and limitations. Running `python research/paths.py` without `--check` replaces the archived JSON. Use `--kit --check` to read the prepared files in an extracted kit.

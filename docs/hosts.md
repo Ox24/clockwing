@@ -75,7 +75,7 @@ Pin executable, kernel, CPU, topology and deployment configuration. Investigate 
 
 ## WebAssembly
 
-Run `python tools/build.py --verify` to produce a separate `dist/NAME/task.wasm` and `direct.wasm` per example. The [direct backend](wasm.md) has one private page, a forward-only instruction subset and a downloadable Lean path certificate. The Rust-derived `task.wasm` target has no imports. The build fixes linear memory at two 64 KiB pages and reserves 64 KiB for stack. Each single-threaded instance owns one Machine. Do not share or mutate its exported memory directly.
+Run `python tools/build.py --verify` to produce a separate `dist/NAME/task.wasm` and `direct.wasm` per example. The [direct backend](wasm.md) has one private page, a forward-only instruction subset and [a downloadable Lean certificate for values and costs](refinement.md). The Rust-derived `task.wasm` target has no imports. The build fixes linear memory at two 64 KiB pages and reserves 64 KiB for stack. Each single-threaded instance owns one Machine. Do not share or mutate its exported memory directly.
 
 | Export | Meaning |
 |---|---|
@@ -85,7 +85,9 @@ Run `python tools/build.py --verify` to produce a separate `dist/NAME/task.wasm`
 | `finish(elapsed)` | Complete the pending transaction, return a fault number. |
 | `get(index)` | Read the last published output byte. |
 
-An invalid index or call order returns −1. A successful `put` or `begin` returns 0. Use a single host thread. Discard trapped instances and reinitialize under external supervision. The [Node test](../tools/differential.mjs) exercises the actual ABI. The browser editor instead hosts the compiler and simulator. Browser timers, JIT warmup, garbage collection and host scheduling are outside the target timing model. For a future deterministic engine, preinstantiate or AOT-compile, forbid unexpected imports and growth, bound stack and engine work, and re-establish costs for the exact module and platform.
+An invalid index or call order returns −1. A successful `put` or `begin` returns 0. Use a single host thread. Discard trapped instances and reinitialize under external supervision. The [Node test](../tools/differential.mjs) exercises the actual ABI. The browser runs the compiler and simulator. Its [path experiment](https://ox24.github.io/clockwing/lab.html?task=diverter#paths) also executes the direct binary alongside an instrumented copy. Browser timers, JIT warmup, garbage collection and host scheduling are outside the target timing model. For a future deterministic engine, preinstantiate or AOT-compile, forbid unexpected imports and growth, bound stack and engine work, and re-establish costs for the exact module and platform.
+
+For a checked transfer, count actual byte puts and gets. Supply separate overhead bounds before and after the clock reading. Use the [clock rules](refinement.md#host-clock-rules) when converting nanoseconds. A correct opcode count does not establish an engine price. A target analysis must include memory residency, dispatch, helper code, clock conversion, interference and the chosen delivery endpoint. A profile for the Rust register kernel does not by itself establish these facts for a Wasm engine.
 
 ## A clocked controller
 

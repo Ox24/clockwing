@@ -36,11 +36,21 @@ Timur Tasci · Independent technical note · 24 December 2026 · Version 0.4.0
 
 For a 1 ms scan period and a hold time of 2 ms, even a single tick of jitter can defer qualification by a full period. The note derives both the latest first qualifying handoff and the longest delay permitted by a fixed budget. It explains how the finite window of observations affects a distributed controller.
 
+## Which Scan Costs More?
+
+**Verifying WebAssembly Instruction Counts for Periodic Controllers**
+
+Timur Tasci · Independent technical note · 24 December 2026 · Version 0.5.0
+
+[Read the note](../output/pdf/clockwing-refinement.pdf) · [BibTeX](refinement-citation.bib) · [Interactive experiment](https://ox24.github.io/clockwing/#wasm) · [Lean model](../proofs/Clockwing.lean) · [Reproduction record](../research/results/paths.json)
+
+The filter executes one extra instruction when it rejects a stale sample. This note connects the program to specific module bytes, explains how a state invariant removes infeasible paths and derives exact guest counts and conditional host budgets. A one-byte change to the deadline alters behavior while preserving the original instruction counts.
+
 ## Checking the evidence
 
 Start in the repository root with the tools in the [build guide](../README.md#build-and-reproduce).
 
-1. Run `python tools/build.py --verify` to replay all five controllers, compare native and both WebAssembly backends and check the four generated Lean files and both SMT queries per example. The direct Wasm result uses the [control-tree model](../docs/wasm.md). Run `python tools/adversarial.py` to test corrupted instructions, contracts and timing claims.
+1. Run `python tools/build.py --verify` to replay the five original controllers, compare native and both WebAssembly backends and check the generated Lean files and both SMT queries per example. The direct Wasm checks include the [control-tree model](../docs/wasm.md) and the [file and transaction proof](../docs/refinement.md). Run `python tools/adversarial.py` to test corrupted instructions, contracts and timing claims.
 2. Run `python research/study.py` to regenerate the timing grid and its independent enumeration. Run `python research/audit.py` to recompute the claims about the released grid and the three archived desktop traces.
 3. Check `git diff --exit-code -- research/results`. The historical Windows traces are inputs. `python research/probe.py` takes new measurements in a separate directory. Variation is expected.
 4. To refresh the figures, use Python 3.10+ and ReportLab 4.4.9. Run `python paper/figures.py`. The generated plots are vector PDFs. The manuscript also imports `scans.tex` and `desktop.tex`. All generated inputs are included for readers who only need to typeset the paper.
@@ -50,6 +60,8 @@ For the route note, after the build run `lean proofs/Cooling.lean`, `python rese
 For the output guard, follow the [circuit instructions](../validation/README.md#checking-the-output-guard) after building. Run `python paper/guard_figures.py` with ReportLab 4.4.9 to regenerate two vector figures and the numerical table. The script checks all 362 rows, circuit verdicts, reference extrema and simulation totals against the published records.
 
 Run `python research/timers.py --check` and `node tools/test_timer.cjs` after building both Wasm targets. Run `python paper/timer_figures.py` with ReportLab 4.4.9 to regenerate the two timer figures. The script checks the hashes against symbolic validation, compares all response bins with timestamp enumeration and checks the boundary witness.
+
+For the WebAssembly note run `lake build`, `python tools/check_delivery.py --full` and `python research/paths.py --check` after the full build. Use the Python packages in [the validator instructions](../validation/README.md#reproduce-the-checks). Run `python paper/refinement_figures.py` to regenerate the two plots and `path_counts.tex`. The script checks the hashes against validation, the counts against the closed-form fees and the price plot against the numerical example.
 
 ## Typesetting
 
@@ -62,12 +74,12 @@ pdflatex -no-shell-escape -halt-on-error clockwing.tex
 pdflatex -no-shell-escape -halt-on-error clockwing.tex
 ```
 
-This builds `clockwing.pdf`. To build a technical note, replace `clockwing` with `routes`, `guard` or `timer` in the four commands. Keep the BibTeX files and the figures directory together. The release copies live in `output/pdf` at the repository root, where the technical notes are named `clockwing-routes.pdf`, `clockwing-guard.pdf` and `clockwing-timer.pdf`. Font, TeX and PDF metadata differences can change the bytes across systems.
+This builds `clockwing.pdf`. To build a technical note, replace `clockwing` with `routes`, `guard`, `timer` or `refinement` in the four commands. Keep the BibTeX files and the figures directory together. The release copies live in `output/pdf` at the repository root, where the technical notes are named `clockwing-routes.pdf`, `clockwing-guard.pdf`, `clockwing-timer.pdf` and `clockwing-refinement.pdf`. Font, TeX and PDF metadata differences can change the bytes across systems.
 
 ## How to read the result
 
 - The phase window is exact under the stated event bounds and designated generation model. The instruction ceiling assumes a uniform per-instruction upper cost. There is no calibration of this cost from the desktop observations.
 - The grid is a factorial design. Its counts depend on the chosen parameter levels. The experiment makes no estimate of success rates across real factories.
 - The Windows observation is a falsification test of a particular timing profile. The study has no real-time kernel, physical network, field device or closed-loop plant.
-- Lean checks the emitted obligations and several general lemmas. Source lowering, code generation, the runtime and physical timing assumptions remain part of the trust boundary.
+- Lean checks the emitted obligations and several general lemmas. The direct Wasm file is checked against its register plan. Source lowering, model fidelity, native code generation, the runtime and physical timing assumptions remain part of the trust boundary.
 - The paper uses the IEEE conference layout for readability. It has not been peer reviewed or accepted by a venue. It includes a disclosure of OpenAI Codex assistance. No safety certification is claimed.

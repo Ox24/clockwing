@@ -29,7 +29,7 @@ ensures low <= result(command) && result(command) <= high
 ensures request < low || request > high || result(command) == request
 ```
 
-Install Rust 1.90 or later, or use the Windows or Linux CLI from the release. All kits contain the source and proofs. With the native Rust toolchain installed, `cargo test --workspace --locked --offline` works directly in an extracted kit. The compiler and kernel have no external crate dependencies. All time fields use integer microseconds.
+Install Rust 1.90 or later, or use the Windows or Linux CLI from the release. All kits contain the source and proofs. With the native Rust toolchain installed, `cargo test --workspace --locked --offline` works directly in an extracted kit. The compiler and kernel have no external crate dependencies. Task and host times use integer microseconds. The optional target pricing command uses nanoseconds.
 
 ```sh
 cargo run -- check examples/limit.cw profiles/local.host
@@ -64,14 +64,21 @@ The [technical note](output/pdf/clockwing-timer.pdf) derives the exact response 
 
 ## Download and check a WebAssembly controller
 
-Choose **Controller · WebAssembly** and **Wasm path bound · Lean** in the [workbench](https://ox24.github.io/clockwing/lab.html). For the unmodified diverter, the bound is 174 counted guest operations per scan before transferring input and output bytes. See [the counting rule and how to run a module](docs/wasm.md).
+[Run a compiled controller](https://ox24.github.io/clockwing/lab.html?task=diverter#paths), compare it to a local file and download `Delivery.lean`. The [direct backend proof](docs/refinement.md) connects a checked register program to the actual bytes in a small WebAssembly model. It covers every finite sequence of calls, including a new input arriving before the previous scan publishes.
+
+For Diverter, adding independent structural bounds gives 174 counted opcodes. Only **167** can occur in a matching preparation and finish, and a checked example reaches that limit. The declared byte transfers bring it to **215**. Copying both full images costs **2,471**. [Try a price that misses publication by 67 ns](https://ox24.github.io/clockwing/lab.html?task=diverter&price=101#paths) or [read the study](output/pdf/clockwing-refinement.pdf).
 
 ```sh
 cargo run -- wasm examples/diverter.cw profiles/pac.host direct.wasm
 node tools/inspect_wasm.mjs direct.wasm
 node tools/inspect_wasm.mjs direct.wasm --lean > Module.lean
 node tools/inspect_wasm.mjs direct.wasm --check Module.lean
+cargo run -- refine examples/diverter.cw profiles/pac.host direct.wasm
+cargo run -- price examples/diverter.cw profiles/pac.host 3 2 8000 3300 100
+cargo run -- price examples/diverter.cw profiles/pac.host 3 2 8000 3300 --verify
 ```
+
+See [how to run the module](docs/wasm.md). The structural inspector checks the shape and counts. `refine` and `price --verify` use Lean 4.19.0 and Z3 4.15.3. The second price command proves a threshold for every integer price given the selected overheads. The file proof covers this restricted semantics. Source interpretation, engine behavior, true clocks and physical costs still need evidence.
 
 ### Does the binary compute the right values?
 
@@ -145,13 +152,15 @@ cargo run -q -- smt examples/limit.cw > scan.smt2
 z3 scan.smt2
 ```
 
-Use UTF-8 redirection, for example Bash or PowerShell 7. Lean 4.19 checks the [timing lemmas](proofs/Rules.lean), concrete bounds and generated functional propositions. Z3 should report `sat` then `unsat`. The compiler, translation to logic, kernel implementation, machine code and target bounds remain trusted. [See the precise scope and failure cases](docs/verification.md) and [compare the controller image with Lean](docs/object.md).
+Use UTF-8 redirection, for example Bash or PowerShell 7. Lean 4.19 checks the [timing lemmas](proofs/Rules.lean), concrete bounds and generated functional propositions. Z3 should report `sat` then `unsat`. The source front end, verification model, native kernel and machine code, runtime and target bounds remain trusted. The separate `refine` command also checks the direct WebAssembly file. [See the precise scope and failure cases](docs/verification.md) and [compare the controller image with Lean](docs/object.md).
 
 ## Build and reproduce
 
 ```sh
 rustup target add wasm32-unknown-unknown
+lake build
 python tools/build.py --verify
+python tools/check_delivery.py --full
 python tools/adversarial.py
 python research/study.py
 python research/audit.py
@@ -161,7 +170,7 @@ node tools/test_timer.cjs
 python tools/site.py
 ```
 
-The full build uses Python 3.10+, Node 20+, Lean and Z3. It emits native and Wasm targets, replays 50,000 scans against an independent oracle and checks generated proofs. Both Wasm backends also passed the [same corpus under Wasmtime](research/README.md#second-engine-check). Open `dist/offline/index.html` to try the workbench without a server. For a compile-only bare-metal ARM check, install `rustup target add thumbv7em-none-eabihf` and add `--arm` to the build command.
+The full build uses Python 3.10+, Node 20+, Lean and Z3. It emits native and Wasm targets, replays 50,000 scans against an independent oracle and checks generated proofs. To reproduce the [count experiment](research/results/paths.json), install the [validation dependencies](validation/README.md) and run `python research/paths.py --check`. Both Wasm backends also passed the [same corpus under Wasmtime](research/README.md#second-engine-check). Open `dist/offline/index.html` to try the workbench without a server. For a compile-only bare-metal ARM check, install `rustup target add thumbv7em-none-eabihf` and add `--arm` to the build command.
 
 The timing study independently checks 7,680 synthetic configurations by enumerating 4.8 million phases. Moving the phase admits 1,401 additional configurations on this grid. [Reproduction and limitations](research/README.md) · [Paper and figures](paper/README.md) · [Design decisions](docs/design.md) · [Rattle, AnTT and Lean](docs/rattle.md) · [Brand files](brand)
 

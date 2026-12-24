@@ -49,7 +49,7 @@ function chain(parts){
   return "(.seq "+chain(parts.slice(0,m))+" "+chain(parts.slice(m))+")";
 }
 
-function body(bytes){
+function body(bytes,points){
   const r=new Reader(bytes);
   const declarations=r.u32();
   assert.ok(declarations<=2);
@@ -70,6 +70,7 @@ function body(bytes){
       const op=r.byte();
       const start=r.at;
       if(op===0x0b||op===0x05)return {through,leave,stop:op,flow:chain(parts)};
+      if(points)points.push(start-1);
       total++;
       if(op===0x04){
         r.exact(0x40); // empty block type
@@ -186,6 +187,45 @@ theorem scan_bound (b c : Bool) (x y : Nat)
 end Artifact
 `;
 }
+// Development experiment only. Write an additional global on a disposable
+// copy before each original opcode. Delimiters get no counter update.
+// The copy preserves all original indices (the source has no globals).
+function size(n){
+  const out=[];
+  do{const b=n&127;n=Math.floor(n/128);out.push(n?128+b:b)}while(n);
+  return out;
+}
+function blob(bytes){return size(bytes.length).concat(bytes)}
+inspect.meteredCopy=function(data){
+  inspect(data);
+  const bytes=new Uint8Array(data),r=new Reader(bytes);
+  r.at=8;
+  const section=id=>{r.exact(id);return r.blob()};
+  section(1);section(3);section(5);
+  const header=Array.from(bytes.subarray(0,r.at));
+  const names=Array.from(section(7));
+  names[0]++;
+  names.push(5,116,105,99,107,115,3,0); // export global 0 as ticks
+  const code=new Reader(section(10)),functions=[5];
+  code.exact(5);
+  for(let i=0;i<5;i++){
+    const source=code.blob(),points=[],expanded=[];
+    body(source,points);
+    let at=0;
+    for(const k of points){
+      while(at<k)expanded.push(source[at++]);
+      expanded.push(0x23,0,0x41,1,0x6a,0x24,0);
+    }
+    while(at<source.length)expanded.push(source[at++]);
+    const part=blob(expanded);
+    for(const b of part)functions.push(b);
+  }
+  code.end();
+  const result=Uint8Array.from(header.concat([6,6,1,0x7f,1,0x41,0,0x0b,7],blob(names),
+    [10],blob(functions),Array.from(bytes.subarray(r.at))));
+  assert.ok(WebAssembly.validate(result),"counter insertion produced invalid code");
+  return result;
+};
 return inspect;
 })();
 if(typeof module!=="undefined") module.exports=inspectController;

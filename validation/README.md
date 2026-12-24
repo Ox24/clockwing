@@ -66,6 +66,8 @@ The [Lean theorem](../proofs/Trace.lean) `ClockwingTrace.history` states a condi
 
 The theorem assumes corresponding initial states, an immutable table, exact accessor and invalid-order behavior and a correct transaction for each permitted state. **Lean does not consume Z3 results.** The correspondence between these hypotheses, the Python models and the actual WebAssembly specification remains a review obligation. No solver verdict is added to Lean as an axiom.
 
+The [file proof](../docs/refinement.md) discharges these hypotheses separately for the direct backend. After the build run `lake build`, `python tools/check_delivery.py --full` and `python research/paths.py --check`. The last experiment also checks symbolic instruction charges and exercises the files in V8 and Wasmtime. Its [results](../research/results/paths.json) include one deliberate violation of the state invariant. For the Level controller a corrupted state of 2,000 permits a longer preparation, while the actual initializer and valid host calls rule it out.
+
 ## Controls and limitations
 
 [Thirteen one-byte substitutions](test_validation.py) leave the full structural inspector report unchanged and all fail the semantic comparison. A separate local-index edit introduces a divide-by-zero trap in the filter. Other controls cover an unsupported loop, a changed table, a changed reference, an impossible initial scan, signed arithmetic, unaligned I/O, two retained cells and the 256-slot limit.

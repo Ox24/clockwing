@@ -1,4 +1,4 @@
-# Clockwing 0.4.0
+# Clockwing 0.5.0
 
 Extract this directory first. Open **workbench/index.html** to explore the timing model, or open **workbench/lab.html** to edit and run a controller. The compiler runs locally. No server, network connection or special kernel is needed. The links to GitHub require a connection.
 
@@ -10,12 +10,15 @@ For a stalled task, choose **Guard** on the main page or in the Diverter workben
 
 Open **workbench/timer.html** for the sampled-time experiment. Select **Latest handoff** to find the 3,115 µs schedule. Click **Edit this trace** and inspect the rise and fall on consecutive scans. The [timer note](workbench/clockwing-timer.pdf) derives the exact response formula. The [clock guide](docs/clock.md) explains the 2 ms delay, the assumed work bound and the network receiver.
 
+Choose **Wasm** on the home page to run the Level filter. Change the sample age from 89 to 90 µs. The second output changes from 350 to 0 and the count rises from 167 to 168. The [WebAssembly note](workbench/clockwing-refinement.pdf) and [proof guide](docs/refinement.md) explain the acceptance rule and the timing assumptions.
+
 ## Command-line kits
 
 The Windows and Linux kits include an executable. In PowerShell, use `.\clockwing.exe` where the following commands show `./clockwing`. Run from the extracted directory.
 
 ```sh
 ./clockwing --version
+./clockwing price examples/diverter.cw profiles/pac.host 3 2 8000 3300 100
 ./clockwing check timed/settle.cw profiles/local.host
 ./clockwing prove timed/settle.cw
 ./clockwing run timed/settle.cw profiles/local.host timed/settle.trace
@@ -42,7 +45,7 @@ Settle has 44 reachable application states and 968 transitions. The network rece
 
 All three kits include sources, example host profiles, traces and generated targets. See `generated/diverter/` for the listing, Rust and WebAssembly controllers, expected results and proof files. The clocked cases are in `timed/generated/`, including their own `Route.lean`. The diverter uses `pac.host`. The four local tasks use `local.host`.
 
-Install Lean 4.19.0 and Z3 4.15.3 separately to check the proofs. Use Node 20+ to compare the direct module with its certificate. No local solver is required to run the finite explorer. From any kit run the first seven commands. The CLI kits also support the last three commands to regenerate and check scan and timing obligations from source.
+Install Lean 4.19.0 and Z3 4.15.3 separately to check the proofs. Use Node 20+ to compare the direct module with its certificate. No local solver is required to run the finite explorer. From any kit run the first seven commands. The CLI kits also support the last five commands to regenerate and check scan and timing obligations from source.
 
 ```sh
 lean generated/diverter/Scan.lean
@@ -55,9 +58,11 @@ node tools/inspect_wasm.mjs generated/diverter/direct.wasm --check generated/div
 ./clockwing verify examples/diverter.cw profiles/pac.host
 ./clockwing route networks/cooling.route --verify
 ./clockwing guard examples/diverter.cw profiles/pac.host --verify
+./clockwing refine examples/diverter.cw profiles/pac.host generated/diverter/direct.wasm --check generated/diverter/Delivery.lean
+./clockwing price examples/diverter.cw profiles/pac.host 3 2 8000 3300 --check generated/diverter/Quote.lean
 ```
 
-Expect Lean to list the theorems and their logical dependencies. Z3 should report `sat` then `unsat`. See `docs/verification.md` and `docs/object.md`. The source revision is recorded in `SOURCE.txt`. The source, scripts, research tables and figure generators are included. The [first paper](workbench/clockwing.pdf) covers the single-consumer timing study. All four manuscripts have BibTeX entries in `workbench/`.
+Expect Lean to list the theorems and their logical dependencies. Z3 should report `sat` then `unsat`. See `docs/verification.md` and `docs/object.md`. The source revision is recorded in `SOURCE.txt`. The source, scripts, research tables and figure generators are included. The [first paper](workbench/clockwing.pdf) covers the single-consumer timing study. All five manuscripts have BibTeX entries in `workbench/`.
 
 ## Rebuild without a connection
 
@@ -73,6 +78,8 @@ See [README.md](README.md) for the full build, which also needs the Rust Wasm ta
 ## Optional data check
 
 With Python 3.10+ and the pinned dependencies in `validation/README.md`, run `python validation/check.py --compare research/results/validation.json` to check the five individual direct modules. Run `python validation/check.py --network --compare research/results/route-validation.json` for the three connected ones. Use a fresh reference from a trusted source build for independent review. The two clocked tasks use `python validation/check.py --timed --compare research/results/timed-validation.json`. From an executable kit, use `python research/timers.py --kit --check` to check their traces. The mutation tests require a release build. With no `dist/` directory, the kit checks the bundled references. After a full build it uses `dist/`. The `--kit` comparison always requires separate local build outputs.
+
+Run `python research/paths.py --kit --check` in the same validation environment with Node installed. It independently checks the ten direct binaries, runs the stock and instrumented versions on both engines and compares the results with the archived values.
 
 ## Optional circuit check
 

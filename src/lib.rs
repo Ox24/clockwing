@@ -24,6 +24,7 @@ pub use emit::{lean, rust};
 pub use replay::replay;
 pub mod lookback;
 mod reach;
+pub mod refine;
 mod timing;
 pub use compiler::{compile, Program};
 pub use reach::{prove, Coverage};

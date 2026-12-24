@@ -7,7 +7,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 26
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -37,6 +37,7 @@ jobs:
           lean proofs/Cooling.lean
           lean proofs/Guard.lean
           lean proofs/Timer.lean
+          lake build
       - name: Check Lean, Z3, native, WebAssembly and bare-metal ARM targets
         run: |
           python3 tools/build.py --verify --arm
@@ -44,6 +45,10 @@ jobs:
           "$RUNNER_TEMP/solver/bin/python" research/cross_engine.py --compare research/results/wasmtime-04.json
           "$RUNNER_TEMP/solver/bin/python" research/timers.py --check
           node tools/test_timer.cjs
+      - name: Check delivery proofs, full transfers and false cost claims
+        run: |
+          python3 tools/check_delivery.py --full
+          "$RUNNER_TEMP/solver/bin/python" research/paths.py --check
       - name: Validate direct Wasm data semantics and reject changed binaries
         run: |
           "$RUNNER_TEMP/solver/bin/python" validation/check.py --compare research/results/validation.json
@@ -87,6 +92,11 @@ jobs:
           sha256sum --quiet -c CONTENTS.sha256
           cargo +1.90.0 test --workspace --locked --offline -q
           ./clockwing bus examples/diverter.cw profiles/pac.host traces/diverter.bus | diff -u generated/diverter/capture.txt -
+          ./clockwing refine examples/diverter.cw profiles/pac.host generated/diverter/direct.wasm --check generated/diverter/Delivery.lean
+          ./clockwing price examples/diverter.cw profiles/pac.host 3 2 8000 3300 --check generated/diverter/Quote.lean
+          ./clockwing price examples/diverter.cw profiles/pac.host 3 2 8000 3300 100
+          if ./clockwing price examples/diverter.cw profiles/pac.host 3 2 8000 3300 101; then exit 1; fi
+          "$RUNNER_TEMP/solver/bin/python" research/paths.py --kit --check
           ./clockwing guard examples/diverter.cw profiles/pac.host --verify
           ./clockwing guard examples/diverter.cw profiles/pac.host --limits 1073 1419
           if ./clockwing guard examples/diverter.cw profiles/pac.host --limits 1000 420; then exit 1; fi

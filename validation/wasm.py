@@ -149,7 +149,8 @@ class Execution:
     for scans. Scan loads and stores must have statically known addresses below
     the table, so an accepted function cannot write through to the CWV1 image.
     """
-    def __init__(self, module, name, args, memory):
+    def __init__(self, module, name, args, memory, meter=None):
+        self.meter = meter
         self.memory = memory
         self.array = not isinstance(memory, list)
         self.traps = []
@@ -188,6 +189,10 @@ class Execution:
     def block(self, code, live, top=False):
         stack = []
         for i, (op, arg) in enumerate(code):
+            # Record the operation guard before any effect or return. The
+            # parsed sequence omits the else and end delimiters.
+            if self.meter is not None:
+                self.meter.append(live)
             if op == 4:
                 cond = stack.pop() != 0
                 require(not stack, "nonempty stack under condition")

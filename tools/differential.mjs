@@ -56,7 +56,7 @@ for(const example of examples){
   const at=compiler.reserve(request.length);
   new Uint8Array(compiler.memory.buffer,at,request.length).set(request);
   for(const [mode,file] of [[0,"admission.txt"],[2,"scan.smt2"],[3,"Scan.lean"],
-    [4,"listing.txt"],[5,"replay.txt"],[6,"Timing.lean"],[7,"task.rs"]]){
+    [4,"listing.txt"],[5,"replay.txt"],[6,"Timing.lean"],[7,"task.rs"],[15,"Delivery.lean"]]){
     assert.equal(compiler.evaluate(mode),0);
     const got=Buffer.from(compiler.memory.buffer,compiler.result_ptr(),compiler.result_len()).toString();
     assert.equal(got.trimEnd(),readFileSync(dir+file,"utf8").trimEnd(),name+" compiler "+file);

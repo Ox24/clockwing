@@ -1,0 +1,8 @@
+name = "clockwing"
+version = "0.5.0"
+defaultTargets = ["Clockwing"]
+
+[[lean_lib]]
+name = "Clockwing"
+srcDir = "proofs"
+roots = ["Clockwing", "IR", "Trace", "Wasm"]

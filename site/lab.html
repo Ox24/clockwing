@@ -6,15 +6,15 @@
 <title>Workbench · Clockwing</title>
 <link rel="canonical" href="https://ox24.github.io/clockwing/lab.html">
 <link rel="icon" href="brand/icon.svg">
-<link rel="stylesheet" href="style.css">
-<script defer src="engine.js"></script><script defer src="inspector.js"></script><script defer src="timer.js"></script><script defer src="lab.js"></script>
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="meter.css">
+<script defer src="engine.js"></script><script defer src="inspector.js"></script><script defer src="timer.js"></script><script defer src="paths.js"></script><script defer src="meter.js"></script><script defer src="lab.js"></script>
 </head>
 <body class="lab-page">
 <a class="skip" href="#main">Skip to editor</a>
 <header><nav class="wrap"><a class="brand" href="index.html"><img src="brand/clockwing.svg" alt="Clockwing" width="193" height="38"></a>
 <div><a href="index.html#timing">Timing</a><a href="timer.html">Timers</a><a href="route.html">Routes</a><a href="lab.html" aria-current="page">Workbench</a><a href="clockwing.pdf">Paper</a><a href="https://github.com/Ox24/clockwing">GitHub ↗</a></div></nav></header>
 <main id="main" class="wrap lab">
-  <div class="row heading"><div><p class="eyebrow">Clockwing &nbsp; / &nbsp; 0.4.0</p><h1>Scan workbench</h1></div>
+  <div class="row heading"><div><p class="eyebrow">Clockwing &nbsp; / &nbsp; 0.5.0</p><h1>Scan workbench</h1></div>
     <div class="pick"><label for="example">Example</label><select id="example" disabled></select><button class="link" id="reset" disabled>Reset</button></div>
   </div>
   <p id="context" class="note">Loading the local compiler…</p>
@@ -51,6 +51,7 @@
         <label for="artifact">Generate a file</label>
         <div><select id="artifact">
           <option value="9">Controller · WebAssembly</option>
+          <option value="15">Controller proof · Lean</option>
           <option value="10">Wasm path bound · Lean</option>
           <option value="6">Timing proof · Lean</option>
           <option value="3">Scan proof · Lean</option>
@@ -63,7 +64,68 @@
       </div>
     </div>
   </section>
-  <p class="note">Runs locally. Edits stay in this tab until you reset, reload or change examples. Save your changes before leaving.</p>
+  <p class="note">Runs locally. Edits stay in this tab until you reset, reload or change examples. Save your changes before leaving. <a class="under" href="#paths">Count Wasm instructions ↓</a></p>
+  <section id="paths" aria-labelledby="pathTitle">
+    <div class="row"><div><p class="eyebrow">Experiment &nbsp; / &nbsp; Direct WebAssembly</p>
+      <h2 id="pathTitle">Which path ran?</h2></div>
+      <button id="rebuildMeter" class="secondary" disabled>Rebuild from editor</button>
+    </div>
+    <p id="meterStatus" class="note" role="status">Waiting for the compiler…</p>
+    <div id="experiment" hidden>
+      <div class="meter-grid">
+        <div class="path-view">
+          <div class="row"><label for="scenario">Second scan</label>
+            <select id="scenario">
+              <option value="peak">Try the upper bound</option>
+              <option value="pass">Fresh sample</option>
+              <option value="stale">Old sample</option>
+              <option value="invalid">Invalid frame</option>
+              <option value="sequence">Repeated generation</option>
+              <option value="late">Late handoff</option>
+              <option value="clock">Clock reversal</option>
+            </select>
+          </div>
+          <div class="path-result" aria-live="polite">
+            <div class="row"><strong id="pathTotal"></strong><span id="pathCause"></span></div>
+            <div class="path-bar" aria-hidden="true"><div id="beginBar"></div><div id="finishBar"></div><span id="jointTick"></span></div>
+            <div class="path-labels"><span id="beginCount"></span><span id="finishCount"></span></div>
+            <dl class="path-numbers">
+              <div><dt>Independent paths</dt><dd id="independent"></dd></div>
+              <div><dt>Paired upper bound</dt><dd id="paired"></dd></div>
+            </dl>
+            <p id="pathDetail"></p>
+          </div>
+          <p class="note">Two scans start from a new instance and an all-zero input image. The counter runs on a separate copy. Both modules must agree on every reply and all 128 output bytes.</p>
+        </div>
+        <div class="price-view">
+          <h3>What fits both budgets?</h3>
+          <p class="note">Assume a price for each guest opcode. Include engine transitions, I/O and interference in the other work. The limits assume a controller started from its own initial data. Prices are hypothetical.</p>
+          <form id="costForm">
+            <label>Bytes transferred<select id="copyMode"><option value="ports">Declared fields</option><option value="all">Entire image</option></select></label>
+            <label>Price (ns/opcode)<input id="opPrice" required inputmode="numeric" pattern="[0-9]+" maxlength="10" value="100"></label>
+            <label>Other work before (ns)<input id="otherFront" required inputmode="numeric" pattern="[0-9]+" maxlength="12" value="8000"></label>
+            <label>Other work after (ns)<input id="otherBack" required inputmode="numeric" pattern="[0-9]+" maxlength="12" value="3300"></label>
+          </form>
+          <div id="priceResults" aria-live="polite">
+            <strong id="priceState"></strong>
+            <div class="slack"><span id="frontMargin"></span><span id="backMargin"></span></div>
+            <p class="note" id="priceRule"></p>
+          </div>
+          <div class="small-actions"><button class="link" id="atLimit">Use the limit</button><button class="link" id="pastLimit">Try 1 ns more</button></div>
+        </div>
+      </div>
+      <details class="proofFiles">
+        <summary>Inspect the file and reproduce the proof</summary>
+        <p>The byte comparison runs here. Download the controller, proof and optional price quote to check with Lean and Z3 on your computer.</p>
+        <div class="actions"><button id="getGuest" class="button">direct.wasm ↓</button><button id="getDelivery" class="secondary">Delivery.lean ↓</button><button id="getQuote" class="secondary">Quote.lean ↓</button></div>
+        <pre id="proofCommand" tabindex="0"></pre>
+        <p>Save the source and profile from the editor, then use the actual filenames. The CLI regenerates each proof before checking it. The quote covers every whole-nanosecond price for the selected byte counts and overheads. <a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/refinement.md">Read the proof guide ↗</a></p>
+        <div class="byteCheck"><label>Compare a local Wasm file<input type="file" id="compareGuest" accept=".wasm"></label>
+          <button class="link" id="demoByte">Try a one-byte difference</button></div>
+        <p class="note" id="compareResult" role="status">The browser only compares bytes. It never runs the file you select.</p>
+      </details>
+    </div>
+  </section>
   <section class="help">
     <h2>Reading the result</h2>
     <details open><summary>What does a timing pass mean?</summary>
@@ -77,7 +139,8 @@
     <details><summary>How does the independent output guard work?</summary>
       <p>Choose Diverter, open Guard and run the events. Time is absolute. An independent snapshot arrives at release. The trace supplies the controller’s result separately. Change the second submission from 1244 to 1245 µs. It now misses the cutoff by one tick. Download the Verilog circuit and its separate Lean contract, or <a class="under" href="index.html#guard">try the stall experiment →</a>. See the <a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/guard.md">guard protocol ↗</a>.</p></details>
     <details><summary>How do I check a downloaded proof?</summary>
-      <p>Run <code>lean Timing.lean</code>, <code>lean Scan.lean</code>, <code>lean Guard.lean</code> or <code>lean --tstack=65536 Module.lean</code> with Lean 4.19.0. Use <code>z3 scan.smt2</code> for the independent queries. Expect <code>sat</code> then <code>unsat</code>. The module proof checks the direct Wasm bytes and a control path bound. Read the <a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/wasm.md">Wasm guide ↗</a> for the counting rule and its limits.</p></details>
+      <p>For <code>Delivery.lean</code>, use <code>clockwing refine</code> as shown in the experiment above. It links the exact file to the scan, checks retained state across calls, and bounds the paired cost in a closed WebAssembly model. The browser only generates the proof.</p>
+      <p>For individual checks, run <code>lean Timing.lean</code>, <code>lean Scan.lean</code>, <code>lean Guard.lean</code> or <code>lean --tstack=65536 Module.lean</code> with Lean 4.19.0. Use <code>z3 scan.smt2</code> for the independent queries. Expect <code>sat</code> then <code>unsat</code>. The module proof checks the direct Wasm bytes and a control path bound. Read the <a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/wasm.md">Wasm guide ↗</a> for the counting rule and its limits.</p></details>
     <div class="actions"><a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/language.md">Language reference ↗</a><a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/verification.md">Verification scope ↗</a></div>
   </section>
 </main>

@@ -1,5 +1,6 @@
 """Build the native CLI, portable targets, optional proofs and web compiler."""
 import argparse
+import delivery
 import json
 import os
 from pathlib import Path
@@ -142,6 +143,7 @@ def main():
     Path("site/examples.json").write_bytes((json.dumps(examples, indent=2) + "\n").encode())
     network(args.verify)
     timed_network(args.verify)
+    delivery.generate(CLI, OUT, args.verify)
     run("node", "tools/differential.mjs")
     run("node", "tools/wasm_cases.mjs")
 

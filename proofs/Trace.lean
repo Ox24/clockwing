@@ -1,6 +1,6 @@
 /- Lifting one-step translation obligations to arbitrary finite host histories.
-   This theorem is conditional. The Python/Z3 validator discharges analogous
-   obligations separately. Its results are not imported as Lean axioms. -/
+   Clockwing.Refinement supplies the obligations for the direct backend.
+   The independent Python/Z3 checks are not imported as Lean axioms. -/
 import Std
 
 set_option autoImplicit false
@@ -69,12 +69,19 @@ def step (s : Spec) (a : Abstract) : Call → Abstract × Int
       let r := s.scan a.core snapshot stamp elapsed
       (⟨r.1, a.input, none⟩, r.2)
 
+/-- 128 staging bytes, 64 next-state bytes and three metadata words. -/
+structure Scratch where
+  staged : Image
+  next : Fin 16 → Word
+  fault : Word
+  age : Word
+  start : Word
+
 structure Memory where
   core : Core
   input : Image
   pending : Bool
-  /-- 128 staging bytes, 64 next-state bytes and three metadata words. -/
-  scratch : Fin 204 → BitVec 8
+  scratch : Scratch
 
 /-- A missing result represents a trap. The table is fixed per module. -/
 abbrev Guest := Memory → Call → Option (Memory × Int)

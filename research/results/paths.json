@@ -1,0 +1,543 @@
+{
+  "controls": "begin without the old state range",
+  "guest_scans": 480,
+  "obligations_per_module": [
+    "no trap or protocol error",
+    "paired",
+    "finish",
+    "begin with range"
+  ],
+  "tasks": {
+    "diverter": {
+      "begin": 112,
+      "bytes": 1519,
+      "cases": {
+        "clock": [
+          112,
+          34
+        ],
+        "invalid": [
+          24,
+          26
+        ],
+        "late": [
+          112,
+          43
+        ],
+        "pass": [
+          112,
+          55
+        ],
+        "sequence": [
+          28,
+          26
+        ],
+        "stale": [
+          112,
+          55
+        ]
+      },
+      "declared": {
+        "gets": 2,
+        "peak": 215,
+        "puts": 3
+      },
+      "finish": 55,
+      "full": 2471,
+      "paired": 167,
+      "priming": [
+        112,
+        55
+      ],
+      "reaches": [
+        "pass",
+        "stale"
+      ],
+      "saving": 7,
+      "sha256": "9399e4ce62fcfa5ef9f952fd2d69ebc8215b10ed879615abf528d914559bf709",
+      "structural": [
+        116,
+        58
+      ],
+      "targets": 3
+    },
+    "envelope": {
+      "begin": 117,
+      "bytes": 1469,
+      "cases": {
+        "clock": [
+          117,
+          31
+        ],
+        "invalid": [
+          24,
+          23
+        ],
+        "late": [
+          117,
+          40
+        ],
+        "pass": [
+          117,
+          51
+        ],
+        "sequence": [
+          28,
+          23
+        ],
+        "stale": [
+          117,
+          52
+        ]
+      },
+      "declared": {
+        "gets": 4,
+        "peak": 241,
+        "puts": 4
+      },
+      "finish": 52,
+      "full": 2473,
+      "paired": 169,
+      "priming": [
+        117,
+        51
+      ],
+      "reaches": [
+        "stale"
+      ],
+      "saving": 6,
+      "sha256": "ce52c4e0e405e7d7e4c5c60548e70552f92b4997cc07862074f9c113d1a85358",
+      "structural": [
+        121,
+        54
+      ],
+      "targets": 2
+    },
+    "fan": {
+      "begin": 60,
+      "bytes": 1212,
+      "cases": {
+        "clock": [
+          60,
+          28
+        ],
+        "invalid": [
+          24,
+          20
+        ],
+        "late": [
+          60,
+          37
+        ],
+        "pass": [
+          60,
+          47
+        ],
+        "sequence": [
+          28,
+          20
+        ],
+        "stale": [
+          60,
+          49
+        ]
+      },
+      "declared": {
+        "gets": 1,
+        "peak": 163,
+        "puts": 4
+      },
+      "finish": 49,
+      "full": 2413,
+      "paired": 109,
+      "priming": [
+        60,
+        47
+      ],
+      "reaches": [
+        "stale"
+      ],
+      "saving": 5,
+      "sha256": "55aee16f2f913855fb9564a9eb72728400cce5e7c8283a10cc911da1b4a30f9e",
+      "structural": [
+        64,
+        50
+      ],
+      "targets": 1
+    },
+    "filter": {
+      "begin": 95,
+      "bytes": 1360,
+      "cases": {
+        "clock": [
+          95,
+          31
+        ],
+        "invalid": [
+          24,
+          23
+        ],
+        "late": [
+          95,
+          40
+        ],
+        "pass": [
+          95,
+          51
+        ],
+        "sequence": [
+          28,
+          23
+        ],
+        "stale": [
+          95,
+          52
+        ]
+      },
+      "declared": {
+        "gets": 4,
+        "peak": 219,
+        "puts": 4
+      },
+      "finish": 52,
+      "full": 2451,
+      "paired": 147,
+      "priming": [
+        95,
+        51
+      ],
+      "reaches": [
+        "stale"
+      ],
+      "saving": 6,
+      "sha256": "cd1932c51494b37e8611e11f8856b53682a22c6ec59655aa4987379673188e53",
+      "structural": [
+        99,
+        54
+      ],
+      "targets": 2
+    },
+    "level": {
+      "begin": 116,
+      "bytes": 1462,
+      "cases": {
+        "clock": [
+          116,
+          31
+        ],
+        "invalid": [
+          24,
+          23
+        ],
+        "late": [
+          116,
+          40
+        ],
+        "pass": [
+          116,
+          51
+        ],
+        "sequence": [
+          28,
+          23
+        ],
+        "stale": [
+          116,
+          52
+        ]
+      },
+      "declared": {
+        "gets": 4,
+        "peak": 240,
+        "puts": 4
+      },
+      "finish": 52,
+      "full": 2472,
+      "outside_range": {
+        "begin": 120,
+        "cell": 0,
+        "fault": "Postcondition",
+        "inputs": "zero",
+        "value": 2000
+      },
+      "paired": 168,
+      "priming": [
+        116,
+        51
+      ],
+      "reaches": [
+        "stale"
+      ],
+      "saving": 6,
+      "sha256": "efaf55cc66b2be430b56b4acc252fec6e2752d0be8237e2b84539bf020cce139",
+      "structural": [
+        120,
+        54
+      ],
+      "targets": 2
+    },
+    "limit": {
+      "begin": 122,
+      "bytes": 1532,
+      "cases": {
+        "clock": [
+          122,
+          28
+        ],
+        "invalid": [
+          24,
+          20
+        ],
+        "late": [
+          122,
+          37
+        ],
+        "pass": [
+          122,
+          47
+        ],
+        "sequence": [
+          28,
+          20
+        ],
+        "stale": [
+          122,
+          49
+        ]
+      },
+      "declared": {
+        "gets": 4,
+        "peak": 339,
+        "puts": 12
+      },
+      "finish": 49,
+      "full": 2475,
+      "paired": 171,
+      "priming": [
+        122,
+        47
+      ],
+      "reaches": [
+        "stale"
+      ],
+      "saving": 5,
+      "sha256": "31212e00fe57def7cbeccb700ffac09d406d2ffcda663ad62017c53b15f91869",
+      "structural": [
+        126,
+        50
+      ],
+      "targets": 1
+    },
+    "sensor": {
+      "begin": 48,
+      "bytes": 1124,
+      "cases": {
+        "clock": [
+          48,
+          28
+        ],
+        "invalid": [
+          24,
+          20
+        ],
+        "late": [
+          48,
+          37
+        ],
+        "pass": [
+          48,
+          47
+        ],
+        "sequence": [
+          28,
+          20
+        ],
+        "stale": [
+          48,
+          49
+        ]
+      },
+      "declared": {
+        "gets": 4,
+        "peak": 169,
+        "puts": 4
+      },
+      "finish": 49,
+      "full": 2401,
+      "paired": 97,
+      "priming": [
+        48,
+        47
+      ],
+      "reaches": [
+        "stale"
+      ],
+      "saving": 5,
+      "sha256": "46793caa6f3c76537af8165a014711ce7fc935b9cfe3d9e9ff7a0d3f31e9cd1d",
+      "structural": [
+        52,
+        50
+      ],
+      "targets": 1
+    },
+    "settle": {
+      "begin": 273,
+      "bytes": 2482,
+      "cases": {
+        "clock": [
+          273,
+          52
+        ],
+        "invalid": [
+          24,
+          44
+        ],
+        "late": [
+          273,
+          69
+        ],
+        "pass": [
+          273,
+          87
+        ],
+        "sequence": [
+          28,
+          44
+        ],
+        "stale": [
+          273,
+          81
+        ]
+      },
+      "declared": {
+        "gets": 3,
+        "peak": 390,
+        "puts": 1
+      },
+      "finish": 87,
+      "full": 2664,
+      "paired": 360,
+      "priming": [
+        259,
+        87
+      ],
+      "reaches": [
+        "pass"
+      ],
+      "saving": 7,
+      "sha256": "caea7080b1cea13c1c74e645eeeffe9094cba3730fd005a846ce61cc6025d92d",
+      "structural": [
+        277,
+        90
+      ],
+      "targets": 9
+    },
+    "thermal": {
+      "begin": 82,
+      "bytes": 1372,
+      "cases": {
+        "clock": [
+          82,
+          31
+        ],
+        "invalid": [
+          24,
+          23
+        ],
+        "late": [
+          82,
+          40
+        ],
+        "pass": [
+          82,
+          51
+        ],
+        "sequence": [
+          28,
+          23
+        ],
+        "stale": [
+          82,
+          52
+        ]
+      },
+      "declared": {
+        "gets": 1,
+        "peak": 188,
+        "puts": 4
+      },
+      "finish": 52,
+      "full": 2438,
+      "paired": 134,
+      "priming": [
+        82,
+        51
+      ],
+      "reaches": [
+        "stale"
+      ],
+      "saving": 6,
+      "sha256": "32f6b66e27b2fd66e0eabc48a3ae945cd399282fbf85a8626d6aea162fbca732",
+      "structural": [
+        86,
+        54
+      ],
+      "targets": 2
+    },
+    "warm": {
+      "begin": 220,
+      "bytes": 2061,
+      "cases": {
+        "clock": [
+          220,
+          40
+        ],
+        "invalid": [
+          24,
+          32
+        ],
+        "late": [
+          220,
+          57
+        ],
+        "pass": [
+          220,
+          71
+        ],
+        "sequence": [
+          28,
+          32
+        ],
+        "stale": [
+          220,
+          69
+        ]
+      },
+      "declared": {
+        "gets": 1,
+        "peak": 345,
+        "puts": 4
+      },
+      "finish": 71,
+      "full": 2595,
+      "paired": 291,
+      "priming": [
+        206,
+        71
+      ],
+      "reaches": [
+        "pass"
+      ],
+      "saving": 7,
+      "sha256": "3df0ef7f75047d60b4ce139fece31f05cdfd78bbdd0cb04c010473d4edd703ce",
+      "structural": [
+        224,
+        74
+      ],
+      "targets": 5
+    }
+  },
+  "units": "executed opcodes excluding else and end",
+  "wasmtime": "51.0.0",
+  "z3": "4.15.3.0"
+}

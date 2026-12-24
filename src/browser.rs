@@ -89,6 +89,53 @@ fn execute(mode: u32, source: &[u8], metrics: &mut Vec<i64>) -> Check<String> {
                 Err("Enter both limits as whole microseconds.".into())
             }
         }
+        15 => refine::certificate(&p, &h, &wasm(&p, &h)?),
+        16 => {
+            let b = refine::Bounds::new(&p, &h)?;
+            let bytes = |xs: &[(String, core::Port)]| {
+                xs.iter()
+                    .map(|(_, q)| if q.bit { 1 } else { 4 })
+                    .sum::<i64>()
+            };
+            metrics.extend([
+                b.normal as i64,
+                b.begin as i64,
+                b.finish as i64,
+                b.paired as i64,
+                b.structural_finish as i64,
+                b.reset as i64,
+                b.commit as i64,
+                b.stale as i64,
+                i64::from(b.try_witness),
+                bytes(&p.inputs),
+                bytes(&p.outputs),
+                r.cost,
+                h.commit.into(),
+                b.reachable_begin as i64,
+            ]);
+            Ok(b.summary(false))
+        }
+        17 | 18 => {
+            let words = parts
+                .next()
+                .unwrap_or("")
+                .split_whitespace()
+                .collect::<Vec<_>>();
+            let offer = refine::offer(&words)?;
+            if mode == 18 {
+                return refine::quoted(&p, &h, offer);
+            }
+            let q = offer.quote(&p, &h)?;
+            metrics.extend([
+                q.front as i64,
+                q.back as i64,
+                q.all as i64,
+                q.front_ns as i64,
+                q.back_ns as i64,
+                q.ceiling as i64,
+            ]);
+            refine::price(&p, &h, &words)
+        }
         9 => {
             use std::fmt::Write;
             let raw = wasm(&p, &h)?;

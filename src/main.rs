@@ -2,6 +2,7 @@ use clockwing_lang::{analyze, compile, prove, replay, rust, Check, Profile};
 use std::io::{IsTerminal, Write};
 use std::process::{Command, Stdio};
 use std::{env, fs, process::ExitCode};
+mod delivery;
 mod route;
 
 const HELP: &str = concat!(
@@ -24,6 +25,8 @@ const HELP: &str = concat!(
   clockwing vc TASK > Scan.lean
   clockwing lean TASK HOST > Instance.lean
   clockwing wasm TASK HOST [new-file.wasm]
+  clockwing refine TASK HOST file.wasm [--lean | --check Delivery.lean]
+  clockwing price TASK HOST PUTS GETS BEFORE_NS AFTER_NS [NS_PER_OPCODE | --verify | --lean | --check Quote.lean]
   clockwing build TASK HOST > controller.rs"
 );
 
@@ -62,9 +65,7 @@ fn checker(tool: &str, args: &[&str], input: String) -> Check<String> {
     Ok(stdout.into_owned())
 }
 
-fn verify(p: &clockwing_lang::Program, h: &Profile) -> Check<String> {
-    let report = analyze(p, h);
-    report.require()?;
+fn feasible(p: &clockwing_lang::Program) -> Check<()> {
     let smt = checker("z3", &["-T:20", "-in"], clockwing_lang::smt(p))?;
     match smt.split_whitespace().collect::<Vec<_>>().as_slice() {
         ["sat", "unsat"] => (),
@@ -76,6 +77,13 @@ fn verify(p: &clockwing_lang::Program, h: &Profile) -> Check<String> {
         }
         _ => return Err(format!("inconclusive solver response — {smt}")),
     }
+    Ok(())
+}
+
+fn verify(p: &clockwing_lang::Program, h: &Profile) -> Check<String> {
+    let report = analyze(p, h);
+    report.require()?;
+    feasible(p)?;
     let scan = checker("lean", &["--stdin"], clockwing_lang::vc(p))?;
     let timing = checker("lean", &["--stdin"], clockwing_lang::lean(p, h)?)?;
     if !scan.contains("Scan.correct")
@@ -134,6 +142,8 @@ fn run(a: &[String]) -> Check<String> {
     let host = || Profile::parse(&read(&a[2])?);
     match (a[0].as_str(), a.len()) {
         ("verify", 3) => verify(&p, &host()?),
+        ("refine", 4..=6) => delivery::run(&p, &host()?, &a[3..]),
+        ("price", 7..=9) => delivery::price(&p, &host()?, &a[3..]),
         ("guard", 3..=6) => {
             let h = host()?;
             let g = clockwing_lang::guard::Guard::new(&p, &h)?;
