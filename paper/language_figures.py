@@ -79,11 +79,21 @@ def functions():
         "batch": "Count bytes", "blend": "Image blend", "channel": "Checked ratio",
         "dispatch": "Job selection", "filter": "FIR filter", "frames": "Buffer statistics",
         "maximum": "Maximum", "motion": "Two histories", "packets": "Route packet",
-        "search": "First match", "stream": "Sequence check", "varint": "Encode integer",
+        "prefix": "Running totals", "search": "First match", "stream": "Sequence check", "varint": "Encode integer",
     }
     programs = runs["programs"]
     assert set(programs) == set(labels)
-    assert (readers["accepted"], readers["rejected"]) == (74, 104)
+    assert (readers["accepted"], readers["rejected"]) == (88, 112)
+    control = load("control")
+    groups = control["groups"]
+    assert {(g["outer"],g["inner"]) for g in groups} == {
+        (a,b) for a in ("for","while") for b in ("for","while")}
+    assert all(g["programs"] == 48 for g in groups)
+    assert sum(g["programs"] for g in groups) == control["programs"] == 192
+    assert min(g["min"] for g in groups) == 129 and max(g["max"] for g in groups) == 228
+    assert control["contexts"] == control["programs"] * 256 * 4 == 196_608
+    assert control["calls"] == 2 * control["contexts"] == 393_216
+    assert sum(g["faults"] for g in groups) == control["faults"] == 74_112
     counts = {r["case"]: r["result"] for r in readers["cases"]}
     lines = []
     for name, description in labels.items():
@@ -94,9 +104,9 @@ def functions():
         assert 30 + 2*p["slots"] == p["response_us"] <= p["deadline_us"]
         lines.append(f"{name} & {description} & {p['slots']} & {p['reused']} & "
                      f"{p['guest_bytes']:,} & {p['response_us']} & {p['deadline_us']} " + r"\\")
-    assert sum(x["rows"] for x in programs.values()) == runs["rows"] == 120_000
-    assert sum(x["status"]["0"] for x in programs.values()) == 111_246
-    assert runs["rows"] * len(runs["paths"]) == runs["executions"] == 600_000
+    assert sum(x["rows"] for x in programs.values()) == runs["rows"] == 130_000
+    assert sum(x["status"]["0"] for x in programs.values()) == 120_525
+    assert runs["rows"] * len(runs["paths"]) == runs["executions"] == 650_000
     (f.HERE/"language_programs.tex").write_bytes(("\n".join(lines)+"\n").encode())
     assert len(relations["variants"]) == 16 and relations["assignment_rows"] == 21_248
     assert [relations["variants"][i]["contexts_with_output_choice"] for i in [3,7,15]] == [18,0,0]
@@ -314,5 +324,5 @@ if __name__=="__main__":
     trace()
     slots(data)
     edge(data)
-    print("12 structured entries, 600,000 executions and 242,500 contract assignments checked")
+    print("13 structured entries, 650,000 executions and 242,500 contract assignments checked")
     print("14 task guests, 100,504 block cases and 125,000 service replays checked")

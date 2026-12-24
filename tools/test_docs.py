@@ -58,6 +58,14 @@ class Examples(unittest.TestCase):
                             demo.write_bytes(source.replace("xs[0]","0").encode())
                             run("check",demo)
                             self.assertIn("Postcondition",run("test",demo,"programs/maximum.cwt",success=False))
+                        elif "fn prefix(" in source:
+                            self.assertEqual(demo.read_bytes(),(ROOT/"programs/prefix.cw").read_bytes())
+                            self.assertEqual(run("eval",demo,*(f"prefix([3,-2,7,9],{k})" for k in (3,0,4))).splitlines(),
+                                             ["[3, 1, 8, 0]","[0, 0, 0, 0]","[3, 1, 8, 17]"])
+                            run("eval",demo,"prefix([3,-2,7,9],5)",success=False)
+                            for d in (163,164,200):
+                                demo.write_bytes(source.replace("200us",f"{d}us").encode())
+                                self.assertIn(f"164 us / {d} us",run("check",demo,WORK,success=d>=164))
                         elif "fn find(" in source:
                             original=(ROOT/"programs/search.cw").read_text(encoding="utf-8")
                             self.assertTrue(original.endswith(source+"\n"))
@@ -121,9 +129,10 @@ class Examples(unittest.TestCase):
             s = re.sub(r"//[^\n]*", "", s)
             return re.findall(r"\w+|\.\.=|==|<=|>=|!=|->|=>|\|\||&&|\.\.|\S", s)
         sources = [p for p in parts if re.search(r"^fn ", p, re.M)]
-        self.assertEqual(len(sources), 3)
+        self.assertEqual(len(sources), 4)
         with TemporaryDirectory() as work:
-            for name, cue in (("maximum","fn maximum("), ("motion","fn motion("), ("search","fn find(")):
+            for name, cue in (("maximum","fn maximum("), ("motion","fn motion("), ("search","fn find("),
+                              ("prefix","fn prefix(")):
                 with self.subTest(program=name):
                     sample = next(p for p in sources if cue in p)
                     master = ROOT/"programs"/(name+".cw")
@@ -148,7 +157,8 @@ class Examples(unittest.TestCase):
             encoder = (ROOT/"programs/varint.cw").read_text(encoding="utf-8")
             self.assertIn(fragment, "\n".join(line[4:] for line in encoder.splitlines()))
             table = (ROOT/"paper/language_programs.tex").read_text(encoding="utf-8").splitlines()
-            self.assertEqual(len(table), 12)
+            self.assertEqual(len(table), 13)
+            self.assertTrue(any("prefix & Running totals & 67 & 26 & 3,205 & 164 & 200" in x for x in table))
             self.assertTrue(any("search & First match & 97 & 35 & 3,455 & 224 & 250" in x for x in table))
 
     def test_internal_links(self):
