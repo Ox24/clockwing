@@ -37,19 +37,88 @@
     }
   }
   function locate(text) {
-    const matched=/^([a-z][a-z0-9_]*\.cw):(\d+) ·/.exec(text);
-    const line=/\bline (\d+)\b/.exec(text);
+    // Program lines, script rows and calls use different coordinates.
+    // The Rust reader counts byte columns. Source up to the first
+    // invalid character is ASCII. Only comments can contain Unicode.
+    const head=text.split("\n",1)[0];
+    const matched=/^([a-z][a-z0-9_]*\.cw):(\d+) ·/.exec(head);
+    const line=/\bline (\d+)(?: column (\d+))?/.exec(head);
+    const row=Number(line?.[1]), col=Number(line?.[2])||0;
+    const call=/^call (\d+)\b/.exec(head);
+    let label="";
     if (matched && Object.hasOwn(draft.files,matched[1])) {
-      mark={path:matched[1],row:Number(matched[2])};
-    } else if (line && !draft.manifests && !/simulation line|test line|profile line/.test(text)) {
-      mark={path:draft.path,row:Number(line[1])};
+      mark={path:matched[1],row:Number(matched[2]),col:Number(/\bcolumn (\d+)/.exec(head)?.[1])||0};
+    } else if (call) {
+      // Ignore the comment and blank lines stripped by Run calls.
+      const source=draft.calls.split("\n");
+      const rows=source.map((s,i)=>s.split("//")[0].trim()?i+1:0).filter(Boolean);
+      const n=rows[Number(call[1])-1];
+      if (!n) return;
+      const indentation=source[n-1].length-source[n-1].trimStart().length;
+      mark={field:"calls",row:n,col:col?col+indentation:0};
+    } else if (/^proposed (call|return value) — /.test(head)) {
+      mark={field:head.startsWith("proposed call")?"case":"candidate",row:1,col};
+    } else if (line && /^test (?:[A-Za-z][A-Za-z0-9_]* · )?line /.test(head)) {
+      mark={field:"tests",row,col};
+    } else if (line && head.startsWith("simulation line ")) {
+      mark={field:"calls",row,col};
+    } else if (line && head.startsWith("profile line ")) {
+      mark={field:"host",row,col};
+    } else if (line && head.startsWith("project line ") && draft.manifests) {
+      mark={path:draft.binding+".cwp",row,col};
+    } else if (line && !draft.manifests) {
+      mark={path:draft.path,row,col};
+    } else if (line && draft.manifests && !head.startsWith("project ")) {
+      // A linked result, e.g. the clause excluding a candidate.
+      try { mark={...traceLocation(row),col}; } catch { return; }
     }
-    if (!mark || mark.row<1 || mark.row>draft.files[mark.path].split("\n").length) {
-      mark=null; return;
+    if (!mark) return;
+    let buffer;
+    if (mark.field) {
+      label=({tests:"tests",calls:"calls",host:"host",case:"call",candidate:"candidate"})[mark.field];
+      buffer=ui(mark.field).value;
+    } else {
+      label=draft.manifests?mark.path:"";
+      buffer=mark.path.endsWith(".cwp")?draft.manifests[draft.binding]:draft.files[mark.path];
     }
+    if (mark.row<1 || !buffer || mark.row>buffer.split("\n").length) {mark=null; return;}
     ui("locate").hidden=false;
-    ui("locate").textContent="Show "+(draft.manifests?mark.path+" · ":"")+"line "+mark.row;
+    ui("locate").textContent="Show "+(label?label+" · ":"")+"line "+mark.row;
     paint();
+  }
+  function showLocation() {
+    if (!mark) return;
+    const {path,field,row,col}=mark;
+    if (field) {
+      panel(({tests:"tests",calls:"calls",host:"timing",case:"contract",candidate:"contract"})[field]);
+    } else if (draft.path!==path) file(path);
+    const area=field?ui(field):code;
+    const lines=area.value.split("\n");
+    const start=row===1?0:lines.slice(0,row-1).join("\n").length+1;
+    const line=lines[row-1];
+    let left=start,right=start+line.length;
+    if (col) {
+      const index=Math.min(col-1,line.length);
+      const token=/^(?:[A-Za-z0-9_]+|\.\.=|==|!=|<=|>=|&&|\|\||->|=>|\.\.|[-+*/%]=|.)/u.exec(line.slice(index));
+      left+=index;
+      right=left+(token?.[0].length??0);
+    }
+    area.focus();
+    area.setSelectionRange(left,right);
+    area.scrollTop=Math.max(0,parseFloat(getComputedStyle(area).lineHeight)*(row-3));
+    if (area===code) {
+      const font=getComputedStyle(area);
+      const ctx=document.createElement("canvas").getContext("2d");
+      if (ctx) {
+        ctx.font=font.fontSize+" "+font.fontFamily;
+        const tab=Number.parseInt(font.tabSize,10)||4;
+        const chars=line.slice(0,left-start).replace(/\t/g," ".repeat(tab));
+        const x=ctx.measureText(chars).width;
+        const end=x+ctx.measureText(line.slice(left-start,right-start)).width;
+        area.scrollLeft=end>area.clientWidth-24 ? Math.max(0,x-area.clientWidth/3) : 0;
+      }
+      sync();cursor();
+    }
   }
   function rejected(e) {
     const text=String(e.message || e);
@@ -286,6 +355,7 @@
     const r=engine.evaluate(0,source,draft.host);
     if (!r.ok) {
       status("Deadline check refused",r.text,"bad","Fix the reported condition before compiling this entry.");
+      locate(r.text);
       return;
     }
     const a=r.metrics;
@@ -525,16 +595,7 @@
         if (id==="calls") promptText();
       };
     }
-    ui("locate").onclick=()=>{
-      if (!mark) return;
-      file(mark.path);
-      const lines=code.value.split("\n");
-      const start=mark.row===1?0:lines.slice(0,mark.row-1).join("\n").length+1;
-      code.focus();
-      code.setSelectionRange(start,start+lines[mark.row-1].length);
-      code.scrollTop=Math.max(0,parseFloat(getComputedStyle(code).lineHeight)*(mark.row-3));
-      sync();
-    };
+    ui("locate").onclick=showLocation;
     code.oninput=()=>{
       if (draft.path.endsWith(".cwp")) draft.manifests[draft.binding]=code.value;
       else draft.files[draft.path]=code.value;

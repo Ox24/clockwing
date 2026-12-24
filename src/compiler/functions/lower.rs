@@ -62,11 +62,7 @@ struct Builder<'m> {
 }
 
 fn located(line: usize, why: String) -> String {
-    if why.starts_with("line ") {
-        why
-    } else {
-        format!("line {line} — {why}")
-    }
+    Location::default().annotate(line, why)
 }
 fn port(ty: Ty, at: &mut usize) -> Check<Port> {
     let start = *at;
@@ -131,10 +127,10 @@ impl Builder<'_> {
             .iter()
             .enumerate()
             .find(|(_, f)| f.name == entry.name)
-            .ok_or_else(|| format!("unknown entry '{}'", entry.name))?;
+            .ok_or_else(|| format!("line {} — unknown entry '{}'", entry.line, entry.name))?;
         f.output
             .accepts(&entry.fallback)
-            .map_err(|why| format!("invalid fallback — {why}"))?;
+            .map_err(|why| format!("line {} — invalid fallback — {why}", entry.line))?;
         self.p.name = f.name.clone();
         self.p.period = entry.separation;
         self.p.release = entry.release;
@@ -159,7 +155,8 @@ impl Builder<'_> {
             q.write(&mut self.p.fallback, x.number()?);
             Ok(x)
         })?;
-        self.call(index, args, truth(), f.line, Some(String::new()))?;
+        self.call(index, args, truth(), f.line, Some(String::new()))
+            .map_err(|why| located(f.line, why))?;
         Ok(())
     }
     // Check an inlined callee under its declared argument ranges. E.g.
@@ -314,10 +311,19 @@ impl Builder<'_> {
         let data = self
             .block(&f.code, &mut scope, guard, true)?
             .ok_or_else(|| format!("function '{}' needs a return on every path", f.name))?;
-        f.output
-            .accepts(&data)
-            .map_err(|why| format!("return from '{}' — {why}", f.name))?;
         let at = f.code.last().map_or(f.line, |s| s.line);
+        f.output.accepts(&data).map_err(|why| {
+            let why = format!("return from '{}' — {why}", f.name);
+            // After a join the type belongs to several possible returns.
+            // Point to the function unless there is just one final return.
+            match f.code.as_slice() {
+                [before @ .., Line {
+                    action: Action::Return(x),
+                    ..
+                }] if !before.iter().any(|s| matches!(s.action, Action::If(..))) => x.error(why),
+                _ => located(f.line, why),
+            }
+        })?;
         if self.path.is_some() {
             self.stage(f, &scope, &mut checks, base, at)?;
         }
@@ -345,7 +351,8 @@ impl Builder<'_> {
         if let Some(cap) = f.budget {
             if end - start > cap {
                 return Err(format!(
-                    "'{}' uses {} operations, over its budget of {cap}",
+                    "line {} — '{}' uses {} operations, over its budget of {cap}",
+                    f.line,
                     f.name,
                     end - start
                 ));

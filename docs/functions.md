@@ -51,6 +51,22 @@ The first command prints a preview. The second exits unsuccessfully if the file 
 
 A source-bound proof identifies the exact bytes you checked. After reformatting, rerun verification even if the executable is unchanged.
 
+## Read a compiler diagnostic
+
+If the denominator of an integer division can be zero, the compiler points to the operator. This is the diagnostic for a division on the third line of `scale.cw`.
+
+```text
+scale.cw:3:9: error: scale · divisor may be zero — use checked_div for a result that may be absent
+3 |         / by;
+  |         ^
+```
+
+If an absent value is a normal outcome, return `checked_div(x, by)` as `i32?` and handle it with a `match`. If the interface requires positive divisors, give the argument a type such as `int[1..=32767]`. Changing the argument type changes which calls are legal. Make that choice based on the specification.
+
+The location uses the original filename, a one-based row and a one-based byte column. Source tokens are ASCII. With a `.cwp` project, open the indicated source unit. The compiler points to the actual expectation in a `.cwt` suite, to a bad row in a simulation script, or to the relevant host field where available. Line-only errors underline the first token of that line. A command-line argument is identified by its call number.
+
+In the [web editor](https://ox24.github.io/clockwing/editor.html) select **Show line** to focus the target. For VS Code, the [problem matcher and two tasks](../editors/vscode/README.md#compiler-diagnostics) send the same locations to the Problems panel.
+
 ## Decide what to verify
 
 Use the CLI from a trusted source. The proof commands use Z3 and Lean on the path. For a first run with only the compiler, use `eval`, `test` and `check`. Run the following in a checkout or extracted kit with a new destination directory.

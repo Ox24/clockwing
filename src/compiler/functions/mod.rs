@@ -49,6 +49,7 @@ struct Module {
 }
 
 struct Entry {
+    line: usize,
     name: String,
     release: Release,
     separation: u32,
@@ -98,7 +99,10 @@ enum Member {
 }
 
 struct Expr {
+    // Keep the original line for listing, execution and proof diagnostics.
+    // Syntax diagnostics can point to an operator on a different line.
     line: usize,
+    focus: Location,
     depth: usize,
     node: Node,
 }
@@ -121,7 +125,31 @@ enum Node {
     Unpack(Box<Expr>, String, Box<Expr>, Box<Expr>),
 }
 
+#[derive(Clone, Copy, Default)]
+struct Location {
+    line: u32,
+    column: u32,
+}
+impl Location {
+    fn annotate(self, fallback: usize, why: String) -> String {
+        if why.starts_with("line ") {
+            why
+        } else if self.column == 0 {
+            format!("line {fallback} — {why}")
+        } else {
+            format!("line {} column {} — {why}", self.line, self.column)
+        }
+    }
+}
+
 impl Expr {
+    fn focused(mut self, site: Location) -> Self {
+        self.focus = site;
+        self
+    }
+    fn error(&self, why: String) -> String {
+        self.focus.annotate(self.line, why)
+    }
     fn new(line: usize, node: Node) -> Check<Self> {
         use Node::*;
         let depth = 1 + match &node {
@@ -148,7 +176,12 @@ impl Expr {
                 "line {line} — expression nesting exceeds {MAX_DEPTH}"
             ));
         }
-        Ok(Self { line, depth, node })
+        Ok(Self {
+            line,
+            depth,
+            node,
+            focus: Location::default(),
+        })
     }
 }
 
@@ -158,13 +191,14 @@ pub(crate) fn definitions(src: &str) -> Check<Vec<Program>> {
     let m = parse::program(src)?;
     if let Some(e) = &m.entry {
         if !m.functions.iter().any(|f| f.name == e.name) {
-            return Err(format!("unknown entry '{}'", e.name));
+            return Err(format!("line {} — unknown entry '{}'", e.line, e.name));
         }
     }
     m.functions
         .iter()
         .map(|f| {
             let local = Entry {
+                line: f.line,
                 name: f.name.clone(),
                 release: Release::Call,
                 separation: 0,

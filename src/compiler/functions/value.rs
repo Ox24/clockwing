@@ -140,7 +140,9 @@ impl Type {
                 t.accepts(x)
             }
             (Self::Array(n, t), Data::Array(xs)) if *n == xs.len() => {
-                xs.iter().try_for_each(|x| t.accepts(x))
+                xs.iter().enumerate().try_for_each(|(i, x)| {
+                    t.accepts(x).map_err(|why| format!("element [{i}] — {why}"))
+                })
             }
             (Self::Record(name, fields), Data::Record(tag, values))
                 if name == tag && fields.len() == values.len() =>
@@ -154,6 +156,13 @@ impl Type {
                 }
                 Ok(())
             }
+            (Self::Array(n, _), Data::Array(xs)) => Err(format!(
+                "incompatible array length — expected {n}, found {}",
+                xs.len()
+            )),
+            (Self::Record(name, _), Data::Record(tag, _)) => Err(format!(
+                "incompatible record type — expected '{name}', found '{tag}'"
+            )),
             _ => Err("incompatible value type, record or array length".into()),
         }
     }

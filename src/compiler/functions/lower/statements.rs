@@ -196,7 +196,8 @@ impl Builder<'_> {
             }
             Action::Bind(n, writable, ty, x) => {
                 let value = self.expr(x, env, guard)?;
-                env.bind(n, value, *writable, ty.as_ref())?;
+                env.bind(n, value, *writable, ty.as_ref())
+                    .map_err(|why| x.error(why))?;
             }
             Action::Set(n, path, op, x) => {
                 let mut keys = vec![];
@@ -219,7 +220,8 @@ impl Builder<'_> {
                 }
                 let value = self.updated(&slot.value, &keys, *op, &rhs, line)?;
                 if let Some(t) = &slot.limit {
-                    t.accepts(&value)?
+                    t.accepts(&value)
+                        .map_err(|why| x.error(format!("assignment to '{n}' — {why}")))?
                 }
                 slot.value = value;
             }

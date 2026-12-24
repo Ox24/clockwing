@@ -114,7 +114,7 @@ def editor(path, sources):
     entries = {"extension/"+name.removeprefix(prefix).replace("README.md","readme.md"): data
                for name,data in sources.items() if name.startswith(prefix)}
     package = json.loads(entries["extension/package.json"])
-    if package["version"] != VERSION or set(package["contributes"]) != {"languages","grammars","snippets"}:
+    if package["version"] != VERSION or set(package["contributes"]) != {"languages","grammars","snippets","problemMatchers"}:
         raise ValueError("unexpected editor version or contributions")
     if any(key in package for key in ("main","browser","scripts","activationEvents","dependencies")):
         raise ValueError("the clockwing syntax package must be declarative")

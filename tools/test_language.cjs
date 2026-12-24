@@ -4,7 +4,7 @@
 const fs=require("node:fs");
 const path=require("node:path");
 const os=require("node:os");
-const {execFileSync}=require("node:child_process");
+const {execFileSync,spawnSync}=require("node:child_process");
 const assert=require("node:assert/strict");
 const {loadEngine}=require("../site/engine.js");
 const kit=process.argv.includes("--kit");
@@ -125,6 +125,27 @@ async function main(){
   const folder="projects/mailbox/";
   const files=Object.fromEntries(fs.readdirSync(folder).filter(n=>n.endsWith(".cw")).map(n=>[n,read(folder+n)]));
   const work=fs.mkdtempSync(path.join(os.tmpdir(),"cw-files-"));
+  const tasks=JSON.parse(read("editors/vscode/README.md").split("```json")[1].split("```")[0]).tasks;
+  const [matcher]=JSON.parse(read("editors/vscode/package.json")).contributes.problemMatchers;
+  const pattern=matcher.pattern, problem=new RegExp(pattern.regexp);
+  assert.equal(matcher.fileLocation,"absolute");
+  const invalid=path.join(work,"broken module.cw");
+  fs.writeFileSync(invalid,"fn read(x:i16)->i32 {\n    return x + missing;\n}\n");
+  for (const task of tasks) {
+    assert.equal(task.problemMatcher,"$"+matcher.name);
+    assert.deepEqual(task.args,[task.group==="test"?"verify":"check","\u0024{file}"]);
+    const result=spawnSync(cli,[task.args[0],invalid],{encoding:"utf8"});
+    assert.equal(result.status,1);
+    const line=result.stderr.split(/\r?\n/)[0];
+    const hit=problem.exec(line);
+    assert.equal(hit[pattern.file],invalid);
+    assert.equal(hit[pattern.line],"2");assert.equal(hit[pattern.column],"16");
+    assert.equal(hit[pattern.severity],"error");
+    assert.equal(hit[pattern.message],"read · unknown value 'missing'");
+  }
+  assert.equal(problem.exec("C:\\src folder\\task.cw:1:3: error: expected fn")[1],"C:\\src folder\\task.cw");
+  assert.equal(problem.exec("  |        ^~~~~~~"),null);
+  fs.unlinkSync(invalid);
   for (const name of ["library","periodic","arrival"]){
     const file=folder+name+".cwp", manifest=read(file);
     const linked=success(units(manifest,files));

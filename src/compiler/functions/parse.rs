@@ -39,7 +39,11 @@ fn lex(text: &str) -> Check<Vec<Token<'_>>> {
                     .take_while(|x| x.is_ascii_alphanumeric() || *x == b'_')
                     .count();
                 if n > 48 {
-                    return Err(format!("line {} — name exceeds 48 characters", row + 1));
+                    return Err(format!(
+                        "line {} column {} — name exceeds 48 characters",
+                        row + 1,
+                        i + 1
+                    ));
                 }
                 n
             } else if c.is_ascii_digit() {
@@ -130,18 +134,18 @@ fn calls<'a>(m: &Module, text: &'a str) -> Check<Reader<'a>> {
 
 pub(super) fn answer(m: &Module, text: &str) -> Check<Data> {
     let mut r = calls(m, text)?;
-    let v = r.initial()?;
+    let v = r.initial().map_err(|why| r.locate(why))?;
     if !r.peek().is_empty() {
-        return Err("unexpected text after proposed return value".into());
+        return Err(r.locate("unexpected text after proposed return value".into()));
     }
     Ok(v)
 }
 
 pub(super) fn invocation(m: &Module, text: &str) -> Check<(String, Vec<Data>)> {
     let mut r = calls(m, text)?;
-    let call = r.call()?;
+    let call = r.call().map_err(|why| r.locate(why))?;
     if !r.peek().is_empty() {
-        return Err("unexpected text after function call".into());
+        return Err(r.locate("unexpected text after function call".into()));
     }
     Ok(call)
 }
@@ -219,10 +223,22 @@ impl<'a> Reader<'a> {
         if why.starts_with("line ") {
             return why;
         }
-        let at = self.words.get(self.index).or_else(|| self.words.last());
-        match at {
-            Some(t) => format!("line {} column {} — {why}", t.line, t.column),
-            None => why,
+        self.focus().annotate(1, why)
+    }
+    // Source and call buffers are limited to 64 KiB before lexing.
+    fn focus(&self) -> Location {
+        if let Some(t) = self.words.get(self.index) {
+            Location {
+                line: t.line as u32,
+                column: t.column as u32,
+            }
+        } else if let Some(t) = self.words.last() {
+            Location {
+                line: t.line as u32,
+                column: (t.column + t.word.len()) as u32,
+            }
+        } else {
+            Location::default()
         }
     }
     fn line(&self) -> usize {
@@ -250,6 +266,8 @@ impl<'a> Reader<'a> {
     fn want(&mut self, t: &str) -> Check<()> {
         if self.eat(t) {
             Ok(())
+        } else if self.peek().is_empty() {
+            Err(format!("expected '{t}' at end of source"))
         } else {
             Err(format!("expected '{t}', found '{}'", self.peek()))
         }
@@ -304,12 +322,13 @@ impl<'a> Reader<'a> {
         Ok(self.take()?.to_owned())
     }
     fn decl(&mut self) -> Check<String> {
+        let at = self.focus();
         let name = self.name()?;
         if self.module.types.contains_key(&name)
             || self.module.constants.contains_key(&name)
             || self.module.functions.iter().any(|f| f.name == name)
         {
-            return Err(format!("duplicate declaration '{name}'"));
+            return Err(at.annotate(1, format!("duplicate declaration '{name}'")));
         }
         Ok(name)
     }
@@ -372,6 +391,7 @@ impl<'a> Reader<'a> {
             self.want("]")?;
             return Ok(Type::Scalar(Ty::int(a.into(), b.into())?));
         }
+        let at = self.focus();
         let n = self.take()?;
         if let Some(t) = Type::from_name(n) {
             return Ok(t);
@@ -380,16 +400,17 @@ impl<'a> Reader<'a> {
             .types
             .get(n)
             .cloned()
-            .ok_or_else(|| format!("unknown type '{n}'"))
+            .ok_or_else(|| at.annotate(1, format!("unknown type '{n}'")))
     }
     fn typed_names(&mut self, end: &str) -> Check<Vec<(String, Type)>> {
         let mut fields = vec![];
         let mut names = BTreeSet::new();
         let mut size = 0;
         while !self.eat(end) {
+            let at = self.focus();
             let name = self.name()?;
             if !names.insert(name.clone()) {
-                return Err(format!("duplicate parameter or field '{name}'"));
+                return Err(at.annotate(1, format!("duplicate parameter or field '{name}'")));
             }
             self.want(":")?;
             let t = self.ty(0)?;
@@ -429,9 +450,11 @@ impl<'a> Reader<'a> {
                         None
                     };
                     self.want("=")?;
+                    let pos = self.focus();
                     let v = self.initial()?;
                     if let Some(t) = ty {
-                        t.accepts(&v)?
+                        t.accepts(&v)
+                            .map_err(|why| pos.annotate(line, format!("constant '{n}' — {why}")))?
                     }
                     self.want(";")?;
                     self.module.constants.insert(n, v);
@@ -498,6 +521,7 @@ impl<'a> Reader<'a> {
                     let fallback = self.initial()?;
                     self.want(";")?;
                     self.module.entry = Some(Entry {
+                        line,
                         name,
                         release,
                         separation,
@@ -551,9 +575,11 @@ impl<'a> Reader<'a> {
             self.want(":")?;
             let t = self.ty(0)?;
             self.want("=")?;
+            let pos = self.focus();
             let init = self.initial()?;
             self.want(";")?;
-            t.accepts(&init)?;
+            t.accepts(&init)
+                .map_err(|why| pos.annotate(at, format!("initial value of '{n}' — {why}")))?;
             cells.push((n, t, init, at));
         }
         let code = self.statements(0)?;
@@ -585,6 +611,9 @@ impl<'a> Reader<'a> {
         }
         let mut body = vec![];
         while !self.eat("}") {
+            if self.peek().is_empty() {
+                return Err("expected '}' to close the block at end of source".into());
+            }
             let line = self.line();
             let action = match self.peek() {
                 "let" | "var" => {
@@ -636,7 +665,7 @@ impl<'a> Reader<'a> {
                 "break" | "continue" => {
                     let stop = self.take()? == "break";
                     self.want(";")?;
-                    if self.peek() != "}" {
+                    if !matches!(self.peek(), "}" | "") {
                         return Err("unreachable statements after a loop transfer".into());
                     }
                     Action::Jump(stop)
@@ -645,7 +674,7 @@ impl<'a> Reader<'a> {
                     self.take()?;
                     let e = self.expr(0, 0)?;
                     self.want(";")?;
-                    if self.peek() != "}" {
+                    if !matches!(self.peek(), "}" | "") {
                         return Err("unreachable statements after return".into());
                     }
                     Action::Return(e)
@@ -664,7 +693,7 @@ impl<'a> Reader<'a> {
                 }
                 "loop" => {
                     return Err(
-                        "unbounded loop — use for over an array or a constant half-open range"
+                        "unbounded loop — use for over an array or a bounded half-open range"
                             .into(),
                     )
                 }
@@ -744,19 +773,25 @@ impl<'a> Reader<'a> {
     }
     fn case(&mut self, ty: &str) -> Check<(Atom, usize)> {
         self.want(".")?;
+        let at = self.focus();
         let label = self.name()?;
         let Some(Type::Enum(e)) = self.module.types.get(ty) else {
             return Err(format!("expected an enum name, found '{ty}'"));
         };
-        let idx = e
-            .cases
-            .iter()
-            .position(|k| k == &label)
-            .ok_or_else(|| format!("unknown case '{ty}.{label}'"))?;
+        let idx = e.cases.iter().position(|k| k == &label).ok_or_else(|| {
+            at.annotate(
+                1,
+                format!(
+                    "unknown case '{ty}.{label}' — expected one of {}",
+                    e.cases.join(", ")
+                ),
+            )
+        })?;
         Ok((e.case(idx), e.cases.len()))
     }
 
     fn alternatives(&mut self, d: usize) -> Check<Node> {
+        let at = self.focus();
         self.want("match")?;
         let x = self.expr(0, d + 1)?;
         self.want("{")?;
@@ -784,20 +819,26 @@ impl<'a> Reader<'a> {
                     break;
                 }
             }
-            let (name, yes) = value.ok_or("non-exhaustive match — missing some(name)")?;
-            let no = empty.ok_or("non-exhaustive match — missing none")?;
+            let (name, yes) = value.ok_or_else(|| {
+                at.annotate(1, "non-exhaustive match — missing some(name)".into())
+            })?;
+            let no = empty
+                .ok_or_else(|| at.annotate(1, "non-exhaustive match — missing none".into()))?;
             return Ok(Node::Unpack(Box::new(x), name, Box::new(yes), Box::new(no)));
         }
         let mut arms: Vec<(Atom, Expr)> = vec![];
         let mut count = 0;
+        let mut enum_name = String::new();
         while !self.eat("}") {
+            let arm = self.focus();
             let name = self.name()?;
             let (case, total) = self.case(&name)?;
+            enum_name = name;
             if arms.first().is_some_and(|(t, _)| t.tag != case.tag) {
-                return Err("match must use one enum".into());
+                return Err(arm.annotate(1, "match must use one enum".into()));
             }
             if arms.iter().any(|(t, _)| *t == case) {
-                return Err("duplicate case in match".into());
+                return Err(arm.annotate(1, "duplicate case in match".into()));
             }
             count = total;
             self.want("=>")?;
@@ -808,10 +849,21 @@ impl<'a> Reader<'a> {
             }
         }
         if arms.is_empty() || arms.len() != count {
-            return Err(format!(
+            let mut msg = format!(
                 "non-exhaustive match — covered {} of {count} cases",
                 arms.len()
-            ));
+            );
+            if let Some(Type::Enum(e)) = self.module.types.get(&enum_name) {
+                let missing = e
+                    .cases
+                    .iter()
+                    .enumerate()
+                    .filter(|(i, _)| !arms.iter().any(|(t, _)| *t == e.case(*i)))
+                    .map(|(_, label)| format!("{enum_name}.{label}"))
+                    .collect::<Vec<_>>();
+                msg.push_str(&format!(" — missing {}", missing.join(", ")));
+            }
+            return Err(at.annotate(1, msg));
         }
         Ok(Node::Match(Box::new(x), arms))
     }
@@ -825,6 +877,7 @@ impl<'a> Reader<'a> {
             return Err("too many expressions".into());
         }
         let line = self.line();
+        let mut focus = self.focus();
         let word = self.peek();
         let left = match word {
             // The binder is local to the body. sum(...), all(...) and
@@ -880,6 +933,7 @@ impl<'a> Reader<'a> {
                 self.take()?;
                 let x = self.expr(0, d + 1)?;
                 self.want(")")?;
+                focus = x.focus;
                 x.node
             }
             "[" => {
@@ -939,11 +993,12 @@ impl<'a> Reader<'a> {
                 {
                     let mut fields = vec![];
                     while !self.eat("}") {
+                        let field = self.focus();
                         let key = self.name()?;
                         let v = if self.eat(":") {
                             self.expr(0, d + 1)?
                         } else {
-                            Expr::new(line, Node::Name(key.clone()))?
+                            Expr::new(line, Node::Name(key.clone()))?.focused(field)
                         };
                         fields.push((key, v));
                         if fields.len() > MAX_AGGREGATE {
@@ -960,15 +1015,16 @@ impl<'a> Reader<'a> {
                 }
             }
         };
-        let mut x = Expr::new(line, left)?;
+        let mut x = Expr::new(line, left)?.focused(focus);
         loop {
+            let op_site = self.focus();
             if let Some(m) = self.member(d)? {
-                x = Expr::new(line, Node::Access(Box::new(x), Box::new(m)))?;
+                x = Expr::new(line, Node::Access(Box::new(x), Box::new(m)))?.focused(op_site);
                 continue;
             }
             if min <= 6 && self.eat("%") {
                 let y = self.expr(7, d + 1)?;
-                x = Expr::new(line, Node::Remainder(Box::new(x), Box::new(y)))?;
+                x = Expr::new(line, Node::Remainder(Box::new(x), Box::new(y)))?.focused(op_site);
                 continue;
             }
             let Some((rank, op)) = infix(self.peek()) else {
@@ -979,7 +1035,7 @@ impl<'a> Reader<'a> {
             }
             self.take()?;
             let y = self.expr(rank + 1, d + 1)?;
-            x = Expr::new(line, Node::Binary(op, Box::new(x), Box::new(y)))?;
+            x = Expr::new(line, Node::Binary(op, Box::new(x), Box::new(y)))?.focused(op_site);
         }
         Ok(x)
     }

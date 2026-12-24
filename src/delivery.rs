@@ -238,8 +238,9 @@ pub(super) fn functions(source: &Unit, options: &[String]) -> Check<String> {
     let (script, summary) = clockwing_lang::contract::library(
         source,
         |q| checker("z3", &["-T:20", "-in"], q),
-        |p| super::feasible_at(p, Some(source)).map_err(|why| source.locate(why)),
-    )?;
+        |p| super::feasible_at(p, Some(source)),
+    )
+    .map_err(|why| source.locate(why))?;
     let script = source.proof(script, Claim::Library);
     match options {
         [] => (),

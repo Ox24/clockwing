@@ -5,7 +5,13 @@ impl Builder<'_> {
         if x.tag != y.tag || x.tag.is_some() && !matches!(op, Bin::Eq | Bin::Ne) {
             return Err("enum values only support equality within the same declaration".into());
         }
-        let ty = x.ty.binary(op, y.ty)?;
+        let ty = x.ty.binary(op, y.ty).map_err(|why| {
+            if op == Bin::Div && (why.contains("zero") || why.contains("overflow")) {
+                format!("{why} — use checked_div for a result that may be absent")
+            } else {
+                why
+            }
+        })?;
         if let (Source::Const(l), Source::Const(r)) = (x.source, y.source) {
             return Ok(Atom::literal(
                 op.apply(l, r).ok_or("invalid constant arithmetic")?,
@@ -125,7 +131,7 @@ impl Builder<'_> {
     pub(super) fn bounds(&self, idx: Atom, n: usize) -> Check<()> {
         if idx.integer()?.ty.lo < 0 || idx.ty.hi >= n as i32 {
             Err(format!(
-                "index range [{}..={}] escapes array of length {n}",
+                "index range [{}..={}] escapes array of length {n} — guard the index or use get(array, index) for an optional read",
                 idx.ty.lo, idx.ty.hi
             ))
         } else {
@@ -193,7 +199,7 @@ impl Builder<'_> {
         if self.level > 64 {
             return Err("nested expressions across calls exceed 64 levels".into());
         }
-        let v = self.term(x, env, guard).map_err(|why| located(x.line, why));
+        let v = self.term(x, env, guard).map_err(|why| x.error(why));
         self.level -= 1;
         v
     }

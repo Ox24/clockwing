@@ -69,6 +69,39 @@ pub fn names(manifest: &str) -> Check<Vec<&str>> {
     Ok(list)
 }
 
+/// Read the primary location from a compiler diagnostic. Later lines may
+/// contain samples, call stacks and instructions to the programmer.
+/// In particular, "deadline 100" must never be treated as source line 100.
+pub fn position(message: &str) -> Option<(usize, Option<usize>)> {
+    let head = message.lines().next()?;
+    if head
+        .strip_prefix("call ")
+        .is_some_and(|s| s.starts_with(|c: char| c.is_ascii_digit()))
+        || head.starts_with("proposed call — ")
+        || head.starts_with("proposed return value — ")
+    {
+        return None;
+    }
+    let mut words = head.split_ascii_whitespace();
+    while words.any(|word| word == "line") {
+        let Some(row) = words
+            .next()?
+            .trim_end_matches(['.', ','])
+            .parse::<usize>()
+            .ok()
+            .filter(|n| *n > 0)
+        else {
+            continue;
+        };
+        let column = match words.next() {
+            Some("column") => Some(words.next()?.parse::<usize>().ok()?).filter(|n| *n > 0),
+            _ => None,
+        };
+        return Some((row, column));
+    }
+    None
+}
+
 /// One linked line corresponds to one source file and local line. Include
 /// the empty last line when a unit has its own trailing line feed.
 #[derive(Default)]
@@ -142,23 +175,34 @@ impl Project {
         &self.files
     }
 
+    /// Identify a file and its original contents by one-based linked row.
+    pub fn location(&self, mut n: usize) -> Option<(&str, &str, usize)> {
+        if n == 0 {
+            return None;
+        }
+        for (file, body) in &self.files {
+            let count = body.bytes().filter(|c| *c == b'\n').count() + 1;
+            if n <= count {
+                return Some((file, body, n));
+            }
+            n -= count;
+        }
+        None
+    }
+
     /// Map an error in the expanded source back to its original file.
     pub fn locate(&self, message: String) -> String {
-        let Some((_, tail)) = message.split_once("line ") else {
+        let Some((n, _)) = position(&message) else {
             return message;
         };
-        let Ok(n) = tail
-            .split(|c: char| !c.is_ascii_digit())
-            .next()
-            .unwrap_or("")
-            .parse::<usize>()
-        else {
+        let Some((file, _, line)) = self.location(n) else {
             return message;
         };
-        match self.lines().get(n) {
-            Some((file, line)) => format!("{file}:{line} · {message}"),
-            None => message,
-        }
+        // Do not display a second, linked row alongside the original one.
+        let local = message
+            .replacen(&format!("line {n} column "), "column ", 1)
+            .replacen(&format!("line {n} — "), "", 1);
+        format!("{file}:{line} · {local}")
     }
 
     pub fn certificate(&self, mut s: String, scope: Claim) -> String {

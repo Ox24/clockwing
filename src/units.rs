@@ -1,5 +1,6 @@
 //! File handling for the CLI. Keep an immutable copy of every input for
 //! verification and export. The source files are local to the manifest.
+use super::diagnostic;
 use clockwing_lang::{
     project::{Claim, Project},
     Check,
@@ -7,16 +8,16 @@ use clockwing_lang::{
 use std::{fs, path::Path};
 
 pub(super) enum Unit {
-    Single(String),
-    Multiple(Project),
+    Single(String, String),
+    Multiple(String, Project),
 }
 
 impl std::ops::Deref for Unit {
     type Target = str;
     fn deref(&self) -> &str {
         match self {
-            Self::Single(s) => s,
-            Self::Multiple(p) => p.source(),
+            Self::Single(_, s) => s,
+            Self::Multiple(_, p) => p.source(),
         }
     }
 }
@@ -34,12 +35,21 @@ fn plain(path: &Path, limit: usize) -> Check<String> {
 pub(super) fn read(s: &str) -> Check<Unit> {
     let path = Path::new(s);
     if path.extension().is_none_or(|x| x != "cwp") {
-        return super::read(s).map(Unit::Single);
+        return super::read(s).map(|src| Unit::Single(s.into(), src));
     }
     let dir = path.parent().ok_or("expected a project file")?;
-    let project = Project::load(plain(path, 16384)?, |name| plain(&dir.join(name), 65536))?;
-    clockwing_lang::check_definitions(project.source()).map_err(|why| project.locate(why))?;
-    Ok(Unit::Multiple(project))
+    let manifest = plain(path, 16384)?;
+    let project =
+        Project::load(manifest.clone(), |name| plain(&dir.join(name), 65536)).map_err(|why| {
+            if why.starts_with("project line ") {
+                diagnostic::file(s, &manifest, why)
+            } else {
+                why
+            }
+        })?;
+    let unit = Unit::Multiple(s.into(), project);
+    clockwing_lang::check_definitions(&unit).map_err(|why| unit.locate(why))?;
+    Ok(unit)
 }
 
 pub(super) fn format_file(args: &[String]) -> Check<()> {
@@ -53,7 +63,8 @@ pub(super) fn format_file(args: &[String]) -> Check<()> {
         return Err("format a single structured .cw or .cwt file".into());
     }
     let input = plain(from, 65536)?;
-    let formatted = clockwing_lang::format_source(&input)?;
+    let formatted =
+        clockwing_lang::format_source(&input).map_err(|why| diagnostic::file(path, &input, why))?;
     match options {
         [] => std::io::stdout()
             .lock()
@@ -83,7 +94,7 @@ pub(super) fn format_file(args: &[String]) -> Check<()> {
 }
 
 pub(super) fn link(input: &str, output: &str) -> Check<String> {
-    let Unit::Multiple(project) = read(input)? else {
+    let Unit::Multiple(_, project) = read(input)? else {
         return Err("expected a .cwp project".into());
     };
     let path = Path::new(output);
@@ -99,22 +110,26 @@ pub(super) fn link(input: &str, output: &str) -> Check<String> {
 }
 
 impl Unit {
+    pub(super) fn compile(&self) -> Check<clockwing_lang::Program> {
+        clockwing_lang::compile(self).map_err(|why| self.locate(why))
+    }
+
     pub(super) fn locate(&self, why: String) -> String {
         match self {
-            Self::Single(_) => why,
-            Self::Multiple(p) => p.locate(why),
+            Self::Single(path, src) => diagnostic::file(path, src, why),
+            Self::Multiple(path, p) => diagnostic::project(path, p, why),
         }
     }
 
     pub(super) fn proof(&self, script: String, scope: Claim) -> String {
         match self {
-            Self::Single(_) => script,
-            Self::Multiple(p) => p.certificate(script, scope),
+            Self::Single(..) => script,
+            Self::Multiple(_, p) => p.certificate(script, scope),
         }
     }
 
     pub(super) fn validate(&self, log: &str) -> Check<String> {
-        if let Self::Multiple(p) = self {
+        if let Self::Multiple(_, p) = self {
             let checked = super::delivery::declarations(log)?;
             for name in ["ProjectProof.linked", "ProjectProof.verified"] {
                 if !checked.contains(name) {
@@ -130,7 +145,7 @@ impl Unit {
     }
 
     pub(super) fn export(&self, dir: &Path) -> Check<()> {
-        if let Self::Multiple(p) = self {
+        if let Self::Multiple(_, p) = self {
             let dest = dir.join("units");
             fs::create_dir(&dest).map_err(|why| format!("{} — {why}", dest.display()))?;
             super::deployment::put(&dest, "project.cwp", p.manifest().as_bytes())?;

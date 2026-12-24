@@ -1,10 +1,11 @@
-use clockwing_lang::{analyze, compile, prove, replay, rust, Check, Profile};
+use clockwing_lang::{analyze, prove, replay, rust, Check, Profile};
 use std::io::{IsTerminal, Write};
 use std::process::{Command, Stdio};
 use std::{env, fs, process::ExitCode};
 mod contracts;
 mod delivery;
 mod deployment;
+mod diagnostic;
 mod route;
 mod units;
 
@@ -85,6 +86,11 @@ fn checker(tool: &str, args: &[&str], input: String) -> Check<String> {
     Ok(stdout.into_owned())
 }
 
+fn host_file(path: &str) -> Check<Profile> {
+    let text = read(path)?;
+    Profile::parse(&text).map_err(|why| diagnostic::file(path, &text, why))
+}
+
 fn feasible(p: &clockwing_lang::Program) -> Check<()> {
     feasible_at(p, None)
 }
@@ -149,15 +155,34 @@ fn run(a: &[String]) -> Check<String> {
         if a.len() != 3 {
             return Err(HELP.into());
         }
-        return clockwing_lang::test_program(&units::read(&a[1])?, &read(&a[2])?);
+        let src = units::read(&a[1])?;
+        let tests = read(&a[2])?;
+        return clockwing_lang::test_program(&src, &tests).map_err(|why| {
+            if why.starts_with("test line ")
+                || why
+                    .strip_prefix("test ")
+                    .is_some_and(|s| s.contains(" · line "))
+            {
+                diagnostic::file(&a[2], &tests, why)
+            } else {
+                src.locate(why)
+            }
+        });
     }
     if a[0] == "simulate" {
         if a.len() != 4 && !(a.len() == 5 && a[4] == "--frames") {
             return Err(HELP.into());
         }
         let src = units::read(&a[1])?;
-        let host = Profile::parse(&read(&a[2])?)?;
-        let simulation = clockwing_lang::simulate(&src, &host, &read(&a[3])?)?;
+        let host = host_file(&a[2])?;
+        let script = read(&a[3])?;
+        let simulation = clockwing_lang::simulate(&src, &host, &script).map_err(|why| {
+            if why.starts_with("simulation line ") {
+                diagnostic::file(&a[3], &script, why)
+            } else {
+                src.locate(why)
+            }
+        })?;
         return Ok(if a.len() == 5 {
             simulation.frames
         } else {
@@ -168,13 +193,16 @@ fn run(a: &[String]) -> Check<String> {
         let frames = a.get(2).is_some_and(|s| s == "--frames");
         let src = units::read(&a[1])?;
         let calls = &a[2 + usize::from(frames)..];
-        return match src {
-            units::Unit::Multiple(project) => project.trace_calls(calls, frames),
-            units::Unit::Single(source) => clockwing_lang::trace_calls(&source, calls, frames),
+        return match &src {
+            units::Unit::Multiple(_, project) => project.trace_calls(calls, frames),
+            units::Unit::Single(_, source) => {
+                clockwing_lang::trace_calls(source, calls, frames).map_err(|why| src.locate(why))
+            }
         };
     }
     if a[0] == "eval" {
-        return clockwing_lang::evaluate(&units::read(&a[1])?, &a[2..]);
+        let src = units::read(&a[1])?;
+        return clockwing_lang::evaluate(&src, &a[2..]).map_err(|why| src.locate(why));
     }
     if a[0] == "system" || a[0] == "events" {
         return deployment::run(&a[1..], a[0] == "events");
@@ -188,12 +216,7 @@ fn run(a: &[String]) -> Check<String> {
         }
         let pairs = a[1..]
             .chunks_exact(2)
-            .map(|pair| {
-                Ok((
-                    compile(&units::read(&pair[0])?)?,
-                    Profile::parse(&read(&pair[1])?)?,
-                ))
-            })
+            .map(|pair| Ok((units::read(&pair[0])?.compile()?, host_file(&pair[1])?)))
             .collect::<Check<Vec<_>>>()?;
         if a[0] == "place" {
             let fit = clockwing_lang::place(&pairs)?;
@@ -215,13 +238,13 @@ fn run(a: &[String]) -> Check<String> {
         .map_err(|why| source.locate(why));
     }
     if a[0] == "check" && a.len() == 2 {
-        return clockwing_lang::check_definitions(&source);
+        return clockwing_lang::check_definitions(&source).map_err(|why| source.locate(why));
     }
     if a[0] == "verify" && (a.len() == 2 || a[2] == "--lean" || a[2] == "--check") {
         return delivery::functions(&source, &a[2..]);
     }
-    let p = compile(&source)?;
-    let host = || Profile::parse(&read(&a[2])?);
+    let p = source.compile()?;
+    let host = || host_file(&a[2]);
     match (a[0].as_str(), a.len()) {
         ("contract", _) => contracts::run(&p, &source, &a[2..]),
         ("verify", 3) if p.functions.is_empty() => verify(&p, &host()?),
@@ -334,8 +357,8 @@ fn emit_wasm(a: &[String]) -> Check<()> {
     if !matches!(a.len(), 3 | 4) {
         return Err(HELP.into());
     }
-    let task = compile(&units::read(&a[1])?)?;
-    let profile = Profile::parse(&read(&a[2])?)?;
+    let task = units::read(&a[1])?.compile()?;
+    let profile = host_file(&a[2])?;
     let bytes = clockwing_lang::wasm(&task, &profile)?;
     if let Some(path) = a.get(3) {
         let mut file = fs::OpenOptions::new()

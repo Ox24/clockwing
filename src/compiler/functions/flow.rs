@@ -55,6 +55,7 @@ fn needed(code: &[Line], inside: bool) -> bool {
 fn literal(line: usize, d: Data) -> Expr {
     Expr {
         line,
+        focus: Location::default(),
         depth: 1,
         node: Node::Const(d),
     }
@@ -65,6 +66,7 @@ fn number(line: usize, v: i32) -> Expr {
 fn read(line: usize, key: &str) -> Expr {
     Expr {
         line,
+        focus: Location::default(),
         depth: 1,
         node: Node::Name(key.into()),
     }
@@ -72,6 +74,7 @@ fn read(line: usize, key: &str) -> Expr {
 fn is(line: usize, v: i32) -> Expr {
     Expr {
         line,
+        focus: Location::default(),
         depth: 2,
         node: Node::Binary(
             Bin::Eq,

@@ -6,6 +6,44 @@ Download the VSIX from [Clockwing releases](https://github.com/Ox24/clockwing/re
 
 Use the [language guide](https://ox24.github.io/clockwing/) to run, test and verify programs. Clockwing is a research preview for offline evaluation. Keep experiments isolated from live equipment.
 
+## Compiler diagnostics
+
+Install the native Clockwing kit and place `clockwing` on the path used by VS Code. For proof checking also install the Lean and Z3 versions listed in the [build instructions](https://github.com/Ox24/clockwing#build-and-reproduce).
+
+In a trusted workspace add these tasks to `.vscode/tasks.json`. Save the active structured `.cw` module or `.cwp` project. Select **Tasks: Run Task** and choose **Clockwing check**. The `$clockwing` problem matcher reads compiler diagnostics in the terminal. Use **Problems** to visit the original file and position. For a project, run the task on its manifest so earlier declarations are in scope.
+
+```json
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Clockwing check",
+      "type": "process",
+      "command": "clockwing",
+      "args": [
+        "check",
+        "${file}"
+      ],
+      "group": "build",
+      "problemMatcher": "$clockwing"
+    },
+    {
+      "label": "Clockwing verify",
+      "type": "process",
+      "command": "clockwing",
+      "args": [
+        "verify",
+        "${file}"
+      ],
+      "group": "test",
+      "problemMatcher": "$clockwing"
+    }
+  ]
+}
+```
+
+The check task covers names, types, storage and control-flow bounds. The verify task asks for the functional proof of every definition. Neither task uses a host profile. Time and binary checks have their own [commands](https://github.com/Ox24/clockwing/blob/main/docs/verification.md).
+
 ## Building locally
 
 Run `vsce package --no-dependencies --skip-license` here with `@vscode/vsce` 4.1.1. This packages the editor files only. The repository has no license grant.

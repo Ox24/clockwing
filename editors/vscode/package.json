@@ -1,7 +1,7 @@
 {
   "name": "clockwing",
   "displayName": "Clockwing",
-  "description": "Syntax highlighting and snippets for Clockwing programs, tests and real-time deployments.",
+  "description": "Clockwing syntax, snippets and compiler diagnostics for real-time programs, tests and deployments.",
   "version": "0.8.0",
   "publisher": "Ox24",
   "engines": {
@@ -67,6 +67,22 @@
       {
         "language": "clockwing",
         "path": "./snippets.json"
+      }
+    ],
+    "problemMatchers": [
+      {
+        "name": "clockwing",
+        "owner": "clockwing",
+        "source": "Clockwing",
+        "fileLocation": "absolute",
+        "pattern": {
+          "regexp": "^(.+):([1-9]\\d*):([1-9]\\d*): (error): (.+)$",
+          "file": 1,
+          "line": 2,
+          "column": 3,
+          "severity": 4,
+          "message": 5
+        }
       }
     ]
   }
