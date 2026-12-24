@@ -94,6 +94,50 @@ theorem capacity (lo beforeNext ageBase last deadline jitter cost r : Int) :
   · intro h
     exact ⟨max 0 (lo + r), by omega⟩
 
+/-- The extrema needed when the cost of the new program is still unknown.
+    The three limiting links may be different. -/
+def Limits (ls : List Link) (t j f a b e : Int) : Prop :=
+  (∀ l ∈ ls, lower l ≤ a ∧ b ≤ l.epoch + t + l.early - j - 1 ∧
+              e ≤ l.epoch + f - j) ∧
+  (∃ l ∈ ls, lower l = a) ∧
+  (∃ l ∈ ls, l.epoch + t + l.early - j - 1 = b) ∧
+  (∃ l ∈ ls, l.epoch + f - j = e)
+
+theorem vary_cost (ls : List Link) (t j f a b e cost : Int)
+    (h : Limits ls t j f a b e) :
+    Extremes ls t j cost f a (min b (e - cost)) := by
+  obtain ⟨hb, ha, ⟨u, hu, ux⟩, ⟨v, hv, vx⟩⟩ := h
+  refine ⟨?_, ha, ?_⟩
+  · intro l hl
+    have bounds := hb l hl
+    unfold upper
+    omega
+  · by_cases order : b ≤ e - cost
+    · refine ⟨u, hu, ?_⟩
+      have bounds := hb u hu
+      unfold upper
+      omega
+    · refine ⟨v, hv, ?_⟩
+      have bounds := hb v hv
+      unfold upper
+      omega
+
+theorem budget (ls : List Link) (t j f a b e deadline r cost : Int)
+    (hd : ∀ l ∈ ls, l.early ≤ l.late)
+    (hj : 0 ≤ j) (hr : 0 ≤ r) (hc : 0 ≤ cost)
+    (h : Limits ls t j f a b e) :
+    (∃ x : Int, 0 ≤ x ∧ x < t ∧ (∀ l ∈ ls, Observes l t j cost f x r) ∧
+      j + cost ≤ deadline) ↔
+    (let first := max 0 (a + r)
+     first ≤ t - 1 ∧ first + r ≤ b ∧
+     cost ≤ min (deadline - j) (e - first - r)) := by
+  rw [← capacity a b e (t-1) deadline j cost r]
+  apply exists_congr
+  intro x
+  rw [family ls t j cost f x r a (min b (e-cost)) hd hj hc hr
+    (vary_cost ls t j f a b e cost h)]
+  omega
+
 /-- In the arrival-limited region each extra tick of skew consumes two
     ticks of the freshness budget. -/
 theorem skew_cost (lo r ageBase : Int) (h : 0 ≤ lo + r) :

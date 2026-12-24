@@ -10,6 +10,11 @@ mod abi {
     static mut OUTPUT:Image=TASK.fallback;
     static mut VM:Machine=Machine::new(&TASK);
     static mut PENDING:Option<Pending<'static>>=None;
+    // Inspection only. These are the words used for the compile-time expansion.
+    #[no_mangle]
+    pub extern "C" fn word(i:u32)->i64 {
+        WORDS.get(i as usize).map(|&x|x as i64).unwrap_or(-1)
+    }
     #[no_mangle]
     pub extern "C" fn put(i:u32,n:u32)->i32 {
         if i>=128 || n>255 {return -1}

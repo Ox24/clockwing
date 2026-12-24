@@ -81,7 +81,7 @@ cargo run -q -- smt examples/limit.cw > scan.smt2
 z3 scan.smt2
 ```
 
-Use UTF-8 redirection, for example Bash or PowerShell 7. Lean 4.19 checks the [timing lemmas](proofs/Rules.lean), concrete bounds and generated functional propositions. Z3 should report `sat` then `unsat`. The compiler, translation to logic, kernel implementation, machine code and target bounds remain trusted. [See the precise scope and failure cases](docs/verification.md).
+Use UTF-8 redirection, for example Bash or PowerShell 7. Lean 4.19 checks the [timing lemmas](proofs/Rules.lean), concrete bounds and generated functional propositions. Z3 should report `sat` then `unsat`. The compiler, translation to logic, kernel implementation, machine code and target bounds remain trusted. [See the precise scope and failure cases](docs/verification.md) and [compare the controller image with Lean](docs/object.md).
 
 ## Build and reproduce
 

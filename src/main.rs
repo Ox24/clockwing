@@ -27,16 +27,22 @@ fn checker(tool: &str, args: &[&str], input: String) -> Check<String> {
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|e| format!("could not start {tool} on PATH — {e}"))?;
-    let sent = child.stdin.take().unwrap().write_all(input.as_bytes());
+    let mut stdin = child.stdin.take().unwrap();
+    // Drain both output pipes while sending a potentially large proof.
+    let sender = std::thread::spawn(move || stdin.write_all(input.as_bytes()));
     let out = child
         .wait_with_output()
         .map_err(|e| format!("{tool} failed — {e}"))?;
+    let sent = sender
+        .join()
+        .map_err(|_| format!("failed to send {tool} input"))?;
     let stdout = String::from_utf8_lossy(&out.stdout);
     let stderr = String::from_utf8_lossy(&out.stderr);
     if sent.is_err()
         || !out.status.success()
-        || stdout.contains("sorryAx")
-        || stdout.contains("error:")
+        || [stdout.as_ref(), stderr.as_ref()].iter().any(|s| {
+            s.contains("sorryAx") || s.contains("declaration uses 'sorry'") || s.contains("error:")
+        })
     {
         return Err(format!(
             "{tool} did not verify this obligation\n{stdout}{stderr}"
@@ -51,9 +57,11 @@ fn verify(p: &clockwing_lang::Program, h: &Profile) -> Check<String> {
     let smt = checker("z3", &["-T:20", "-in"], clockwing_lang::smt(p))?;
     match smt.split_whitespace().collect::<Vec<_>>().as_slice() {
         ["sat", "unsat"] => (),
-        ["unsat", _] => return Err("empty precondition domain".into()),
+        ["unsat", _] => return Err("empty precondition domain at initialization".into()),
         ["sat", "sat"] => {
-            return Err("counterexample in the declared input and state ranges".into())
+            let model = checker("z3", &["-T:20", "-in"], clockwing_lang::witness(p))?;
+            let values = model.lines().skip(2).collect::<Vec<_>>().join("\n");
+            return Err(format!("counterexample in the declared input and state ranges\nAn old state can be unreachable. A check value of 0 means failure.\n{values}"));
         }
         _ => return Err(format!("inconclusive solver response — {smt}")),
     }
@@ -61,6 +69,10 @@ fn verify(p: &clockwing_lang::Program, h: &Profile) -> Check<String> {
     let timing = checker("lean", &["--stdin"], clockwing_lang::lean(p, h)?)?;
     if !scan.contains("Scan.correct")
         || !scan.contains("Scan.bridge")
+        || !scan.contains("Scan.layout")
+        || !timing.contains("Instance.layout")
+        || !timing.contains("Instance.image_matches")
+        || !timing.contains("Instance.ceiling")
         || !timing.contains("Instance.deadline")
         || !timing.contains(if h.links.is_empty() {
             "Instance.fresh"
@@ -70,7 +82,7 @@ fn verify(p: &clockwing_lang::Program, h: &Profile) -> Check<String> {
     {
         return Err("missing expected Lean declarations".into());
     }
-    Ok(format!("{}Z3 · nonempty domain, no one-step violation\nLean · scan and timing obligations checked\nThese results depend on the IR translation and supplied host bounds.\n{scan}{timing}",report.display(p,h)))
+    Ok(format!("{}Z3 · feasible initialization, no one-step violation\nLean · layout, controller image, scan and timing obligations checked\nThese results depend on the IR translation and supplied host bounds.\n{scan}{timing}",report.display(p,h)))
 }
 fn run(a: &[String]) -> Check<String> {
     if a.is_empty() || a == ["--help"] || a == ["-h"] {

@@ -68,6 +68,7 @@ Run `python tools/build.py --verify` to produce a separate `dist/NAME/task.wasm`
 
 | Export | Meaning |
 |---|---|
+| `word(index)` | Inspect one unsigned CWV1 word as an i64, or −1 on an invalid index. JavaScript receives a BigInt. See the [object format](object.md). |
 | `put(index,byte)` | Supply the logical input bytes. Clear stale bytes between frames. |
 | `begin(expected,received,valid,age,start)` | Take a snapshot and compute a staged scan. Valid must equal 1. |
 | `finish(elapsed)` | Complete the pending transaction, return a fault number. |

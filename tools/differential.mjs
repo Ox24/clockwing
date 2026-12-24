@@ -61,6 +61,17 @@ for(const example of examples){
   }
 
   const w=instance(dir+"task.wasm");
+  const proof=readFileSync(dir+"Timing.lean","utf8");
+  const words=JSON.parse(proof.match(/^def objectWords : List Nat := (\[.*\])$/m)[1]);
+  assert.equal(words[0],0x31565743);
+  assert.equal(words.length,7+4*words[6]);
+  const cli=dir+"runner"+(process.platform==="win32"?".exe":"");
+  const dumped=spawnSync(cli,["--words"],{encoding:"utf8",windowsHide:true});
+  assert.equal(dumped.status,0);
+  assert.deepEqual(JSON.parse(dumped.stdout),words,name+" native task image");
+  assert.deepEqual(words.map((_,i)=>Number(w.word(i))),words,name+" Wasm task image");
+  assert.equal(w.word(words.length),-1n);
+  assert.equal(w.word(-1),-1n);
   assert.equal(w.memory.buffer.byteLength,131072);
   assert.throws(()=>w.memory.grow(1),RangeError);
   assert.equal(w.put(128,0),-1);
@@ -105,7 +116,7 @@ for(const example of examples){
       if(w.get(b)!==output[b])throw Error(name+" row "+i+" byte "+b);
     }
   }
-  const proc=spawnSync(dir+"runner"+(process.platform==="win32"?".exe":""),
+  const proc=spawnSync(cli,
     {input,maxBuffer:4_000_000,windowsHide:true});
   if(proc.status!==0)throw proc.error??Error(proc.stderr.toString());
   assert.equal(proc.stdout.length,expected.length);

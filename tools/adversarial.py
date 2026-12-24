@@ -49,27 +49,47 @@ def main():
         lean(replace(scan, ".binary .min 2 5", ".binary .max 2 5"), False, "error:")
         lean(replace(scan, ".write 0 6", ".write 0 100"), False, "error:")
         print("Rejected changed operator and forward register reference")
+        lean(replace(scan, ".write 0 6", ".write 4 6"), False, "error:")
+        lean(replace(scan, ".write 0 6 (-2000) (2000) false (0)",
+                     ".write 0 6 (-2000) (2000) false (1)"), False, "error:")
+        lean(replace(scan, ".input 8 (-100) (2000)", ".input 126 (-100) (2000)"), False, "error:")
+        print("Rejected a redirected output, changed fallback and truncated input port")
 
         bad = root / "Bad.cw"
         bad.write_bytes(replace(src.read_text(), "ensures low <= result(command)",
                                 "ensures low < result(command)").encode())
         assert smt(src) == ["sat", "unsat"]
         assert smt(bad) == ["sat", "sat"]
-        assert "counterexample" in execute([exe, "verify", str(bad), host], False)
+        diagnostic = execute([exe, "verify", str(bad), host], False)
+        assert all(w in diagnostic for w in ["counterexample","input_request","output_command","check_line_9 0"])
         lean(execute([exe, "vc", str(bad)]), False, "error:")
         print("Lean failed and Z3 found a witness for an overstrong postcondition")
 
         bad.write_bytes(replace(src.read_text(), "requires low <= high", "requires false").encode())
         assert smt(bad) == ["unsat", "unsat"]
         assert "empty precondition" in execute([exe, "verify", str(bad), host], False)
+        bad.write_bytes(b"""task Stuck period 1000 deadline 1000 fresh 1000
+state armed : bool = false
+output lamp : bool at 0 fallback false
+requires armed
+next armed = true
+write lamp = armed
+""")
+        # A true old state is in range but cannot be reached from false.
+        assert smt(bad) == ["unsat", "unsat"]
+        assert "at initialization" in execute([exe,"verify",str(bad),host],False)
         print("Detected vacuity before interpreting the second SMT result")
 
         t = execute([exe, "lean", "examples/diverter.cw", "profiles/pac.host"])
         lean(t, True)
         lean(t.replace("≤ 180 :=", "≤ 73 :=").replace("10 180 (by rw", "10 73 (by rw"), False, "error:")
         lean(replace(t, "r ≤ 103 :=", "r ≤ 104 :="), False, "error:")
+        lean(replace(t, "↔ n ≤ 70 :=", "↔ n ≤ 71 :="), False, "error:")
         lean(replace(t, "program.length = 17", "program.length = 16"), False, "error:")
-        print("Rejected 73 us deadline, 104 us skew frontier and shortened listing count")
+        lean(replace(t, "[827742019, 1000, 180,", "[827742019, 1000, 181,"), False, "error:")
+        lean(replace(t, ".old 0 (0) (1) (0)", ".old 0 (0) (1) (1)"), False, "error:")
+        print("Rejected a changed object phase and initial state")
+        print("Rejected 73 us deadline, 104 us skew, 71-slot ceiling and shortened listing")
 
         source = Path("examples/diverter.cw").read_text()
         bad.write_bytes(replace(source,"assert !open || (ready && !blocked)", "assert !open").encode())

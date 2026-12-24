@@ -2,6 +2,7 @@
 //! Loading code, I/O synchronization and time measurement belong to the host.
 #![no_std]
 #![forbid(unsafe_code)]
+pub mod image;
 pub mod io;
 
 pub const SLOTS: usize = 256;

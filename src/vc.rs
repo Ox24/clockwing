@@ -26,16 +26,23 @@ pub(crate) fn listing(p: &Program) -> String {
     let mut s = String::from("def program : List ClockwingIR.Instr := [\n");
     for (i, &op) in p.code.iter().enumerate() {
         let line = match op {
-            Op::Input(q) => format!(".input {} ({}) ({})", q.at, q.low, q.high),
+            Op::Input(q) => format!(".input {} ({}) ({}) {}", q.at, q.low, q.high, q.bit),
             Op::Old(k) => {
                 let (lo, hi) = p.state_ranges[k as usize];
-                format!(".old {k} ({lo}) ({hi})")
+                format!(".old {k} ({lo}) ({hi}) ({})", p.initial[k as usize])
             }
             Op::Const(n) => format!(".literal ({n})"),
             Op::Not(k) => format!(".inv {k}"),
             Op::Binary(b, l, r) => format!(".binary .{b:?} {l} {r}").to_lowercase(),
             Op::Select(c, t, f) => format!(".select {c} {t} {f}"),
-            Op::Write(q, k) => format!(".write {} {k} ({}) ({})", q.at, q.low, q.high),
+            Op::Write(q, k) => format!(
+                ".write {} {k} ({}) ({}) {} ({})",
+                q.at,
+                q.low,
+                q.high,
+                q.bit,
+                q.read(&p.fallback)
+            ),
             Op::Next(a, k) => {
                 let (lo, hi) = p.state_ranges[a as usize];
                 format!(".next {a} {k} ({lo}) ({hi})")
@@ -55,6 +62,40 @@ pub(crate) fn listing(p: &Program) -> String {
         s,
         "]\ntheorem shape : ClockwingIR.refs 0 program = true ∧ program.length = {} := by decide",
         p.code.len()
+    )
+    .unwrap();
+    let fields = |ports: &[(String, Port)], output: bool| {
+        ports
+            .iter()
+            .map(|(_, q)| {
+                let seed = if output { q.read(&p.fallback) } else { 0 };
+                format!(
+                    "⟨{}, {}, {}, {}, {seed}⟩",
+                    q.at,
+                    if q.bit { 1 } else { 4 },
+                    q.low,
+                    q.high
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let states = p
+        .state_ranges
+        .iter()
+        .enumerate()
+        .map(|(i, (l, h))| format!("⟨{i}, 1, {l}, {h}, {}⟩", p.initial[i]))
+        .collect::<Vec<_>>()
+        .join(", ");
+    writeln!(
+        s,
+        "def inputs : List ClockwingIR.Field := [{}]
+def outputs : List ClockwingIR.Field := [{}]
+def cellsDeclared : List ClockwingIR.Field := [{states}]
+theorem layout : ClockwingIR.validLayout inputs outputs cellsDeclared program = true := by decide
+#print axioms layout",
+        fields(&p.inputs, false),
+        fields(&p.outputs, true)
     )
     .unwrap();
     s

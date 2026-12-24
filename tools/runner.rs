@@ -2,6 +2,10 @@
 use generated::{kernel::{Machine,Stamp},TASK};
 use std::io::{self, Read, Write};
 fn main(){
+    if std::env::args().nth(1).as_deref()==Some("--words"){
+        println!("{:?}",generated::WORDS);
+        return;
+    }
     let mut data=Vec::new();
     io::stdin().read_to_end(&mut data).unwrap();
     assert_eq!(data.len()%152,0);

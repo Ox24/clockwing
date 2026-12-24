@@ -1,5 +1,5 @@
 //! One-step obligations over mathematical integers with explicit i32 bounds.
-//! Check the precondition domain separately to avoid a vacuous unsat result.
+//! Check preconditions at initialization before searching all allowed states.
 use crate::{core::*, Program};
 use std::fmt::Write;
 
@@ -94,11 +94,46 @@ pub fn smt(p: &Program) -> String {
         writeln!(s, "(declare-const v{i} Int)\n(assert (= v{i} {term}))").unwrap();
         goals.push(bounds(i, i32::MIN, i32::MAX));
     }
+    s.push_str("; At least one admissible input at initialization.\n(push 1)\n");
+    for (i, op) in p.code.iter().enumerate() {
+        if let Op::Old(k) = op {
+            writeln!(s, "(assert (= v{i} {}))", lit(p.initial[*k as usize])).unwrap();
+        }
+    }
     writeln!(
         s,
-        "(check-sat)\n(assert (not (and {})))\n(check-sat)",
+        "(check-sat)\n(pop 1)\n; Any violation over the entire declared box?\n(assert (not (and {})))\n(check-sat)",
         goals.join("\n  ")
     )
     .unwrap();
     s
+}
+
+/// Request an interpretable model only after the violation query was satisfiable.
+pub fn witness(p: &Program) -> String {
+    let mut query = smt(p);
+    let mut names = vec![];
+    let mut sources = p.inputs.iter();
+    for (i, op) in p.code.iter().enumerate() {
+        let name = match *op {
+            Op::Input(_) => format!("input_{}", sources.next().unwrap().0),
+            Op::Old(k) => format!("old_{}", p.states[k as usize]),
+            Op::Write(q, _) => {
+                let (name, _) = p.outputs.iter().find(|(_, port)| *port == q).unwrap();
+                format!("output_{name}")
+            }
+            Op::Next(k, _) => format!("next_{}", p.states[k as usize]),
+            Op::Assert(a) | Op::Ensure(a) => {
+                let label = format!("check_line_{}", p.lines[i]);
+                writeln!(query, "(define-fun {label} () Int v{a})").unwrap();
+                names.push(label);
+                continue;
+            }
+            _ => continue,
+        };
+        writeln!(query, "(define-fun {name} () Int v{i})").unwrap();
+        names.push(name);
+    }
+    writeln!(query, "(get-value ({}))", names.join(" ")).unwrap();
+    query
 }
