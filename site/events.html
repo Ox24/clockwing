@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fbf8ef">
+  <meta name="description" content="Check worst-case response time and queue capacity for two event handlers. Inspect the programs, replay a trace and export the exact WebAssembly and proof inputs.">
+  <link rel="canonical" href="https://ox24.github.io/clockwing/events.html">
+  <link rel="icon" href="brand/icon.svg">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="home.css">
+  <link rel="stylesheet" href="events.css">
+  <title>Event handlers and shared queues · Clockwing</title>
+  <script defer src="engine.js"></script>
+  <script defer src="program-data.js"></script>
+  <script defer src="syntax.js"></script>
+  <script defer src="evidence.js"></script>
+  <script defer src="events.js"></script>
+</head>
+<body class="welcome arrivals">
+<a class="skip" href="#main">Skip to event handlers</a>
+<header><nav class="wrap" aria-label="Main">
+  <a href="index.html" class="brand"><img src="brand/clockwing.svg" alt="Clockwing" width="181" height="36"></a>
+  <div><a href="index.html#language">Language</a><a href="editor.html">Editor</a><a href="#proof">Verification</a><a href="project.html">Periodic</a><a href="#replay">Replay</a><a href="clockwing-language.pdf">Paper ↗</a><a href="https://github.com/Ox24/clockwing">GitHub ↗</a></div>
+</nav></header>
+<main id="main">
+<section class="wrap events-top">
+  <p class="eyebrow"><span class="dot"></span> Clockwing &nbsp; / &nbsp; Sporadic work</p>
+  <h1>Event handlers on a shared processor</h1>
+  <p class="standfirst">Each handler declares how soon its next event can arrive. Different handlers can be released at the same instant. Check whether both can meet their deadlines when one has to wait.</p>
+  <aside class="preview-strip"><strong>Research preview.</strong> Hypothetical costs and simulated I/O only. Run code at your own risk. <a href="index.html#caution">Warranty and liability</a></aside>
+  <div class="handlers">
+    <article><h3>0 &nbsp; <code>route</code></h3><p>Choose a queue for a packet if the requested buffer has space.</p><code>sporadic 500us deadline 160us</code><a href="editor.html?example=packets">Edit packet routing →</a></article>
+    <article><h3>1 &nbsp; <code>receive</code></h3><p>Track a sequence number and report missing or out-of-order data.</p><code>sporadic 750us deadline 210us</code><a href="editor.html?example=stream">Edit sequence tracking →</a></article>
+  </div>
+  <p class="small">The editor opens each handler in isolation. This page uses the two published sources and the shared <code>events.host</code> profile.</p>
+</section>
+<section class="wrap chapter" id="admission-test">
+  <p class="eyebrow">01 &nbsp; / &nbsp; Admission</p>
+  <h2>Bound the wait for service</h2>
+  <p class="standfirst">One first-in, first-out queue serves both handlers. The host allows 35,000 ns from arrival to start, including dispatch. It may lose at most 1,000 ns of processor service in any 5,000 ns window.</p>
+  <div class="pair">
+    <div>
+      <h3>Processor assumptions</h3>
+      <div class="prices">
+        <label for="setup">Dispatch per arrival (ns)<input id="setup" type="number" value="3000" min="0" max="9999999" step="1" disabled></label>
+        <label for="entryCost">Host entry cost (ns)<input id="entryCost" type="number" value="6000" min="0" max="9999999" step="1" disabled></label>
+      </div>
+      <div class="switch" aria-label="Example processor assumptions" role="group">
+        <button data-demo="base" type="button" disabled>Default</button>
+        <button data-demo="edge" type="button" disabled>Exact limit</button>
+        <button data-demo="late" type="button" disabled>1 ns over</button>
+      </div>
+      <p class="small">At the exact limit, routing can start 35,000 ns after release. Increase the host entry cost by one nanosecond to see which obligation fails.</p>
+    </div>
+    <div class="source">
+      <div class="filebar"><span>events/streams.cws</span><span>ns</span></div>
+      <pre class="tokens" id="manifest" tabindex="0">fifo 3000
+supply 5000 loss 1000
+opcode 4 entry 6000 exit 1500
+memory 131072
+run ../programs/packets.cw events.host
+run ../programs/stream.cw events.host</pre>
+    </div>
+  </div>
+  <div class="decision" role="status" aria-live="polite">
+    <h3 id="verdict">Load the local compiler to check these contracts</h3>
+    <p id="rationale">Use the CLI commands below if JavaScript or WebAssembly is unavailable.</p>
+  </div>
+  <div id="admitted" hidden>
+    <div class="timing-table" tabindex="0" role="region" aria-label="Handler bounds">
+      <table>
+        <caption>Bounds in nanoseconds per arrival</caption>
+        <thead><tr><th>Handler</th><th>Service</th><th>Latest start</th><th>Deadline</th><th>Deadline margin</th></tr></thead>
+        <tbody id="bounds"></tbody>
+      </table>
+    </div>
+    <div class="envelope">
+      <h3>Simultaneous arrivals</h3>
+      <p id="equation"></p>
+      <div class="chart" id="bars" aria-hidden="true"></div>
+      <p class="small">Each row shows the two handlers in queue order. Orange marks dispatch. The service envelopes include bounded processor unavailability. They need not all attain their maxima on one physical processor trace.</p>
+    </div>
+    <details><summary>Full admission report</summary><pre class="raw" id="report" tabindex="0"></pre></details>
+  </div>
+  <details><summary>Host profile and handler sources</summary><div id="sources"></div></details>
+</section>
+<section class="wrap chapter" id="replay">
+  <p class="eyebrow">02 &nbsp; / &nbsp; Replay</p>
+  <h2>Check an arrival trace</h2>
+  <p class="standfirst">Specify one arrival per line in queue order. Give the release in nanoseconds and the handler number. Optional third and fourth fields give the elapsed dispatch and service times. Omit them to use the full allowances.</p>
+  <div class="trace">
+    <div>
+      <label for="arrivals">events/arrivals.txt</label>
+      <textarea id="arrivals" rows="10" maxlength="16000" disabled autocapitalize="off" spellcheck="false" wrap="off"></textarea>
+      <div class="switch">
+        <button id="reset" type="button" disabled>Reset trace</button>
+        <button id="early" type="button" disabled>Try an early arrival</button>
+      </div>
+    </div>
+    <div>
+      <output for="arrivals" id="traceStatus" aria-live="polite">The trace must satisfy the arrival contract.</output>
+      <div id="records" class="timing-table" tabindex="0" role="region" aria-label="Replay results" hidden>
+        <table>
+          <caption>Elapsed times in nanoseconds</caption>
+          <thead><tr><th>Arrival</th><th>Handler</th><th>Jobs</th><th>Start</th><th>Finish</th><th>Response</th></tr></thead>
+          <tbody id="timeline"></tbody>
+        </table>
+      </div>
+      <p class="small">Jobs include the running handler. The response runs from release to handoff. Replay checks only the supplied rows and does not execute the handler code.</p>
+    </div>
+  </div>
+</section>
+<section class="wrap chapter" id="proof">
+  <p class="eyebrow">03 &nbsp; / &nbsp; Verification</p>
+  <h2>From one trace to every legal arrival</h2>
+  <p class="standfirst">Let B be the sum of dispatch and service allowances for all handlers. Each minimum gap must be at least B. By induction on arrivals, the preceding job from the same source must have finished, so at most one job per source remains. The total outstanding work, including the new arrival, is bounded by B.</p>
+  <p class="standfirst">Subtract the new handler’s own service allowance to bound its start. Check that bound against its allowed jitter and B against each relative deadline. These guarantees depend on FIFO order, bounded dispatch, no extra idle time, operation prices, service and arrival assumptions.</p>
+  <div class="actions">
+    <button class="button" id="archive" disabled>Export proof inputs ↓</button>
+    <a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/events.md">Read the derivation ↗</a>
+  </div>
+  <output id="saved" aria-live="polite"></output>
+  <p class="small">The browser generates a proof proposal. Extract the ZIP into a new <code>trial</code> directory under a trusted kit. Run these commands from the kit with Clockwing, Lean, Python and Z3 on your path.</p>
+  <pre class="shell" id="eventCommands" tabindex="0"><code>clockwing events trial/events/streams.cws --simulate trial/events/arrivals.txt
+clockwing events trial/events/streams.cws --check trial/generated
+python tools/review_system.py --events trial/events/streams.cws trial/generated --example 0=0,0,1,0,0,0,0,0</code></pre>
+  <p class="small">The independent reviewer reads the manifest, original sources, profile and exact modules. The extra values supply an initial witness for the packet precondition. Do not execute downloaded Lean scripts. No hardware deadline is established by exporting this ZIP.</p>
+</section>
+</main>
+<footer><div class="wrap row"><a href="index.html">← Clockwing</a><a href="index.html#caution">Research preview · Execution risks and liability</a></div></footer>
+</body></html>

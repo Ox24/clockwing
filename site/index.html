@@ -4,34 +4,64 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#fbf8ef">
-  <meta name="description" content="Write periodic tasks in Clockwing, a programming language for hard real-time systems. Check output contracts and deadline proofs. Generate Rust or WebAssembly.">
+  <meta name="description" content="Write typed functions in Clockwing. Specify results, run WebAssembly, and verify hard deadlines under explicit assumptions with Z3 and Lean.">
   <link rel="canonical" href="https://ox24.github.io/clockwing/">
   <meta property="og:image" content="https://ox24.github.io/clockwing/brand/swallow.png">
   <meta property="og:title" content="Clockwing · A programming language for hard real-time systems">
-  <meta property="og:description" content="Write a periodic task. Check its output contracts and prove a response bound under explicit worst-case assumptions.">
+  <meta property="og:description" content="Use functions, contracts and persistent state. Check which outputs are allowed and prove when a result must be delivered.">
   <link rel="icon" href="brand/icon.svg">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="home.css">
   <title>Clockwing · A programming language for hard real-time systems</title>
-  <script defer src="project-data.js"></script>
   <script defer src="engine.js"></script>
-  <script defer src="guide.js"></script>
+  <script defer src="program-data.js"></script>
+  <script defer src="syntax.js"></script>
+  <script defer src="run.js"></script>
+  <script defer src="home.js"></script>
 </head>
-<body class="guide">
+<body class="welcome">
 <a class="skip" href="#main">Skip to content</a>
-<header><nav class="wrap"><a href="index.html" class="brand"><img src="brand/clockwing.svg" alt="Clockwing" width="193" height="38"></a>
-<div><a href="#language">Language</a><a href="#proof">Verification</a><a href="#deadlines">Hard deadlines</a><a href="#design">Design</a><a href="lab.html">Workbench</a><a href="#paper">Research</a><a href="https://github.com/Ox24/clockwing">GitHub ↗</a></div></nav></header>
+<header><nav class="wrap" aria-label="Main">
+  <a href="index.html" class="brand"><img src="brand/clockwing.svg" alt="Clockwing" width="181" height="36"></a>
+  <div><a href="#language">Language</a><a href="#proof">Verification</a><a href="#deadlines">Deadlines</a><a href="#design">Systems</a><a href="#paper">Research</a><a href="editor.html">Editor</a><a href="https://github.com/Ox24/clockwing">GitHub ↗</a></div>
+</nav></header>
 <main id="main">
-<section class="hero wrap">
+<section class="opening wrap">
   <div>
-    <p class="eyebrow"><span class="dot"></span> Clockwing &nbsp; / &nbsp; Research preview 0.8.0</p>
+    <p class="eyebrow"><span class="dot"></span> <span class="version-brand">Clockwing &nbsp; / &nbsp; </span>Research preview 0.8.0</p>
     <h1>A programming language for hard <span>real-time</span> systems</h1>
-    <p class="intro">Write a task with typed inputs, persistent state and fallback outputs. Specify what it must compute. Check that the generated WebAssembly implements the program and that every release meets its deadline.</p>
-    <div class="actions"><a class="button" href="#language">Learn the language <span>↓</span></a><a class="under" href="lab.html?task=thermal">Open workbench →</a></div>
-    <p class="note">Deadline proofs require worst-case bounds for execution, scheduling and I/O on the target system.</p>
-    <div class="hero-links"><a class="under hero-paper" href="clockwing-language.pdf">Read the language paper ↗</a><a class="under hero-paper" href="#caution">Execution risks and liability ↓</a></div>
+    <p class="intro">Write a function. Specify which results it may return and when they must arrive. Clockwing compiles your program to WebAssembly and generates proofs for Lean to check.</p>
+    <div class="actions">
+      <a class="button" href="editor.html">Open editor <span aria-hidden="true">→</span></a>
+      <a class="secondary" href="clockwing-language.pdf">Read paper <span aria-hidden="true">↗</span></a>
+    </div>
+    <div class="more"><a href="https://github.com/Ox24/clockwing/releases/latest">Download CLI ↗</a><a href="#proof">Verify a program ↓</a></div>
+    <p class="small">Deadline proofs depend on worst-case bounds for the target hardware, runtime and scheduler. <a href="#caution">Execution risks and liability</a></p>
   </div>
-  <figure><img src="brand/swallow.png" width="1536" height="1024" alt="Clockwing’s fork-tailed swallow in flight over a factory and a river."></figure>
+  <div class="demo" aria-label="Run the maximum function">
+    <div class="source">
+      <div class="filebar"><span>maximum.cw</span><a href="editor.html?example=maximum" aria-label="Edit maximum.cw">Edit source ↗</a></div>
+      <pre class="tokens" id="sample" tabindex="0">fn maximum(xs: [i16; 4]) -&gt; i16
+    ensures { all x in xs { x &lt;= result } }
+    ensures { any x in xs { x == result } }
+{
+    var best = xs[0];
+    for x in xs {
+        if x &gt; best { best = x; }
+    }
+    return best;
+}
+
+entry maximum deadline 120us fallback 0;</pre>
+    </div>
+    <form id="runner">
+      <div class="call"><label for="values">maximum([</label><input id="values" value="8, -3, 5, 2" required pattern="[^\n]*" maxlength="60" aria-label="Four signed 16-bit integers, separated by commas" spellcheck="false" autocomplete="off"><span>])</span><button type="submit" disabled>Run <span aria-hidden="true">→</span></button></div>
+      <output id="actual" for="values" aria-live="polite">Expected return value 8</output>
+      <p class="small" id="observed">This example uses simulated inputs. Running a call tests one case.</p>
+    </form>
+  </div>
 </section>
+<noscript><p class="wrap noscript">Interactive examples need JavaScript and WebAssembly. The source and verification commands below also work with the downloadable CLI.</p></noscript>
 <aside class="wrap research-caution" id="caution" aria-labelledby="caution-title">
   <h2 id="caution-title"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 22 21H2Z M12 9v5 M12 17v.2"/></svg>Caution · Research preview</h2>
   <div>
@@ -39,234 +69,149 @@
     <p><strong>Code execution and liability.</strong> Review the tools, examples and generated code before running them. You run them at your own risk. To the extent permitted by applicable law, the authors and contributors provide Clockwing without warranty and accept no liability for loss or damage arising from its use, including code execution. Mandatory rights and liabilities remain unaffected.</p>
   </div>
 </aside>
-<section class="section wrap" id="language">
-  <p class="eyebrow">01 &nbsp; / &nbsp; Writing a program</p>
-  <div class="split">
+<section class="chapter wrap" id="language">
+  <p class="eyebrow">01 &nbsp; / &nbsp; Programming in Clockwing</p>
+  <h2>Functions and real-time entry points</h2>
+  <p class="standfirst">Declare a function with <code>fn</code>, a name, typed parameters and a return type. Add an <code>entry</code> when you want to run it under a deadline. The same computation can serve a single call, run periodically or respond to events.</p>
+  <div class="pair examples">
     <div>
-      <h2>State, outputs and contracts</h2>
-      <p>This task controls a fan. At 65 degrees it switches on. At 55 it switches off. In between, it keeps its previous setting. The two thresholds prevent rapid switching around a single temperature.</p>
-      <p>The host releases the task every 10 ms. The output is due within 200 µs of each release. The current input must be at most 220 µs old at handoff. The source uses microseconds throughout.</p>
-    </div>
-    <div class="codebox"><div>examples/thermal.cw <span>Clockwing</span></div>
-<pre><code id="thermalSource"><b>task</b> Thermal period 10000 deadline 200 fresh 220
-<b>input</b> temp : int[-40, 125] at 0
-<b>state</b> on : bool = false
-<b>output</b> fan : bool at 0 fallback true
+      <h3>Explore a program</h3>
+      <label class="sr" for="example">Example program</label>
+      <select id="example" disabled><option>First matching index</option></select>
+      <p id="description">Look up the first matching position. A successful search can return <code>some(0)</code>. A missing key returns <code>none</code>.</p>
+      <pre class="sessions" id="answers" tabindex="0">find([5, 1, 2, 1], 1)
+→ some(1)
 
-<b>let</b> run = temp &gt;= 65 || (on &amp;&amp; temp &gt; 55)
-<b>next</b> on = run
-<b>write</b> fan = run
-<b>ensures</b> temp &lt; 65 || result(fan)</code></pre></div>
-  </div>
-  <dl class="guide-grid">
-    <div><dt>input · state · output</dt><dd>The input type bounds the temperature. <code>on</code> holds one bit of logical state. Input and output use separate byte images, so both ports can start at address zero.</dd></div>
-    <div><dt>let · next · write</dt><dd><code>let</code> names a value. <code>next</code> stages state for the next release. <code>write</code> stages the output. Every expression reads the old state until the task commits.</dd></div>
-    <div><dt>ensures · result</dt><dd>The last line checks the actual proposed fan command. At 65 or above it must be true. The postcondition leaves the lower temperatures unspecified.</dd></div>
-  </dl>
-  <div class="actions"><a class="button" href="lab.html?task=thermal">Edit this program →</a><a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/language.md">Syntax and semantics ↗</a><a class="under" href="lab.html?task=limit">Input contracts →</a><a class="under" href="lab.html?task=settle">Timers and edges →</a></div>
-  <div class="guide-pair deployment" id="blocks">
-    <div>
-      <h3>Compose programs with private state</h3>
-      <p>A <code>block</code> declares typed inputs and outputs. <code>Confirm</code> remembers the last request. Its output becomes true after two consecutive requests. The caller must establish that every request has clearance.</p>
-      <p>The <strong>Merge</strong> program creates two copies with <code>use</code>. Each has its own <code>previous</code> cell. Lean checks that the two copies cannot access each other’s state. The caller reads their outputs as <code>w.ready</code> and <code>e.ready</code>.</p>
-      <a class="under" href="lab.html?task=merge">Edit Merge →</a>
+find([5, 1, 2, 1], 7)
+→ none</pre>
+      <a href="editor.html?example=search" class="under" id="openExample">Edit and run this program →</a>
     </div>
-    <div class="codebox"><div>blocks/merge.cw <span>Block definition</span></div>
-<pre><code id="blockSource"><b>block</b> Confirm
-<b>input</b> request : bool
-<b>input</b> clear : bool
-<b>output</b> ready : bool
-<b>state</b> previous : bool = false
-<b>requires</b> !request || clear
-<b>next</b> previous = request
-<b>write</b> ready = previous &amp;&amp; request
-<b>ensures</b> !result(ready) || clear
-<b>end</b></code></pre></div>
-  </div>
-  <div class="guide-pair">
-    <div>
-      <h3>Check the caller</h3>
-      <p>The selector forwards its east input to <code>Confirm</code>. Remove the clearance check at the outer call. The compiler can now show which instance receives an illegal request and the first input that triggers it.</p>
-      <p><a class="under" href="lab.html?task=pair">Two timers →</a> &nbsp; <a class="under" href="lab.html?task=stereo">Signal processor →</a></p>
-    </div>
-    <div class="trial guide-test">
-      <div class="choices" role="group" aria-label="East request expression">
-        <button data-interlock="on" aria-pressed="true" disabled>Check clearance</button>
-        <button data-interlock="off" aria-pressed="false" disabled>Omit check</button>
-      </div>
-      <code class="spec" id="binding">east = east &amp;&amp; clear</code>
-      <div role="status"><strong id="callResult">Loading the compiler…</strong><p id="callWhy" class="note"></p></div>
-      <a class="under" id="callLink" href="lab.html?task=merge">Inspect this call →</a>
+    <div class="source">
+      <div class="filebar"><span id="exampleName">search.cw</span><span id="cost">Bounded search</span></div>
+      <pre class="tokens" id="listing" tabindex="0">type Code = int[0..=7];
+type Index = int[0..=3];
+
+fn find(xs: [Code; 4], key: Code) -&gt; Index?
+    ensures { match result {
+        some(i) =&gt; xs[i] == key && all j in 0..4 { j &gt;= i || xs[j] != key },
+        none =&gt; all x in xs { x != key },
+    } }
+{
+    for i in 0..len(xs) {
+        if xs[i] == key { return some(i); }
+    }
+    return none(Index);
+}
+
+entry find deadline 250us fallback none(Index);</pre>
     </div>
   </div>
+  <div class="trio">
+    <div><h3>Values and errors</h3>
+      <p>Use records, enums and fixed arrays. A <code>match</code> must cover every case. A checked division returns an optional value so the caller can handle a missing result.</p>
+      <a href="editor.html?example=channel">Handle a failed division →</a></div>
+    <div><h3>Bounded control flow</h3>
+      <p>Use <code>for</code>, <code>break</code>, <code>continue</code> and early returns. A data-dependent <code>while</code> declares a limit. The verifier checks that the loop finishes within it.</p>
+      <a href="editor.html?example=varint">Write an integer encoder →</a></div>
+    <div><h3>State and composition</h3>
+      <p>Each <code>step</code> owns a separate history. A successful call commits its result and state together. A fault returns the fallback and resets the instance.</p>
+      <a href="editor.html?example=motion">Track two independent axes →</a></div>
+  </div>
+  <div class="more"><a href="https://github.com/Ox24/clockwing/blob/main/docs/functions.md">Programming guide ↗</a><a href="https://github.com/Ox24/clockwing/blob/main/docs/syntax.md">Grammar ↗</a><a href="editor.html?example=mailbox">Multi-file project →</a><a href="https://github.com/Ox24/clockwing/tree/main/editors/vscode">VS Code extension ↗</a></div>
 </section>
-<section class="section wrap" id="proof">
-  <p class="eyebrow">02 &nbsp; / &nbsp; Functional verification</p>
-  <div class="split">
+<section class="chapter wrap" id="proof">
+  <p class="eyebrow">02 &nbsp; / &nbsp; Verification</p>
+  <h2>Proving a result and checking the specification</h2>
+  <div id="contracts" class="pair">
     <div>
-      <h2>Prove an output property</h2>
-      <p>Two reachable states and 166 possible temperatures give 332 transitions. The browser compiler explores them all from the initial state. Change the contract to require cooling at 64. The implementation still switches on at 65.</p>
-      <p>Checking that the code satisfies a property answers one question. Checking that the property says enough requires a second test. Compare the example with the <a class="under" href="project.html?project=complete">four-clause specification</a> below.</p>
+      <p>The first <code>ensures</code> clause says that the return value is at least as large as every element. For <code>[8, −3, 5, 2]</code>, that allows both 8 and 9. The second clause requires the value to occur in the array.</p>
+      <p>Remove the second clause. The function still returns 8, but its specification now permits a different implementation to return 9.</p>
+      <p>Use <code>--require-unique</code> to check whether the clauses determine one answer for every admitted input. Testing a single alternative cannot establish that universal claim.</p>
+      <a id="openContract" class="under" href="editor.html?example=maximum&amp;panel=contract">Inspect this contract →</a>
     </div>
-    <div class="trial guide-test">
-      <div class="choices" role="group" aria-label="Required fan threshold">
-        <button data-threshold="65" aria-pressed="true" disabled>Require at 65</button>
-        <button data-threshold="64" aria-pressed="false" disabled>Require at 64</button>
+    <div class="contract panel">
+      <div class="switch" aria-label="Postconditions to include" role="group">
+        <button data-clauses="both" type="button" aria-pressed="true" disabled>Both clauses</button>
+        <button data-clauses="upper" type="button" aria-pressed="false" disabled>Upper bound only</button>
       </div>
-      <code class="spec" id="fanClaim">ensures temp &lt; 65 || result(fan)</code>
-      <div role="status"><strong id="fanResult">Loading the compiler…</strong><p id="fanWhy" class="note"></p></div>
-      <a class="under" id="fanLink" href="lab.html?task=thermal">Inspect the program →</a>
+      <pre id="conditions" tabindex="0">ensures { all x in xs { x &lt;= result } }
+ensures { any x in xs { x == result } }</pre>
+      <dl class="fact"><div><dt>Input</dt><dd>[8, −3, 5, 2]</dd></div><div><dt>Function returns</dt><dd>8</dd></div><div><dt>Proposed alternative</dt><dd>9</dd></div></dl>
+      <output id="comparison" aria-live="polite">Excluded by the second clause</output>
     </div>
   </div>
-  <div class="guide-pair det-pair" id="contracts">
-    <div>
-      <h3>What the contract leaves open</h3>
-      <p>At 60 degrees, a fan that was off should stay off. The first clause alone allows it to turn on. A program that always runs the fan can satisfy that clause.</p>
-      <p>Three clauses fix the output for every allowed input and previous state. The fourth also fixes what the controller remembers. Choose a contract and inspect the results it permits.</p>
-      <div class="choices" role="group" aria-label="Number of postconditions">
-        <button data-clauses="1" aria-pressed="true" disabled>One</button>
-        <button data-clauses="3" aria-pressed="false" disabled>Three</button>
-        <button data-clauses="4" aria-pressed="false" disabled>All four</button>
-      </div>
-      <ol class="clause-list" id="clauseList">
-        <li>Turn on at 65 or above.</li>
-        <li>Turn off at 55 or below.</li>
-        <li>Keep the old setting in between.</li>
-        <li>Store the new setting for next time.</li>
-      </ol>
-      <a class="under" id="specEdit" href="lab.html?task=thermal&amp;clauses=1">Edit this specification →</a>
-    </div>
-    <div class="det-table">
-      <div class="det-controls">
-        <label for="caseTemp">Temperature <output for="caseTemp" id="tempNow">60 °C</output>
-          <input type="range" min="-40" max="125" step="1" value="60" id="caseTemp" disabled>
-        </label>
-        <label for="oldFan">Previous fan
-          <select id="oldFan" disabled><option value="0">Off</option><option value="1">On</option></select>
-        </label>
-      </div>
-      <table>
-        <caption>Four possible assignments</caption>
-        <thead><tr><th scope="col">Fan</th><th scope="col">Next state</th><th scope="col">Contract</th></tr></thead>
-        <tbody id="permittedRows"></tbody>
-      </table>
-      <div role="status"><strong id="subsetCount">Loading the compiler…</strong>
-        <p id="allCases"></p>
-      </div>
-      <p class="note">The highlighted row is the program’s choice. Other permitted rows show room left by the contract. The check covers successful reactions. A fault uses the declared fallback.</p>
-    </div>
-  </div>
-  <div class="guide-pair">
-    <div>
-      <h3>Run the proof tools locally</h3>
-      <p>Extract the <a href="https://github.com/Ox24/clockwing/releases/latest" class="under">command-line kit</a>. Run these commands from its root. On Windows, replace <code>./clockwing</code> with <code>.\clockwing.exe</code>. The first two commands only need the kit. For the proof steps add Lean 4.19.0 and Z3 4.15.3 to your path.</p>
-    </div>
-    <div class="codebox cli"><div>Terminal <button id="copyProof" disabled>Copy commands</button></div>
-<pre><code id="proofScript">./clockwing check examples/thermal.cw profiles/local.host
-./clockwing prove examples/thermal.cw
-./clockwing verify examples/thermal.cw profiles/local.host
-./clockwing contract examples/thermal.cw --verify
-./clockwing contract paper/examples/complete.cw --state --require-unique
-./clockwing wasm examples/thermal.cw profiles/local.host fan.wasm
-./clockwing attest examples/thermal.cw profiles/local.host fan.wasm</code></pre></div>
-  </div>
-  <dl class="proof-steps">
-    <div><dt>check</dt><dd>Reject unsafe arithmetic, overlapping ports, missing assignments and unsupported host budgets. This is the compiler’s admission check.</dd></div>
-    <div><dt>prove</dt><dd>Explore the reachable states. For Thermal, expect two states and 332 transitions. This check isolates program behavior from timing and transport faults.</dd></div>
-    <div><dt>verify</dt><dd>Z3 checks that initialization admits an input, then seeks a violation over all declared states. Lean checks the generated register program, its contracts and the timing inequalities. This step checks the compiled plan.</dd></div>
-    <div><dt>contract</dt><dd>Check whether the same inputs and previous state permit a different output. Add <code>--state</code> to include the next state. Lean checks the proof of agreement or the counterexample against the source. <code>--require-unique</code> fails the build if a choice remains. <a class="under" href="https://github.com/Ox24/clockwing/blob/v0.8.0/docs/contracts.md">Read the definition ↗</a></dd></div>
-    <div><dt>wasm · attest</dt><dd>Emit an import-free WebAssembly file. A separate reader in Lean parses the program and profile, expands blocks and checks state ownership. It connects those files to the exact module bytes, call behavior and operation counts.</dd></div>
-    <div><dt>Independent review</dt><dd>In a trusted source kit, run <code>python tools/review.py examples/thermal.cw profiles/local.host fan.wasm</code>. This checks the three files and an accepted first call using Lean. It needs no compiler, external solver or proof supplied by the program author.</dd></div>
-  </dl>
-  <div class="actions"><a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/verification.md">Verification reference ↗</a><a class="under" href="https://github.com/Ox24/clockwing/tree/main/proofs">Lean source ↗</a><a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/refinement.md">WebAssembly proof ↗</a></div>
-</section>
-<section class="section wrap" id="deadlines">
-  <p class="eyebrow">03 &nbsp; / &nbsp; Hard real-time requirements</p>
-  <div class="split">
-    <div>
-      <h2>A deadline for every release</h2>
-      <p>For each job released at time <var>r</var>, the host must hand off its output by <var>r + D</var>. This includes the slowest permitted input, error handling and any interference. A single missed deadline violates the contract.</p>
-      <p>Thermal compiles to 14 instructions. The example host allows 10 µs from release to input, 10 µs of fixed work, 2 µs per instruction and 10 µs to commit. That gives a worst-case response bound of <strong>58 µs</strong>. With local sampling, the separate input age bound is 48 µs.</p>
-    </div>
-    <div class="trial guide-test">
-      <div class="choices" role="group" aria-label="Relative deadline in microseconds">
-        <button data-deadline="200" aria-pressed="true" disabled>200 µs</button>
-        <button data-deadline="58" aria-pressed="false" disabled>58 µs</button>
-        <button data-deadline="57" aria-pressed="false" disabled>57 µs</button>
-      </div>
-      <code class="spec" id="fanHeader">task Thermal period 10000 deadline 200 fresh 220</code>
-      <div role="status"><strong id="boundResult">Loading the compiler…</strong><p id="boundWhy" class="note"></p></div>
-      <a class="under" id="boundLink" href="lab.html?task=thermal">Check this deadline →</a>
-    </div>
-  </div>
-  <div class="guide-pair deployment">
-    <div>
-      <h3>The local timing contract</h3>
-      <p>For a task with <var>N</var> instructions and period <var>T</var>, Clockwing requires the sum of the upper bounds to satisfy</p>
-      <p class="equation"><var>J + B + N × K + H ≤ D ≤ T</var></p>
-      <p><var>J</var> bounds release delay, <var>B</var> fixed costs, <var>K</var> the cost of the slowest instruction and <var>H</var> final checks and handoff. These terms must cover all paths. At this level the host must include interference in those costs. A deployment can model processor availability separately.</p>
-    </div>
-    <div>
-      <h3>Evidence for a deployment</h3>
-      <p>Establish worst-case execution time for the binary and hardware. Bound scheduling delays, interrupts, contention, clock error and I/O. For a physical deadline, extend the argument through the bus and the device’s update event.</p>
-      <p>The example costs are hypothetical. A desktop trace can disprove a bound. Observing only fast runs cannot establish it. A fallback can limit damage after a fault, but a late fallback still misses the deadline.</p>
-    </div>
-  </div>
-  <div class="guide-pair deployment" id="system">
-    <div>
-      <h3>Prove a shared deployment</h3>
-      <p>A project combines programs, host profiles and a processor contract. Clockwing checks that each job gets enough service before and after the final clock read. It also checks that no two reservations overlap, for any pair of releases.</p>
-      <p>The example allows at most 1,000 ns of lost service in <em>every</em> 5,000 ns window. The host must enforce the dispatch policy and justify those worst-case bounds.</p>
-    </div>
-    <div class="codebox"><div>systems/control.cws <span>Nanoseconds · bytes</span></div>
-<pre><code id="systemSource"><b>supply</b> 5000 loss 1000
-<b>opcode</b> 4 entry 6000 exit 1500
-<b>memory</b> 196608
-<b>run</b> ../examples/thermal.cw ../profiles/local.host
-<b>run</b> ../blocks/merge.cw arbiter.host
-<b>run</b> ../blocks/pair.cw inputs.host</code></pre></div>
-  </div>
-  <div class="guide-pair verify-system">
-    <div>
-      <h3>Verify the result</h3>
-      <p>Run the first command in the kit to check all three programs. The second tests a rejected target. Its normal response takes 57,997 ns in a worst-case example. With a stale sample, the fallback completes at 58,001 ns, one nanosecond past the deadline.</p>
-    </div>
-    <div class="codebox cli"><div>Terminal <span>Second command must fail</span></div>
-<pre><code>./clockwing system systems/control.cws --verify
-./clockwing system systems/late.cws</code></pre></div>
-  </div>
-  <div class="actions"><a class="button" href="project.html">Open the project →</a><a class="under" href="project.html?project=late">Inspect the overrun →</a><a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/systems.md">Deployment proof ↗</a></div>
-  <div class="actions"><a class="under" href="https://github.com/Ox24/clockwing/blob/main/profiles/local.host">Example host ↗</a><a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/verification.md#timing-assumptions">Timing model ↗</a><a class="under" href="domain.html">Device deadlines →</a></div>
-</section>
-<section class="section wrap" id="design">
-  <p class="eyebrow">04 &nbsp; / &nbsp; Architecture</p>
-  <h2>Language design and execution</h2>
-  <p class="deck">The source describes a synchronous state machine. A separate host profile describes how and where it runs. The same program can target embedded Rust or WebAssembly, with new timing evidence for each target.</p>
-  <ol class="pipeline">
-    <li><strong>Typed source</strong><span>Task, contracts and port map</span></li>
-    <li><strong>Rust compiler</strong><span>Range analysis and fixed registers</span></li>
-    <li><strong>Verification</strong><span>State exploration, Z3 and Lean</span></li>
-    <li><strong>Execution</strong><span>Rust runtime or direct Wasm</span></li>
+  <h3 class="sub">Check the source and the delivered binary</h3>
+  <p class="explain">Run these commands from the kit in a POSIX shell with <code>clockwing</code>, Z3, Lean and Python on your path. In PowerShell, use <code>.\clockwing.exe</code> if the binary is in the current directory. Choose an unused directory for <code>--emit</code>.</p>
+  <pre class="shell" id="commands" tabindex="0"><code>clockwing test programs/maximum.cw programs/maximum.cwt
+clockwing verify programs/maximum.cw
+clockwing contract programs/maximum.cw --require-unique
+clockwing verify programs/maximum.cw profiles/local.host --emit maximum-build
+python tools/review.py programs/maximum.cw profiles/local.host maximum-build/program.wasm</code></pre>
+  <ol class="trio proof-steps">
+    <li><h3>Test and prove</h3><p>Tests run specific calls. Verification checks each function, including helpers. Z3 searches for violations. Lean checks the proof for all legal inputs and previous states.</p></li>
+    <li><h3>Review the specification</h3><p>A correct implementation can satisfy an incomplete contract. Check for alternative results. Add <code>--state</code> if the next state must also be determined.</p></li>
+    <li><h3>Verify delivery</h3><p>The final command reads the source, host assumptions and exact guest bytes in a separate Lean checker. It does not execute the supplied module or rely on its generated proof script.</p></li>
   </ol>
-  <div class="design-list">
-    <div><h3>Predictable work</h3><p>Boolean values and bounded signed integers keep arithmetic explicit. The compiler rejects possible overflow and division by zero. Straight-line expressions exclude recursion, unbounded loops and blocking calls. Timers use the host clock without waiting inside the program.</p></div>
-    <div><h3>Static memory</h3><p>The Rust <code>no_std</code> execution core uses a fixed 1,280-byte workspace for registers, state and staged outputs. Its execution path needs no heap. Budget the stack, immutable code, input buffers and runtime separately. Direct WebAssembly uses one private 64 KiB page without growth.</p></div>
-    <div><h3>Failure semantics</h3><p><code>requires</code> checks assumptions on entry. <code>assert</code> and <code>ensures</code> check program behavior. On a detected fault, the runtime discards staged updates, resets state and requests all declared fallback outputs together. The example requests cooling. The application designer must justify that choice.</p></div>
-    <div><h3>Physical I/O</h3><p>The host supplies consistent inputs and publishes the output image. PLC and PAC adapters map ports to bits and signed words. Distributed routes check the age of data across tasks. The EtherCAT example uses recorded or synthetic images. Physical delivery and an independent emergency response need separate evidence.</p></div>
-  </div>
-  <div class="actions"><a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/hosts.md">Host integration ↗</a><a class="under" href="lab.html?task=diverter&amp;file=bus">Process image replay →</a><a class="under" href="route.html">Distributed control →</a><a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/rattle.md">Design influences ↗</a></div>
+  <p class="small">The browser runs the compiler and can export proof inputs. The local verification commands run the theorem prover. An inconclusive solver response or a failed proof leaves the claim unverified.</p>
+  <div class="more"><a href="https://github.com/Ox24/clockwing/blob/main/docs/contracts.md">Contract semantics ↗</a><a href="https://github.com/Ox24/clockwing/blob/main/docs/verification.md">Proof obligations ↗</a><a href="https://github.com/Ox24/clockwing/blob/main/docs/models.md">Design references ↗</a></div>
 </section>
-<section class="section wrap" id="paper">
-  <p class="eyebrow">05 &nbsp; / &nbsp; Research and software</p>
-  <h2>Clockwing language paper</h2>
-  <div class="main-paper">
-    <p class="paper-title"><a href="clockwing-language.pdf">A Programming Language for Real-Time Systems with Machine-Checked Deadline Contracts</a></p>
-    <p class="note">Timur Tasci · Independent research preprint · 24 December 2026 · 14 pages</p>
-    <p>The paper develops the language from a complete task to a system of three programs. It gives the execution semantics, shows how to verify the delivered WebAssembly, and proves when every response reaches the host by its deadline.</p>
-    <div class="actions"><a class="button" href="clockwing-language.pdf">Read paper ↗</a><a href="language-citation.bib" class="under">BibTeX ↓</a><a class="under" href="https://github.com/Ox24/clockwing/tree/main/paper">Sources and reproduction ↗</a></div>
+<section class="chapter wrap" id="deadlines">
+  <p class="eyebrow">03 &nbsp; / &nbsp; Hard real-time</p>
+  <h2>A deadline applies to every invocation</h2>
+  <p class="standfirst">The obligation is to deliver the result or fallback by the deadline on every permitted execution. Count the delay before the function starts, the work it can perform and the time to publish. A fast average cannot establish that bound.</p>
+  <div class="pair">
+    <div>
+      <h3>From a program to a time bound</h3>
+      <p>The <code>maximum</code> function expands to 32 instructions, including its contracts. The example host assumes 10 µs of release jitter, 10 µs of fixed work, at most 2 µs per instruction and 10 µs for commit.</p>
+      <p>The bound is <strong>10 + 10 + 32 × 2 + 10 = 94 µs</strong>. Equality meets the deadline. Reducing the deadline to 93 µs makes the verifier refuse the entry. A refusal means the stated assumptions cannot guarantee timely delivery.</p>
+      <a id="openTiming" class="under" href="editor.html?example=maximum&amp;panel=timing">Check the entry and host →</a>
+    </div>
+    <div class="deadline panel">
+      <p class="label">Entry deadline</p>
+      <div class="switch" aria-label="Deadline for the example" role="group">
+        <button data-limit="120" type="button" aria-pressed="true" disabled>120 µs</button>
+        <button data-limit="94" type="button" aria-pressed="false" disabled>94 µs</button>
+        <button data-limit="93" type="button" aria-pressed="false" disabled>93 µs</button>
+      </div>
+      <pre id="entry" tabindex="0">entry maximum deadline 120us fallback 0;</pre>
+      <dl class="fact"><div><dt>Response bound</dt><dd id="response">94 µs</dd></div><div><dt>Required by</dt><dd id="required">120 µs</dd></div></dl>
+      <output id="admission" aria-live="polite">Meets the deadline under these assumptions</output>
+      <p class="small" id="reason">The response bound is 26 µs below the deadline.</p>
+    </div>
   </div>
-  <h3>Specification and supporting studies</h3>
-  <p class="deck">Read the <a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/language.md">language specification</a> and <a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/verification.md">proof obligations</a>. The supporting studies examine individual parts of the design.</p>
+  <aside class="condition"><strong>What remains to establish on hardware</strong><p>The example prices are hypothetical. A deployment needs justified bounds for the exact target, including interference, operating system service, runtime pauses, communications and I/O. A late-result check can prevent a stale commit. It cannot deliver a fallback retroactively after a deadline has passed.</p></aside>
+</section>
+<section class="chapter wrap" id="design">
+  <p class="eyebrow">04 &nbsp; / &nbsp; System design</p>
+  <h2>From one function to a system</h2>
+  <div class="pair">
+    <div>
+      <p>Clockwing has its own syntax and semantics. Its compiler is written in Rust. It lowers functions to bounded register programs and emits WebAssembly directly. The guest uses fixed storage, with no heap allocation or unbounded loops.</p>
+      <p>Choose the activation model separately. An isolated call makes no claim about the next arrival. Periodic tasks need reserved execution time. Event handlers specify a minimum separation between releases.</p>
+      <p>Scheduling proofs account for work that shares a processor. Communication adds a second obligation. A result can meet its local deadline and still depend on data that is too old.</p>
+      <div class="more"><a href="https://github.com/Ox24/clockwing/blob/main/docs/hosts.md">Host integration ↗</a><a href="https://github.com/Ox24/clockwing/blob/main/docs/rattle.md">Proof design ↗</a></div>
+    </div>
+    <figure><img src="brand/swallow.png" width="1536" height="1024" alt="Clockwing’s fork-tailed swallow in flight over a factory and a river."></figure>
+  </div>
+  <div class="trio">
+    <div><h3>Event handlers</h3><p>Combine two sporadic handlers on one processor. Inspect a simultaneous arrival and the bound on outstanding jobs.</p><a href="events.html">Analyze a shared queue →</a></div>
+    <div><h3>Periodic programs</h3><p>Reserve execution time for several tasks. Check that the normal path and error handling both meet the deadline.</p><a href="project.html">Inspect the schedule →</a></div>
+    <div><h3>Distributed I/O</h3><p>Trace samples through three programs. Check how network delays and clock uncertainty affect the age of an output.</p><a href="route.html">Trace a message →</a></div>
+  </div>
+  <div class="more"><a href="core.html">Periodic task tutorial →</a><a href="lab.html">I/O workbench →</a><a href="domain.html">Device registers →</a><a href="studies.html">All studies →</a></div>
+</section>
+<section class="chapter wrap paper" id="paper">
+  <p class="eyebrow">05 &nbsp; / &nbsp; Research</p>
+  <h2>Clockwing language paper</h2>
+  <div class="publication">
+    <div><h3><a href="clockwing-language.pdf">A Programming Language for Real-Time Systems with Machine-Checked Deadline Contracts</a></h3>
+      <p class="small">Timur Tasci · Independent research preprint · Version 0.8.0</p>
+      <p>The paper presents the language, its execution semantics and the evidence required for a hard deadline. It covers functional correctness, incomplete contracts, verification of the delivered WebAssembly, and scheduling for periodic and sporadic work.</p></div>
+    <div><a class="button" href="clockwing-language.pdf">Read paper ↗</a>
+      <a href="language-citation.bib">BibTeX ↓</a>
+      <a href="https://github.com/Ox24/clockwing/tree/main/paper">Reproduce the results ↗</a></div>
+  </div>
+  <h3>Supporting studies</h3>
   <ul class="publications">
     <li><a href="clockwing-refinement.pdf">WebAssembly semantics and path bounds ↗</a></li>
     <li><a href="clockwing-timer.pdf">Sampled timers and reaction deadlines ↗</a></li>

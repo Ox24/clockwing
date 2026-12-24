@@ -394,6 +394,19 @@
       about:"Write a function, add calls and run them. Add an entry when you need a deadline."}));
     attach();
     const params=new URLSearchParams(location.search);
+    if(params.get("example")==="maximum") {
+      const sample=demos.get("maximum");
+      const source=maximumVariant(sample.source,{
+        clauses:params.get("panel")==="contract" ? params.get("clauses") : null,
+        limit:params.get("panel")==="timing" ? params.get("limit") : null
+      });
+      if(source!==sample.source) {
+        sample.files[sample.path]=source;
+        sample.about=params.get("panel")==="contract"
+          ? "Variation with one postcondition. The program returns 8, but the remaining clause also permits 9."
+          : "Variation with a tighter deadline. Check the bound from the example host profile.";
+      }
+    }
     switchTo(demos.has(params.get("example"))?params.get("example"):"maximum",true);
     ui("open").disabled=ui("example").disabled=false;
     ui("work").inert=false;

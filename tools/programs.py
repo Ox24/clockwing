@@ -41,7 +41,9 @@ def asset():
                     "Reply { status: Outcome.Received, data: some(95), size: 0 }",
                     "Reply { status: Outcome.Empty, data: none, size: 0 }"]
     }
-    bundle = {"programs": programs, "mailbox": mailbox,
+    events = {name:(ROOT/"events"/name).read_bytes().decode("utf-8")
+              for name in ("streams.cws","events.host","arrivals.txt")}
+    bundle = {"programs": programs, "mailbox": mailbox, "events":events,
               "host": (ROOT / HOST).read_text(encoding="utf-8")}
     return ("window.ClockwingPrograms=" + json.dumps(bundle) + ";\n").encode()
 

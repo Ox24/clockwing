@@ -75,11 +75,11 @@ async function check(browser,base,width,offline){
   await page.locator("#detail summary").click();
   await fit();
   if(!offline)await page.screenshot({path:screens+"/contract"+width+".png",fullPage:true});
-  await page.goto(base+"index.html");
+  await page.goto(base+"core.html");
   await page.waitForSelector("#fanResult.pass");
   await page.waitForSelector("#boundResult.pass");
   await fit();
-  assert.equal((await page.innerText("h1")).replace(/\s+/g," "),"A programming language for hard real-time systems");
+  assert.equal((await page.innerText("h1")).replace(/\s+/g," "),"Periodic tasks and I/O");
   assert.doesNotMatch(await page.innerText(".hero"),/how much code|when should|scans?|fits\b/i);
   assert.match(await page.innerText(".proof-steps"),/counterexample against the source/);
   assert.doesNotMatch(await page.innerText("main"),/\bscans?\b|\bfits?\b/i);
@@ -142,7 +142,7 @@ async function check(browser,base,width,offline){
   assert.match(await page.innerText("#status.open-choice"),/Alternative permitted/);
   assert.match(await page.innerText("#report"),/Also permitted .*fan = 1/);
   await fit();
-  await page.goto(base+"index.html#blocks");
+  await page.goto(base+"core.html#blocks");
   await page.waitForSelector("#boundResult.pass");
   await page.click("[data-interlock='off']");
   assert.match(await page.innerText("#callResult.fail"),/Merge.line.e/);
@@ -152,7 +152,7 @@ async function check(browser,base,width,offline){
   assert.match(await page.innerText("#report"),/line 7 in Merge.line.e/);
   await page.click("#reset");await page.click("#prove");
   assert.match(await page.innerText("#report"),/64 transitions/);
-  await page.goto(base+"index.html#proof");
+  await page.goto(base+"core.html#proof");
   await page.click("[data-threshold='64']");
   assert.match(await page.innerText("#fanResult.fail"),/Counterexample at 64/);
   await page.click("#fanLink");await page.waitForSelector("#status.fail");
@@ -160,7 +160,7 @@ async function check(browser,base,width,offline){
   assert.match(await page.innerText("#report"),/\[\[64\]\]/);
   await page.click("#reset");await page.click("#prove");
   assert.match(await page.innerText("#report"),/332 transitions/);
-  await page.goto(base+"index.html#deadlines");
+  await page.goto(base+"core.html#deadlines");
   await page.click("[data-deadline='58']");
   assert.match(await page.innerText("#boundResult.pass"),/58 µs ≤ 58 µs/);
   await page.click("[data-deadline='57']");

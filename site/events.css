@@ -1,0 +1,70 @@
+.events-top {padding-top:48px}
+.arrivals h1 {font-size:clamp(43px,4.6vw,67px);max-width:980px}
+.events-top .preview-strip {margin:24px 0}
+.arrivals .chapter {padding:52px 0}
+.arrivals .handlers {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 4%;margin-top:32px}
+.arrivals article {display:flex;flex-direction:column;align-items:flex-start;border-block:1px solid var(--line);padding:19px 0}
+.arrivals article p {margin:0 0 12px;color:#304f50}
+.arrivals article>code {margin-top:auto;color:#064c48}
+.arrivals article>a {color:var(--teal);font-weight:600;font-size:15px;margin-top:12px;text-decoration:underline;text-underline-offset:4px}
+.arrivals .small {margin-top:12px}
+.arrivals .prices {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.arrivals label {display:block;font:600 15px/1.45 "Segoe UI",sans-serif}
+.arrivals input,.arrivals textarea {background:#fffef9;color:var(--ink);border:1px solid #86a498;width:100%;margin-top:8px;border-radius:4px;font:16px/1.5 var(--mono);padding:12px}
+.arrivals input {display:block}
+.arrivals .tokens {white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}
+.arrivals .switch {margin:14px 0 0;display:flex;flex-wrap:wrap;gap:7px}
+.arrivals .decision {background:#e2eee4;border-left:3px solid #14756c;margin-top:26px;padding:20px 24px;color:#054f49;overflow-wrap:anywhere}
+.arrivals .decision.issue {background:#fff0dd;border-color:#bf461d;color:#78290c}
+.arrivals .decision h3 {margin-bottom:4px}
+.arrivals .decision p {font-size:16px}
+.arrivals .timing-table {max-width:100%;overflow:auto}
+.arrivals table {font-size:16px;width:100%;border-collapse:collapse;line-height:1.55}
+.arrivals table caption {font-size:14px;color:var(--muted);text-align:left;padding:14px 0}
+.arrivals th,.arrivals td {text-align:right;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+.arrivals th:first-child,.arrivals td:first-child {text-align:left;padding-left:0}
+.arrivals th:last-child,.arrivals td:last-child {padding-right:0}
+.arrivals td {font-family:var(--mono)}
+.arrivals .envelope {margin:30px 0;padding:24px;background:#fffef9;border:1px solid var(--line);border-radius:4px}
+.arrivals .chart {margin:16px 0 12px}
+.arrivals .strip {display:flex;align-items:stretch;width:100%;margin:7px 0}
+.arrivals .strip span {font:600 15px/1 var(--mono);color:#fff;text-align:center;padding:11px 0;overflow:hidden}
+.arrivals .dispatch {background:#e87748}
+.arrivals .handler-0 {background:#006c62}
+.arrivals .handler-1 {background:#193952}
+.arrivals details {margin-top:14px;border:1px solid var(--line);border-radius:4px;background:#fffef9;padding:16px 20px}
+.arrivals details[open] summary {margin-bottom:14px}
+.arrivals summary {cursor:pointer;font-size:16px;font-weight:600}
+.arrivals .raw {font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+#sources>.source+.source {margin-top:15px}
+.arrivals .trace {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.85fr);gap:28px 4%;margin-top:30px}
+#traceStatus {margin-top:0}
+.arrivals #records {max-height:450px}
+.arrivals #records th {position:sticky;top:0;background:var(--bg)}
+.arrivals #records table {font-size:14px}
+.arrivals #records th,.arrivals #records td {padding:8px 7px}
+.arrivals textarea {resize:vertical;min-height:145px;font-size:14px}
+.arrivals .shell {margin-top:16px;white-space:pre-wrap;overflow-wrap:anywhere}
+.arrivals .button:disabled {background:#3b4d4b}
+@media (max-width: 930px){
+  .arrivals .trace {grid-template-columns:minmax(0,1fr)}
+  .arrivals .chapter {padding:40px 0}
+  .arrivals h1 {font-size:clamp(40px,6.6vw,59px)}
+}
+@media (max-width: 700px) {
+  .arrivals .handlers {grid-template-columns:minmax(0,1fr);gap:0}
+  .arrivals article+article {border-top:0}
+  .arrivals .decision,.arrivals .envelope,.arrivals details {padding:15px}
+  .arrivals .prices {gap:10px}
+  .arrivals .prices label {display:flex;flex-direction:column;justify-content:space-between;font-size:14px}
+  .arrivals .switch {gap:5px}
+  .arrivals .switch button {font-size:13px;padding:8px 10px}
+  .arrivals .tokens {font-size:13px;padding:16px}
+  .arrivals article>code {font-size:14px}
+  .arrivals table {font-size:14px}
+  .events-top {padding-top:32px}
+}
+@media(max-width:365px) {
+  .arrivals .switch button {font-size:12px;padding:8px}
+  .arrivals article>code {font-size:13px}
+}

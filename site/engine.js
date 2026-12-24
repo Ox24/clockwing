@@ -66,3 +66,13 @@ function fanSpecification(original,clauses){
   if(clauses==="3")return full.replace(/^ensures result\(on\) == result\(fan\)\n?$/m,"");
   throw Error("Unknown specification");
 }
+
+// Only published variants of the example may be initialized from a link.
+// No arbitrary input or source from a URL is loaded into the editor.
+function maximumVariant(source,{clauses,limit}) {
+  if (clauses==="upper")
+    source=source.replace("    ensures { any x in xs { x == result } }\n","");
+  if (["93","94"].includes(limit))
+    source=source.replace("deadline 120us","deadline "+limit+"us");
+  return source;
+}
