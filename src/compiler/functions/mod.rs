@@ -70,10 +70,16 @@ struct Line {
     action: Action,
 }
 
+#[derive(Clone, Copy)]
+enum Update {
+    Binary(Bin),
+    Remainder,
+}
+
 enum Action {
     Step(String, Option<Type>, String, Vec<Expr>),
     Bind(String, bool, Option<Type>, Expr),
-    Set(String, Vec<Member>, Option<Bin>, Expr),
+    Set(String, Vec<Member>, Option<Update>, Expr),
     Check(Expr),
     For(String, Expr, Option<Expr>, Vec<Line>),
     While(Expr, usize, Vec<Line>),
@@ -103,6 +109,7 @@ enum Node {
     Neg(Box<Expr>),
     Not(Box<Expr>),
     Binary(Bin, Box<Expr>, Box<Expr>),
+    Remainder(Box<Expr>, Box<Expr>),
     Choice(Box<Expr>, Box<Expr>, Box<Expr>),
     Match(Box<Expr>, Vec<(Atom, Expr)>),
     Unpack(Box<Expr>, String, Box<Expr>, Box<Expr>),
@@ -116,7 +123,7 @@ impl Expr {
             Record(_, fields) => fields.iter().map(|(_, x)| x.depth).max().unwrap_or(0),
             Array(items) | Call(_, items) => items.iter().map(|x| x.depth).max().unwrap_or(0),
             Repeat(x, _) | Neg(x) | Not(x) => x.depth,
-            Binary(_, a, b) => a.depth.max(b.depth),
+            Binary(_, a, b) | Remainder(a, b) => a.depth.max(b.depth),
             Match(x, arms) => x
                 .depth
                 .max(arms.iter().map(|(_, a)| a.depth).max().unwrap_or(0)),
@@ -196,7 +203,7 @@ impl Expr {
             Record(_, fields) => fields.iter().any(|(_, v)| v.has_call()),
             Array(xs) => xs.iter().any(Expr::has_call),
             Repeat(x, _) | Neg(x) | Not(x) => x.has_call(),
-            Binary(_, a, b) => a.has_call() || b.has_call(),
+            Binary(_, a, b) | Remainder(a, b) => a.has_call() || b.has_call(),
             Match(x, arms) => x.has_call() || arms.iter().any(|(_, v)| v.has_call()),
             Choice(x, a, b) | Unpack(x, _, a, b) => x.has_call() || a.has_call() || b.has_call(),
             Access(x, part) => {

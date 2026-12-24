@@ -151,6 +151,15 @@ def variants():
         ("lower endpoint bad","fn f(x:i32)->i32 {return if x>=-2147483648 {x-1}else{x};}",False),
         ("constant argument, dead division","fn g(i:u8)->i32 {return if i==0 {0} else {99/i};} fn f(a:u8)->i32 {return g(0);}",True),
         ("specialized argument cannot hide invalid body","fn g(i:u8)->i32 {return 1/i;} fn f(a:u8)->i32 {return g(3);}",False),
+        ("signed remainder", "fn f(x:i32)->i32 {return x % 256;}", True),
+        ("signed minimum remainder", "fn f(x:i32)->i32 {return x % -2147483648;}", True),
+        ("signed negative remainder","fn f(x:i16)->i8 {return x % -128;}",True),
+        ("remainder sign", "fn f(x:i16)->u8 {return x % 256;}",False),
+        ("variable remainder", "fn f(x:i16,y:int[1..=4])->i32 {return x%y;}",True),
+        ("remainder update","fn f(x:u8)->u8 {var a=[x;4];a[2]%=7;return a[2];}",True),
+        ("residual zero","fn f(x:u8)->i32 { return 7%x;}",False),
+        ("residual negative index","fn f(x:i16)->u8 {return [1,2][x%2];}",False),
+        ("residual overflow","fn f(x:i32,y:int[1..=3])->i32 { return x%y;}",False),
         ("short circuit helper","fn g(i:u8)->bool requires {i>0} {return i<5;} fn f(x:u8)->bool {return x==0 || g(x);}",True),
     ]:
         yield label,src,ok

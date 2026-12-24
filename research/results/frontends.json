@@ -1,6 +1,6 @@
 {
-  "rejected": 75,
-  "accepted": 45,
+  "rejected": 79,
+  "accepted": 50,
   "cases": [
     {
       "case": "blend",
@@ -40,7 +40,7 @@
     },
     {
       "case": "varint",
-      "result": "accept 112"
+      "result": "accept 116"
     },
     {
       "case": "nested step owners",
@@ -476,6 +476,42 @@
     },
     {
       "case": "specialized argument cannot hide invalid body",
+      "result": "reject"
+    },
+    {
+      "case": "signed remainder",
+      "result": "accept 31"
+    },
+    {
+      "case": "signed minimum remainder",
+      "result": "accept 8"
+    },
+    {
+      "case": "signed negative remainder",
+      "result": "accept 11"
+    },
+    {
+      "case": "remainder sign",
+      "result": "reject"
+    },
+    {
+      "case": "variable remainder",
+      "result": "accept 10"
+    },
+    {
+      "case": "remainder update",
+      "result": "accept 11"
+    },
+    {
+      "case": "residual zero",
+      "result": "reject"
+    },
+    {
+      "case": "residual negative index",
+      "result": "reject"
+    },
+    {
+      "case": "residual overflow",
       "result": "reject"
     },
     {

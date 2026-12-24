@@ -218,6 +218,11 @@ impl Builder<'_> {
                 let value = self.expr(a, env, guard)?.scalar()?;
                 Data::One(self.invert(value, line)?)
             }
+            Node::Remainder(a, b) => {
+                let x = self.expr(a, env, guard)?.scalar()?;
+                let y = self.expr(b, env, guard)?.scalar()?;
+                Data::One(self.remainder(x, y, line)?)
+            }
             Node::Binary(op @ (Bin::And | Bin::Or), a, b) => {
                 let left = self.expr(a, env, guard)?.scalar()?.boolean()?;
                 let when = *op == Bin::And;

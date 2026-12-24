@@ -15,9 +15,8 @@ fn encode(value: u16) -> Encoded
     var at = 0;
     var bytes = [0; 3];
     while n >= 128 limit 2 {
-        let high = n / 128;
-        bytes[at] = clamp(n - high * 128 + 128, 128, 255);
-        n = high;
+        bytes[at] = 128 + n % 128;
+        n /= 128;
         at += 1;
     }
     bytes[at] = n;

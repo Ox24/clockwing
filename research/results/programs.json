@@ -138,11 +138,11 @@
       }
     },
     "varint": {
-      "direct_sha256": "690f69a55968c246b87fcdf6f6bba5ccabf8763b0c3c3ee3c3a705d8a0893a56",
+      "direct_sha256": "07aa371fa84719d2bde5ce6e46ebbab552f31ced6404abe01f8424a55f228fb6",
       "input_sha256": "6f8c550e8a9ced5d39b2b1a845a78ea0aad86376546426f1d586bce54a8a1969",
       "output_sha256": "7f96e1b1d73d5375c7a8463194b6afbc5b45027fd3054b36e274edfb2c8b2a16",
       "rows": 10000,
-      "source_sha256": "18f0423ae24f88fac910692564c542988a0bc9dbe571ca80579770427e0514d1",
+      "source_sha256": "e53ce069ceb618ae13bc4335dce4ca7d98ceb8a80c11e7a905420647bd480ad1",
       "status": {
         "0": 9279,
         "1": 103,

@@ -98,14 +98,55 @@ def indexed (v : Data) (i : Atom) : Emit Data := do
     let eq ← binaryOp .eq i (lit j)
     choose eq item acc) x
 
+def short (x y : Ty) : Option Ty := do
+  let q ← combine .div x y
+  let multiple ← combine .mul q y
+  combine .sub x multiple
+
+def magnitude (v : Int) := max v (-v)
+
+/-- The residual identity is checked in Remainder.lean. Interval
+    reconstruction at the IR boundary needs no relational arithmetic. -/
+def residual (a b : Atom) : Emit Atom := do
+  let q ← binaryOp .div a b
+  let product ← binaryOp .mul q b
+  let raw ← binaryOp .sub a product
+  let bound := max (magnitude b.ty.lo) (magnitude b.ty.hi) - 1
+  let l := if a.ty.lo < 0 then -bound else 0
+  let h := if a.ty.hi > 0 then bound else 0
+  let low ← if raw.ty.lo < l then binaryOp .max raw (lit l) else pure raw
+  if low.ty.hi > h then binaryOp .min low (lit h) else pure low
+
+def remainder (a b : Atom) : Emit Atom := do
+  guard (!a.ty.bit && !b.ty.bit && a.tag == 0 && b.tag == 0)
+  guard (b.ty.hi < 0 || 0 < b.ty.lo)
+  let d := b.ty.lo
+  if d == b.ty.hi && magnitude d == 1 then return lit 0
+  if (short a.ty b.ty).isSome then return ← residual a b
+  guard (d == b.ty.hi)
+  let least : Int := -2147483648
+  let edge ← binaryOp .eq a (lit least)
+  let clipped ← binaryOp .max a (lit (-2147483647))
+  let other ← if d == least then pure clipped else do
+    let below ← binaryOp .min clipped (lit 0)
+    let above ← binaryOp .max clipped (lit 0)
+    let left ← residual below b
+    let right ← residual above b
+    binaryOp .add left right
+  select edge (lit (least.tmod d)) other
+
 inductive Position where
   | field (name : Nat)
   | index (i : Atom)
 
-def updated (m : Table) (op : Option Binary) (v : Data) : List Position → Data → Emit Data
+def updated (m : Table) (op : Option Update) (v : Data) : List Position → Data → Emit Data
   | [], old => do
     if let some k := op then
-      return .one (← binaryOp k (← scalar old) (← scalar v))
+      let x ← scalar old
+      let y ← scalar v
+      match k with
+      | .op f => return .one (← binaryOp f x y)
+      | .remainder => return .one (← remainder x y)
     guard (like old v)
     return v
   | .field k :: ks, .record tag fields => do

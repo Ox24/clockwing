@@ -50,7 +50,7 @@ fn lex(text: &str) -> Check<Vec<Token<'_>>> {
             } else if rest.starts_with("..=") {
                 3
             } else if [
-                "..", "->", "=>", "==", "!=", "<=", ">=", "&&", "||", "+=", "-=", "*=", "/=",
+                "..", "->", "=>", "==", "!=", "<=", ">=", "&&", "||", "+=", "-=", "*=", "/=", "%=",
             ]
             .iter()
             .any(|op| rest.starts_with(op))
@@ -650,10 +650,11 @@ impl<'a> Reader<'a> {
                     }
                     let op = match self.take()? {
                         "=" => None,
-                        "+=" => Some(Bin::Add),
-                        "-=" => Some(Bin::Sub),
-                        "*=" => Some(Bin::Mul),
-                        "/=" => Some(Bin::Div),
+                        "+=" => Some(Update::Binary(Bin::Add)),
+                        "-=" => Some(Update::Binary(Bin::Sub)),
+                        "*=" => Some(Update::Binary(Bin::Mul)),
+                        "/=" => Some(Update::Binary(Bin::Div)),
+                        "%=" => Some(Update::Remainder),
                         _ => return Err("expected assignment or an explicit return".into()),
                     };
                     let e = self.expr(0, 0)?;
@@ -910,6 +911,11 @@ impl<'a> Reader<'a> {
         loop {
             if let Some(m) = self.member(d)? {
                 x = Expr::new(line, Node::Access(Box::new(x), Box::new(m)))?;
+                continue;
+            }
+            if min <= 6 && self.eat("%") {
+                let y = self.expr(7, d + 1)?;
+                x = Expr::new(line, Node::Remainder(Box::new(x), Box::new(y)))?;
                 continue;
             }
             let Some((rank, op)) = infix(self.peek()) else {

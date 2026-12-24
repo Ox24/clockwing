@@ -10,18 +10,17 @@ impl Builder<'_> {
         &mut self,
         old: &Data,
         keys: &[Key<'_>],
-        op: Option<Bin>,
+        op: Option<Update>,
         rhs: &Data,
         line: usize,
     ) -> Check<Data> {
         let Some((head, tail)) = keys.split_first() else {
-            if let Some(bin) = op {
-                return Ok(Data::One(self.bin(
-                    bin,
-                    old.scalar()?,
-                    rhs.scalar()?,
-                    line,
-                )?));
+            if let Some(update) = op {
+                let (a, b) = (old.scalar()?, rhs.scalar()?);
+                return Ok(Data::One(match update {
+                    Update::Binary(bin) => self.bin(bin, a, b, line)?,
+                    Update::Remainder => self.remainder(a, b, line)?,
+                }));
             }
             if !old.is_like(rhs) {
                 return Err("assignment changes the type or shape".into());

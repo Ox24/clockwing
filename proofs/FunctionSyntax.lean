@@ -10,10 +10,14 @@ inductive Part where
   | index (x : Term)
   | field (n : Nat)
 
+inductive Update where
+  | op (k : Binary)
+  | remainder
+
 inductive Command where
   | step (alias : Nat) (ty : Option Data) (callee : Nat) (args : List Term)
   | bind (n : Nat) (writable : Bool) (ty : Option Data) (x : Term)
-  | assign (n : Nat) (path : List Part) (op : Option Binary) (x : Term)
+  | assign (n : Nat) (path : List Part) (op : Option Update) (x : Term)
   | test (x : Term)
   | loop (n : Nat) (a : Term) (b : Option Term) (body : List Command)
   | bounded (c : Term) (limit : Nat) (body : List Command)
@@ -52,7 +56,7 @@ def initializer (m : Table) (xs : Seq) : Option (Data × Seq) := do
   let (x,rest) ← initial m tail
   return (x,← semicolon rest)
 
-def lhs (m : Table) (rev : List Part) : Seq → Option (List Part × Option Binary × Seq)
+def lhs (m : Table) (rev : List Part) : Seq → Option (List Part × Option Update × Seq)
   | [] => none
   | .arr i :: tail => do lhs m (.index (← closed (expr m) i)::rev) tail
   | t :: ts => do
@@ -62,10 +66,11 @@ def lhs (m : Table) (rev : List Part) : Seq → Option (List Part × Option Bina
     else
       guard (rev.length ≤ 8)
       if same (sym "=") t then return (rev.reverse,none,ts)
-      let op ← if same (sym "+=") t then some Binary.add
-        else if same (sym "-=") t then some .sub
-        else if same (sym "*=") t then some .mul
-        else if same (sym "/=") t then some .div
+      let op ← if same (sym "+=") t then some (Update.op .add)
+        else if same (sym "-=") t then some (.op .sub)
+        else if same (sym "*=") t then some (.op .mul)
+        else if same (sym "/=") t then some (.op .div)
+        else if same (sym "%=") t then some .remainder
         else none
       return (rev.reverse,some op,ts)
 

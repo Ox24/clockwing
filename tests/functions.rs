@@ -830,3 +830,77 @@ fn state_is_explicit_and_never_advanced_under_an_implicit_condition() {
         entry pair deadline 1ms fallback 0;";
     rejects(full, "16 scalar cells");
 }
+
+#[test]
+fn signed_remainder_obeys_truncating_division_and_precedence_without_wrap() {
+    for d in [
+        i32::MIN,
+        -2147483647,
+        -65536,
+        -256,
+        -3,
+        -1,
+        1,
+        2,
+        127,
+        65536,
+        i32::MAX,
+    ] {
+        let source = format!(
+            "fn rem(x:i32)->i32 {{ return x % {d}; }} entry rem deadline 500us fallback 0;"
+        );
+        let p = compile(&source).unwrap();
+        let task = p.task(0);
+        let mut m = Machine::new(&task);
+        let mut n: u32 = 9;
+        for i in 0..8192 {
+            n = n.wrapping_mul(1664525).wrapping_add(1013904223);
+            let x = match i {
+                0 => i32::MIN,
+                1 => i32::MIN + 1,
+                2 => -1,
+                3 => 0,
+                4 => 1,
+                5 => i32::MAX,
+                6 => d,
+                _ => n as i32,
+            };
+            let input = p.image(&[x]).unwrap();
+            let reply = m.prepare(&task, &input, Stamp::default()).finish(0);
+            assert_eq!(reply.fault, Fault::Ok);
+            assert_eq!(
+                i64::from(p.outputs[0].1.read(reply.output)),
+                i64::from(x) % i64::from(d),
+                "{x} % {d}"
+            );
+        }
+    }
+    let source = "
+    fn f(x:i16,d:int[1..=4])->i32{var n=x;n%=d;return n;}
+    fn g(x:u8)->i32{return 1+2*x%7*3;}
+    fn at(xs:[u8;4],k:u16)->u8 {return xs[k%4];}
+    fn signed(x:i16,d:int[-42..=-2])->i32 {return x%d;}";
+    clockwing_lang::check_definitions(source).unwrap();
+    assert_eq!(
+        eval(
+            source,
+            &[
+                "f(-7,4)",
+                "f(7,4)",
+                "g(8)",
+                "at([3,5,7,9],65535)",
+                "signed(-11,-3)"
+            ]
+        ),
+        "-3\n3\n7\n9\n-2"
+    );
+    for bad in [
+        "fn f(x:i16,y:u8)->i16{return x%y;}",
+        "fn f(x:u8)->u8{return x%0;}",
+        "fn f(x:i32,y:int[1..=5])->i32{return x%y;}",
+        "fn f(x:u8)->i32{return x%false;}",
+        "fn f(x:i16)->u8{return [3,7][x%2];}",
+    ] {
+        assert!(clockwing_lang::check_definitions(bad).is_err(), "{bad}");
+    }
+}

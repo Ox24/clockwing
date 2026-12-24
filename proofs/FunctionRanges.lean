@@ -68,7 +68,7 @@ def refinePath (m : Table) : Scope → Term → Bool → Emit Scope
 def hasCall : Nat → Term → Bool
   | 0, _ => true
   | _+1, .invoke _ _ => true
-  | n+1, .op _ a b | n+1, .index a b => hasCall n a || hasCall n b
+  | n+1, .op _ a b | n+1, .index a b | n+1, .remainder a b => hasCall n a || hasCall n b
   | n+1, .pick c a b | n+1, .unpack c _ a b => hasCall n c || hasCall n a || hasCall n b
   | n+1, .invert x | n+1, .neg x | n+1, .member x _ | n+1, .many x _ => hasCall n x
   | n+1, .vec xs => xs.any (hasCall n)

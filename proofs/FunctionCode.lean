@@ -97,6 +97,10 @@ def eval (m : Table) (call : Invoke) (env : Scope) : Nat → Atom → Term → E
       let no ← eval m call env n off b
       choose tag yes no
     | .read id => need (lookup env id <|> m.consts.lookup id)
+    | .remainder x y =>
+      let a ← scalar (← run x)
+      let b ← scalar (← run y)
+      return .one (← remainder a b)
     | .op k x y =>
       let a ← scalar (← run x)
       let b ← if k == .and || k == .or then do
@@ -153,7 +157,7 @@ def steps (run : Term → Emit Data) (a : Term) (b : Option Term) : Emit (List D
   return xs
 
 def assign (m : Table) (run : Term → Emit Data) (env : Scope)
-    (id : Nat) (path : List Part) (op : Option Binary) (x : Term) : Emit Scope := do
+    (id : Nat) (path : List Part) (op : Option Update) (x : Term) : Emit Scope := do
   let positions ← path.mapM fun k => do
     match k with
     | .index i => return Position.index (← scalar (← run i))

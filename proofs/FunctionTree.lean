@@ -38,7 +38,7 @@ def step (p : Pending) (rev : Line) (c : Nat) : Option (Pending × Line) :=
     if a == 47 && c == 47 then some (.comment,rev)
     else if a == 46 && c == 46 then some (.sign (key ".." - 128),rev)
     else if pair a c || ((a == 45 || a == 61) && c == 62) ||
-            (c == 61 && (a == 43 || a == 45 || a == 42 || a == 47 || a == key ".." - 128))
+            (c == 61 && (a == 43 || a == 45 || a == 42 || a == 47 || a == 37 || a == key ".." - 128))
          then some (.blank,.op (128*(128+a)+c)::rev)
     else restart
 

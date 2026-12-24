@@ -9,6 +9,7 @@ inductive Term where
   | val (a : Atom)
   | read (name : Nat)
   | op (k : Binary) (a b : Term)
+  | remainder (a b : Term)
   | invert (a : Term)
   | neg (a : Term)
   | pick (c a b : Term)
@@ -121,6 +122,9 @@ def primary (m : Table) (parse unary : Parser) : Parser := fun input => do
 def binary (sub : Parser) (level : Nat) : Nat → Term → Parser
   | 0, _, _ => none
   | n+1, x, .tok op :: xs => do
+    if op == sym "%" && level == 6 then
+      let (y,rest) ← sub xs
+      return ← binary sub level n (.remainder x y) rest
     if let some (prec,k) := Grammar.infixOp op then
       if prec == level then
         let (y,rest) ← sub xs
