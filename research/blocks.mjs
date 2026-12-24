@@ -25,9 +25,10 @@ function target(name){
   if(kit){
     const lib=join(temp,"lib"+name+".rlib");
     runner=join(temp,name+exe);
-    run("rustc",["--edition=2021","-Copt-level=s","-Coverflow-checks=yes","-Cpanic=abort",
-      "--crate-name=generated","--crate-type=rlib",join(dir,"task.rs"),"-o",lib]);
-    run("rustc",["--edition=2021","-Copt-level=s","tools/runner.rs","--extern","generated="+lib,"-o",runner]);
+    // Match the source build for both sides of the native test interface.
+    const options=["--edition=2021","-Copt-level=s","-Coverflow-checks=yes","-Cpanic=abort"];
+    run("rustc",[...options,"--crate-name=generated","--crate-type=rlib",join(dir,"task.rs"),"-o",lib]);
+    run("rustc",[...options,"tools/runner.rs","--extern","generated="+lib,"-o",runner]);
   }
   const modules=["task.wasm","direct.wasm"].map(f=>new WebAssembly.Instance(
     new WebAssembly.Module(readFileSync(join(dir,f)))).exports);
