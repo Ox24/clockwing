@@ -24,13 +24,13 @@ loadEngine().then(({examples,evaluate})=>{
     byId("pointerText").style.transform="translateX("+(-Math.max(0,Math.min(100,(x-50)/9)))+"%)";
     const verdict=byId("verdict");
     verdict.className=ok?"pass":"fail";
-    verdict.textContent=ok?"This phase fits both links":response>d?"Local deadline exceeded":
-      !any?"No phase fits both links":x<lo?"The sensor may arrive too late":"The axis sample may expire";
+    verdict.textContent=ok?"Both input contracts hold":response>d?"Local deadline exceeded":
+      !any?"All phases violate an input contract":x<lo?"The sensor may arrive too late":"The axis sample may expire";
     byId("why").textContent=ok?
       "With "+n+" instructions, phase "+best+" µs tolerates up to ±"+margin+" µs of clock error.":
-      response>d?"The task needs "+(response-d)+" µs more than the deadline allows. Reduce the instruction cost.":
+      response>d?"The response bound is "+(response-d)+" µs more than the deadline allows. The declared deadline cannot be guaranteed.":
       !any?"The largest clock uncertainty this task can tolerate is ±"+margin+" µs.":
-      "Move the phase "+(x<lo?"later by at least "+(lo-x):"earlier by at least "+(x-hi))+" µs to fit.";
+      "Move the phase "+(x<lo?"later by at least "+(lo-x):"earlier by at least "+(x-hi))+" µs.";
   }
   controls.forEach(c=>c.addEventListener("input",paint));
   byId("best").onclick=()=>{byId("phase").value=optimal;paint()};

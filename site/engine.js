@@ -31,3 +31,10 @@ function retime(profile,values){
 }
 
 if(typeof module!=="undefined") module.exports={loadEngine};
+
+// Only the documented alternatives can be set from an incoming link.
+function thermalVariant(text,{threshold,deadline}){
+  if(threshold==="64")text=text.replace("ensures temp < 65","ensures temp < 64");
+  if(["57","58"].includes(deadline))text=text.replace("deadline 200","deadline "+deadline);
+  return text;
+}

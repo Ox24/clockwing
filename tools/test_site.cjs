@@ -25,6 +25,37 @@ async function check(browser,base,width,offline){
     assert.ok(await page.evaluate(()=>[...document.images].every(i=>i.complete&&i.naturalWidth>0)),"image load failed");
   };
   await page.goto(base+"index.html");
+  await page.waitForSelector("#fanResult.pass");
+  await page.waitForSelector("#boundResult.pass");
+  await fit();
+  assert.match(await page.innerText("h1"),/language for real-time systems/i);
+  assert.doesNotMatch(await page.innerText("main"),/\bscans?\b|\bfits?\b/i);
+  assert.match(await page.textContent("#fanWhy"),/332 transitions/);
+  assert.match(await page.textContent("#boundResult"),/58 µs ≤ 200 µs/);
+  assert.match(await page.textContent("#proofScript"),/clockwing verify examples\/thermal.cw profiles\/local.host/);
+  if(!offline){
+    await page.screenshot({path:screens+"/guide"+width+".png"});
+    for(const id of ["language","proof","deadlines","design","paper"]){
+      await page.locator("#"+id).screenshot({path:screens+"/"+id+width+".png"});
+    }
+  }
+  await page.click("[data-threshold='64']");
+  assert.match(await page.innerText("#fanResult.fail"),/Counterexample at 64/);
+  await page.click("#fanLink");await page.waitForSelector("#status.fail");
+  assert.match(await page.inputValue("#source"),/temp < 64/);
+  assert.match(await page.innerText("#report"),/\[\[64\]\]/);
+  await page.click("#reset");await page.click("#prove");
+  assert.match(await page.innerText("#report"),/332 transitions/);
+  await page.goto(base+"index.html#deadlines");
+  await page.click("[data-deadline='58']");
+  assert.match(await page.innerText("#boundResult.pass"),/58 µs ≤ 58 µs/);
+  await page.click("[data-deadline='57']");
+  assert.match(await page.innerText("#boundResult.fail"),/58 µs > 57 µs/);
+  await page.click("#boundLink");await page.waitForSelector("#status.fail");
+  assert.match(await page.inputValue("#source"),/deadline 57/);
+  assert.match(await page.innerText("#report"),/response exceeds deadline/);
+  await page.click("#reset");await page.waitForSelector("#status.pass");
+  await page.goto(base+"studies.html");
   await page.waitForSelector("#verdict.pass");
   await page.waitForSelector("#claimResult.pass");
   assert.match(await page.innerText("#claimWhy"),/16 transitions/);

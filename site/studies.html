@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fbf8ef">
+  <meta name="description" content="Write bounded real-time tasks, test a controller in WebAssembly and check timing and freshness contracts with Lean.">
+  <link rel="canonical" href="https://ox24.github.io/clockwing/studies.html">
+  <meta property="og:image" content="https://ox24.github.io/clockwing/brand/swallow.png">
+  <meta property="og:title" content="Clockwing · A language for real-time tasks">
+  <meta property="og:description" content="Technical studies on real-time programming, from data freshness to WebAssembly execution paths.">
+  <link rel="icon" href="brand/icon.svg">
+  <link rel="stylesheet" href="style.css">
+  <title>Technical studies · Clockwing</title>
+  <script defer src="engine.js"></script>
+  <script defer src="guard.js"></script>
+  <script defer src="inspector.js"></script>
+  <script defer src="paths.js"></script>
+  <script defer src="timing.js"></script>
+</head>
+<body class="studies">
+<a class="skip" href="#main">Skip to content</a>
+<header><nav class="wrap"><a href="index.html" class="brand"><img src="brand/clockwing.svg" alt="Clockwing" width="193" height="38"></a>
+<div><a href="index.html">Language</a><a href="#timing">Timing</a><a href="timer.html">Timers</a><a href="route.html">Routes</a><a href="domain.html">Device</a><a href="#guard">Guard</a><a href="#proof">Proofs</a><a href="#wasm">Wasm</a><a href="lab.html">Workbench</a><a href="index.html#paper">Papers</a><a href="https://github.com/Ox24/clockwing">GitHub ↗</a></div></nav></header>
+<main id="main">
+<section class="wrap studies-intro">
+  <p class="eyebrow">Clockwing &nbsp; / &nbsp; Technical studies</p>
+  <h1>Real-time control studies</h1>
+  <p class="deck">Investigate scheduling, state transitions, distributed I/O and execution costs. Each study uses the Clockwing compiler and an explicit system model.</p>
+  <div class="actions"><a href="index.html" class="under">Language guide →</a><a href="index.html#proof" class="under">Verification workflow →</a><a href="index.html#paper" class="under">All papers →</a></div>
+</section>
+<section class="section wrap" id="timing">
+  <p class="eyebrow">01 &nbsp; / &nbsp; Multi-source scheduling</p>
+  <h2>Phase constraints for distributed inputs</h2>
+  <p class="deck">A diverter waits for a sensor and an axis controller. Start too early and one message may still be in flight. Start too late and a sample may expire before the output arrives.</p>
+  <div class="time-lab">
+    <div class="controls">
+      <label for="phase">Start phase <output id="phaseValue" for="phase">180 µs</output></label>
+      <input id="phase" type="range" min="0" max="999" value="180">
+      <label for="skew">Clock uncertainty <output id="skewValue" for="skew">±15 µs</output></label>
+      <input id="skew" type="range" min="0" max="125" value="15">
+      <label for="step">Time per instruction <output id="stepValue" for="step">2 µs</output></label>
+      <input id="step" type="range" min="1" max="11" value="2">
+      <div class="small-actions"><button class="secondary" id="best" disabled>Use best phase</button><button class="link" id="reset">Reset</button></div>
+    </div>
+    <div class="plot">
+      <div id="verdict" role="status">Loading the compiler…</div>
+      <div class="chart" aria-hidden="true">
+        <div class="pointer" id="pointer"><span id="pointerText"></span></div>
+        <div class="axis"><div class="band" id="band"></div></div>
+        <div class="ticks"><span>0</span><span>250</span><span>500</span><span>750</span><span>1,000 µs</span></div>
+      </div>
+      <div class="map-key"><span>Admissible phases</span><span>Selected phase</span></div>
+      <dl class="stats">
+        <div><dt>Response bound</dt><dd id="response">—</dd></div>
+        <div><dt>Phase window</dt><dd id="window">—</dd></div>
+        <div><dt>Instruction limit</dt><dd id="ceiling">—</dd></div>
+      </dl>
+      <p class="note" id="why">The model uses a 1,000 µs period, a 180 µs deadline and a maximum age of 420 µs.</p>
+    </div>
+  </div>
+  <div class="row"><p class="note">These profiles are hypothetical. The instruction limit allows the phase to move.</p><a id="transfer" href="lab.html" class="under">Edit this example →</a></div>
+</section>
+<section class="section wrap" id="routes">
+  <p class="eyebrow">02 &nbsp; / &nbsp; Distributed control</p>
+  <div class="split">
+    <div>
+      <h2>Data age across three controllers</h2>
+      <p>A temperature probe, filter and fan run at different rates. The filter averages two readings. The newer one can be 922 µs old when the controller issues the fan command. The other can be a full millisecond older. Move the start times and try losing a packet.</p>
+      <div class="actions"><a class="button" href="route.html">Explore the route →</a><a class="under" href="clockwing-routes.pdf">Read the technical note ↗</a></div>
+    </div>
+    <div class="codebox"><div><span>cooling.route</span><span>Microseconds</span></div>
+    <pre><code><b>node</b> sensor.cw sensor.host 3
+<b>wire</b> 20 80
+<b>node</b> filter.cw filter.host 3 history 1250
+<b>wire</b> 20 80
+<b>node</b> fan.cw fan.host 3 history 1940</code></pre></div>
+  </div>
+</section>
+<section class="section wrap" id="proof">
+  <p class="eyebrow">03 &nbsp; / &nbsp; Verification</p>
+  <div class="split">
+    <div>
+      <h2>Counterexamples to stateful assertions</h2>
+      <p>The diverter opens after two consecutive good samples. Ask it to open only when the axis is ready and clear. Then try the stronger claim that it never opens.</p>
+      <p>The explorer checks every reachable state and input in this small example. For larger tasks, download Lean proofs for the scan, the timing model and the direct Wasm module. Z3 searches for a violating input.</p>
+      <div class="actions"><a class="button" id="editClaim" href="lab.html?task=diverter">Edit this assertion →</a><a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/verification.md">What each check proves ↗</a><a class="under" href="https://github.com/Ox24/clockwing/tree/main/validation">Check values in a Wasm binary ↗</a></div>
+    </div>
+    <div class="trial">
+      <div class="choices" role="group" aria-label="Assertion to check">
+        <button id="readyClaim" aria-pressed="true" disabled>Only when ready</button>
+        <button id="neverClaim" aria-pressed="false" disabled>Never open</button>
+      </div>
+      <code id="claimCode">assert !open || (ready &amp;&amp; !blocked)</code>
+      <div role="status">
+        <strong id="claimResult">Loading the explorer…</strong>
+        <div class="claimScans">
+          <div><span>First good sample</span><b id="firstSample">—</b></div>
+          <div><span>Second good sample</span><b id="secondSample">—</b></div>
+        </div>
+        <p id="claimWhy" class="note"></p>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="section wrap" id="guard">
+  <p class="eyebrow">04 &nbsp; / &nbsp; Independent output guard</p>
+  <div class="split">
+    <div>
+      <h2>Bounded response to a stalled task</h2>
+      <p>The diverter has opened. A third good scan finishes at tick 48, but the result might never reach the output. A separate clocked guard can still select the declared fallback.</p>
+      <p>Deliver a result at tick 64, then move it one tick later. An early result must wait for tick 74. A late one disarms the guard. Try a result from an earlier session too.</p>
+      <p class="note">The WebAssembly controller feeds a simulation of the guard. Each tick represents one microsecond in the model. The guard needs its own working clock and output path. <a class="under" href="clockwing-guard.pdf">Read the guard note ↗</a></p>
+      <div class="actions"><a class="button" href="lab.html?task=diverter&amp;file=guard">Edit the guard trace →</a><a class="under" href="lab.html?task=diverter&amp;limits=check">Test two timing limits →</a></div>
+    </div>
+    <div class="trial guard-trial">
+      <div class="choices" role="group" aria-label="Third result delivery">
+        <button data-guard="send" disabled>Deliver</button>
+        <button data-guard="stall" disabled>Stall</button>
+        <button data-guard="old" disabled>Old session</button>
+      </div>
+      <label for="delay">Offer arrives <output id="delivery" for="delay">Missing</output></label>
+      <input id="delay" type="range" min="48" max="90" value="64" disabled aria-describedby="intervals">
+      <div class="guard-bar" aria-hidden="true">
+        <span class="hold"></span><span id="requestPoint" hidden></span>
+      </div>
+      <div id="intervals"><span>48 · done</span><span>64 · cutoff</span><span>74 · publish</span></div>
+      <div role="status"><strong id="guardResult">Starting the controller…</strong>
+        <div class="claimScans">
+          <div><span>Previous command</span><b id="beforeGuard">—</b></div>
+          <div><span>At tick 74</span><b id="afterGuard">—</b></div>
+        </div>
+        <p id="guardReason" class="note"></p>
+      </div>
+    </div>
+  </div>
+  <aside class="device-link">
+    <div><h3>Loss of the fallback command</h3>
+      <p>The host hands off an inhibit command on time. One missing write leaves the previous command in the device register.</p>
+      <div class="actions"><a href="domain.html" class="under">Replay the missing write →</a><a href="domain.html#observe" class="under">Try the counter bits →</a><a href="clockwing-latches.pdf" class="under">Read the note ↗</a></div>
+    </div>
+    <dl><div><dt>Job 3 offers</dt><dd>Inhibit · 0x89</dd></div><div><dt>Device retains</dt><dd>Open · 0x85</dd></div><div><dt>Age bound</dt><dd>1,420 µs</dd></div></dl>
+  </aside>
+</section>
+<section class="section wrap" id="wasm">
+  <p class="eyebrow">05 &nbsp; / &nbsp; WebAssembly</p>
+  <div class="split">
+    <div>
+      <h2>Worst-case WebAssembly paths</h2>
+      <p>The filter reads 800 twice. After the first scan it holds 200. Its second result should be 350. Give it a sample that’s just one microsecond too old and the controller must reset instead.</p>
+      <p>The browser runs the compiled file beside a copy that counts instructions. Lean checks the maximum for those bytes across all call histories. Here the most expensive scan rejects the sample.</p>
+      <div class="actions"><a class="button" href="lab.html?task=level#paths">Inspect the binary →</a><a class="under" href="clockwing-refinement.pdf">Read the proof study ↗</a></div>
+      <p class="note"><a class="under" href="lab.html?task=diverter&amp;price=101#paths">Try a transfer 67 ns over budget ↗</a></p>
+    </div>
+    <div class="trial path-trial">
+      <div class="choices" role="group" aria-label="Second filter sample">
+        <button data-path="pass" disabled>89 µs old</button>
+        <button data-path="stale" disabled>90 µs old</button>
+        <button data-path="invalid" disabled>Bad input flag</button>
+      </div>
+      <div role="status">
+        <strong id="filterResult">Loading the filter…</strong>
+        <div class="opcodeBand" aria-hidden="true"><span id="filterBegin"></span><span id="filterEnd"></span></div>
+        <div class="filterKey"><span id="filterA"></span><span id="filterB"></span></div>
+        <div class="claimScans">
+          <div><span>Visible output</span><b id="filterValue">—</b></div>
+          <div><span>Maximum for this pair</span><b id="filterPeak">—</b></div>
+        </div>
+        <p id="filterWhy" class="note"></p>
+      </div>
+      <p class="note measureNote">Only <code>begin</code> and <code>finish</code> are counted here. The time values are test inputs. Each browser runs at its own speed.</p>
+    </div>
+  </div>
+</section>
+<section class="section wrap" id="paper">
+  <p class="eyebrow">06 &nbsp; / &nbsp; Research</p>
+  <div class="split study">
+    <div>
+      <h2>Timing margins for software updates</h2>
+      <p class="byline">Timur Tasci · Independent preprint · 24 December 2026</p>
+      <p>The paper derives the shared phase window for a periodic task that consumes messages from several producers. It asks how much room is left for a software update as clock uncertainty grows.</p>
+      <p>Of 7,680 synthetic configurations, 6,240 met the local deadline. Moving the phase recovered 1,401 that failed at the original start time. With two other tasks sharing the processor, 1,809 configurations satisfied all constraints.</p>
+      <p>On an ordinary Windows desktop, 14,934 of 15,000 releases exceeded the assumed wake-up allowance. <a class="under" href="https://github.com/Ox24/clockwing/tree/v0.1.0/research/results/desktop">Inspect the traces ↗</a></p>
+      <div class="actions"><a href="clockwing.pdf" class="button">Read the paper ↗</a><a class="under" href="https://github.com/Ox24/clockwing/tree/main/research">Reproduce the study ↗</a></div>
+    </div>
+    <figure class="counts"><figcaption>Among the 6,240 local deadline passes</figcaption>
+      <div class="countbar"><div></div><div></div><div></div></div>
+      <dl><div><dt>Admitted at the original phase</dt><dd>1,561</dd></div><div><dt>Recovered by moving the phase</dt><dd>1,401</dd></div><div><dt>No common phase</dt><dd>3,278</dd></div></dl>
+      <p class="note">The counts describe the selected timing grid. They do not predict failure rates on a production line.</p>
+    </figure>
+  </div>
+</section>
+</main>
+<footer><div class="wrap row"><a href="https://ox24.github.io/">← Timur Tasci · Independent research</a><span>Clockwing 0.6.0</span></div></footer>
+</body></html>

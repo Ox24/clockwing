@@ -1,16 +1,18 @@
 # Clockwing 0.6.0
 
-Extract this directory first. Open **workbench/index.html** to explore the timing model, or open **workbench/lab.html** to edit and run a controller. The compiler runs locally. No server, network connection or special kernel is needed. The links to GitHub require a connection.
+Extract this directory first. Open **workbench/index.html** to write and verify a periodic task, or open **workbench/lab.html** to edit and run a program. The compiler runs locally. No server, network connection or special kernel is needed. The links to GitHub require a connection.
 
-For the first experiment select the diverter, run its trace, then explore its states. The output changes only after two good scans. Cycle 2 has a repeated sequence number. It resets the state and requests the fallback. Replace the last assertion with `assert !open` and explore again to see the shortest failing trace.
+Select **Thermal** to start with a complete example. Use **Explore states** to check the output property across 332 reachable transitions. Replace `temp < 65` with `temp < 64` in the last line to produce a counterexample. Reset the program. Change `deadline 200` to `deadline 57` and click **Check bounds**. The host profile gives a response bound of 58 µs, so this deadline cannot be guaranteed. A hard deadline must hold on every release under all permitted operating conditions. The supplied host costs are hypothetical.
+
+For an example with several inputs, select **Diverter**, run its trace, then explore its states. The output changes only after two good scans. Cycle 2 has a repeated sequence number. It resets the state and requests the fallback. Replace the last assertion with `assert !open` and explore again to see the shortest failing trace.
 
 Open **workbench/route.html** for the three-controller experiment. Choose the tighter history limit, move both start times and try losing probe sample 12. The reference proof in `networks/generated/Route.lean` covers the unmodified schedule. The four-page [technical note](workbench/clockwing-routes.pdf) derives the exact count of phase pairs for any history budget.
 
-For a stalled task, choose **Guard** on the main page or in the Diverter workbench. A result at tick 64 publishes at tick 74. Changing the delivery to tick 65 trips the guard. The [guard note](workbench/clockwing-guard.pdf) follows the last valid result through a later silent job.
+For a stalled task, choose **Guard** in [Technical studies](workbench/studies.html#guard) or in the Diverter workbench. A result at tick 64 publishes at tick 74. Changing the delivery to tick 65 trips the guard. The [guard note](workbench/clockwing-guard.pdf) follows the last valid result through a later silent job.
 
 Open **workbench/timer.html** for the sampled-time experiment. Select **Latest handoff** to find the 3,115 µs schedule. Click **Edit this trace** and inspect the rise and fall on consecutive scans. The [timer note](workbench/clockwing-timer.pdf) derives the exact response formula. The [clock guide](docs/clock.md) explains the 2 ms delay, the assumed work bound and the network receiver.
 
-Choose **Wasm** on the home page to run the Level filter. Change the sample age from 89 to 90 µs. The second output changes from 350 to 0 and the count rises from 167 to 168. The [WebAssembly note](workbench/clockwing-refinement.pdf) and [proof guide](docs/refinement.md) explain the acceptance rule and the timing assumptions.
+Choose **Wasm** in [Technical studies](workbench/studies.html#wasm) to run the Level filter. Change the sample age from 89 to 90 µs. The second output changes from 350 to 0 and the count rises from 167 to 168. The [WebAssembly note](workbench/clockwing-refinement.pdf) and [proof guide](docs/refinement.md) explain the acceptance rule and the timing assumptions.
 
 Open **workbench/domain.html** and deliver the missing write on job 3. Continue to **Lost writes** to change the input or drop any of twelve messages. The two counters can produce identical command bits while revealing different losses. The [device study](workbench/clockwing-latches.pdf) and [host integration guide](docs/domain.md) describe the timing and error model.
 
@@ -20,6 +22,8 @@ The Windows and Linux kits include an executable. In PowerShell, use `.\clockwin
 
 ```sh
 ./clockwing --version
+./clockwing check examples/thermal.cw profiles/local.host
+./clockwing prove examples/thermal.cw
 ./clockwing domain examples/diverter.cw profiles/pac.host devices/diverter.domain
 ./clockwing domain examples/diverter.cw profiles/pac.host devices/diverter.domain --replay devices/loss.csv
 ./clockwing domain devices/rank.cw devices/rank.host devices/rank.domain --audit devices/rank.csv

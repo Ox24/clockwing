@@ -139,7 +139,7 @@ def main():
         for file in names:
             common[f"devices/generated/{n}/{file}"] = (DIST/"devices"/n/file).read_bytes()
     site = DIST / "offline"
-    for asset in ("index.html", "lab.html", "route.html", "route.js", "route.css", "route-data.js",
+    for asset in ("index.html", "guide.js", "studies.html", "lab.html", "route.html", "route.js", "route.css", "route-data.js",
                   "timer.js", "timer.css", "timer.html", "domain.html", "domain.css", "domain.js", "register.js",
                   "Tracking.lean", "clockwing-latches.pdf", "latch-citation.bib",
                   "engine.js", "inspector.js", "paths.js", "meter.js", "meter.css", "lab.js", "style.css", "timing.js", "guard.js", "Route.lean",

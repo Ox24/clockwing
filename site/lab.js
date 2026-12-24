@@ -5,7 +5,7 @@ const labels={
   warm:["Warm · network receiver","Each local job checks the temperature selected from a faster sender. The trace uses local tickets after the upstream generation check."],
   diverter:["Diverter · distributed PAC","Receive two consecutive good samples before diverting. Run the trace to see a repeated generation, a stale sample and a late handoff."],
   level:["Level · low-pass filter","Filter an integer measurement. Try changing the divisor from 4 to 3, then check the inferred range."],
-  thermal:["Thermal · hysteresis","Switch a fan on at 65 and off at 55. The state between those temperatures depends on the previous scan."],
+  thermal:["Thermal · hysteresis","Switch a fan on at 65 and off at 55. The state between those temperatures depends on the previous state."],
   envelope:["Envelope · peak detector","Track the magnitude of signed samples with a fixed decay. The trace starts at the smallest signed 16-bit value."],
   limit:["Limit · contracts","Clip a command to a pair of limits. A reversed pair fails the precondition and selects the fallback."]
 };
@@ -72,7 +72,7 @@ loadEngine().then(({examples,evaluate})=>{
       report(text.startsWith("INCONCLUSIVE")?"Search limit reached":"Check failed","fail",text,
         text.startsWith("INCONCLUSIVE")?"Use the solver queries for a larger domain.":"Inspect the source, host assumptions and trace format.");
     }else if(mode===0){
-      report("Timing fits the profile","pass",text,"The bounds depend on this host model. Use Run trace to exercise the runtime guards.");
+      report("Deadline and freshness bounds hold under this profile","pass",text,"The bounds depend on this host model. Use Run trace to exercise the runtime guards.");
     }else if(mode===12){
       const records=text.trim().split("\n").slice(1).map(s=>s.split(" "));
       const first=records.find(r=>r[4]!=="Ok");
@@ -129,6 +129,9 @@ loadEngine().then(({examples,evaluate})=>{
     const guard=preservePhase&&item.guard&&options.get("file")==="guard";
     const claim=!capture&&!guard&&preservePhase&&item.name==="diverter"&&["never","ready"].includes(options.get("claim"));
     if(claim)byId("source").value=chooseClaim(item.source,options.get("claim")==="never");
+    const thermal=preservePhase&&item.name==="thermal";
+    const contract=thermal&&["64","65"].includes(options.get("threshold"));
+    if(thermal)byId("source").value=thermalVariant(item.source,Object.fromEntries(options));
     const timed=preservePhase&&item.name==="settle";
     const schedule=timed&&options.get("file")==="trace";
     if(schedule)byId("trace").value=traceText(offsetParams(options));
@@ -136,11 +139,12 @@ loadEngine().then(({examples,evaluate})=>{
       byId("source").value=item.source.replace("within 3115","within 3114");
     }
     selectFile(capture?"bus":guard?"guard":schedule?"trace":"source");
-    act(capture?8:guard?12:schedule?5:claim?1:0);
+    act(capture?8:guard?12:schedule?5:(claim||contract)?1:0);
     if(timed&&!schedule&&options.get("budget")==="3114")
-      byId("context").textContent="The deadline still fits. The tighter response budget fails by 1 µs. Restore 3115 and check again.";
+      byId("context").textContent="The task meets its deadline under this profile. The tighter response budget fails by 1 µs. Restore 3115 and check again.";
     meter.load(preservePhase);
     if(byId("limits").open)checkLimits();
+    if(contract)byId("context").textContent="The explorer checked the final postcondition over reachable temperatures and fan states. Edit the threshold, then select Explore states.";
     if(claim)byId("context").textContent="The explorer has checked the assertion at the end of the program. Edit it and explore again, or reset the example.";
   }
   function clearLimits(){byId("limitResult").textContent="";byId("limitResult").className=""}

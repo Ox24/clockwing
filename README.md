@@ -5,15 +5,67 @@
 
 # Clockwing
 
-**Write a periodic task. Check how long it may take and how old its inputs may be when the output arrives.**
+**Clockwing is a programming language for real-time systems with machine-checkable contracts.**
 
-Clockwing is a small synchronous language with a Rust compiler, a fixed-memory scan kernel and executable contracts. Use it for signal processing, periodic control or a group of controllers that exchange process images. Compile to a standalone Rust module or download an import-free WebAssembly controller directly from the browser. Check functional obligations with a finite explorer, Lean or Z3.
+A program states what each task computes, how it responds to faults and when its output must be ready. The Rust compiler checks bounded arithmetic and memory use, then emits Rust or import-free WebAssembly. A finite explorer, Z3 and Lean check different properties of the program.
 
-[Try it in your browser](https://ox24.github.io/clockwing/) · [Drop a device write](https://ox24.github.io/clockwing/domain.html) · [Time a delay](https://ox24.github.io/clockwing/timer.html) · [Follow a sample across controllers](https://ox24.github.io/clockwing/route.html) · [Get the release](https://github.com/Ox24/clockwing/releases/latest) · [Read the preprint](https://ox24.github.io/clockwing/clockwing.pdf) · [Language guide](docs/language.md) · [Verification](docs/verification.md) · [PAC integration](docs/hosts.md)
+[Learn the language](https://ox24.github.io/clockwing/) · [Open the workbench](https://ox24.github.io/clockwing/lab.html?task=thermal) · [Download the tools](https://github.com/Ox24/clockwing/releases/latest) · [Reference](docs/language.md) · [Proofs](docs/verification.md) · [Architecture](#design-decisions) · [Research](https://ox24.github.io/clockwing/#paper)
 
-> Research preview for offline experiments. The example profiles use hypothetical costs. A successful check depends on the specified target and environment bounds. Keep this prototype off live machinery.
+> **Hard real-time scope.** Every release must meet its deadline. The proof is conditional on explicit worst-case bounds for execution, scheduling, interference and I/O. The example profiles use hypothetical numbers. This research prototype has no hardware timing or machine safety certification. Keep it off live machinery.
 
-## First scan
+## Write a periodic task
+
+The following task switches a fan on at 65 and off at 55. The state variable prevents rapid switching between the two temperatures. The final line requires the fan to be on at 65 or above.
+
+```text
+task Thermal period 10000 deadline 200 fresh 220
+input temp : int[-40, 125] at 0
+state on : bool = false
+output fan : bool at 0 fallback true
+
+let run = temp >= 65 || (on && temp > 55)
+next on = run
+write fan = run
+ensures temp < 65 || result(fan)
+```
+
+Times are in microseconds. The host releases this task every 10 ms. Its output must be ready within 200 µs. The current sample must be at most 220 µs old at handoff. The host reads and writes separate byte images, so the two ports can both start at zero.
+
+## Verify the program
+
+Extract a [CLI kit](https://github.com/Ox24/clockwing/releases/latest) and run from its root. Replace `./clockwing` with `.\clockwing.exe` on Windows. From a source checkout, use `cargo run --` in its place. The first two commands need only the compiler. For the proof steps add Lean 4.19.0 and Z3 4.15.3 to your path.
+
+```sh
+./clockwing check examples/thermal.cw profiles/local.host
+./clockwing prove examples/thermal.cw
+./clockwing verify examples/thermal.cw profiles/local.host
+./clockwing wasm examples/thermal.cw profiles/local.host fan.wasm
+./clockwing refine examples/thermal.cw profiles/local.host fan.wasm
+```
+
+| Check | Expected result | A change that fails |
+|---|---|---|
+| `check` | 14 instructions, 1,280-byte workspace, response bounded by 58 µs | Set `deadline 57`. The compiler rejects the profile. |
+| `prove` | 2 reachable states, 332 transitions | Replace `temp < 65` by `temp < 64`. From the initial state, 64 leaves the fan off. |
+| `verify` | Z3 finds feasible inputs and no violation. Lean checks the register-level contract, layout and timing arithmetic. | The stronger postcondition gives Z3 an input of 64 and an old state of false. |
+| `wasm` then `refine` | Lean checks the exact file against the compiled program in a closed WebAssembly model. | A different controller's bytes fail the identity check. |
+
+The example [host](profiles/local.host) reserves 10 µs from release to snapshot, 10 µs of fixed work, 2 µs per instruction and 10 µs through handoff. The worst-case sum is `10 + 10 + 14 × 2 + 10 = 58` µs. The condition is inclusive. Try [58 µs](https://ox24.github.io/clockwing/lab.html?task=thermal&deadline=58) and [57 µs](https://ox24.github.io/clockwing/lab.html?task=thermal&deadline=57). A rejection means the model cannot guarantee the deadline. The proof does not measure a particular processor.
+
+## Design decisions
+
+| Choice | Consequence |
+|---|---|
+| Synchronous tasks | Read one consistent snapshot. Stage all outputs and next state, then commit together. |
+| Bounded integers and straight-line evaluation | Reject possible overflow, division by zero, iteration without a bound and blocking operations. |
+| Fixed storage | The Rust `no_std` core needs no heap while executing. Account separately for the stack, immutable program and host buffers. Direct WebAssembly has one fixed memory page. |
+| Executable contracts | Input, assertion, postcondition and timing checks remain active at runtime. A detected fault discards staged changes, resets state and requests declared fallback outputs. |
+| Separate host profile | Reuse the program with a different execution or I/O model. Validate worst-case bounds for each deployment, including fault paths. |
+| Separate proof artifacts | Inspect exactly which claims Lean checked. Source translation, model fidelity, the runtime and physical timing need additional evidence. |
+
+The [language guide](docs/language.md), [verification guide](docs/verification.md) and [comparison with Rattle](docs/rattle.md) explain the design. Host adapters cover [PLC and PAC process images](docs/hosts.md), [distributed control](docs/routes.md) and [device timing](docs/domain.md). A late fallback is still a deadline miss.
+
+## Input contracts and bounded arithmetic
 
 This example takes a signed request and two limits. A reversed pair of limits selects the declared fallback. The postconditions check both the range and the preservation of requests that already fit.
 

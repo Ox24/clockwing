@@ -19,7 +19,7 @@ def assemble(dest, offline=False, preview=False):
     for name in ASSETS:
         shutil.copyfile(ROOT/"brand"/name,dest/"brand"/name)
     src=ROOT/"site"
-    for name in ["index.html","lab.html","timing.js","guard.js","engine.js","lab.js","inspector.js","meter.css","meter.js","paths.js","style.css","route.html","route.css","route.js","timer.html","timer.js","timer.css","domain.html","domain.css","register.js","domain.js"]:
+    for name in ["index.html","guide.js","studies.html","lab.html","timing.js","guard.js","engine.js","lab.js","inspector.js","meter.css","meter.js","paths.js","style.css","route.html","route.css","route.js","timer.html","timer.js","timer.css","domain.html","domain.css","register.js","domain.js"]:
         shutil.copyfile(src/name,dest/name)
     shutil.copyfile(ROOT/"dist/devices/rank/Tracking.lean",dest/"Tracking.lean")
     net=ROOT/"dist/networks"
