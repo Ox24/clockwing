@@ -93,6 +93,43 @@ pub(super) fn format_file(args: &[String]) -> Check<()> {
     }
 }
 
+/// The same source and tests ship with the CLI, browser and source tree.
+/// A destination is always a new directory. Never merge with a user's files.
+pub(super) fn new_project(path: &str) -> Check<String> {
+    let dir = Path::new(path);
+    if path.starts_with('-') || path.is_empty() || dir.file_name().is_none() {
+        return Err("supply a new directory, for example 'clockwing new demo'".into());
+    }
+    fs::create_dir(dir).map_err(|why| {
+        if why.kind() == std::io::ErrorKind::AlreadyExists {
+            format!("{path} already exists — choose a new directory")
+        } else {
+            format!("cannot create {path} — {why}")
+        }
+    })?;
+    macro_rules! starter {
+        ($($name:literal),+ $(,)?) => {
+            $(super::deployment::put(dir, $name, include_bytes!(concat!("../projects/start/", $name)))?;)+
+        };
+    }
+    starter!(
+        "main.cw",
+        "main.cwt",
+        "app.cwp",
+        "entry.cw",
+        "example.host",
+        "calls.cwr",
+        "README.md"
+    );
+    Ok(format!(
+        "Created a Clockwing project in {path}\n\
+        Edit main.cw and main.cwt. From this directory run\n  \
+        clockwing test main.cw main.cwt\n  \
+        clockwing check app.cwp example.host\n\
+        The profile contains hypothetical costs. See README.md for verification."
+    ))
+}
+
 pub(super) fn link(input: &str, output: &str) -> Check<String> {
     let Unit::Multiple(_, project) = read(input)? else {
         return Err("expected a .cwp project".into());

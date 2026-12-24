@@ -6,6 +6,24 @@ Clockwing has a compiler written in Rust, an independent source reader written i
 
 This guide uses the v0.8 research preview. Run the examples in isolation. The example machine prices are hypothetical. A hard real-time claim about a device needs evidence for the entire path to the specified endpoint.
 
+## Start a project
+
+With the CLI on your path, run `clockwing new demo` from a directory where `demo` does not exist. The command creates a new local project. No dependency download or external build system is needed to run it. You can also [open the same project in the browser](https://ox24.github.io/clockwing/editor.html?example=start&panel=tests).
+
+```sh
+cd demo
+clockwing check main.cw
+clockwing test main.cw main.cwt
+clockwing trace main.cw 'distance(-5, 3)'
+clockwing contract main.cw --call 'distance(-5, 3)' --candidate 9
+clockwing check app.cwp example.host
+clockwing simulate app.cwp example.host calls.cwr
+```
+
+The first four commands after `cd` operate on the function alone. The manifest `app.cwp` places `entry.cw` after the function. Its deadline applies to one call. The last two commands read the hypothetical host costs. See the [starter README](../projects/start/README.md) for experiments with a weaker specification and a tighter deadline.
+
+The editor reads the source, manifest, tests, calls and profile from the same files as the CLI. Select them together with **Open files** for a local project. To keep your edits choose **Save project**. A downloaded project uses `units/program.cwp`, `cases.cwt`, `run.cwr` and `profile.host`. Follow its README when working from that archive.
+
 ## Write a function
 
 Open [maximum.cw](../programs/maximum.cw). Every value in `xs` lies between −32,768 and 32,767. The result has the same type.

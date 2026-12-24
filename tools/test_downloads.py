@@ -19,12 +19,15 @@ UNITS = {"units/" + n for n in ("program.cwp", "types.cw", "storage.cw", "mailbo
 
 
 def check(key, full):
-    project, backup = key != "checked", key == "unfinished"
+    project, backup = key != "checked", key in ("unfinished","starter")
+    starter = key in ("starter","starter-proof")
     src = "units/program.cwp" if project else "program.cw"
     expected = FILES | (UNITS if project else {src})
+    if starter:
+        expected = FILES | {src, "units/main.cw","units/entry.cw"}
     if not backup:
         expected |= OUTPUT | ({"linked.cw"} if project else set())
-    else:
+    elif not starter:
         expected |= {"units/periodic.cw", "units/periodic.cwp", "units/library.cwp"}
     archive = ROOT / ("tmp/screens/" + key + "-1440")
     with ZipFile(archive) as z, tempfile.TemporaryDirectory() as work:
@@ -44,13 +47,29 @@ def check(key, full):
                 assert p.returncode == 0, (cmd[:3], p.stdout[-500:], p.stderr[-900:])
             return p.stdout
 
+        if starter:
+            run(CLI,"new","local project")
+            template = folder / "local project"
+            for name, copy in [("main.cw","units/main.cw"),("entry.cw","units/entry.cw"),
+                    ("app.cwp",src),("main.cwt","cases.cwt"),("example.host","profile.host"),
+                    ("calls.cwr","run.cwr")]:
+                generated = (template/name).read_bytes()
+                if name == "entry.cw":
+                    generated = generated.replace(b"100us",b"70us")
+                assert generated == z.read(copy), (key, name)
+            assert b"5 checks" in run(CLI,"test",src,"cases.cwt")
+            assert b"70 us / 70 us" in run(CLI,"check",src,"profile.host")
+            if backup:
+                print("Edited starter project matches the CLI template with just the deadline change.",flush=True)
+                return
         if backup:
             assert b"missing[i]" in z.read("units/storage.cw")
             run(CLI, "check", src, error=b"storage.cw:")
             print("Unfinished project saved including both inactive manifests.", flush=True)
             return
         if project:
-            assert b"sporadic 900us" in z.read("units/arrival.cw")
+            if not starter:
+                assert b"sporadic 900us" in z.read("units/arrival.cw")
             run(CLI, "link", src, "independent.cw")
             assert (folder / "independent.cw").read_bytes() == z.read("linked.cw")
         else:
@@ -65,7 +84,7 @@ def check(key, full):
         assert run(CLI, "wasm", src, "profile.host") == z.read("program.wasm")
         assert b"functional calls only" in run(CLI, "test", src, "cases.cwt")
         replay = run(CLI, "simulate", src, "profile.host", "run.cwr")
-        assert (b"some(95)" if project else b"Ok \xc2\xb7 -2") in replay
+        assert (b"65535" if starter else b"some(95)" if project else b"Ok \xc2\xb7 -2") in replay
         attest = (CLI, "attest", src, "profile.host", "program.wasm")
         script = run(*attest, "--lean").replace(b"\r\n", b"\n")
         assert z.read("Origin.lean") == script
@@ -80,6 +99,9 @@ def check(key, full):
         if full:
             assert b"LibraryProof.verified" in run(CLI, "verify", src)
             print(key, "Definitions proved.", flush=True)
+            if starter:
+                assert b"Determinacy.determined" in run(CLI, "contract", src, "--require-unique")
+                print(key, "Entry result determined.", flush=True)
             assert b"Origin.from_source" in run(*check_proof)
             print(key, "Regenerated proof checked.", flush=True)
             reviewed = run(sys.executable, ROOT/"tools/review.py", src, "profile.host", "program.wasm")
@@ -91,5 +113,5 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--full", action="store_true")
     args = parser.parse_args()
-    for kind in ("unfinished", "checked", "project"):
+    for kind in ("starter", "starter-proof", "unfinished", "checked", "project"):
         check(kind, args.full)

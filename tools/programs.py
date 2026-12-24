@@ -43,7 +43,18 @@ def asset():
     }
     events = {name:(ROOT/"events"/name).read_bytes().decode("utf-8")
               for name in ("streams.cws","events.host","arrivals.txt")}
-    bundle = {"programs": programs, "mailbox": mailbox, "events":events,
+    # This project is embedded verbatim by the native 'new' command too.
+    start = ROOT / "projects/start"
+    starter = {
+        "name": "Starter project",
+        "about": "Edit main.cw and run the tests. The deadline lives in entry.cw. Use the same files locally with clockwing new demo.",
+        "files": {p.name: p.read_bytes().decode() for p in sorted(start.glob("*.cw"))},
+        "manifests": {"app": (start / "app.cwp").read_bytes().decode()},
+        "host": (start / "example.host").read_bytes().decode(),
+        "tests": (start / "main.cwt").read_bytes().decode(),
+        "calls": (start / "calls.cwr").read_bytes().decode(),
+    }
+    bundle = {"programs": programs, "mailbox": mailbox, "events":events, "starter": starter,
               "host": (ROOT / HOST).read_text(encoding="utf-8")}
     return ("window.ClockwingPrograms=" + json.dumps(bundle) + ";\n").encode()
 

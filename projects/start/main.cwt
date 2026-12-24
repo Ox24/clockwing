@@ -1,0 +1,10 @@
+test distance_examples {
+    expect distance(-5, 3) == 8;
+    expect distance(3, -5) == 8;
+    expect distance(-5, -5) == 0;
+}
+
+test full_range {
+    expect distance(-32768, 32767) == 65535;
+    expect distance(32767, -32768) == 65535;
+}

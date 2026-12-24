@@ -3,7 +3,7 @@ name = "clockwing"
 version = "0.8.0"
 edition = "2021"
 rust-version = "1.90"
-description = "A synchronous language for bounded real-time tasks and cyclic communication"
+description = "A programming language for hard real-time systems with checked contracts and deadlines"
 repository = "https://github.com/Ox24/clockwing"
 
 [lib]

@@ -13,6 +13,7 @@ const HELP: &str = concat!(
     "Clockwing ",
     env!("CARGO_PKG_VERSION"),
     "   times in microseconds
+  clockwing new NEW_DIR
   clockwing fmt FILE [--check | --out NEW_FILE]
   clockwing link PROJECT.cwp NEW_FILE.cw
   clockwing eval FILE 'function(args)' [...]
@@ -145,6 +146,12 @@ fn run(a: &[String]) -> Check<String> {
     }
     if a.len() < 2 {
         return Err(HELP.into());
+    }
+    if a[0] == "new" {
+        if a.len() != 2 {
+            return Err(HELP.into());
+        }
+        return units::new_project(&a[1]);
     }
     if a[0] == "link" {
         if a.len() != 3 {

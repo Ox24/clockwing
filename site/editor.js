@@ -678,6 +678,7 @@
     engine=await loadEngine();
     ui("example").replaceChildren();
     for (const [key,program] of Object.entries(data.programs)) add(key,single(key,program));
+    add("start",{...data.starter,path:"main.cw",binding:"app",case:"distance(-5, 3)",candidate:"9"});
     const box=data.mailbox;
     add("mailbox",{...box,path:"mailbox.cw",binding:"periodic",host:data.host,calls:box.calls.join("\n"),
       case:box.calls[0],candidate:box.results[0].replace("data: none","data: none(u8)")});

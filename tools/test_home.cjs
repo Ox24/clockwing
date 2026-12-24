@@ -84,6 +84,8 @@ async function check(browser,base,width,offline) {
   assert.match(await page.innerText("#comparison"),/Excluded at line 3/);
   await page.click("[data-limit='94']");
   assert.match(await page.innerText("#reason"),/Equality/);
+  const starter=await page.locator("a[href*='example=start']").getAttribute("href");
+  assert.equal(starter,"editor.html?example=start&panel=tests");
   const exact=await page.locator("#openTiming").getAttribute("href");
   await page.click("[data-limit='93']");
   assert.match(await page.innerText("#admission.issue"),/refused/);
@@ -91,6 +93,7 @@ async function check(browser,base,width,offline) {
   await fit();
   const late=await page.locator("#openTiming").getAttribute("href");
   for (const [url,code,verdict] of [
+      [starter,/fn distance/,/Ready/],
       [contract,/deadline 120us/,/Alternative permitted/],
       [exact,/deadline 94us/,/94 µs ≤ 94 µs/],
       [late,/deadline 93us/,/Deadline check refused/],

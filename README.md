@@ -20,6 +20,19 @@ Write a function, specify which results it may return and test it with ordinary 
 
 **Hard real-time scope.** Every release must meet its deadline. The proof is conditional on explicit worst-case bounds for execution, scheduling, interference and I/O. The example profiles use hypothetical numbers. Hardware timing needs independent validation on the intended target.
 
+## Start a project
+
+[Open the starter project](https://ox24.github.io/clockwing/editor.html?example=start&panel=tests) or run these commands with the CLI on your path.
+
+```sh
+clockwing new demo
+cd demo
+clockwing test main.cw main.cwt
+clockwing check app.cwp example.host
+```
+
+Edit the function in `main.cw` and the tests in `main.cwt`. The [project guide](projects/start/README.md) shows how a missing clause can weaken the contract while all five tests keep passing. Change `entry.cw` to check another deadline without editing the algorithm.
+
 ## Write a function
 
 [maximum.cw](programs/maximum.cw) computes the greatest of four signed integers. Its first contract requires an upper bound. Its second requires the answer to occur in the array. Together they determine exactly one value.

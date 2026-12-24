@@ -1,0 +1,4 @@
+distance(-5, 3)
+distance(3, -5)
+distance(-5, -5)
+distance(-32768, 32767)
