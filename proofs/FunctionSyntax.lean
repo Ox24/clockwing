@@ -23,7 +23,7 @@ inductive Command where
   | loop (n : Nat) (a : Term) (b : Option Term) (body : List Command)
   | bounded (c : Term) (limit : Nat) (body : List Command)
   | branch (c : Term) (yes no : List Command)
-  | dispatch (x : Term) (arms : List (Atom × List Command))
+  | dispatch (x : Term) (arms : List (Atom × Option Nat × List Command))
   | optional (x : Term) (k : Nat) (yes no : List Command)
   | exit (x : Term)
 
@@ -104,7 +104,7 @@ def command (m : Table) (parse : BlockReader) (t : Tree) (xs : Seq) : Option (Co
       if same (kw "some") k || same (kw "none") k then
         let (id,yes,no) ← optionArms m readArm items
         return (.optional x id yes no,tail)
-    return (.dispatch x (← arms m readArm items),tail)
+    return (.dispatch x (← arms m (fun b ts => do return (b,← readArm ts)) items),tail)
   if same (kw "while") t then
     let (c,k::args) ← expr m xs | none
     guard (same (kw "limit") k)
@@ -260,12 +260,19 @@ def moduleItem (doc : Module) (tag : Tree) (id : Nat) (xs : Seq) : Option (Modul
     return ({next with table := {m with types := (id,t)::m.types}},← semicolon r)
   if same (kw "enum") tag then
     let .body labels :: rest := xs | none
-    let names ← (← pieces labels).mapM fun part => do
-      let [n] := part | none
-      name n
+    let entries ← (← pieces labels).mapM fun part => do
+      let n :: more := part | none
+      let k ← name n
+      if more.isEmpty then return (k,none)
+      let [.par ty] := more | none
+      let (v,[]) ← typeOf m 8 ty | none
+      return (k,some v)
+    let names := entries.map Prod.fst
     guard (0 < names.length && names.length ≤ 32)
     guard names.Nodup
-    let t := Data.one ⟨⟨false,0,Int.ofNat (names.length - 1)⟩,.blank,id⟩
+    let tag := Data.one ⟨⟨false,0,Int.ofNat (names.length - 1)⟩,.blank,id⟩
+    let fields := entries.zipIdx.filterMap fun ((_,v),i) => v.map fun x => (i+1,x)
+    let t ← if fields.isEmpty then some tag else bounded (.record 1 ((0,tag)::fields))
     let table := {m with types := (id,t)::m.types, enums := (id,names)::m.enums}
     return ({next with table},rest)
   if same (kw "struct") tag then

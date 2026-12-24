@@ -111,8 +111,17 @@ def localName (m : Table) (k : Tree) : Option Nat := do
   guard (m.consts.lookup id).isNone
   return id
 
+/-- Only records with private tag 1 encode a data-bearing enumeration.
+    Field zero is its ordinary nominal tag. Field i+1, when present,
+    carries the payload declared by the case of ordinal i (at most 31).
+    Source record and field names start above all of these identifiers. -/
+def discriminant : Data → Option Atom
+  | .one a => if a.tag == 0 then none else some a
+  | .record 1 ((0,.one a) :: _) => some a
+  | _ => none
+
 def variant (m : Table) (t : Nat) (k : Tree) : Option Atom := do
-  let .one a ← m.types.lookup t | none
+  let a ← discriminant (← m.types.lookup t)
   let values ← m.enums.lookup a.tag
   let i := values.idxOf (← name k)
   guard (i < values.length)
@@ -266,6 +275,31 @@ def defaultData : Nat → Data → Option Data
   | n+1, .array xs => do return .array (← xs.mapM (defaultData n))
   | n+1, .record t fs => do
     return .record t (← fs.mapM fun (k,x) => do return (k,← defaultData n x))
+
+def payloadKey (a : Atom) : Option Nat := do
+  let n ← number a
+  guard (0 ≤ n && n < 32)
+  return n.toNat + 1
+
+def payload (value : Data) (label : Atom) : Option Data := do
+  let .record 1 ((0,.one tag) :: fields) := value | none
+  guard (tag.tag == label.tag)
+  fields.lookup (← payloadKey label)
+
+/-- Declaration order fixes storage. A constructor supplies exactly the
+    selected field. All other fields start with a value of their own type. -/
+def inject (t : Data) (a : Atom) (x : Option Data) : Option Data := do
+  let .record 1 ((0,.one tag) :: fields) := t | none
+  guard (tag.tag == a.tag && accepts tag.ty a.ty)
+  let k ← payloadKey a
+  guard ((fields.lookup k).isSome == x.isSome)
+  let values ← fields.mapM fun (j,ty) => do
+    if j == k then
+      let some v := x | none
+      guard (conforms ty v)
+      return (j,v)
+    return (j,← defaultData 8 ty)
+  return .record 1 ((0,.one a)::values)
 
 def optionalTypes (ty : Data) : Seq → Option (Data × Seq)
   | k::rest => do

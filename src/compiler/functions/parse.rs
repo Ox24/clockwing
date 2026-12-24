@@ -13,7 +13,7 @@ struct Token<'a> {
 // The expression and statement forms have exactly the same patterns,
 // including nominal enum identity, exhaustiveness and optional binding.
 enum Arms<T> {
-    Labels(Vec<(Atom, T)>),
+    Labels(Vec<(Pattern, T)>),
     Optional(String, T, T),
 }
 
@@ -480,10 +480,16 @@ impl<'a> Reader<'a> {
                     let name = self.decl()?;
                     self.want("{")?;
                     let mut cases = vec![];
+                    let mut payloads = vec![];
                     while !self.eat("}") {
                         let label = self.name()?;
                         if cases.contains(&label) {
                             return Err(format!("duplicate case '{label}' in {name}"));
+                        }
+                        if self.eat("(") {
+                            let ty = self.ty(0)?;
+                            self.want(")")?;
+                            payloads.push((cases.len(), ty));
                         }
                         cases.push(label);
                         if !self.eat(",") {
@@ -498,10 +504,11 @@ impl<'a> Reader<'a> {
                         id: self.module.types.len(),
                         name: name.clone(),
                         cases,
+                        payloads,
                     };
                     self.module
                         .types
-                        .insert(name, Type::Enum(std::rc::Rc::new(e)));
+                        .insert(name, Type::Enum(std::rc::Rc::new(e)).bounded()?);
                 }
                 "struct" => {
                     let n = self.decl()?;
@@ -873,7 +880,7 @@ impl<'a> Reader<'a> {
         }
         Ok(terms)
     }
-    fn case(&mut self, ty: &str) -> Check<(Atom, usize)> {
+    fn case(&mut self, ty: &str) -> Check<(std::rc::Rc<Enumeration>, usize)> {
         self.want(".")?;
         let at = self.focus();
         let label = self.name()?;
@@ -889,7 +896,7 @@ impl<'a> Reader<'a> {
                 ),
             )
         })?;
-        Ok((e.case(idx), e.cases.len()))
+        Ok((e.clone(), idx))
     }
 
     fn alternatives<T>(
@@ -932,23 +939,51 @@ impl<'a> Reader<'a> {
                 .ok_or_else(|| at.annotate(1, "non-exhaustive match — missing none".into()))?;
             return Ok((x, Arms::Optional(name, yes, no)));
         }
-        let mut arms: Vec<(Atom, T)> = vec![];
+        let mut arms: Vec<(Pattern, T)> = vec![];
         let mut count = 0;
         let mut enum_name = String::new();
         while !self.eat("}") {
             let arm = self.focus();
             let name = self.name()?;
-            let (case, total) = self.case(&name)?;
+            let (e, index) = self.case(&name)?;
+            let case = e.case(index);
             enum_name = name;
-            if arms.first().is_some_and(|(t, _)| t.tag != case.tag) {
+            if arms.first().is_some_and(|(t, _)| t.label.tag != case.tag) {
                 return Err(arm.annotate(1, "match must use one enum".into()));
             }
-            if arms.iter().any(|(t, _)| *t == case) {
+            if arms.iter().any(|(t, _)| t.label == case) {
                 return Err(arm.annotate(1, "duplicate case in match".into()));
             }
-            count = total;
+            count = e.cases.len();
+            let binder = if e.argument(index).is_some() {
+                if !self.eat("(") {
+                    return Err(arm.annotate(
+                        1,
+                        format!(
+                            "bind the value of {}.{} with a pattern like {}.{}(x)",
+                            e.name, e.cases[index], e.name, e.cases[index]
+                        ),
+                    ));
+                }
+                let name = self.local_name()?;
+                self.want(")")?;
+                Some(name)
+            } else {
+                if self.peek() == "(" {
+                    return Err(
+                        arm.annotate(1, format!("{}.{} has no payload", e.name, e.cases[index]))
+                    );
+                }
+                None
+            };
             self.want("=>")?;
-            arms.push((case, read(self)?));
+            arms.push((
+                Pattern {
+                    label: case,
+                    binder,
+                },
+                read(self)?,
+            ));
             if !self.eat(",") {
                 self.want("}")?;
                 break;
@@ -964,7 +999,7 @@ impl<'a> Reader<'a> {
                     .cases
                     .iter()
                     .enumerate()
-                    .filter(|(i, _)| !arms.iter().any(|(t, _)| *t == e.case(*i)))
+                    .filter(|(i, _)| !arms.iter().any(|(t, _)| t.label == e.case(*i)))
                     .map(|(_, label)| format!("{enum_name}.{label}"))
                     .collect::<Vec<_>>();
                 msg.push_str(&format!(" — missing {}", missing.join(", ")));
@@ -1104,7 +1139,25 @@ impl<'a> Reader<'a> {
                 } else if matches!(self.module.types.get(&name), Some(Type::Enum(_)))
                     && self.peek() == "."
                 {
-                    Node::Const(Data::One(self.case(&name)?.0))
+                    let (e, index) = self.case(&name)?;
+                    if let Some(t) = e.argument(index) {
+                        if !self.eat("(") {
+                            return Err(format!(
+                                "{}.{} requires a value of type {}",
+                                name,
+                                e.cases[index],
+                                t.spelling()
+                            ));
+                        }
+                        let x = self.expr(0, d + 1)?;
+                        self.want(")")?;
+                        Node::Inject(e, index, Box::new(x))
+                    } else {
+                        if self.peek() == "(" {
+                            return Err(format!("{}.{} has no payload", name, e.cases[index]));
+                        }
+                        Node::Const(e.construct(index, None)?)
+                    }
                 } else if matches!(self.module.types.get(&name), Some(Type::Record(..)))
                     && self.eat("{")
                 {
@@ -1163,6 +1216,7 @@ impl<'a> Reader<'a> {
     fn literal(&self, x: &Expr, fold: bool) -> Check<Data> {
         match &x.node {
             Node::Const(v) => Ok(v.clone()),
+            Node::Inject(e, i, x) => e.construct(*i, Some(self.literal(x, fold)?)),
             Node::Call(n, args) if n == "some" && args.len() == 1 => {
                 Data::optional(Atom::literal(1, true), self.literal(&args[0], fold)?)
             }

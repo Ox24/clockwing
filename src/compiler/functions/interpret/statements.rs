@@ -82,9 +82,13 @@ impl Run<'_, '_> {
             Match(x, arms) => {
                 let key = self.expression(x, env)?;
                 self.event(line, "match", format_args!("{key}"))?;
-                for (label, body) in arms {
-                    if key == Value::atom(self.module, *label)? {
-                        return self.block(body, env, checks);
+                for (pattern, body) in arms {
+                    if key.bind_pattern(self.module, pattern, env)? {
+                        let transfer = self.block(body, env, checks);
+                        if pattern.binder.is_some() {
+                            env.0.pop();
+                        }
+                        return transfer;
                     }
                 }
                 return Err("no matching variant".into());

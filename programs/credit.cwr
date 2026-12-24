@@ -1,0 +1,10 @@
+// Ordinary refusals keep the balance.
+transfer(Request.Take(3))
+transfer(Request.Give(2))
+transfer(Request.Give(1))
+transfer(Request.Read)
+// A gate at 490 us allows the 10 us commit. One extra microsecond is late.
+4 4 1 0 10 490 | transfer(Request.Take(1))
+5 5 1 0 10 491 | transfer(Request.Take(1))
+// A runtime fault returned Unavailable and restored the initial balance.
+transfer(Request.Read)

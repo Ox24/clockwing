@@ -110,7 +110,7 @@ enum Action {
     For(String, Expr, Option<Expr>, Vec<Line>),
     While(Expr, usize, Vec<Line>),
     If(Expr, Vec<Line>, Vec<Line>),
-    Match(Expr, Vec<(Atom, Vec<Line>)>),
+    Match(Expr, Vec<(Pattern, Vec<Line>)>),
     Unpack(Expr, String, Vec<Line>, Vec<Line>),
     Return(Expr),
 }
@@ -129,8 +129,14 @@ struct Expr {
     node: Node,
 }
 
+struct Pattern {
+    label: Atom,
+    binder: Option<String>,
+}
+
 enum Node {
     Const(Data),
+    Inject(std::rc::Rc<Enumeration>, usize, Box<Expr>),
     Name(String),
     Record(String, Vec<(String, Expr)>),
     Array(Vec<Expr>),
@@ -142,7 +148,7 @@ enum Node {
     Binary(Bin, Box<Expr>, Box<Expr>),
     Remainder(Box<Expr>, Box<Expr>),
     Choice(Box<Expr>, Box<Expr>, Box<Expr>),
-    Match(Box<Expr>, Vec<(Atom, Expr)>),
+    Match(Box<Expr>, Vec<(Pattern, Expr)>),
     Reduce(Bin, String, Box<Expr>, Option<Box<Expr>>, Box<Expr>),
     Unpack(Box<Expr>, String, Box<Expr>, Box<Expr>),
 }
@@ -178,7 +184,7 @@ impl Expr {
             Const(_) | Name(_) => 0,
             Record(_, fields) => fields.iter().map(|(_, x)| x.depth).max().unwrap_or(0),
             Array(items) | Call(_, items) => items.iter().map(|x| x.depth).max().unwrap_or(0),
-            Repeat(x, _) | Neg(x) | Not(x) => x.depth,
+            Repeat(x, _) | Neg(x) | Not(x) | Inject(_, _, x) => x.depth,
             Binary(_, a, b) | Remainder(a, b) => a.depth.max(b.depth),
             Reduce(_, _, x, end, term) => x
                 .depth
@@ -276,7 +282,7 @@ impl Expr {
             Const(_) | Name(_) => false,
             Record(_, fields) => fields.iter().any(|(_, v)| v.has_call()),
             Array(xs) => xs.iter().any(Expr::has_call),
-            Repeat(x, _) | Neg(x) | Not(x) => x.has_call(),
+            Repeat(x, _) | Neg(x) | Not(x) | Inject(_, _, x) => x.has_call(),
             Binary(_, a, b) | Remainder(a, b) => a.has_call() || b.has_call(),
             Reduce(_, _, x, end, term) => {
                 x.has_call() || end.as_ref().is_some_and(|t| t.has_call()) || term.has_call()

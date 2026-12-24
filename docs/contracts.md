@@ -19,7 +19,7 @@ python tools/review_contract.py programs/maximum.cw
 
 The first command reports `Excluded at line 3` for one proposed answer. The next two check uniqueness for every admitted input. With `--call`, use an ordinary function call and a typed return literal. This works for libraries too. The checker evaluates the implementation from the initial state, keeps the proposed next state fixed and tests the replacement return against all obligations. Matching one proposal does not establish uniqueness.
 
-The lower-level form `--case '8,-3,5,2' --candidate 9` can test a specific complete assignment even when enumerating all alternatives would exceed 4,096 rows. List the returned scalars first, then all next-state cells in declaration order. The case lists arguments, then old state. Boolean values use 0 and 1. These checks use the packed representation, including any payload behind an absent tag.
+The lower-level form `--case '8,-3,5,2' --candidate 9` can test a specific complete assignment even when enumerating all alternatives would exceed 4,096 rows. List the returned scalars first, then all next-state cells in declaration order. The case lists arguments, then old state. Boolean values use 0 and 1. These checks use the packed representation, including data behind an absent option or inactive enum case.
 
 Save a copy as `upper.cw` and remove the second clause. The program still computes the same result. Prove that the specification allows the alternative.
 
@@ -63,6 +63,25 @@ entry keep deadline 3ms fallback none(bool?);
 ```
 
 Run `clockwing contract keep.cw --finite` on this file. The eight representations form classes of sizes 4, 2, 1 and 1. Across 64 pairs there are 22 permitted assignments, one return value per input. The [regression tests](../tests/contract.rs) extend the check to three nested tags, records, stateful instances and records with ordinary fields named `present` and `payload`.
+
+## Cases with data
+
+[Transfer](functions.md#return-a-reason-for-refusal) returns `Reply.Balance(n)`, `Reply.Need(missing)`, `Reply.Full` or, on a runtime fault, `Reply.Unavailable`. A normal refusal preserves the old balance. Only a successful invocation participates in this contract. The timed check also covers the fault path.
+
+A request occupies three signed 32-bit words. Its tag selects `Take` (0), `Give` (1) or `Read` (2). The remaining words hold the two possible amounts, each in 1 through 3. Every field must be in range on input, including a field inactive for that tag. There are 27 encodings of seven requests. The four possible balances give 108 contexts. A reply uses a tag, a balance and a missing amount. With four choices of next balance, each context has 4 × 4 × 3 × 4 = 192 assignments.
+
+```sh
+clockwing contract programs/credit.cw --state --finite
+clockwing contract programs/credit.cw --state --require-unique
+clockwing contract programs/credit.cw --case '0,1,1,1' --candidate '0,0,2,0'
+clockwing contract programs/credit.cw --packed --verify
+python tools/review_contract.py programs/credit.cw --state
+python tools/review_contract.py programs/credit.cw --packed --case '0,1,1,1' --alternative '0,0,2,0'
+```
+
+Of 20,736 assignments, 504 satisfy the contract. Every context determines a unique **reply and next balance**. For example, `0,1,1,1` means `Take(1)` from balance 1. The implementation returns the words `0,0,1` and writes balance 0. Changing the third word to 2 also satisfies the specification. Both mean `Reply.Balance(0)`. A requirement on all bytes of an external protocol needs its own representation rule. Do not rely on source equality to hide data from a receiver that can inspect the bytes.
+
+[Variants.lean](../proofs/Variants.lean) checks that construction recovers the original tag and value and that each pattern binds exactly when the case has data. [Projection.lean](../proofs/Projection.lean) checks how nested fields contribute to equality. The guard for each field tests all its enclosing tags against their own case numbers. This also handles a case numbered zero, an option inside a case and a case inside an option. A missing writer or an incorrect guard invalidates the layout check.
 
 ## Composing stateful results
 

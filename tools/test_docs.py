@@ -82,6 +82,22 @@ class Examples(unittest.TestCase):
                             for d in [300,242,241]:
                                 demo.write_bytes(source.replace("300us",f"{d}us").encode())
                                 self.assertIn(f"242 us / {d} us",run("check",demo,WORK,success=d>=242))
+                        elif "fn transfer(" in source:
+                            self.assertEqual(demo.read_bytes(),(ROOT/"programs/credit.cw").read_bytes())
+                            self.assertIn("16 checks",run("test",demo,"programs/credit.cwt"))
+                            witness = ("contract",demo,"--call","transfer(Request.Take(3))",
+                                       "--candidate","Reply.Need(1)")
+                            self.assertIn("Excluded at line 27",run(*witness))
+                            self.assertIn("108 admitted contexts · 504 permitted assignments · 20736 evaluations",
+                                          run("contract",demo,"--state","--finite"))
+                            self.assertIn("Reply.Unavailable\n7 · Ok · Reply.Balance(1)",
+                                          run("simulate",demo,WORK,"programs/credit.cwr"))
+                            for d in (209,210,500):
+                                demo.write_bytes(source.replace("500us",f"{d}us").encode())
+                                self.assertIn(f"210 us / {d} us",run("check",demo,WORK,success=d>=210))
+                            demo.write_bytes(source.replace("target == -missing","target < 0").encode())
+                            self.assertIn("16 checks",run("test",demo,"programs/credit.cwt"))
+                            self.assertIn("Alternative permitted",run(*witness))
                         elif "fn access(" in source:
                             self.assertEqual(demo.read_bytes(),(ROOT/"programs/slots.cw").read_bytes())
                             self.assertEqual(run("eval",demo,"access(Request.Reserve,0,0)",
@@ -160,7 +176,7 @@ class Examples(unittest.TestCase):
             s = re.sub(r"//[^\n]*", "", s)
             return re.findall(r"\w+|\.\.=|==|<=|>=|!=|->|=>|\|\||&&|\.\.|\S", s)
         sources = [p for p in parts if re.search(r"^fn ", p, re.M)]
-        self.assertEqual(len(sources), 6)
+        self.assertEqual(len(sources), 8)
         signatures = next(p for p in sources if p.startswith("fn offsets[")).split("\n\n")
         master_spans = (ROOT/"programs/segments.cw").read_text(encoding="utf-8")
         original = [line for line in master_spans.splitlines() if line.startswith("fn ")]
@@ -176,9 +192,11 @@ class Examples(unittest.TestCase):
                 [CLI,"test",spans,"programs/segments.cwt"], cwd=ROOT, timeout=60, check=True,
                 capture_output=True).stdout)
             for name, cue in (("maximum","fn maximum("), ("motion","fn motion("), ("search","fn find("),
-                              ("prefix","fn prefix("), ("center","fn center[")):
+                              ("prefix","fn prefix("), ("center","fn center["), ("credit","fn transfer(")):
                 with self.subTest(program=name):
                     sample = next(p for p in sources if cue in p)
+                    if name == "credit":
+                        sample = next(p for p in sources if "fn change(" in p)+"\n"+sample
                     master = ROOT/"programs"/(name+".cw")
                     self.assertEqual(tokens(sample), tokens(master.read_text(encoding="utf-8")))
                     path = Path(work)/(name+".cw")
@@ -195,6 +213,8 @@ class Examples(unittest.TestCase):
                         suite = Path(work)/"signed.cwt"
                         suite.write_bytes(next(p for p in parts if p.startswith("test signed")).encode())
                         self.assertIn(b"2 checks", execute("test",path,suite))
+                    if name == "credit":
+                        self.assertIn(b"504 permitted assignments", execute("contract",path,"--state","--finite"))
                     if name == "search":
                         self.assertIn(b"90392 permitted assignments", execute("contract",path,"--finite"))
             fragment = next(p for p in parts if p.startswith("var n = value;"))
@@ -204,7 +224,8 @@ class Examples(unittest.TestCase):
             owners = (ROOT/"programs/slots.cw").read_text(encoding="utf-8")
             self.assertIn(arm, "\n".join(line[12:] for line in owners.splitlines()))
             table = (ROOT/"paper/language_programs.tex").read_text(encoding="utf-8").splitlines()
-            self.assertEqual(len(table), 16)
+            self.assertEqual(len(table), 17)
+            self.assertTrue(any("credit & Typed requests & 90 & 29 & 3,515 & 210 & 500" in x for x in table))
             self.assertTrue(any("segments & Buffer spans & 106 & 26 & 4,462 & 242 & 300" in x for x in table))
             self.assertTrue(any("center & Buffer centering & 57 & 2 & 3,786 & 144 & 200" in x for x in table))
             self.assertTrue(any("slots & Slot ownership & 161 & 40 & 5,112 & 352 & 500" in x for x in table))

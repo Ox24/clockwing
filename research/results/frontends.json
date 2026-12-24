@@ -1,6 +1,6 @@
 {
-  "rejected": 227,
-  "accepted": 173,
+  "rejected": 259,
+  "accepted": 208,
   "cases": [
     {
       "case": "batch",
@@ -17,6 +17,10 @@
     {
       "case": "channel",
       "result": "accept 40 78"
+    },
+    {
+      "case": "credit",
+      "result": "accept 13 31 90"
     },
     {
       "case": "dispatch",
@@ -69,6 +73,270 @@
     {
       "case": "varint",
       "result": "accept 80"
+    },
+    {
+      "case": "varied payload types",
+      "result": "accept 16"
+    },
+    {
+      "case": "case label alias",
+      "result": "accept 6 6"
+    },
+    {
+      "case": "disjoint case variables",
+      "result": "accept 16"
+    },
+    {
+      "case": "variant literal",
+      "result": "accept 5"
+    },
+    {
+      "case": "nominal payload in option",
+      "result": "accept 8"
+    },
+    {
+      "case": "optional payload in sum",
+      "result": "accept 4"
+    },
+    {
+      "case": "input payload in sum",
+      "result": "accept 5"
+    },
+    {
+      "case": "data constructor in contract",
+      "result": "accept 16"
+    },
+    {
+      "case": "variant equality",
+      "result": "accept 18"
+    },
+    {
+      "case": "tagged record",
+      "result": "accept 7"
+    },
+    {
+      "case": "record in payload",
+      "result": "accept 8"
+    },
+    {
+      "case": "variant array",
+      "result": "accept 11"
+    },
+    {
+      "case": "nested variant",
+      "result": "accept 6"
+    },
+    {
+      "case": "old and next variant",
+      "result": "accept 34"
+    },
+    {
+      "case": "stateful variant instance",
+      "result": "accept 12 12"
+    },
+    {
+      "case": "data statement return",
+      "result": "accept 27"
+    },
+    {
+      "case": "guarded index from payload",
+      "result": "accept 15"
+    },
+    {
+      "case": "unit fallback",
+      "result": "accept 6"
+    },
+    {
+      "case": "data fallback",
+      "result": "accept 6"
+    },
+    {
+      "case": "first label bare",
+      "result": "accept 5"
+    },
+    {
+      "case": "data last label",
+      "result": "accept 7"
+    },
+    {
+      "case": "positive and negative fields",
+      "result": "accept 6"
+    },
+    {
+      "case": "variant in family",
+      "result": "accept 6 9 12 15"
+    },
+    {
+      "case": "typed wildcard omitted",
+      "result": "reject"
+    },
+    {
+      "case": "lost result path",
+      "result": "reject"
+    },
+    {
+      "case": "duplicate bound label",
+      "result": "reject"
+    },
+    {
+      "case": "duplicate name",
+      "result": "reject"
+    },
+    {
+      "case": "unknown variant type",
+      "result": "reject"
+    },
+    {
+      "case": "recursive variant",
+      "result": "reject"
+    },
+    {
+      "case": "variant too wide",
+      "result": "reject"
+    },
+    {
+      "case": "tag exceeds aggregate",
+      "result": "reject"
+    },
+    {
+      "case": "payload expected",
+      "result": "reject"
+    },
+    {
+      "case": "empty payload",
+      "result": "reject"
+    },
+    {
+      "case": "extra payload",
+      "result": "reject"
+    },
+    {
+      "case": "incorrect case type",
+      "result": "reject"
+    },
+    {
+      "case": "wrong payload shape",
+      "result": "reject"
+    },
+    {
+      "case": "out of range payload",
+      "result": "reject"
+    },
+    {
+      "case": "inactive bad constructor",
+      "result": "reject"
+    },
+    {
+      "case": "unit takes no payload",
+      "result": "reject"
+    },
+    {
+      "case": "binding on bare case",
+      "result": "reject"
+    },
+    {
+      "case": "bind second name",
+      "result": "reject"
+    },
+    {
+      "case": "shadow input under match",
+      "result": "reject"
+    },
+    {
+      "case": "shadow constant in arm",
+      "result": "reject"
+    },
+    {
+      "case": "leaked case payload",
+      "result": "reject"
+    },
+    {
+      "case": "cannot update payload name",
+      "result": "reject"
+    },
+    {
+      "case": "numeric tag forbidden",
+      "result": "reject"
+    },
+    {
+      "case": "cross sum comparison",
+      "result": "reject"
+    },
+    {
+      "case": "read private ordinal",
+      "result": "reject"
+    },
+    {
+      "case": "read unselected field",
+      "result": "reject"
+    },
+    {
+      "case": "write unselected field",
+      "result": "reject"
+    },
+    {
+      "case": "record syntax cannot forge tag",
+      "result": "reject"
+    },
+    {
+      "case": "nonconstant variant payload",
+      "result": "reject"
+    },
+    {
+      "case": "fallback tag has declared type",
+      "result": "reject"
+    },
+    {
+      "case": "typed label 0 in 1",
+      "result": "accept 5"
+    },
+    {
+      "case": "typed label 0 in 2",
+      "result": "accept 8"
+    },
+    {
+      "case": "typed label 1 in 2",
+      "result": "accept 8"
+    },
+    {
+      "case": "typed label 0 in 10",
+      "result": "accept 32"
+    },
+    {
+      "case": "typed label 9 in 10",
+      "result": "accept 24"
+    },
+    {
+      "case": "typed label 0 in 11",
+      "result": "accept 35"
+    },
+    {
+      "case": "typed label 10 in 11",
+      "result": "accept 26"
+    },
+    {
+      "case": "typed label 0 in 31",
+      "result": "accept 95"
+    },
+    {
+      "case": "typed label 30 in 31",
+      "result": "accept 66"
+    },
+    {
+      "case": "typed label 0 in 32",
+      "result": "accept 98"
+    },
+    {
+      "case": "typed label 31 in 32",
+      "result": "accept 68"
+    },
+    {
+      "case": "typed label 0 in 33",
+      "result": "reject"
+    },
+    {
+      "case": "typed label 32 in 33",
+      "result": "reject"
     },
     {
       "case": "forward constant in result",

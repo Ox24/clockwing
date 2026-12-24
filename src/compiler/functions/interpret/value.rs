@@ -8,6 +8,7 @@ pub(super) enum Value {
     Bool(bool),
     Int(i32),
     Label(String),
+    Variant(String, Box<Value>),
     Record(String, Vec<(String, Value)>),
     Array(Vec<Value>),
     Some(Box<Value>),
@@ -20,6 +21,7 @@ impl Display for Value {
             Self::Bool(b) => write!(out, "{b}"),
             Self::Int(x) => write!(out, "{x}"),
             Self::Label(label) => out.write_str(label),
+            Self::Variant(label, value) => write!(out, "{label}({value})"),
             Self::None => out.write_str("none"),
             Self::Some(x) => write!(out, "some({x})"),
             Self::Array(xs) => {
@@ -52,6 +54,32 @@ impl Value {
         Ok(Self::Label(format!("{}.{v}", ty.name)))
     }
 
+    pub(super) fn inject(label: Self, x: Self) -> Eval<Self> {
+        let Self::Label(name) = label else {
+            return Err("invalid constructor".into());
+        };
+        Ok(Self::Variant(name, Box::new(x)))
+    }
+    pub(super) fn bind_pattern(
+        &self,
+        m: &Module,
+        pattern: &Pattern,
+        env: &mut Locals,
+    ) -> Eval<bool> {
+        let Self::Label(want) = Self::atom(m, pattern.label)? else {
+            return Err("expected enum pattern".into());
+        };
+        match self {
+            Self::Label(actual) => Ok(*actual == want && pattern.binder.is_none()),
+            Self::Variant(actual, value) if *actual == want => {
+                let key = pattern.binder.as_ref().ok_or("missing pattern binding")?;
+                env.push(key, (**value).clone());
+                Ok(true)
+            }
+            _ => Ok(false),
+        }
+    }
+
     pub(super) fn atom(m: &Module, a: Atom) -> Eval<Self> {
         let raw = a.number()?;
         if let Some(tag) = a.tag {
@@ -73,6 +101,15 @@ impl Value {
     pub(super) fn literal(m: &Module, v: &Data) -> Eval<Self> {
         Ok(match v {
             Data::One(a) => Self::atom(m, *a)?,
+            Data::Variant(a, fields) => {
+                let label = Self::atom(m, *a)?;
+                let n = a.number()? as usize;
+                if let Some((_, x)) = fields.iter().find(|(i, _)| *i == n) {
+                    Self::inject(label, Self::literal(m, x)?)?
+                } else {
+                    label
+                }
+            }
             Data::Optional(a, x) => {
                 if a.number()? == 1 {
                     Self::Some(Box::new(Self::literal(m, x)?))
@@ -109,7 +146,17 @@ impl Value {
                     Self::Int(v)
                 }
             }
-            Type::Enum(e) => Self::label(e, words.next().ok_or("missing enum tag")?)?,
+            Type::Enum(e) => {
+                let code = words.next().ok_or("missing enum tag")?;
+                let mut out = Self::label(e, code)?;
+                for (n, t) in &e.payloads {
+                    let x = Self::read(t, words)?;
+                    if code == *n as i32 {
+                        out = Self::inject(out, x)?;
+                    }
+                }
+                out
+            }
             Type::Optional(ty) => {
                 let flag = words.next();
                 let payload = Self::read(ty, words)?;

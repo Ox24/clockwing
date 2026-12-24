@@ -47,6 +47,20 @@ class ContractReview(unittest.TestCase):
         with self.assertRaises(review.Rejected):
             verifier.check(full, case="8,-3,5,2", alternative="9")
 
+    def test_reply_determines_value_and_state_but_not_ignored_storage(self):
+        src = ROOT / "programs/credit.cw"
+        strong = verifier.check(src, state=True)
+        self.assertEqual(strong["theorem"], "ReviewContract.determined")
+        # Take(1) from credit 1 returns Balance(0) and leaves 0. Only
+        # the unused Need field changes in the first candidate.
+        witness = dict(case="0,1,1,1", alternative="0,0,2,0")
+        with self.assertRaises(review.Rejected):
+            verifier.check(src, **witness)
+        raw = verifier.check(src, packed=True, **witness)
+        self.assertEqual(raw["theorem"], "ReviewContract.alternatives")
+        with self.assertRaises(review.Rejected):
+            verifier.check(src, packed=True, case="0,1,1,1", alternative="0,1,1,0")
+
     def test_optional_return_uses_the_declared_observation(self):
         src = ROOT / "programs/search.cw"
         strong = verifier.check(src)

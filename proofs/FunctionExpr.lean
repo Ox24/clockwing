@@ -17,7 +17,8 @@ inductive Term where
   | index (a i : Term)
   | invoke (n : Nat) (args : List Term)
   | fold (op : Binary) (k : Nat) (start : Term) (stop : Option Term) (body : Term)
-  | cases (x : Term) (arms : List (Atom × Term))
+  | cases (x : Term) (arms : List (Atom × Option Nat × Term))
+  | inject (t : Data) (label : Atom) (x : Term)
   | missing (v : Data)
   | unpack (x : Term) (k : Nat) (yes no : Term)
   | many (a : Term) (n : Nat)
@@ -46,15 +47,26 @@ def pairValue (parse : Parser) (xs : Seq) : Option (Nat × Term) := do
   guard (same (sym ":") colon)
   return (f,← closed parse ys)
 
+def patternTail (m : Table) (label : Atom) (xs : Seq) : Option (Option Nat × Seq) := do
+  let ty ← m.types.lookup label.tag
+  if (payload ty label).isSome then
+    let .par [k] :: arrow :: rest := xs | none
+    guard (same (sym "=>") arrow)
+    return (some (← localName m k),rest)
+  let arrow :: rest := xs | none
+  guard (same (sym "=>") arrow)
+  return (none,rest)
+
 /-- Both match forms read exactly one body per distinct declared label.
     The body reader chooses whether each arm is a value or a block. -/
-def arms {α : Type} (m : Table) (readArm : Seq → Option α) (items : Seq) :
+def arms {α : Type} (m : Table) (readArm : Option Nat → Seq → Option α) (items : Seq) :
     Option (List (Atom × α)) := do
   let pairs ← (← pieces items).mapM fun xs => do
-    let t :: dot :: k :: arrow :: tail := xs | none
-    guard (same (sym ".") dot && same (sym "=>") arrow)
+    let t :: dot :: k :: rest := xs | none
+    guard (same (sym ".") dot)
     let label ← variant m (← name t) k
-    return (label,← readArm tail)
+    let spec ← patternTail m label rest
+    return (label,← readArm spec.1 spec.2)
   let (first,_) :: _ := pairs | none
   let labels ← m.enums.lookup first.tag
   guard (pairs.length == labels.length && pairs.all (fun p => p.1.tag == first.tag))
@@ -102,7 +114,7 @@ def primary (m : Table) (parse unary : Parser) : Parser := fun input => do
         if same (kw "some") k || same (kw "none") k then
           let (id,yes,no) ← optionArms m (closed parse) items
           return (.unpack x id yes no,tail)
-      return (.cases x (← arms m (closed parse) items),tail)
+      return (.cases x (← arms m (fun b ts => do return (b,← closed parse ts)) items),tail)
     if n == key "none" then
       let .par ty :: rest := xs | none
       let (t,[]) ← typeOf m 8 ty | none
@@ -115,8 +127,14 @@ def primary (m : Table) (parse unary : Parser) : Parser := fun input => do
     guard ((name first).isSome || (["min","max","clamp","len","abs","result","after","some","get","checked_div"].map key).contains n)
     if let dot::k::rest := xs then
       if same (sym ".") dot then
-        if let some (.one t) := m.types.lookup n then
-          if t.tag != 0 then return (.val (← variant m n k),rest)
+        if let some t := m.types.lookup n then
+          if (discriminant t).isSome then
+            let a ← variant m n k
+            if (payload t a).isSome then
+              let .par arg :: more := rest | none
+              return (.inject t a (← closed parse arg),more)
+            if let .one _ := t then return (.val a,rest)
+            return (.missing (← inject t a none),rest)
     if let .arr size :: .par args :: tail := xs then
       let id ← Family.target m n size
       return (.invoke id (← (← pieces args).mapM (closed parse)),tail)
@@ -125,8 +143,8 @@ def primary (m : Table) (parse unary : Parser) : Parser := fun input => do
       return (.invoke n (← (← pieces args).mapM (closed parse)),tail)
     if let .body fs :: tail := xs then
       if let some t := m.types.lookup n then
-        if let .record _ _ := t then
-          return (.record t (← (← pieces fs).mapM (pairValue parse)),tail)
+        if let .record tag _ := t then
+          if tag > 1 then return (.record t (← (← pieces fs).mapM (pairValue parse)),tail)
     return (.read n,xs)
   | .tok x =>
     guard (x == sym "!" || x == sym "-")
@@ -196,6 +214,7 @@ def literal (m : Table) : Nat → Term → Option Data
   | 0, _ => none
   | _+1, .val x => some (.one x)
   | _+1, .missing v => some v
+  | n+1, .inject ty tag x => do inject ty tag (some (← literal m n x))
   | n+1, .invoke k [x] => do
     if k == key "some" then optionValue (.one truth) (← literal m n x)
     else folded m (.invoke k [x])

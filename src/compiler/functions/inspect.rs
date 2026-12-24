@@ -10,7 +10,13 @@ fn seed(t: &Type) -> String {
     match t {
         Type::Scalar(ty) if ty.bit => "false".into(),
         Type::Scalar(ty) => 0.clamp(ty.lo, ty.hi).to_string(),
-        Type::Enum(e) => format!("{}.{}", e.name, e.cases[0]),
+        Type::Enum(e) => {
+            let suffix = e
+                .argument(0)
+                .map(|x| format!("({})", seed(x)))
+                .unwrap_or_default();
+            format!("{}.{}{suffix}", e.name, e.cases[0])
+        }
         Type::Optional(t) => format!("none({})", t.spelling()),
         Type::Array(n, t) => format!("[{}; {n}]", seed(t)),
         Type::Record(name, fields) => format!(

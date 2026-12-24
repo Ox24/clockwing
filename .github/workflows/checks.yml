@@ -61,6 +61,7 @@ jobs:
           "$RUNNER_TEMP/solver/bin/python" research/programs.py --check
           node research/events.mjs --check
           node research/values.mjs --check
+          node research/variants.mjs --check
           node research/control.mjs --check
           node research/families.mjs --check
           python3 tools/test_events_review.py
@@ -158,6 +159,7 @@ jobs:
           "$RUNNER_TEMP/solver/bin/python" research/programs.py --kit --check
           node research/events.mjs --kit --check
           node research/values.mjs --kit --check
+          node research/variants.mjs --kit --check
           node research/control.mjs --kit --check
           node research/families.mjs --kit --check
           ./clockwing events events/streams.cws --check events/generated/streams

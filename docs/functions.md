@@ -225,7 +225,7 @@ python tools/review.py programs/maximum.cw profiles/local.host maximum-build/pro
 
 An entry proof covers its expansion. Use the library check too when you intend to reuse helpers outside that expansion. `--emit` saves the source, profile, WebAssembly, proposed proof and checked report. The independent reviewer consumes the three data files. Run it from a trusted checkout. Never execute Lean text received from an untrusted build. For a nontrivial initial precondition, supply an admissible first example as described in [independent review](origin.md).
 
-`contract` checks the freedom left by the specification. It can prove that **more than one result is permitted** and return success because that is the fact it established. Use `--require-unique` in a gate that must reject ambiguity. Add `--state` when the next state must also be fixed. By default the comparison uses Clockwing equality. An absent option has no visible payload. Add `--packed` to compare all stored scalars, including unused payloads. See [contract semantics](contracts.md).
+`contract` checks the freedom left by the specification. It can prove that **more than one result is permitted** and return success because that is the fact it established. Use `--require-unique` in a gate that must reject ambiguity. Add `--state` when the next state must also be fixed. By default the comparison uses Clockwing equality. An absent option has no visible payload. Only the chosen enum case contributes its data. Add `--packed` to compare all stored scalars, including unused payloads. See [contract semantics](contracts.md).
 
 ## Find a failed obligation
 
@@ -271,6 +271,7 @@ This is a complete library. Use `clockwing eval path.cw 'scaled(Frame { samples:
 | Array | `[T; N]` with fixed nonzero length. Initialize with `[1, 2, 3]` or `[0; N]`. Access with `xs[i]` when i is statically in bounds, or `get(xs, i)` for a fallible lookup. |
 | Record | `struct Point { x: i16, y: i16 }`. Construct with `Point { x: 2, y: 7 }` or field shorthand `Point { x, y }`. Read `p.x`. The field order in the declaration determines the layout. |
 | Enumeration | `enum Mode { Ready, Waiting }`. Compare `Mode.Ready` with members of the same declaration. A `match` must cover each variant exactly once. Numeric casts are unavailable. |
+| Case with data | `enum Message { Data(u16), Empty }`. Construct `Message.Data(9)` and read its value in a `Message.Data(n)` arm. |
 | Option | `T?` with `some(value)` and `none(T)`. Inspect with `match`. The payload is visible only in the `some` arm. `some(0)` and `none(i32)` differ. |
 | Alias | `type Samples = [i16; 4];` gives an existing type another spelling. Record and enumeration declarations introduce distinct types. |
 
@@ -352,6 +353,78 @@ The replies are `some(0)`, `some(0)` and `none`. An unsuccessful release is a no
 The subject is evaluated once. Each arm starts from the same incoming values. A block can declare locals, update writable bindings, return from the function or use `break` and `continue` inside a loop. The name `id` exists only in the `some` arm. An empty arm uses `{}`. One comma separates successive arms. A statement needs no semicolon after the closing brace. Missing cases, repeated labels and branches belonging to a different enum are errors.
 
 [Decision.selection](../proofs/Decisions.lean) proves that a successfully read list of enum cases selects exactly the arm for a legal tag, for any order and any set of arm results. It treats those results as parameters. Checking the actual code in the arms is a separate obligation of `verify`. The register program pays for the alternatives even when a particular source call exits early.
+
+### Return a reason for refusal
+
+A caller that requests three units from an account holding one needs to know how many are missing. A Boolean cannot supply the amount. The type `Reply` makes it possible to give a precise reason and handle it without exceptions. The caller must handle every case in a `match`.
+
+[Try the contract in the editor](https://ox24.github.io/clockwing/editor.html?example=credit&panel=contract) or open [credit.cw](../programs/credit.cw). The helper `accounts` specifies the signed balance equation. The function `transfer` implements it by handling the two directions separately.
+
+```clockwing
+// Transfer a bounded quantity. A refusal retains the previous credit.
+type Credit = int[0..=3];
+type Amount = int[1..=3];
+enum Request { Take(Amount), Give(Amount), Read }
+enum Reply { Balance(Credit), Need(Amount), Full, Unavailable }
+
+fn change(request: Request) -> int[-3..=3] {
+    return match request {
+        Request.Take(n) => -n,
+        Request.Give(n) => n,
+        Request.Read => 0,
+    };
+}
+
+// Specify the transition in terms of a signed change.
+fn accounts(old: Credit, delta: int[-3..=3], reply: Reply, current: Credit) -> bool {
+    let target = old + delta;
+    return match reply {
+        Reply.Balance(n) => n == target && current == n,
+        Reply.Need(missing) => target == -missing && current == old,
+        Reply.Full => target > 3 && current == old,
+        Reply.Unavailable => false,
+    };
+}
+
+fn transfer(request: Request) -> Reply
+    ensures { accounts(credit, change(request), result, after(credit)) }
+{
+    state credit: Credit = 1;
+
+    match request {
+        Request.Take(n) => {
+            let left = credit - n;
+            if left < 0 { return Reply.Need(-left); }
+            credit = left;
+        },
+        Request.Give(n) => {
+            let total = credit + n;
+            if total > 3 { return Reply.Full; }
+            credit = total;
+        },
+        Request.Read => {},
+    }
+    return Reply.Balance(credit);
+}
+
+entry transfer sporadic 2ms deadline 500us fallback Reply.Unavailable;
+```
+
+`Request.Take(n)` binds the amount for just that arm. `Request.Read` needs no amount. In an expression the arm provides a value. In a statement the arm can update a local or the private balance and return early. A constructor takes at most one value. Use a record as the value if a case needs several fields. There is no implicit conversion between similar declarations.
+
+```sh
+clockwing test programs/credit.cw programs/credit.cwt
+clockwing eval programs/credit.cw 'transfer(Request.Take(3))' 'transfer(Request.Read)'
+clockwing contract programs/credit.cw --call 'transfer(Request.Take(3))' --candidate 'Reply.Need(1)'
+clockwing contract programs/credit.cw --state --finite
+clockwing contract programs/credit.cw --state --require-unique
+clockwing verify programs/credit.cw profiles/local.host
+clockwing simulate programs/credit.cw profiles/local.host programs/credit.cwr
+```
+
+The first call returns `Reply.Need(2)` and the second returns `Reply.Balance(1)`. A refusal is a successful call and preserves the balance. `Reply.Need(1)` would give the wrong amount. The contract excludes it. In a copy, replace `target == -missing` with `target < 0`. The same 16 checks pass, yet `--candidate` now admits the wrong amount. Try `--require-unique` on the edited version. It reports an alternative and exits with failure. The [contract guide](contracts.md#cases-with-data) explains the difference between a unique reply and a unique representation.
+
+The [script](../programs/credit.cwr) also shows a runtime failure. The example profile budgets 10 µs for commit. A gate at 490 µs allows publication at the 500 µs deadline. A gate at 491 µs makes the call late. The runtime returns `Reply.Unavailable` and resets the balance to 1. The script deliberately exceeds the assumed execution time. Under the declared assumptions the admission bound is 210 µs for all paths, including recovery. Tightening the deadline to 210 µs passes, and 209 µs fails. A real deployment must establish the bounds independently.
 
 ### Variable-length work
 
@@ -568,7 +641,7 @@ A verified project binds the manifest, original files in order and linked bytes.
 | Expansion | 12 nested calls and 128 expanded calls per definition, 1 to 128 possible positions per loop or reduction, 8,192 expansion steps and at most 32 guarded continuations in one statement list |
 | Executable program | 256 register instructions, including preconditions, assertions and postconditions |
 | Persistent state | 16 scalar cells per structured instance tree |
-| ABI | Separate 128-byte argument and result images. Booleans take one byte. Integers and enum tags take four little-endian bytes. Option tags are Booleans. |
+| ABI | Separate 128-byte argument and result images. Booleans take one byte. Integers and enum tags take four little-endian bytes. Option tags are Booleans. An enum stores its tag and, in declaration order, a slot for each case with data. Nested values use the same rules. |
 | Workspace | 1,280 bytes for the reference machine. The direct WebAssembly guest reserves one 64 KiB page. The host, stack and execution engine require separate accounting. |
 
 The most restrictive applicable limit wins. For example, an array of 64 integers is a valid local value. Passing it as an entry parameter would need 256 bytes. Even non-deployed functions currently use the same test ABI. Expansion removes calls and loops. Execution uses fixed offsets and no guest heap, recursion, threads, blocking I/O or unbounded iteration. The compiler, editor, test harness and proof checker allocate offline.

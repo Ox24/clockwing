@@ -5,6 +5,7 @@ reports, with an independent check of deadlines against the manifest data.
 """
 from hashlib import sha256
 import json
+from itertools import permutations
 from pathlib import Path
 import figures as f
 
@@ -77,7 +78,7 @@ def functions():
     runs, readers, values, relations = map(load, ["programs", "frontends", "values", "contracts"])
     labels = {
         "batch": "Count bytes", "blend": "Image blend", "center": "Buffer centering",
-        "channel": "Checked ratio",
+        "channel": "Checked ratio", "credit": "Typed requests",
         "dispatch": "Job selection", "filter": "FIR filter", "frames": "Buffer statistics",
         "maximum": "Maximum", "motion": "Two histories", "packets": "Route packet",
         "prefix": "Running totals", "search": "First match", "segments": "Buffer spans",
@@ -86,7 +87,23 @@ def functions():
     }
     programs = runs["programs"]
     assert set(programs) == set(labels)
-    assert (readers["accepted"], readers["rejected"]) == (173, 227)
+    assert (readers["accepted"], readers["rejected"]) == (208, 259)
+    variants = load("variants")
+    orders = {",".join(p) for p in permutations(("Flag","Pair","Blank"))}
+    samples = variants["samples"]
+    assert {(p["layout"],p["dispatch"],p["contract"]) for p in samples} == {
+        (a,b,c) for a in orders for b in orders for c in ("value","kind")}
+    assert variants["programs"] == len(samples) == 72
+    assert variants["decisions"] == 2*len(samples) == 144
+    assert variants["contexts"] == sum(p["contexts"] for p in samples) == 6_912
+    assert variants["changed"] == sum(p["contexts"]-p["unchanged"] for p in samples) == 6_264
+    assert variants["invalid"] == sum(p["invalid"] for p in samples) == 82_944
+    assert variants["rows"] == sum(p["rows"] for p in samples) == 663_552
+    assert variants["allowed"] == sum(p["allowed"] for p in samples) == 208_512
+    assert variants["determined"] == sum(p["determined"] for p in samples) == 36
+    assert variants["packed"] == sum(p["packed"] for p in samples) == 0
+    assert all(p["determined"] == (p["contract"] == "value") and
+               p["allowed"] == (2720 if p["determined"] else 3072) for p in samples)
     sizes = load("families")
     assert sizes["pairs"] == len(sizes["rows"]) == 40
     assert sizes["programs"] == 2*sizes["pairs"] == 80
@@ -120,9 +137,9 @@ def functions():
         assert 30 + 2*p["slots"] == p["response_us"] <= p["deadline_us"]
         lines.append(f"{name} & {description} & {p['slots']} & {p['reused']} & "
                      f"{p['guest_bytes']:,} & {p['response_us']} & {p['deadline_us']} " + r"\\")
-    assert sum(x["rows"] for x in programs.values()) == runs["rows"] == 160_000
-    assert sum(x["status"]["0"] for x in programs.values()) == 148_362
-    assert runs["rows"] * len(runs["paths"]) == runs["executions"] == 800_000
+    assert sum(x["rows"] for x in programs.values()) == runs["rows"] == 170_000
+    assert sum(x["status"]["0"] for x in programs.values()) == 157_641
+    assert runs["rows"] * len(runs["paths"]) == runs["executions"] == 850_000
     (f.HERE/"language_programs.tex").write_bytes(("\n".join(lines)+"\n").encode())
     assert len(relations["variants"]) == 16 and relations["assignment_rows"] == 21_248
     assert [relations["variants"][i]["contexts_with_output_choice"] for i in [3,7,15]] == [18,0,0]
@@ -340,5 +357,5 @@ if __name__=="__main__":
     trace()
     slots(data)
     edge(data)
-    print("16 structured entries, 800,000 executions, 40 specialization pairs and 242,500 contract assignments checked")
+    print("17 structured entries, 850,000 executions, 40 specialization pairs and 242,500 contract assignments checked")
     print("14 task guests, 100,504 block cases and 125,000 service replays checked")

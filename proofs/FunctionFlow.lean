@@ -33,7 +33,7 @@ def needed : Nat → Bool → Commands → Bool
     | .jump _ => true
     | .exit _ => inside
     | .branch _ a b => needed n inside a || needed n inside b
-    | .dispatch _ arms => arms.any fun p => needed n true p.2
+    | .dispatch _ arms => arms.any fun p => needed n true p.2.2
     | .optional _ _ a b => needed n true a || needed n true b
     | .loop _ _ _ a | .bounded _ _ a => needed n true a
     | _ => false
@@ -56,9 +56,9 @@ def tail : Nat → Commands → Commands × Nat
       let (y,j) := tail fuel b
       ((.optional c k x y :: rest).reverse,i+j)
     | .dispatch c arms :: rest =>
-      let trimmed := arms.map fun (label,code) =>
+      let trimmed := arms.map fun (label,binder,code) =>
         let (x,n) := tail fuel code
-        ((label,x),n)
+        ((label,binder,x),n)
       ((.dispatch c (trimmed.map Prod.fst) :: rest).reverse,(trimmed.map Prod.snd).sum)
     | _ => (body,0)
 
@@ -76,9 +76,9 @@ def translate (go : Rewrite) (inside : Bool) (x : Command) (suffix : Commands) :
     let (right,r) ← go inside b
     return ([.optional x k left right],l.combine r (l.closed && r.closed),false)
   | .dispatch x arms =>
-    let normalized ← arms.mapM fun (label,body) => do
+    let normalized ← arms.mapM fun (label,binder,body) => do
       let (code,e) ← go inside body
-      return ((label,code),e)
+      return ((label,binder,code),e)
     let e := normalized.foldl (fun (t : Effect) p =>
       t.combine p.2 (t.closed && p.2.closed)) {closed := true}
     return ([.dispatch x (normalized.map Prod.fst)],e,false)

@@ -38,18 +38,15 @@ theorem variant_code {m : Table} {t : Nat} {k : Tree} {a : Atom} {labels : List 
     (h : variant m t k = some a) (lookup : m.enums.lookup a.tag = some labels) :
     a.ref ∈ codes labels.length := by
   simp only [variant,bindSome] at h
-  obtain ⟨z,_,h⟩ := h
-  cases z with
-  | one b =>
-    simp only [bindSome,guardSome] at h
-    obtain ⟨vs,hv,id,_,_,hi,he⟩ := h
-    change some (lit (vs.idxOf id) false b.tag) = some a at he
-    cases he
-    change m.enums.lookup b.tag = some labels at lookup
-    rw [hv] at lookup
-    cases lookup
-    exact List.mem_map.mpr ⟨_,List.mem_range.mpr hi,rfl⟩
-  | _ => contradiction
+  obtain ⟨_,_,b,_,h⟩ := h
+  simp only [bindSome,guardSome] at h
+  obtain ⟨vs,hv,id,_,_,hi,he⟩ := h
+  change some (lit (vs.idxOf id) false b.tag) = some a at he
+  cases he
+  change m.enums.lookup b.tag = some labels at lookup
+  rw [hv] at lookup
+  cases lookup
+  exact List.mem_map.mpr ⟨_,List.mem_range.mpr hi,rfl⟩
 
 private theorem length_le {xs ys : List Place} (distinct : xs.Nodup) (sub : xs ⊆ ys) :
     xs.length ≤ ys.length := by
@@ -83,7 +80,7 @@ private theorem complete {xs ys : List Place} (distinct : xs.Nodup) (sub : xs �
   rw [List.length_cons] at this
   omega
 
-variable {α : Type} {m : Table} {readArm : Seq → Option α} {items : Seq}
+variable {α : Type} {m : Table} {readArm : Option Nat → Seq → Option α} {items : Seq}
 
 def keys (pairs : List (Atom × α)) := pairs.map fun p => p.1.ref
 
@@ -108,7 +105,7 @@ theorem coverage {a : Atom} {v : α} {tail : List (Atom × α)}
       have own := tags p hp'
       split at hr
       · simp only [bindSome,guardSome] at hr
-        obtain ⟨_,_,id,_,a,hlabel,body,_,hret⟩ := hr
+        obtain ⟨_,_,id,_,a,hlabel,_,_,body,_,hret⟩ := hr
         change some (a,body) = some p at hret
         cases hret
         exact variant_code hlabel (by rw [own]; exact lookup)

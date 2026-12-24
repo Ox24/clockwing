@@ -1,0 +1,24 @@
+test a_refusal_keeps_the_balance {
+    expect transfer(Request.Read) == Reply.Balance(1);
+    expect transfer(Request.Take(3)) == Reply.Need(2);
+    expect transfer(Request.Read) == Reply.Balance(1);
+    expect transfer(Request.Give(2)) == Reply.Balance(3);
+    expect transfer(Request.Give(1)) == Reply.Full;
+    expect transfer(Request.Take(3)) == Reply.Balance(0);
+    expect transfer(Request.Take(1)) == Reply.Need(1);
+}
+
+test restart_and_refill {
+    expect transfer(Request.Take(1)) == Reply.Balance(0);
+    expect transfer(Request.Take(3)) == Reply.Need(3);
+    expect transfer(Request.Give(3)) == Reply.Balance(3);
+    expect transfer(Request.Read) == Reply.Balance(3);
+}
+
+test independent_specification {
+    expect change(Request.Give(3)) == 3;
+    expect accounts(1, -3, Reply.Need(2), 1) == true;
+    expect accounts(1, -3, Reply.Need(2), 0) == false;
+    expect accounts(1, 3, Reply.Full, 1) == true;
+    expect accounts(1, 0, Reply.Unavailable, 1) == false;
+}

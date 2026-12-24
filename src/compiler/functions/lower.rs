@@ -39,6 +39,13 @@ impl Env {
         });
         Ok(())
     }
+    fn pattern(&mut self, value: &Data, pattern: &Pattern) -> Check<()> {
+        if let Some(key) = &pattern.binder {
+            self.bind(key, value.argument(pattern.label)?, false, None)?;
+        }
+        Ok(())
+    }
+
     fn get(&self, name: &str) -> Option<&Data> {
         self.0.iter().find(|b| b.name == name).map(|b| &b.value)
     }

@@ -24,6 +24,7 @@ ROWS = 10_000
 # Values are packed without ABI padding. Only bool occupies one byte.
 # name → (arguments, results, deadline, fallback, malformed first component).
 SPEC = {
+    "credit": ("3i", "3i", 500, (3,0,1), 3),
     "segments": ("6i", "B2i", 300, (0,0,0), 256),
     "center": ("4i", "4i", 200, (0,0,0,0), 32768),
     "maximum": ("4i", "i", 120, (0,), 32768),
@@ -49,6 +50,11 @@ def signed_divide(v, n):
 
 def stimulus(name, index, state, draw):
     pos = index % 16
+    if name == "credit":
+        # Deliberately vary both the selected quantity and the ignored one.
+        if index < 27:
+            return [index // 9, 1 + index // 3 % 3, 1 + index % 3]
+        return [draw(3), 1 + draw(3), 1 + draw(3)]
     if name == "slots":
         if index < 8:
             return [(0,0,1,1,2,1,1,2)[index], index%2, (0,255,255,0,1,255,0,42)[index]]
@@ -129,6 +135,15 @@ def stimulus(name, index, state, draw):
 
 
 def oracle(name, xs, state):
+    if name == "credit":
+        op,take,give = xs
+        target = state[0] + (-take,give,0)[op]
+        if target < 0:
+            return [1,0,-target]
+        if target > 3:
+            return [2,0,1]
+        state[0] = target
+        return [0,target,1]
     if name == "slots":
         op,slot,user = xs
         if op == 0 and state[slot] is None:
@@ -198,7 +213,7 @@ def vectors(name):
     rows = bytearray()
     outputs = bytearray()
     statuses = Counter()
-    initial = {"stream": [None], "slots": [None, None]}.get(name, [0]*4)
+    initial = {"credit": [1], "stream": [None], "slots": [None, None]}.get(name, [0]*4)
     state = initial.copy()
     seed = 12032026
 

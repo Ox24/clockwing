@@ -40,7 +40,7 @@ Research preprint \enspace$\cdot$\enspace Version 0.8.0 \enspace$\cdot$\enspace 
 \maketitle
 
 \begin{abstract}
-We present Clockwing, a small programming language for computations with hard deadlines. Programmers write functions over bounded values, combine stateful instances and specify results independently of release policy. We investigate three questions. Does the implementation satisfy its contract? Does that contract determine the result a caller observes? Can every invocation hand its result or fallback to the host by the deadline? A Rust compiler emits a fixed-memory WebAssembly module. A separate Lean reader reconstructs the program from source bytes. We check functional obligations, characterize the freedom left by the specification and validate the particular module against the reconstructed program. For periodic reservations and sporadic handlers on one processor, proofs compose the file guarantees with bounds on processor service, dispatch and publication. A fault-path example gives a machine-checked deadline violation after a one-nanosecond increase in a single cost. In a separate study of 28 contracts with optional data, 24 determine the returned value but only three determine every stored result field. Across sixteen programs, 800,000 executions agree with independent functional oracles. These experiments test the implementation. A hard deadline on physical equipment additionally requires justified bounds for its host, processor and communication path.
+We present Clockwing, a small programming language for computations with hard deadlines. Programmers write functions over bounded values, combine stateful instances and specify results independently of release policy. We investigate three questions. Does the implementation satisfy its contract? Does that contract determine the result a caller observes? Can every invocation hand its result or fallback to the host by the deadline? A Rust compiler emits a fixed-memory WebAssembly module. A separate Lean reader reconstructs the program from source bytes. We check functional obligations, characterize the freedom left by the specification and validate the particular module against the reconstructed program. For periodic reservations and sporadic handlers on one processor, proofs compose the file guarantees with bounds on processor service, dispatch and publication. A fault-path example gives a machine-checked deadline violation after a one-nanosecond increase in a single cost. In a separate study of 28 contracts with optional data, 24 determine the returned value but only three determine every stored result field. Across seventeen programs, 850,000 executions agree with independent functional oracles. These experiments test the implementation. A hard deadline on physical equipment additionally requires justified bounds for its host, processor and communication path.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -293,6 +293,82 @@ The first function computes prefix sums. Its contract fixes the first boundary a
 
 The four standalone instances of \code{offsets} use 10, 16, 22 and 28 operations. Their declared budgets are exact. The complete four-item entry takes 106 operations including its own contracts. Under the local profile its response bound is 242\us{}. The checker admits a deadline of 242\us{} and rejects 241\us{}. A local operation budget alone cannot establish that deadline.
 
+\subsection{Returning a reason for refusal}
+\label{sec:credit}
+
+A caller may need a quantity on one path and a reason on another. An enumeration associates a type with each case that carries data. A case without data is a value in its own right. The next two listings form one program. A request changes a balance by a signed amount. A refusal must say what went wrong and preserve the balance.
+\begin{source}
+\begin{verbatim}
+type Credit = int[0..=3];
+type Amount = int[1..=3];
+enum Request { Take(Amount), Give(Amount), Read }
+enum Reply {
+    Balance(Credit), Need(Amount),
+    Full, Unavailable
+}
+
+fn change(request: Request) -> int[-3..=3] {
+    return match request {
+        Request.Take(n) => -n,
+        Request.Give(n) => n,
+        Request.Read => 0,
+    };
+}
+
+fn accounts(old: Credit, delta: int[-3..=3],
+            reply: Reply, current: Credit)
+    -> bool
+{
+    let target = old + delta;
+    return match reply {
+        Reply.Balance(n) =>
+            n == target && current == n,
+        Reply.Need(missing) =>
+            target == -missing && current == old,
+        Reply.Full =>
+            target > 3 && current == old,
+        Reply.Unavailable => false,
+    };
+}
+\end{verbatim}
+\end{source}
+
+The specification reasons from the proposed reply and the signed change. The implementation branches on the request. In each arm, a name in parentheses receives an immutable copy of the value for that case. No conversion grants access to the data of a different case.
+\begin{source}
+\begin{verbatim}
+fn transfer(request: Request) -> Reply
+    ensures { accounts(credit, change(request),
+                       result, after(credit)) }
+{
+    state credit: Credit = 1;
+
+    match request {
+        Request.Take(n) => {
+            let left = credit - n;
+            if left < 0 {
+                return Reply.Need(-left);
+            }
+            credit = left;
+        },
+        Request.Give(n) => {
+            let total = credit + n;
+            if total > 3 { return Reply.Full; }
+            credit = total;
+        },
+        Request.Read => {},
+    }
+    return Reply.Balance(credit);
+}
+
+entry transfer sporadic 2ms deadline 500us
+    fallback Reply.Unavailable;
+\end{verbatim}
+\end{source}
+
+From balance one, \code{Take(3)} returns \code{Need(2)} and leaves one. Replacing the equation for the shortfall by \code{target < 0} preserves all 16 example checks but permits \code{Need(1)} for the same call. The original contract determines the reply and the next balance. A normal refusal satisfies that contract. A runtime fault instead selects \code{Unavailable} and restores the initial state. The fault rule belongs to the entry, outside the successful postcondition.
+
+The compiler charges the complete transition, including the specification helpers. Under the local profile its 90 operations give a bound of 210\us{}. The checker admits equality and refuses 209\us{}. In a separate injection test, reaching the gate at 490\us{} leaves the required 10\us{} for commit. A gate time of 491\us{} triggers recovery. This test exceeds the assumed execution time and checks fault behavior. It cannot establish the host prices.
+
 \subsection{Private state and composition}
 
 A pure call is an expression. A stateful call is an instance introduced by \code{step}. In the following complete program, \code{dx} and \code{dy} each have their own previous sample.
@@ -395,7 +471,7 @@ Temperature & Old state & Fan & New state & Status\\
 
 At the register level there are two scalar kinds. Booleans have values zero and one on the wire. Integers carry inclusive bounds within the signed 32-bit range. Values use four little-endian bytes for an integer and one byte for a Boolean. Each direction has 128 bytes. A static layout check rejects a field crossing that boundary or overlapping a distinct field in the same direction. Each output must have an in-range fallback and exactly one writer. Each state cell needs an in-range initializer and a next value.
 
-Structured entries receive packed offsets in parameter and component order. An \code{i16} constrains the value range but still occupies a four-byte wire slot. An enumeration uses an integer discriminant. An optional value has a Boolean tag followed by space for its entire payload. These rules bound transfer length independently of data. Programs needing particular offsets can use the explicit task notation.
+Structured entries receive packed offsets in parameter and component order. An \code{i16} constrains the value range but still occupies a four-byte wire slot. An enumeration uses an integer discriminant followed by fixed space for each case with data, in declaration order. The host must supply valid fields even behind an inactive tag. An optional value has a Boolean tag followed by space for its entire payload. These rules bound transfer length independently of data. Programs needing particular offsets can use the explicit task notation.
 
 In a task, expressions include arithmetic, comparisons, Boolean operations, minimum, maximum and a three-argument conditional \code{select}. The latter computes both arms. Similarly, logical operators consume two already computed values. Consider a coefficient $g\in[0,100]$. In
 \begin{source}
@@ -480,7 +556,7 @@ A high signal starts a duration of zero at the first positive observation. Quali
 
 \subsection{From typed functions to a finite calculation}
 
-Write $\rho$ for a lexical environment that maps each live name to a typed tree of register references. Scalar leaves carry interval information. Records and arrays are ordered products, and an option is a tag paired with a payload. Elaboration of a statement extends the instruction list, updates $\rho$ and records pending control transfers. An assignment of an element creates a new value for that binding. A dynamic index can therefore require several comparisons and selections. A read of the previous tree retains its old meaning. There is no address-valued source expression with which to mutate an alias.
+Write $\rho$ for a lexical environment that maps each live name to a typed tree of register references. Scalar leaves carry interval information. Records and arrays are ordered products. Options and enumerations carry a tag and zero or more fixed fields. Exactly the data selected by the tag is accessible. Elaboration of a statement extends the instruction list, updates $\rho$ and records pending control transfers. An assignment of an element creates a new value for that binding. A dynamic index can therefore require several comparisons and selections. A read of the previous tree retains its old meaning. There is no address-valued source expression with which to mutate an alias.
 
 At a branch with condition $b$, a changed scalar with references $u,v$ in the two environments obtains a join $\mathit{select}(b,u,v)$. The range of the join contains both ranges. This rule applies componentwise to composite values. A branch-local obligation $q$ under path condition $g$ becomes $g\Rightarrow q$. A short-circuit connective similarly guards obligations of its right operand. The underlying operations are still present and must use safe operands. A guard such as $0\le i<4$ permits a projection
 \[
@@ -530,6 +606,16 @@ Let the independent reader accept an enumeration case list for a type with $n$ l
 \begin{IEEEproof}
 A successful label lookup returns a literal index in the label table. All arms use one table. The reader checks distinct references and list length $n$. An omitted legal reference would extend the list to $n+1$ distinct members of a set of size $n$, a contradiction. When the matching arm occurs it supplies its candidate regardless of the previous choice. No subsequent arm can replace it. The Lean proof \code{Decision.selection} in \code{Decisions.lean} starts with the parser's success equation. It applies to arbitrary arm results, leaving the semantics of each body as a separate obligation.
 \end{IEEEproof}
+
+\begin{lemma}[Data carried by a case]
+\label{lem:readback}
+Suppose the independent reader successfully constructs a value $v$ of type $T$ from label $a$ and optional argument $x$. Reading the label of $v$ yields $a$. Reading the argument at $a$ yields $x$, including absence for a case without data. For every other case of the same type the corresponding field, if any, contains its type's default. Equality of two constructed representations implies equality of their labels and supplied arguments. A successfully parsed case pattern has a binding exactly when its case declares data.
+\end{lemma}
+\begin{IEEEproof}
+The reader checks the tag and the presence and type of the argument. Construction maps over the declared fields. Induction on this list shows that lookup at the selected key gives the argument and lookup at any other declared key gives its default. For example, the default of \code{Amount} is one. The tag is stored separately. Applying the two lookups to an equality of constructed values proves uniqueness. For a pattern, the reader tests the same declaration before accepting either a name in parentheses or no binding. These are \code{Variant.readback}, \code{Variant.unique} and \code{Variant.binder} in \code{Variants.lean}.
+\end{IEEEproof}
+
+Copying an input can preserve arbitrary in-range data behind its unselected cases. The lemma concerns construction. Section~\ref{sec:unique} treats equality of values with different representations.
 
 \subsection{Bounded positions and reductions}
 \label{sec:iteration}
@@ -786,11 +872,11 @@ Lean checks conformance, ownership, layout and the existence of an admitted init
 
 Consider a missing search key. The value \code{none(Index)} has an absent tag and no accessible index. Its encoding still reserves a slot in $[0,3]$. A requirement on the returned value permits all four stored payloads in that case. A recipient who compares raw fields may need a stronger contract. We therefore define both structural and packed observations.
 
-For each selected scalar writer $i$, let $A_i$ be the ordered list of enclosing presence tags, excluding the writer itself. For nested options, a tag may itself have ancestors. Define
+For each selected scalar writer $i$, let $A_i$ be the ordered list of enclosing tag tests $(j,c)$, excluding the writer itself. An option tests for one. An enumeration tests for the case ordinal, which can be zero. A tag may itself have ancestors. Define
 \begin{equation}
  \widehat w_i =
  \begin{cases}
- w_i & \text{if } \forall j\in A_i,\ w_j=1,\\
+ w_i & \text{if } \forall (j,c)\in A_i,\ w_j=c,\\
  0 & \text{otherwise}.
  \end{cases}
  \label{eq:mask}
@@ -799,13 +885,13 @@ The zero is an equality marker. It need not be a member of the hidden field's ty
 
 \begin{theorem}[Structural observation]
 \label{thm:projection}
-Let $V$ be a tree of scalar leaves, products and optional nodes. Suppose its ordered leaves and tags cover exactly the selected writer slots with the ancestor paths reconstructed from source. Equality of all selected projections in~\eqref{eq:mask} is equivalent to structural equality in $V$ for every pair of assignments.
+Let $V$ be a tree of scalar leaves, products and subtrees guarded by equality of a tag to a constant. Suppose its ordered leaves and tags cover exactly the selected writer slots with the ancestor paths reconstructed from source. Equality of all selected projections in~\eqref{eq:mask} is equivalent to structural equality in $V$ for every pair of assignments.
 \end{theorem}
 \begin{IEEEproof}
-Proceed by structural induction under a common visibility condition for the ancestors of the current node. With a hidden ancestor all projected fields below it are zero. With visible ancestors a scalar compares directly and a product compares both subtrees. For an option first compare the tag. Different tags give different projections. Equal absent tags hide every descendant. Equal present tags establish the visibility condition for the payload and the induction hypothesis applies. The coverage hypothesis equates the resulting list comparison with the comparison over all selected writers.
+Proceed by structural induction under a common visibility condition for the ancestors of the current node. With a hidden ancestor all projected fields below it are zero. With visible ancestors a scalar compares directly and a product compares both subtrees. For a guarded subtree, the projected tag must agree. If it differs from the required ordinal in both assignments, the body is invisible in both. If it matches, apply the induction hypothesis to the body with the extra tag test. The coverage hypothesis equates the resulting comparison with the one over the selected writers.
 \end{IEEEproof}
 
-The implementation proposes a tree. The Lean checker reduces the coverage test on the independently read source and applies \code{View.faithful} and \code{View.corresponds}. Omitting a sibling or attaching a field to the wrong option can change the answer and fails coverage. Figure~\ref{fig:observation} illustrates why checking the enclosing tags matters.
+The implementation proposes a tree. The Lean checker reduces the coverage test on the independently read source and applies \code{View.faithful} and \code{View.corresponds}. Omitting a sibling or using the wrong ordinal can change the answer and fails coverage. Figure~\ref{fig:observation} illustrates why checking the enclosing tags matters.
 
 \begin{figure}[t]
 \centering
@@ -1114,7 +1200,7 @@ The harness uses Rust 1.90.0, Lean 4.19.0, Z3 4.15.3 and WebAssembly execution i
 
 \subsection{Structured programs and their cost}
 
-Table~\ref{tab:programs} reports all sixteen deployed function examples. Each uses the same local profile. We also check a library of point operations with no entry and a multi-file bounded mailbox in alternative deployments. The latter exercises persistent array updates, compaction, empty and full behavior, and recovery after a rejected invocation. The test compares queue behavior against a separate deque for all $4^7=16{,}384$ sequences of seven actions.
+Table~\ref{tab:programs} reports all seventeen deployed function examples. Each uses the same local profile. We also check a library of point operations with no entry and a multi-file bounded mailbox in alternative deployments. The latter exercises persistent array updates, compaction, empty and full behavior, and recovery after a rejected invocation. The test compares queue behavior against a separate deque for all $4^7=16{,}384$ sequences of seven actions.
 
 \begin{table}[t]
 \centering\footnotesize
@@ -1135,11 +1221,11 @@ A separate test compares two formulations of a four-term filter. With $J=18$\us{
 
 \subsection{Independent reading and execution}
 
-The Rust and Lean front ends agree on 400 labeled cases, including 173 accepted and 227 required rejections. Accepted cases must also agree on the operation counts of the definitions. Rejections include partial matches, invalid transfers, forward references and out-of-range intermediates. Both implementations originally resolved some names against declarations appearing later in the file. The labeled cases now enforce definition-site scope. Equal counts cannot establish equal semantics. For a particular shipped guest the independent source and file proof supplies the stronger check in Section~\ref{sec:checks}.
+The Rust and Lean front ends agree on 467 labeled cases, including 208 accepted and 259 required rejections. Accepted cases must also agree on the operation counts of the definitions. Rejections include partial matches, missing or surplus pattern bindings, invalid transfers, forward references and out-of-range intermediates. Both implementations originally resolved some names against declarations appearing later in the file. The labeled cases now enforce definition-site scope. Equal counts cannot establish equal semantics. For a particular shipped guest the independent source and file proof supplies the stronger check in Section~\ref{sec:checks}.
 
-For each of the sixteen entries we generated 10,000 calls using deterministic boundary cases and a pseudorandom sequence reset to seed 12,032,026 per program. Starting after the first 97 calls, a repeating 97-call pattern inserts malformed data, sequence mismatches, bad timing, expired samples, equality cases at the deadline and freshness boundary, and a precondition failure where applicable. An independent Python function computes the expected response, including the state reset on faults. A row contains six 32-bit metadata fields and a 128-byte input. The answer consists of a status and 128 bytes, including padding.
+For each of the seventeen entries we generated 10,000 calls using deterministic boundary cases and a pseudorandom sequence reset to seed 12,032,026 per program. Starting after the first 97 calls, a repeating 97-call pattern inserts malformed data, sequence mismatches, bad timing, expired samples, equality cases at the deadline and freshness boundary, and a precondition failure where applicable. An independent Python function computes the expected response, including the state reset on faults. A row contains six 32-bit metadata fields and a 128-byte input. The answer consists of a status and 128 bytes, including padding.
 
-We compared each answer against five execution paths. These were native compiled code, a direct guest and a Rust-generated guest in V8, and both guests in Wasmtime. Of 160,000 row positions, 148,362 produced a normal status and 11,638 a fault. All 800,000 evaluations agreed byte for byte. They share inputs and portions of the implementation, so the five paths are correlated checks. This experiment supplies neither a statistical failure rate nor a timing bound.
+We compared each answer against five execution paths. These were native compiled code, a direct guest and a Rust-generated guest in V8, and both guests in Wasmtime. Of 170,000 row positions, 157,641 produced a normal status and 12,359 a fault. All 850,000 evaluations agreed byte for byte. They share inputs and portions of the implementation, so the five paths are correlated checks. This experiment supplies neither a statistical failure rate nor a timing bound.
 
 \subsection{Does specialization add runtime work?}
 
@@ -1174,6 +1260,17 @@ All packed scalars & 3 & 2\\
 \bottomrule
 \end{tabular}
 \end{table}
+
+\subsection{Data layout and case order}
+\label{sec:variants-study}
+
+We varied two choices independently. Reordering declarations changes the binary representation. Reordering patterns must preserve the reply. A function takes an optional value with three cases. One carries an optional Boolean, one carries two Booleans and one has no data. The function reconstructs the value using nested matches. We crossed all six declaration orders with all six arm orders. For each pair we required either full source equality or just the same outer case, treating absence separately. The resulting 72 programs share the reconstruction algorithm.
+
+There are nine source values and $2\cdot 3\cdot 2^4=96$ in-range encodings. Absence has 48 encodings. The empty case has 16. The three values of the optional Boolean have 8, 4 and 4 encodings. The four pairs have four each. Summing squared class sizes gives 2,720 permitted input-output pairs under equality. Keeping only absence and the three case names gives $48^2+3\cdot 16^2=3{,}072$. The counts test both visibility of selected fields and independence from unselected fields.
+
+A JavaScript decoder checked all $72\cdot96^2=663{,}552$ table rows, including the actual result for each input. Enumeration and the solver agreed on the 144 source and packed classifications. Only the 36 full specifications fixed a source value. None fixed every packed field. The independent decoder also predicted the entire 128-byte output of the direct guest. All 6,912 in-range calls agreed. Reconstruction changed the encoding on 6,264 calls, preserving the represented value in every case. We then changed each of six fields to each of two invalid values in turn. All 82,944 calls returned the input fault and the prescribed fallback, including corruptions behind an absent outer tag. This finite test does not cover every out-of-range integer.
+
+For the transfer program of Section~\ref{sec:credit}, four old balances and 27 request encodings give 108 contexts. A reply and next balance use $4\cdot4\cdot3\cdot4=192$ assignments. Of 20,736 possibilities, 504 satisfy the contract. The Lean checker confirms agreement on the source reply and next balance and admits a different packed assignment. For example, on a successful withdrawal of one from balance one, the unused shortfall may change from one to two without changing the visible answer.
 
 \subsection{Sporadic admission and replay}
 
@@ -1324,7 +1421,7 @@ The examples are small and deliberately exercise particular design decisions. Th
 
 The release includes source, test fixtures, compiler binaries, an offline browser workbench and the manuscript sources~\cite{artifact08}. Use a trusted copy of the kit with the prescribed Lean and solver versions. The following shell commands use the Linux executable from the kit root. The Windows kit provides \code{clockwing.exe}. Commands that emit files require new destinations.
 
-First run the signed maximum and its tests, then trace a search. Check all definitions in the first module and require a unique result. Then validate an exact file. The last two commands explore all inputs of the encoder and count the permitted assignments for first-match search.
+First run the signed maximum and its tests, then trace a search. Check all definitions in the first module and require a unique result. Then validate an exact file. The final three commands explore all inputs of the encoder and count permitted assignments for first-match search and typed replies.
 \begin{source}
 \begin{verbatim}
 p=programs/maximum.cw
@@ -1343,6 +1440,8 @@ python tools/review.py "$p" "$h" \
 ./clockwing explore programs/varint.cw
 ./clockwing contract programs/search.cw \
     --finite
+./clockwing contract programs/credit.cw \
+    --state --finite
 \end{verbatim}
 \end{source}
 
@@ -1393,6 +1492,7 @@ python research/frontends.py --kit --check
 python research/programs.py --kit --check
 python research/contracts.py --kit --check
 node research/values.mjs --kit --check
+node research/variants.mjs --kit --check
 node research/control.mjs --kit --check
 node research/families.mjs --kit --check
 node research/events.mjs --kit --check
@@ -1412,6 +1512,7 @@ A programmer can write and verify a Clockwing function before deciding how it wi
 \section*{Availability and disclosure}
 The language guide and workbench are at \url{https://ox24.github.io/clockwing/}. The source and release archives are at \url{https://github.com/Ox24/clockwing}. This independent preprint has not been peer reviewed. OpenAI Codex assisted with research, design, implementation, proofs, experiments, figures and writing. No safety certification is claimed.
 
+\IEEEtriggeratref{27}
 \bibliographystyle{IEEEtran}
 \bibliography{references,refinement,language,citation,route-citation,timer-citation,refinement-citation,guard-citation,latch-citation}
 \end{document}

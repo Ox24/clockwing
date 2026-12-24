@@ -93,10 +93,11 @@ structure Delay where
   limit : Option Nat
 deriving DecidableEq
 
-/-- Writer slot and its enclosing optional tags, outermost first.
+/-- Writer slot and its required (tag writer, case value) pairs, outermost first.
     This is derived from source types and the stored value, never supplied
     by a caller. The guest layout and instruction stream do not use it. -/
-abbrev Payloads := List (Nat × List Nat)
+abbrev TagTest := Nat × Int
+abbrev Payloads := List (Nat × List TagTest)
 
 structure Graph where
   payloads : Payloads := []

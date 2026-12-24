@@ -20,8 +20,8 @@ pub struct Program {
     pub functions: Vec<FunctionCost>,
     /// Repeated literal uses that share an immutable register. Diagnostic only.
     pub shared_literals: usize,
-    /// A payload writer is observable only under its enclosing presence tags.
-    pub(crate) payloads: BTreeMap<usize, Vec<usize>>,
+    /// Each payload is visible when every enclosing tag equals its required case.
+    pub(crate) payloads: BTreeMap<usize, Vec<(usize, i32)>>,
     pub deadline: u32,
     pub fresh: u32,
     pub code: Vec<Op>,

@@ -23,7 +23,19 @@ async function main() {
   const get = async name=>registry.loadGrammar("source.clockwing"+name);
   const grammar=await get(""), project=await get("-project");
   assert(pkg.contributes.languages[0].extensions.includes(".cwr"));
+  const snippets=require(path.join(dir,"snippets.json"));
+  const defaults=prefix=>{
+    const body=Object.values(snippets).find(s=>s.prefix===prefix).body;
+    const values={};
+    const expand=x=>x.replace(/\$(\d+)/g,(_,n)=>values[n]);
+    const raw=Array.isArray(body)?body.join("\n"):body;
+    return expand(raw.replace(/\$\{(\d+):([^}]+)\}/g,(_,n,x)=>values[n]=expand(x)));
+  };
+  assert.equal(defaults("enum"),"enum Message { Data(u16), Empty }");
+  assert.equal(defaults("matchenum"),"match message {\n\tMessage.Data(value) => value,\n\tMessage.Empty => 0,\n}");
   const entries = [
+    [grammar,"enum Reply { Need(Amount), Full }",["enum","storage.type"],["Reply","entity.name.type"]],
+    [grammar,"Reply.Need(n) => { return n; },",["Need","entity.name.type"],["=>","keyword.operator"]],
     [grammar,"2 2 1 0 10 150 | motion(Point {x: 3, y: 1})",["motion","entity.name.function"]],
     [grammar,"fn mean[N in 1..=4](xs: [i16; N]) -> i16 {",["mean","entity.name.function"],["in","keyword.control"]],
     [grammar,"return mean[4](xs);",["mean","entity.name.function"]],

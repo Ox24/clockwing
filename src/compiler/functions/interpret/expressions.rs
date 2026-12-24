@@ -59,6 +59,10 @@ impl Run<'_, '_> {
         let line = expr.line;
         Ok(match &expr.node {
             Const(d) => Value::literal(self.module, d)?,
+            Inject(e, n, x) => Value::inject(
+                Value::atom(self.module, e.case(*n))?,
+                self.expression(x, env)?,
+            )?,
             Name(n) => {
                 if let Some(v) = env.lookup(n) {
                     v
@@ -112,14 +116,16 @@ impl Run<'_, '_> {
             Match(x, arms) => {
                 let key = self.expression(x, env)?;
                 self.event(line, "match", format_args!("{key}"))?;
-                let mut arm = None;
-                for (label, y) in arms {
-                    if key == Value::atom(self.module, *label)? {
-                        arm = Some(y);
-                        break;
+                for (pattern, y) in arms {
+                    if key.bind_pattern(self.module, pattern, env)? {
+                        let answer = self.expression(y, env);
+                        if pattern.binder.is_some() {
+                            env.0.pop();
+                        }
+                        return answer;
                     }
                 }
-                self.expression(arm.ok_or("no matching variant")?, env)?
+                return Err("no matching variant".into());
             }
             Unpack(x, k, yes, no) => {
                 let v = self.expression(x, env)?;

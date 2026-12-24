@@ -36,6 +36,12 @@ async function main(){
   assert.equal(resources.summary,text("simulate","programs/slots.cw",host,"programs/slots.cwr"));
   assert.deepEqual(resources.statuses,[0,0,0,0,7,0,0]);
   assert.match(resources.summary,/4 · Ok · some\(0\)\n5 · Late \(fallback, state reset\) · none\n6 · Ok · none\n7 · Ok · none/);
+  const credit=read("programs/credit.cw"), ledger=guest.play(engine,credit,read(host),read("programs/credit.cwr"));
+  assert.equal(ledger.frames,text("simulate","programs/credit.cw",host,"programs/credit.cwr","--frames"));
+  assert.equal(ledger.summary,text("simulate","programs/credit.cw",host,"programs/credit.cwr"));
+  assert.deepEqual(ledger.statuses,[0,0,0,0,0,7,0]);
+  assert.match(ledger.summary,/1 · Ok · Reply.Need\(2\)\n2 · Ok · Reply.Balance\(3\)\n3 · Ok · Reply.Full/);
+  assert.match(ledger.summary,/5 · Ok · Reply.Balance\(2\)\n6 · Late \(fallback, state reset\) · Reply.Unavailable\n7 · Ok · Reply.Balance\(1\)/);
   const pts=examples.motion.calls[0];
   const stamps=["1 2 0 0 10 50","1 2 1 0 10 50","1 1 1 0 10 9","1 1 1 0 10 4294967295","1 1 1 4294967295 10 20"];
   assert.deepEqual(guest.play(engine,motion,read(host),stamps.map(x=>x+" | "+pts).join("\n")).statuses,[1,2,6,7,8]);
@@ -77,6 +83,14 @@ async function main(){
     assert.match(trial,/Matches the implementation/);
     assert.equal(trial,text("contract",file,"--call",x.calls[0],"--candidate",x.results[0]));
   }
+  const preview=source=>success(evaluate(42,source,"transfer(Request.Take(3))","Reply.Need(1)"));
+  assert.match(preview(credit),/Excluded at line 27/);
+  assert.match(preview(credit.replace("target == -missing","target < 0")),/Alternative permitted/);
+  for(const payload of ["Reply.Need","Reply.Need(0)","Reply.Need(false)","Reply.Full(2)","Request.Read"])
+    fail(evaluate(42,credit,"transfer(Request.Take(3))",payload));
+  for (const [pattern,invalid] of [["Take(n) => -n","Take => 0"],["Request.Read => 0","Request.Read(id) => 0"],
+                                   ["Reply.Balance(n) =>","Reply.Balance(reply) =>"]])
+    fail(evaluate(32,credit.replace(pattern,invalid)));
   const segments=read("programs/segments.cw");
   assert.match(success(evaluate(47,segments)),/offsets\[4\].*budget 28 ops\t28\t/);
   assert.equal(success(evaluate(31,segments,"segment[(2+3)%3]([1, 2], 1, 3)")),

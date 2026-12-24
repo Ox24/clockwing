@@ -18,6 +18,73 @@ SUITE = ROOT / "programs"
 def variants():
     for path in sorted(SUITE.glob("*.cw")):
         yield path.stem, path.read_text(encoding="utf-8"), True
+    # Variants have one nominal tag. Only the selected payload is visible.
+    tags="enum E { A(u8), B(bool), C } "
+    typed="fn project(x:E)->u8 {return match x {E.A(k)=>k,E.B(b)=>if b {1}else{0},E.C=>2,};}"
+    for label, src, ok in [
+        ("varied payload types",typed,True),
+        ("case label alias","type F=E; fn id(x:F)->E {return x;} fn wrap()->F{return id(F.A(6));}",True),
+        ("disjoint case variables",typed.replace("(b)","(k)").replace("if b","if k"),True),
+        ("variant literal","const X=E.A(1+2); fn f()->E{return X;}",True),
+        ("nominal payload in option","fn f(x:E)->E?{return some(x);}",True),
+        ("optional payload in sum","enum F{Yes(u8?),No}fn f()->F{return F.Yes(none(u8));}",True),
+        ("input payload in sum","fn f(x:u8)->E{return E.A(x);}",True),
+        ("data constructor in contract","fn f(x:u8)->E ensures{result==E.A(x)}{return E.A(x);}",True),
+        ("variant equality","fn f(x:E,y:E)->bool{return x==y;}",True),
+        ("tagged record","struct P{v:E,w:u8}fn f(x:P)->E{return x.v;}",True),
+        ("record in payload","struct P{x:u8}enum T{Pt(P),Stop}fn f(p:T)->u8{return match p{T.Pt(q)=>q.x,T.Stop=>0};}",True),
+        ("variant array","fn f(x:E)->[E;2]{return [x,E.B(true)];}",True),
+        ("nested variant","enum F{Some(E),Other}fn put(x:u8)->F{return F.Some(E.A(x));}",True),
+        ("old and next variant","fn save(x:E)->E ensures{result==v && after(v)==x}{state v:E=E.B(true);let old=v;v=x;return old;}",True),
+        ("stateful variant instance","fn delay(x:E)->E{state y:E=E.A(2);let t=y;y=x;return t;}fn f(x:E)->E{let a=step delay(x);return a;}",True),
+        ("data statement return","fn f(x:E)->u8{match x{E.A(k)=>{return k;},E.C=>{},E.B(b)=>{if b{return 2;}}}return 0;}",True),
+        ("guarded index from payload","enum F{Index(int[0..=2]),Empty}fn f(x:F)->u8{return match x{F.Empty=>0,F.Index(i)=>[2,3,4][i]};}",True),
+        ("unit fallback","fn id(x:E)->E{return x;}entry id deadline 1ms fallback E.C;",True),
+        ("data fallback","fn id(x:E)->E{return x;}entry id deadline 1ms fallback E.A(3+4);",True),
+        ("first label bare","enum F{Bare,V(E)}fn x()->F{return F.Bare;}",True),
+        ("data last label","enum F{Bare,V(E)}fn x()->F{return F.V(E.C);}",True),
+        ("positive and negative fields","enum G{P(int[3..=4]),N(int[-7..=-1])}fn f()->G{return G.P(3);}",True),
+        ("variant in family","fn f[N in 1..=4](e:E)->[E;N]{return [e;N];}",True),
+        ("typed wildcard omitted","fn f(e:E)->bool{return match e{E.A=>true,E.B(b)=>b,E.C=>false};}",False),
+        ("lost result path",typed.replace("E.C=>2,",""),False),
+        ("duplicate bound label",typed.replace("E.C=>2","E.A(a)=>a"),False),
+        ("duplicate name","enum F{K,K(E)}fn f()->E{return E.C;}",False),
+        ("unknown variant type","enum F{K(Missing),Z}fn f()->E{return E.C;}",False),
+        ("recursive variant","enum F{K(F),Z}fn f()->E{return E.C;}",False),
+        ("variant too wide","enum F{K([i32;128])}fn f()->E{return E.C;}",False),
+        ("tag exceeds aggregate","enum F{K([u8;64]),L([i32;64])}fn f()->E{return E.C;}",False),
+        ("payload expected","fn f()->E{return E.A;}",False),
+        ("empty payload","fn f()->E{return E.A();}",False),
+        ("extra payload","fn f()->E{return E.A(1,2);}",False),
+        ("incorrect case type","fn f()->E{return E.A(false);}",False),
+        ("wrong payload shape","fn f()->E{return E.A([1,2]);}",False),
+        ("out of range payload","fn f()->E{return E.A(256);}",False),
+        ("inactive bad constructor","fn f()->E{return if false {E.A(-1)} else {E.C};}",False),
+        ("unit takes no payload","fn f()->E{return E.C(2);}",False),
+        ("binding on bare case",typed.replace("E.C=>","E.C(d)=>"),False),
+        ("bind second name",typed.replace("(k)","(k,y)"),False),
+        ("shadow input under match",typed.replace("(k)=>k","(x)=>x"),False),
+        ("shadow constant in arm","const k=4;"+typed,False),
+        ("leaked case payload",typed.replace("E.C=>2","E.C=>k"),False),
+        ("cannot update payload name","fn f(x:E)->E{match x{E.A(k)=>{k=3;},E.B(b)=>{},E.C=>{}}return x;}",False),
+        ("numeric tag forbidden","fn f(x:E)->bool{return x==1;}",False),
+        ("cross sum comparison","enum N{A(u8),B(bool),C}fn f(x:E,y:N)->bool{return x==y;}",False),
+        ("read private ordinal","fn f(x:E)->u8{return x.tag;}",False),
+        ("read unselected field","fn f(x:E)->u8{return x.A;}",False),
+        ("write unselected field","fn f(x:E)->E{var v=x;v.A=1;return v;}",False),
+        ("record syntax cannot forge tag","fn f()->E{return E{A:1};}",False),
+        ("nonconstant variant payload","fn g()->u8{return 0;}const X=E.A(g());fn f()->E{return X;}",False),
+        ("fallback tag has declared type","fn f()->E{return E.C;}entry f deadline 1ms fallback E.B(2);",False),
+    ]:
+        yield label,tags+src,ok
+
+    # Place the payload before and after the decimal boundary in the tag.
+    for count in (1,2,10,11,31,32,33):
+        labels=[f"K{i}" for i in range(count)]
+        for pick in sorted({0,count-1}):
+            names=",".join(s+"(bool)" if i==pick else s for i,s in enumerate(labels))
+            arms=",".join("T."+s+("(v)=>v" if i==pick else "=>false") for i,s in reversed(list(enumerate(labels))))
+            yield (f"typed label {pick} in {count}", f"enum T{{{names}}}fn f(x:T)->bool{{return match x{{{arms}}};}}", count<=32)
     # Functions resolve constants at their definitions, including in contracts.
     for label, src, ok in [
         ("forward constant in result","fn read()->u8{return LATER;}const LATER=42;entry read deadline 200us fallback 0;",False),
@@ -421,10 +488,14 @@ def main():
             assert not expected or counts, (label, native.stdout[:250])
             result = "accept "+" ".join(counts) if expected else "reject"
             reports.append(dict(case=label, result=result))
-        checked = subprocess.run(["lake","env","lean","--tstack=65536","-j1","--run",
-                                  "tools/ReadPrograms.lean",*paths], check=True,
-                                 stdout=subprocess.PIPE, timeout=240)
-        for actual, expected in zip(checked.stdout.decode().splitlines(), reports, strict=True):
+        # Leave space for long temporary-directory prefixes on Windows.
+        decisions = []
+        for i in range(0,len(paths),96):
+            checked = subprocess.run(["lake","env","lean","--tstack=65536","-j1","--run",
+                                      "tools/ReadPrograms.lean",*paths[i:i+96]], check=True,
+                                     stdout=subprocess.PIPE, timeout=240)
+            decisions.extend(checked.stdout.decode().splitlines())
+        for actual, expected in zip(decisions, reports, strict=True):
             assert actual == expected["result"], (expected, actual)
     rejected = sum(x["result"] == "reject" for x in reports)
     print(len(reports), "labelled programs,", rejected,"required rejections. Both readers agree.")

@@ -39,7 +39,7 @@ impl Scope {
         matches!(op, Op::Write(..)) || self.include_state() && matches!(op, Op::Next(..))
     }
 
-    fn tags(self, p: &Program, pc: usize) -> &[usize] {
+    fn tags(self, p: &Program, pc: usize) -> &[(usize, i32)] {
         if self.packed() {
             return &[];
         }
@@ -55,7 +55,7 @@ impl Scope {
         }
         let tags = self.tags(p, pc);
         let visible = |v: &[i32]| {
-            if tags.iter().all(|&k| v[k] == 1) {
+            if tags.iter().all(|&(k, expected)| v[k] == expected) {
                 v[pc]
             } else {
                 0

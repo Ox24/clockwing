@@ -73,12 +73,17 @@ def callBuiltin (call : Invoke) (n : Nat) (args : List Data) (g : Atom) : Emit D
     return .one (← binaryOp .min low h)
   call n args g
 
-def branchResult (g key : Atom) (run : Atom → Term → Emit Data)
-    (arms : List (Atom × Term)) : Emit Data := do
-  let values ← arms.mapM fun (label,x) => do
+def bindPattern (env : Scope) (subject : Data) (label : Atom) (binder : Option Nat) : Emit Scope := do
+  let some k := binder | return env
+  insert env k (← need (payload subject label)) false none
+
+def branchResult (g : Atom) (subject : Data) (env : Scope) (run : Scope → Atom → Term → Emit Data)
+    (arms : List (Atom × Option Nat × Term)) : Emit Data := do
+  let key ← need (discriminant subject)
+  let values ← arms.mapM fun (label,binder,x) => do
     let test ← binaryOp .eq key label
     let active ← if g == truth then pure test else binaryOp .and g test
-    return (test,← run active x)
+    return (test,← run (← bindPattern env subject label binder) active x)
   let (_,last)::rest := values.reverse | failure
   rest.foldlM (fun acc (test,x) => choose test x acc) last
 
@@ -150,6 +155,7 @@ def eval (m : Table) (call : Invoke) (env : Scope) : Nat → Atom → Term → E
     match t with
     | .val x => return .one x
     | .missing v => return v
+    | .inject ty tag x => need (inject ty tag (some (← run x)))
     | .fold op id a b body =>
       let items ← steps run a b
       foldSteps env g op id items (fun scope active => eval m call scope n active body)
@@ -185,8 +191,8 @@ def eval (m : Table) (call : Invoke) (env : Scope) : Nat → Atom → Term → E
     | .invert x => return .one (← invert (← scalar (← run x)))
     | .neg x => return .one (← binaryOp .sub (lit 0) (← scalar (← run x)))
     | .cases x arms =>
-      let a ← scalar (← run x)
-      branchResult g a (eval m call env n) arms
+      let subject ← run x
+      branchResult g subject env (fun scope => eval m call scope n) arms
     | .pick c x y =>
       let test ← scalar (← run c)
       let (yes,no) ← paths g test
@@ -256,12 +262,15 @@ def branches (m : Table) (go : RunBody) (env : Scope) (g : Atom) (allow : Bool)
     for a well-typed subject and a complete set of distinct labels. The
     merge is ordered, starts at the first arm, and only writes mutable
     slots. No code from the continuation enters a pattern scope. -/
-def dispatch (go : RunBody) (g key : Atom) (env : Scope)
-    (arms : List (Atom × Commands)) : Emit Scope := do
-  let selected ← arms.foldlM (fun (prev : Option Scope) (label,body) => do
+def dispatch (go : RunBody) (g : Atom) (subject : Data) (env : Scope)
+    (arms : List (Atom × Option Nat × Commands)) : Emit Scope := do
+  let key ← need (discriminant subject)
+  let selected ← arms.foldlM (fun (prev : Option Scope) (label,binder,body) => do
     let test ← binaryOp .eq key label
     let active ← if g == truth then pure test else binaryOp .and g test
-    let (branch,none) ← go env active false body | failure
+    let scope ← bindPattern env subject label binder
+    let (result,none) ← go scope active false body | failure
+    let branch := result.take env.length
     let some prior := prev | return some branch
     return some (← join test env branch prior)) none
   let some chosen := selected | failure
@@ -321,7 +330,7 @@ def execute (m : Table) (ev : Evaluation) (step : Option Step) (go : RunBody) (g
     let (left,none) ← go someScope on false a | failure
     let (right,none) ← go env off false b | failure
     return (← join tag env (left.take env.length) right,none)
-  | .dispatch key arms => return (← dispatch go g (← scalar (← run key)) env arms,none)
+  | .dispatch key arms => return (← dispatch go g (← run key) env arms,none)
   | .branch test a b => branches m go env g allow test (← scalar (← run test)) a b tail
 
 def sequence (m : Table) (ev : Evaluation) (step : Option Step) (go : RunBody) (g : Atom)

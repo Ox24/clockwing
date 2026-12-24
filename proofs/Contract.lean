@@ -71,19 +71,19 @@ theorem exists_result (code : List Instr)
     permits image old (actual image old 0 [] code) 0 [] code :=
   follows image old _ 0 [] code env (promise_of_safe _ _ _ (safe image old) env) (fun _ _ => rfl)
 
-/-- Clear a payload when an enclosing tag is absent. This is a
+/-- Clear a payload when an enclosing tag selects a different alternative. This is a
     projection for comparison. No store, constraint or range is changed.
     In particular an outer tag is never masked by its own value. -/
-def masked (x : Values) (v : Int) : List Nat → Int
+def masked (x : Values) (v : Int) : List TagTest → Int
   | [] => v
-  | k :: ks => if x k = 1 then masked x v ks else 0
+  | k :: ks => if x k.1 = k.2 then masked x v ks else 0
 
 def project : Payloads → Values → Values
   | [], x, pc => x pc
   | (k,ks) :: rest, x, pc =>
     if pc == k then masked x (x pc) ks else project rest x pc
 
-theorem present (x : Values) (v : Int) (ks : List Nat) (h : ∀ i ∈ ks, x i = 1) :
+theorem present (x : Values) (v : Int) (ks : List TagTest) (h : ∀ i ∈ ks, x i.1 = i.2) :
     masked x v ks = v := by
   induction ks with
   | nil => rfl
@@ -91,8 +91,8 @@ theorem present (x : Values) (v : Int) (ks : List Nat) (h : ∀ i ∈ ks, x i = 
     rw [masked, if_pos (h i (by simp))]
     exact ih fun n m => h n (by simp [m])
 
-theorem absent (x : Values) (v : Int) (ks : List Nat) (i : Nat)
-    (h : i ∈ ks) (off : x i ≠ 1) : masked x v ks = 0 := by
+theorem absent (x : Values) (v : Int) (ks : List TagTest) (i : TagTest)
+    (h : i ∈ ks) (off : x i.1 ≠ i.2) : masked x v ks = 0 := by
   induction ks with
   | nil => contradiction
   | cons j ks ih =>

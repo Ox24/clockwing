@@ -10,9 +10,10 @@ Names and punctuation are case sensitive. Terminals appear in double quotes belo
 module      = { declaration } [ entry ] EOF
 declaration = "type" name "=" type ";"
             | "const" name [ ":" type ] "=" initial ";"
-            | "enum" name "{" items(name) "}"
+            | "enum" name "{" items(variant) "}"
             | "struct" name "{" items(field) "}"
             | function
+variant     = name [ "(" type ")" ]
 field       = name ":" type
 function    = "fn" name [ dimension ] "(" list(field) ")" "->" type
               [ "budget" count "ops" ]
@@ -36,7 +37,8 @@ factor      = digits | integerConstant | "-" factor | "(" static ")"
             | "len" "(" arrayConstant ")"
 initial     = value(static)
 literal     = value([ "-" ] digits)
-value(X)    = X | "true" | "false" | label | constantName
+value(X)    = X | "true" | "false" | constantName
+            | label [ "(" value(X) ")" ]
             | "[" items(value(X)) "]" | "[" value(X) ";" count "]"
             | typeName "{" items(name [ ":" value(X) ]) "}"
             | "some" "(" value(X) ")" | "none" "(" type ")"
@@ -73,13 +75,13 @@ statement   = ("let" | "var") name [ ":" type ] "=" expression ";"
             | "return" expression ";"
 conditional = "if" expression block [ "else" (block | conditional) ]
 case        = pattern "=>" block
-pattern     = label | "some" "(" name ")" | "none"
+pattern     = label [ "(" name ")" ] | "some" "(" name ")" | "none"
 binder      = name "in" expression [ ".." expression ]
 update      = "=" | "+=" | "-=" | "*=" | "/=" | "%="
 selector    = "." name | "[" expression "]"
 ```
 
-Parameters, state, locals, loop and reduction variables and optional payload names cannot shadow a visible constant, size parameter or other live binding. Record field names have their own scope. A step introduces a private child by the name on the left. It must occur once, at function-body level, before a possible early return. A function with explicit state or child steps cannot be called as a pure expression. A bare call has no statement form. Bind the value or use it directly in an expression.
+Parameters, state, locals, loop and reduction variables and pattern bindings cannot shadow a visible constant, size parameter or other live binding. Record field names have their own scope. A step introduces a private child by the name on the left. It must occur once, at function-body level, before a possible early return. A function with explicit state or child steps cannot be called as a pure expression. A bare call has no statement form. Bind the value or use it directly in an expression.
 
 In a `match` statement every arm has a block, including `{}` for a case with no effect. In a `match` expression each arm supplies a value. Both forms evaluate the subject once, require every case exactly once and select by the original subject. There is no fallthrough between cases. Commas separate cases. A binding from `some(name)` is immutable and visible only inside that arm. Only the selected path can change state, transfer control or fail an assertion. Every path contributes to the static cost.
 
@@ -100,7 +102,8 @@ ordering    = additive { ("<" | "<=" | ">" | ">=") additive }
 additive    = product { ("+" | "-") product }
 product     = unary { ("*" | "/" | "%") unary }
 unary       = ("!" | "-") unary | primary { selector }
-primary     = digits | "true" | "false" | name | "result" | label
+primary     = digits | "true" | "false" | name | "result"
+            | label [ "(" expression ")" ]
             | "(" expression ")"
             | "[" items(expression) "]" | "[" expression ";" count "]"
             | typeName "{" items(initField) "}"
@@ -117,9 +120,9 @@ callable    = target | "len" | "min" | "max" | "clamp" | "abs" | "get"
             | "checked_div" | "some" | "after" | "result"
 ```
 
-Binary operators at one level associate to the left. Equality and inequality compare integers, Booleans or labels of the same enumeration. Arrays compare element by element at equal lengths. Records must have the same declaration. Two optional values of compatible type are equal when both are absent or both carry equal payloads. These rules apply recursively. An implementation evaluates both operands and charges every component even if an earlier component already differs.
+Binary operators at one level associate to the left. Equality and inequality compare integers, Booleans or members of the same enumeration. Two members are equal if they have the same label and any value attached to that label is equal. Arrays compare element by element at equal lengths. Records must have the same declaration. Two optional values of compatible type are equal when both are absent or both carry equal payloads. These rules apply recursively. An implementation evaluates both operands and charges every component even if an earlier component already differs.
 
-An `if` expression has values in both arms. A `match` expression covers one enumeration or an optional type, without duplicate arms. The `some` binding exists only in its own arm. The body of a reduction is an expression. `all`, `any` and `sum` introduce reductions when followed by a binder. Those words remain available as ordinary function names elsewhere.
+An `if` expression has values in both arms. A `match` expression covers one enumeration or an optional type, without duplicate arms. A case declared with a type takes exactly one constructor argument and requires one immutable name in its pattern. A case without a type takes neither an argument nor parentheses. For example, `Reply.Need(2)` matches `Reply.Need(n)` and `Reply.Full` matches `Reply.Full`. A record can carry multiple fields. The binding is a copy scoped to that arm, as is the `some` binding for an option. No arm can read an inactive field. These rules apply to both forms of `match`. The body of a reduction is an expression. `all`, `any` and `sum` introduce reductions when followed by a binder. Those words remain available as ordinary function names elsewhere.
 
 The parser distinguishes record constructors and enumeration labels by earlier declarations. A plain `result` denotes the function’s proposed return in a postcondition. In the same context `result(alias)` denotes the value returned by the direct child step named `alias`. The alias must be a single identifier. `after` requires the name of a state binding. Neither form permits inspection of a child’s private cells. Methods, mutation through a reference, arbitrary casts, dynamic dispatch and user-defined operators are outside this grammar.
 

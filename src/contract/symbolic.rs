@@ -13,25 +13,24 @@ fn constraints(p: &Program, scope: Scope, require_initial: bool, alternative: bo
     }
     if alternative {
         goals.extend(smt::evaluate(&mut s, p, true));
-        let changes = p
-            .code
-            .iter()
-            .enumerate()
-            .filter(|&(_, &op)| scope.observes(op))
-            .map(|(i, _)| {
-                let view = |prefix| {
-                    scope
-                        .tags(p, i)
-                        .iter()
-                        .rev()
-                        .fold(format!("{prefix}{i}"), |v, tag| {
-                            format!("(ite (= {prefix}{tag} 1) {v} 0)")
-                        })
-                };
-                format!("(distinct {} {})", view('v'), view('w'))
-            })
-            .collect::<Vec<_>>()
-            .join(" ");
+        let changes =
+            p.code
+                .iter()
+                .enumerate()
+                .filter(|&(_, &op)| scope.observes(op))
+                .map(|(i, _)| {
+                    let view = |prefix| {
+                        scope.tags(p, i).iter().rev().fold(
+                            format!("{prefix}{i}"),
+                            |v, (tag, expected)| {
+                                format!("(ite (= {prefix}{tag} {expected}) {v} 0)")
+                            },
+                        )
+                    };
+                    format!("(distinct {} {})", view('v'), view('w'))
+                })
+                .collect::<Vec<_>>()
+                .join(" ");
         writeln!(s, "(assert (or false {changes}))").unwrap();
     }
     writeln!(s, "(assert (and true {}))\n(check-sat)", goals.join("\n  ")).unwrap();

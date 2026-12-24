@@ -11,7 +11,7 @@
   const single = (key, example) => ({
     ...example, path:key+".cw", files:{[key+".cw"]:example.source}, host:data.host,
     calls:example.calls.join("\n"), case:example.calls[0]||"",
-    candidate:key==="maximum"?"9":example.results?.[0]||""
+    candidate:example.candidate??example.results?.[0]??""
   });
   const panels = ["calls","tests","timing","contract"];
   const fields = ["calls","tests","host","case","candidate"];
@@ -587,7 +587,7 @@
     };
     ui("format").onchange=()=>{
       const next=ui("format").value;
-      const examples=active==="maximum"?["8,-3,5,2","9"]:["",""];
+      const examples=draft.packedExample??["",""];
       const args=[draft.case||"",draft.candidate||""];
       [draft.case,draft.candidate]=draft.last || examples;
       draft.last=args;

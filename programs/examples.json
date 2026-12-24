@@ -1,9 +1,19 @@
 {
   "maximum": {
     "name": "First function",
+    "candidate": "9",
+    "packedExample": ["8,-3,5,2", "9"],
     "about": "Find the largest of four signed integers. The result bounds every element and occurs in the array.",
     "calls": ["maximum([8, -3, 5, 2])", "maximum([-8, -3, -5, -2])"],
     "results": ["8", "-2"]
+  },
+  "credit": {
+    "name": "Typed requests and replies",
+    "candidate": "Reply.Need(1)",
+    "packedExample": ["0,1,1,1", "0,0,2,0"],
+    "about": "Take and Give carry quantities. A refusal keeps the balance. A late reply resets it. Try changing target == -missing to target < 0 and compare the same reply.",
+    "calls": ["transfer(Request.Take(3))", "transfer(Request.Give(2))", "transfer(Request.Give(1))", "transfer(Request.Read)", "transfer(Request.Take(3))"],
+    "results": ["Reply.Need(2)", "Reply.Balance(3)", "Reply.Full", "Reply.Balance(3)", "Reply.Balance(0)"]
   },
   "search": {
     "name": "First matching index",

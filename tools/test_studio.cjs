@@ -133,6 +133,24 @@ async function check(browser,base,width,offline) {
   assert.equal(await output(),"3\n-2");
   await click("guest");assert.match(await output(),/2 · Ok · -2/);
   assert.ok((await download("proof","checked")).length>100000);
+  await select("credit");
+  await click("faults");
+  assert.match(await output(),/5 · Ok · Reply.Balance\(2\)\n6 · Late \(fallback, state reset\) · Reply.Unavailable\n7 · Ok · Reply.Balance\(1\)/);
+  await click("faults");
+  await mode("contract");assert.equal(await page.inputValue("#candidate"),"Reply.Need(1)");await click("compare");
+  assert.equal(await verdict(),"Excluded at line 27");
+  await page.check("#includeState");await click("finite");
+  assert.match(await output(),/108 admitted contexts/);
+  await page.selectOption("#format","packed");await click("compare");
+  assert.equal(await verdict(),"Alternative permitted");
+  assert.match(await output(),/result\.Need = 2/);
+  await page.selectOption("#format","typed");
+  await input("code",(await source()).replace("target == -missing","target < 0"));
+  await click("compare");assert.equal(await verdict(),"Alternative permitted");
+  await mode("tests");await click("test");
+  assert.match(await output(),/3 tests passed · 16 checks/);
+  await input("code",read("programs/credit.cw"));
+  await mode("calls");
   await select("slots");
   await click("faults");
   assert.match(await output(),/4 · Ok · some\(0\)\n5 · Late \(fallback, state reset\) · none\n6 · Ok · none\n7 · Ok · none/);
@@ -345,7 +363,8 @@ async function check(browser,base,width,offline) {
       await select(key);
       assert.equal(await output(),x.results.join("\n"));
       await mode("contract");await click("compare");
-      if(key!=="maximum")assert.equal(await verdict(),"Matches the implementation",key);
+      if (x.candidate) assert.match(await verdict(),/^Excluded at line /,key);
+      else assert.equal(await verdict(),"Matches the implementation",key);
       await mode("tests");await click("test");assert.equal(await verdict(),"Unit tests passed",key);
       await fit();
     }

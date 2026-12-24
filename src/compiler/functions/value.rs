@@ -2,16 +2,55 @@
 //! of an earlier instruction. Record order is always declaration order.
 use super::*;
 
-/// Nominal identity is private to the module. Only the bounded tag
-/// reaches the guest. Source code cannot cast it to or from an integer.
+/// Nominal identity is private to the module. The guest stores a bounded
+/// tag followed by each data-bearing case in declaration order. No casts.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Enumeration {
     pub id: usize,
     pub name: String,
     pub cases: Vec<String>,
+    pub payloads: Vec<(usize, Type)>,
 }
 
 impl Enumeration {
+    pub fn argument(&self, n: usize) -> Option<&Type> {
+        self.payloads
+            .iter()
+            .find(|(i, _)| *i == n)
+            .map(|(_, ty)| ty)
+    }
+
+    /// Build a value without exposing the inactive fields to source code.
+    /// Each such field must still satisfy its declared type on the wire.
+    pub fn construct(&self, n: usize, payload: Option<Data>) -> Check<Data> {
+        match (self.argument(n), payload.as_ref()) {
+            (Some(t), Some(x)) => t
+                .accepts(x)
+                .map_err(|why| format!("{}.{} — {why}", self.name, self.cases[n]))?,
+            (None, None) => (),
+            _ => return Err(format!("wrong payload for {}.{}", self.name, self.cases[n])),
+        }
+        let mut value = self.default_case(n);
+        if let (Data::Variant(_, fields), Some(x)) = (&mut value, payload) {
+            let at = fields
+                .iter_mut()
+                .find(|(i, _)| *i == n)
+                .ok_or("missing case storage")?;
+            at.1 = x;
+        }
+        Ok(value)
+    }
+
+    fn default_case(&self, n: usize) -> Data {
+        if self.payloads.is_empty() {
+            return Data::One(self.case(n));
+        }
+        Data::Variant(
+            self.case(n),
+            self.payloads.iter().map(|(i, t)| (*i, t.zero())).collect(),
+        )
+    }
+
     pub fn ty(&self) -> Ty {
         Ty {
             bit: false,
@@ -52,6 +91,7 @@ pub(super) enum Data {
     One(Atom),
     Array(Vec<Data>),
     Optional(Atom, Box<Data>),
+    Variant(Atom, Vec<(usize, Data)>),
     Record(String, Vec<(String, Data)>),
 }
 
@@ -88,14 +128,16 @@ impl Type {
     }
     fn depth(&self) -> usize {
         match self {
-            Self::Enum(_) | Self::Scalar(_) => 1,
+            Self::Scalar(_) => 1,
+            Self::Enum(e) => 1 + e.payloads.iter().map(|(_, t)| t.depth()).max().unwrap_or(0),
             Self::Array(_, x) | Self::Optional(x) => 1 + x.depth(),
             Self::Record(_, fields) => 1 + fields.iter().map(|(_, x)| x.depth()).max().unwrap_or(0),
         }
     }
     pub fn size(&self) -> usize {
         match self {
-            Self::Enum(_) | Self::Scalar(_) => 1,
+            Self::Scalar(_) => 1,
+            Self::Enum(e) => 1 + e.payloads.iter().map(|(_, t)| t.size()).sum::<usize>(),
             Self::Array(n, x) => n * x.size(),
             Self::Optional(x) => 1 + x.size(),
             Self::Record(_, fields) => fields.iter().map(|(_, x)| x.size()).sum(),
@@ -110,7 +152,7 @@ impl Type {
     }
     pub fn zero(&self) -> Data {
         match self {
-            Self::Enum(e) => Data::One(e.case(0)),
+            Self::Enum(e) => e.default_case(0),
             Self::Scalar(ty) => Data::One(Atom::literal(0.clamp(ty.lo, ty.hi), ty.bit)),
             Self::Array(n, x) => Data::Array(vec![x.zero(); *n]),
             Self::Optional(x) => Data::Optional(Atom::literal(0, true), Box::new(x.zero())),
@@ -126,10 +168,21 @@ impl Type {
         f: &mut impl FnMut(&str, Ty) -> Check<Atom>,
     ) -> Check<Data> {
         match self {
-            Self::Enum(e) => Ok(Data::One(Atom {
-                tag: Some(e.id),
-                ..f(name, e.ty())?
-            })),
+            Self::Enum(e) => {
+                let tag = Atom {
+                    tag: Some(e.id),
+                    ..f(name, e.ty())?
+                };
+                if e.payloads.is_empty() {
+                    return Ok(Data::One(tag));
+                }
+                let mut fields = Vec::new();
+                for (i, t) in &e.payloads {
+                    let path = format!("{name}.{}", e.cases[*i]);
+                    fields.push((*i, t.instantiate(&path, f)?));
+                }
+                Ok(Data::Variant(tag, fields))
+            }
             Self::Scalar(ty) => Ok(Data::One(f(name, *ty)?)),
             Self::Optional(t) => Ok(Data::Optional(
                 f(&format!("{name}.present"), BOOL)?,
@@ -152,7 +205,21 @@ impl Type {
     pub fn accepts(&self, value: &Data) -> Check<()> {
         match (self, value) {
             (Self::Scalar(ty), Data::One(a)) if a.tag.is_none() => a.ty.fits(*ty),
-            (Self::Enum(e), Data::One(a)) if a.tag == Some(e.id) => a.ty.fits(e.ty()),
+            (Self::Enum(e), Data::One(a)) if e.payloads.is_empty() && a.tag == Some(e.id) => {
+                a.ty.fits(e.ty())
+            }
+            (Self::Enum(e), Data::Variant(a, fields))
+                if a.tag == Some(e.id) && fields.len() == e.payloads.len() =>
+            {
+                a.ty.fits(e.ty())?;
+                for ((i, t), (j, x)) in e.payloads.iter().zip(fields) {
+                    if i != j {
+                        return Err("unexpected variant layout".into());
+                    }
+                    t.accepts(x)?;
+                }
+                Ok(())
+            }
             (Self::Optional(t), Data::Optional(active, x)) => {
                 active.boolean()?;
                 t.accepts(x)
@@ -242,6 +309,7 @@ impl Data {
             (Self::Optional(_, x), Self::Optional(_, y)) => x.is_like(y),
             (Self::Array(x), Self::Array(y)) => x.len() == y.len() && x[0].is_like(&y[0]),
             (Self::Record(x, _), Self::Record(y, _)) => x == y,
+            (Self::Variant(a, _), Self::Variant(b, _)) => a.tag == b.tag,
             _ => false,
         }
     }
@@ -265,6 +333,25 @@ impl Data {
         }
         Ok(Self::Record(name.clone(), values))
     }
+    pub fn discriminant(&self) -> Check<Atom> {
+        match self {
+            Self::One(a) if a.tag.is_some() => Ok(*a),
+            Self::Variant(a, _) => Ok(*a),
+            _ => Err("match requires an enum value and cases from the same declaration".into()),
+        }
+    }
+
+    pub fn argument(&self, label: Atom) -> Check<Self> {
+        let n = label.number()? as usize;
+        if let Self::Variant(a, values) = self {
+            if a.tag == label.tag {
+                if let Some((_, x)) = values.iter().find(|(i, _)| *i == n) {
+                    return Ok(x.clone());
+                }
+            }
+        }
+        Err("missing payload for this case".into())
+    }
     pub fn field(&self, name: &str) -> Check<&Self> {
         if let Self::Record(_, fields) = self {
             if let Some((_, v)) = fields.iter().find(|(k, _)| k == name) {
@@ -277,6 +364,7 @@ impl Data {
         match self {
             Self::One(_) => 1,
             Self::Optional(_, x) => 1 + x.size(),
+            Self::Variant(_, xs) => 1 + xs.iter().map(|(_, v)| v.size()).sum::<usize>(),
             Self::Array(xs) => xs.len() * xs[0].size(),
             Self::Record(_, fields) => fields.iter().map(|(_, v)| v.size()).sum(),
         }
@@ -285,6 +373,7 @@ impl Data {
         match self {
             Self::One(_) => 1,
             Self::Optional(_, x) => 1 + x.depth(),
+            Self::Variant(_, xs) => 1 + xs.iter().map(|(_, v)| v.depth()).max().unwrap_or(0),
             Self::Array(xs) => 1 + xs[0].depth(),
             Self::Record(_, fields) => 1 + fields.iter().map(|(_, v)| v.depth()).max().unwrap_or(0),
         }
@@ -306,6 +395,13 @@ impl Data {
             }),
             Self::Array(xs) => Self::Array(xs.iter().map(Self::neutral).collect()),
             Self::Optional(_, v) => Self::Optional(Atom::literal(0, true), Box::new(v.neutral())),
+            Self::Variant(a, fields) => Self::Variant(
+                Atom {
+                    tag: a.tag,
+                    ..Atom::literal(0.clamp(a.ty.lo, a.ty.hi), false)
+                },
+                fields.iter().map(|(n, x)| (*n, x.neutral())).collect(),
+            ),
             Self::Record(k, fs) => Self::Record(
                 k.clone(),
                 fs.iter()
@@ -335,7 +431,7 @@ impl Data {
     }
     // Record the guards on actual writer registers, never on a name or
     // on a byte offset. A nested presence flag is itself a payload.
-    pub fn record_writers(&self, p: &mut Program, tags: &mut Vec<usize>) -> Check<()> {
+    pub fn record_writers(&self, p: &mut Program, tags: &mut Vec<(usize, i32)>) -> Check<()> {
         let reg = |a: &Atom| match a.source {
             Source::Reg(i) => Ok(usize::from(i)),
             Source::Const(_) => Err("expected a stored value"),
@@ -346,12 +442,23 @@ impl Data {
                     p.payloads.insert(reg(a)?, tags.clone());
                 }
             }
+            Self::Variant(tag, fields) => {
+                let k = reg(tag)?;
+                if !tags.is_empty() {
+                    p.payloads.insert(k, tags.clone());
+                }
+                for (n, item) in fields {
+                    tags.push((k, *n as i32));
+                    item.record_writers(p, tags)?;
+                    tags.pop();
+                }
+            }
             Self::Optional(tag, payload) => {
                 let k = reg(tag)?;
                 if !tags.is_empty() {
                     p.payloads.insert(k, tags.clone());
                 }
-                tags.push(k);
+                tags.push((k, 1));
                 payload.record_writers(p, tags)?;
                 tags.pop();
             }
@@ -382,6 +489,12 @@ impl Data {
                 x.flatten(out);
             }
             Self::Array(xs) => xs.iter().for_each(|x| x.flatten(out)),
+            Self::Variant(tag, fields) => {
+                out.push(*tag);
+                for (_, v) in fields {
+                    v.flatten(out);
+                }
+            }
             Self::Record(_, xs) => xs.iter().for_each(|(_, v)| v.flatten(out)),
         }
     }

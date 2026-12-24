@@ -49,6 +49,21 @@
     ],
     "description": "Loop with a checked exit bound"
   },
+  "Declare alternatives with data": {
+    "prefix": "enum",
+    "body": "enum ${1:Message} { ${2:Data}(${3:u16}), ${4:Empty} }",
+    "description": "Declare distinct cases with and without a value"
+  },
+  "Read a value from a case": {
+    "prefix": "matchenum",
+    "body": [
+      "match ${1:message} {",
+      "\t${2:Message}.${3:Data}(${4:value}) => ${5:$4},",
+      "\t$2.${6:Empty} => ${7:0},",
+      "}"
+    ],
+    "description": "Bind a case value and handle the other alternative explicitly"
+  },
   "Handle an optional value": {
     "prefix": "match",
     "body": [

@@ -12,11 +12,20 @@ fn render(t: &Type, values: &mut impl Iterator<Item = i32>, literal: bool) -> St
     match t {
         Type::Enum(e) => {
             let code = values.next().expect("checked enum result") as usize;
-            format!(
+            let mut shown = format!(
                 "{}.{}",
                 e.name,
                 e.cases.get(code).map_or("?", String::as_str)
-            )
+            );
+            for (i, t) in &e.payloads {
+                let item = render(t, values, literal);
+                if code == *i {
+                    shown.push('(');
+                    shown.push_str(&item);
+                    shown.push(')');
+                }
+            }
+            shown
         }
         Type::Scalar(ty) => {
             let v = values
@@ -114,7 +123,18 @@ fn same(
     b: &mut impl Iterator<Item = i32>,
 ) -> bool {
     match shape {
-        Type::Enum(_) | Type::Scalar(_) => a.next() == b.next(),
+        Type::Scalar(_) => a.next() == b.next(),
+        Type::Enum(e) => {
+            let code = a.next();
+            let mut equal = code == b.next();
+            for (i, t) in &e.payloads {
+                let payload = same(t, a, b);
+                if code == Some(*i as i32) {
+                    equal &= payload;
+                }
+            }
+            equal
+        }
         Type::Record(_, fields) => fields.iter().fold(true, |eq, (_, t)| same(t, a, b) & eq),
         Type::Array(n, t) => (0..*n).fold(true, |eq, _| same(t, a, b) & eq),
         Type::Optional(t) => {

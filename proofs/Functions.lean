@@ -47,7 +47,7 @@ def publish (t a : Atom) : Emit Atom := do
 
 /-- A stored optional has a presence flag followed by the payload.
     Its flag belongs under the outer flags but not under itself. -/
-def guards : Nat → Data → List Nat → Option Payloads
+def guards : Nat → Data → List TagTest → Option Payloads
   | 0,_,_ => none
   | _+1,.one a,tags => do
     let .reg i := a.ref | none
@@ -55,8 +55,14 @@ def guards : Nat → Data → List Nat → Option Payloads
   | d+1,.array xs,tags => do return (← xs.mapM fun x => guards d x tags).flatten
   | d+1,.record 0 [(0,.one a),(1,x)],tags => do
     let .reg i := a.ref | none
-    let inner ← guards d x (tags ++ [i])
+    let inner ← guards d x (tags ++ [(i,1)])
     return if tags.isEmpty then inner else (i,tags) :: inner
+  | d+1,.record 1 ((0,.one a)::xs),tags => do
+    let .reg i := a.ref | none
+    let inner ← xs.mapM fun (k,x) => do
+      guard (0 < k && k ≤ 32)
+      guards d x (tags ++ [(i,Int.ofNat (k-1))])
+    return if tags.isEmpty then inner.flatten else (i,tags) :: inner.flatten
   | d+1,.record _ xs,tags => do return (← xs.mapM fun e => guards d e.2 tags).flatten
 
 def recordWriters (v : Data) : Emit Unit := do

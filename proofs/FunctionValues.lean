@@ -46,7 +46,7 @@ def invert (a : Atom) : Emit Atom := do
   | .reg i => emit bit (.inv i)
   | .blank => failure
 
-/-- Structural equality observes optional tags and only present payloads.
+/-- Structural equality compares the tags and only the selected payload.
     Every component still has a fixed cost, even for an absent result. -/
 def equality : Nat → Data → Data → Emit Atom
   | 0, _, _ => failure
@@ -56,6 +56,14 @@ def equality : Nat → Data → Data → Emit Atom
     let payload ← equality d a b
     let ok ← binaryOp .or (← invert x) payload
     binaryOp .and tags ok
+  | d+1, .record 1 ((0,.one x) :: xs), .record 1 ((0,.one y) :: ys) => do
+    let tags ← binaryOp .eq x y
+    (xs.zip ys).foldlM (fun acc ((k,a),(j,b)) => do
+      guard (0 < k && k == j)
+      let same ← equality d a b
+      let inactive ← binaryOp .ne x (lit (k-1 : Nat) false x.tag)
+      let holds ← binaryOp .or inactive same
+      binaryOp .and acc holds) tags
   | d+1, x, y => do
     let parts : List (Data × Data) ← match x,y with
       | .array xs, .array ys => pure (xs.zip ys)

@@ -1,5 +1,5 @@
 /- The contract checker compares projected registers. This file connects
-   that operation to structural equality on products and tagged options.
+   that operation to structural equality on products, optionals and alternatives with data.
    Only the finite layout check depends on the particular source. -/
 import Contract
 set_option autoImplicit false
@@ -12,29 +12,31 @@ inductive View where
   | empty
   | scalar (i : Nat)
   | pair (left right : View)
-  | optional (tag : Nat) (body : View)
+  | arm (tag : Nat) (wanted : Int) (body : View)
 deriving DecidableEq
 
 namespace View
+
+def optional (tag : Nat) (body : View) := pair (.scalar tag) (.arm tag 1 body)
 
 /-- Independent of masking. A payload matters exactly when it is present. -/
 def Same (a b : Values) : View → Prop
   | .empty => True
   | .scalar i => a i = b i
   | .pair x y => Same a b x ∧ Same a b y
-  | .optional k x => a k = b k ∧ (a k = 1 → Same a b x)
+  | .arm k want x => a k = b k ∧ (a k = want → Same a b x)
 
-def paths : View → List Nat → Payloads
+def paths : View → List TagTest → Payloads
   | .empty, _ => []
   | .scalar i, outer => [(i,outer)]
   | .pair x y, outer => x.paths outer ++ y.paths outer
-  | .optional k x, outer => (k,outer) :: x.paths (outer ++ [k])
+  | .arm k want x, outer => (k,outer) :: x.paths (outer ++ [(k,want)])
 
-def At (a b : Values) (p : Nat × List Nat) : Prop :=
+def At (a b : Values) (p : Nat × List TagTest) : Prop :=
   masked a (a p.1) p.2 = masked b (b p.1) p.2
 
-private theorem ancestor (k : Nat) (v : View) (outer : List Nat) (h : k ∈ outer)
-    (p : Nat × List Nat) (m : p ∈ v.paths outer) : k ∈ p.2 := by
+private theorem ancestor (k : TagTest) (v : View) (outer : List TagTest) (h : k ∈ outer)
+    (p : Nat × List TagTest) (m : p ∈ v.paths outer) : k ∈ p.2 := by
   induction v generalizing outer with
   | empty => simp [paths] at m
   | scalar i =>
@@ -44,53 +46,53 @@ private theorem ancestor (k : Nat) (v : View) (outer : List Nat) (h : k ∈ oute
   | pair x y ix iy =>
     rw [paths,List.mem_append] at m
     exact m.elim (ix outer h) (iy outer h)
-  | optional tag x ix =>
+  | arm tag want x ix =>
     rw [paths,List.mem_cons] at m
     rcases m with rfl|m
     · exact h
     · exact ix _ (List.mem_append_left _ h) m
 
-private theorem tag_eq (a b : Values) (i : Nat) (outer : List Nat)
-    (ha : ∀ k ∈ outer, a k = 1) (hb : ∀ k ∈ outer, b k = 1) :
+private theorem tag_eq (a b : Values) (i : Nat) (outer : List TagTest)
+    (ha : ∀ k ∈ outer, a k.1 = k.2) (hb : ∀ k ∈ outer, b k.1 = k.2) :
     At a b (i,outer) ↔ a i = b i := by
   simp only [At,present a _ outer ha,present b _ outer hb]
 
-private theorem extend (a : Values) (outer : List Nat) (i : Nat)
-    (live : ∀ k ∈ outer, a k = 1) (on : a i = 1) :
-    ∀ k ∈ outer ++ [i], a k = 1 := by
+private theorem extend (a : Values) (outer : List TagTest) (i : TagTest)
+    (live : ∀ k ∈ outer, a k.1 = k.2) (on : a i.1 = i.2) :
+    ∀ k ∈ outer ++ [i], a k.1 = k.2 := by
   rw [List.forall_mem_append]
   exact ⟨live,by simpa using on⟩
 
-theorem structural (a b : Values) (v : View) (outer : List Nat)
-    (ha : ∀ k ∈ outer, a k = 1) (hb : ∀ k ∈ outer, b k = 1) :
+theorem structural (a b : Values) (v : View) (outer : List TagTest)
+    (ha : ∀ k ∈ outer, a k.1 = k.2) (hb : ∀ k ∈ outer, b k.1 = k.2) :
     (∀ p ∈ v.paths outer, At a b p) ↔ Same a b v := by
   induction v generalizing outer with
   | empty => simp [paths,Same]
   | scalar i => simpa [paths,Same] using tag_eq a b i outer ha hb
   | pair x y ix iy =>
     simpa only [paths,Same,List.forall_mem_append] using and_congr (ix outer ha hb) (iy outer ha hb)
-  | optional i x ih =>
+  | arm i want x ih =>
     rw [paths,List.forall_mem_cons,tag_eq a b i outer ha hb,Same]
     constructor
     · rintro ⟨eq,ok⟩
       refine ⟨eq,fun on => (ih _ ?_ ?_).mp ok⟩
-      · exact extend a outer i ha on
-      · have on' : b i = 1 := eq.symm.trans on
-        exact extend b outer i hb on'
+      · exact extend a outer (i,want) ha on
+      · have on' : b i = want := eq.symm.trans on
+        exact extend b outer (i,want) hb on'
     · rintro ⟨eq,ok⟩
       refine ⟨eq,?_⟩
-      by_cases on : a i = 1
+      by_cases on : a i = want
       · apply (ih _ ?_ ?_).mpr (ok on)
-        · exact extend a outer i ha on
-        · have on' : b i = 1 := eq.symm.trans on
-          exact extend b outer i hb on'
+        · exact extend a outer (i,want) ha on
+        · have on' : b i = want := eq.symm.trans on
+          exact extend b outer (i,want) hb on'
       · intro p m
-        have mem := ancestor i x (outer ++ [i]) (by simp) p m
-        have off : b i ≠ 1 := by rw [← eq]; exact on
+        have mem := ancestor (i,want) x (outer ++ [(i,want)]) (by simp) p m
+        have off : b i ≠ want := by rw [← eq]; exact on
         unfold At
-        rw [absent a _ _ i mem on,absent b _ _ i mem off]
+        rw [absent a _ _ (i,want) mem on,absent b _ _ (i,want) mem off]
 
-def lookup : Payloads → Nat → List Nat
+def lookup : Payloads → Nat → List TagTest
   | [],_ => []
   | (n,gs) :: xs,i => if i == n then gs else lookup xs i
 
@@ -116,40 +118,64 @@ theorem all_slots (incl : Bool) (a b : Values) (pc : Nat) (ops : List Instr) :
   | cons op os ih =>
     cases h : observed incl op <;> simp [slots,agree,h,ih]
 
-/-- Every requested writer occurs in order. Check the full list of
-    ancestors for each one. An untrusted tree cannot hide a sibling. -/
+/-- Exactly one scalar node per observed writer. Several branches can
+    inspect the same tag without introducing new storage for the tag. -/
+def bindings : View → List Nat
+  | .empty => []
+  | .scalar i => [i]
+  | .pair x y => x.bindings ++ y.bindings
+  | .arm _ _ x => x.bindings
+
+private theorem listed (v : View) (outer : List TagTest) (i : Nat)
+    (h : i ∈ v.bindings) : ∃ gs, (i,gs) ∈ v.paths outer := by
+  induction v generalizing outer with
+  | empty => simp [bindings] at h
+  | scalar k =>
+    have e : i = k := by simpa [bindings] using h
+    exact ⟨outer,by simp [e,paths]⟩
+  | pair x y ix iy =>
+    rw [bindings,List.mem_append] at h
+    cases h with
+    | inl a =>
+      obtain ⟨gs,m⟩ := ix outer a
+      exact ⟨gs,List.mem_append_left _ m⟩
+    | inr b =>
+      obtain ⟨gs,m⟩ := iy outer b
+      exact ⟨gs,List.mem_append_right _ m⟩
+  | arm tag wanted x ix =>
+    obtain ⟨gs,m⟩ := ix (outer ++ [(tag,wanted)]) h
+    exact ⟨gs,List.mem_cons_of_mem _ m⟩
+
+/-- Require every writer in order. Each tested tag must be a writer
+    in the same scope with the exact path of its enclosing cases.
+    A repeated test of the same tag cannot hide a sibling. -/
 def covers (v : View) (incl : Bool) (tags : Payloads) (code : List Instr) : Bool :=
-  let fields := v.paths []
-  fields.map Prod.fst == slots incl 0 code &&
-    fields.all (fun p => lookup tags p.1 == p.2)
+  let ids := v.bindings
+  ids == slots incl 0 code &&
+    (v.paths []).all (fun p => ids.contains p.1 && lookup tags p.1 == p.2)
 
 theorem faithful (v : View) (incl : Bool) (tags : Payloads) (code : List Instr)
     (ok : v.covers incl tags code = true) (a b : Values) :
     agree incl (project tags a) (project tags b) 0 code ↔ Same a b v := by
-  simp only [covers,Bool.and_eq_true,beq_iff_eq,List.all_eq_true] at ok
+  simp only [covers,Bool.and_eq_true,beq_iff_eq,List.all_eq_true,List.contains_iff_mem] at ok
   rw [all_slots,← ok.1,← structural a b v [] (by simp) (by simp)]
   constructor
   · intro h p mem
-    have e := h p.1 (List.mem_map.mpr ⟨p,mem,rfl⟩)
-    rw [read_field,read_field,ok.2 p mem] at e
+    have e := h p.1 (ok.2 p mem).1
+    rw [read_field,read_field,(ok.2 p mem).2] at e
     exact e
   · intro h i mem
-    obtain ⟨p,m,rfl⟩ := List.mem_map.mp mem
-    rw [read_field,read_field,ok.2 p m]
-    exact h p m
+    obtain ⟨gs,m⟩ := listed v [] i mem
+    have eq : lookup tags i = gs := (ok.2 (i,gs) m).2
+    rw [read_field,read_field,eq]
+    exact h (i,gs) m
 
-/-- A proposal only. The coverage test above is checked by reduction. -/
-def group (tags : Payloads) : Nat → List Nat → View
-  | 0,_ | _,[] => .empty
-  | n+1,i :: rest =>
-    let child := fun j => (lookup tags j).contains i
-    let body := rest.takeWhile child
-    let here := if body.isEmpty then View.scalar i else .optional i (group tags n body)
-    .pair here (group tags n (rest.dropWhile child))
-
+/-- The proposal is untrusted. It recovers one branch path per scalar.
+    Coverage checks the complete list against the source before use. -/
 def proposal (incl : Bool) (tags : Payloads) (code : List Instr) : View :=
-  let ids := slots incl 0 code
-  group tags ids.length ids
+  (slots incl 0 code).foldr (fun i rest =>
+    let field := (lookup tags i).foldr (fun g v => View.arm g.1 g.2 v) (.scalar i)
+    .pair field rest) .empty
 
 /-- A reviewer can check that the exact source's projection is equivalent
     to equality on a product of tagged values for all writer assignments. -/

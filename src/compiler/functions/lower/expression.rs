@@ -27,6 +27,21 @@ impl Builder<'_> {
     fn equal(&mut self, a: &Data, b: &Data, line: usize) -> Check<Atom> {
         let fields = match (a, b) {
             (Data::One(x), Data::One(y)) => return self.bin(Bin::Eq, *x, *y, line),
+            (Data::Variant(tag, xs), Data::Variant(other, ys)) if tag.tag == other.tag => {
+                let mut ok = self.bin(Bin::Eq, *tag, *other, line)?;
+                for ((i, x), (_, y)) in xs.iter().zip(ys) {
+                    // Inactive cases have fixed storage but are unobservable.
+                    let same = self.equal(x, y, line)?;
+                    let label = Atom {
+                        tag: tag.tag,
+                        ..Atom::literal(*i as i32, false)
+                    };
+                    let inactive = self.bin(Bin::Ne, *tag, label, line)?;
+                    let holds = self.bin(Bin::Or, inactive, same, line)?;
+                    ok = self.bin(Bin::And, ok, holds, line)?;
+                }
+                return Ok(ok);
+            }
             (Data::Optional(tag, x), Data::Optional(other, y)) => {
                 let tags = self.bin(Bin::Eq, *tag, *other, line)?;
                 let payload = self.equal(x, y, line)?;
@@ -103,6 +118,17 @@ impl Builder<'_> {
                     tag: x.tag,
                     ..self.emit(Op::Select(pred, yes, no), ty, line)?
                 }))
+            }
+            (Data::Variant(x, a), Data::Variant(y, b)) => {
+                let tag = self
+                    .choose(c, &Data::One(*x), &Data::One(*y), line)?
+                    .scalar()?;
+                let fields = a
+                    .iter()
+                    .zip(b)
+                    .map(|((n, v), (_, w))| Ok((*n, self.choose(c, v, w, line)?)))
+                    .collect::<Check<_>>()?;
+                Ok(Data::Variant(tag, fields))
             }
             (Data::Optional(x, v), Data::Optional(y, w)) => {
                 let tag = self
@@ -207,6 +233,7 @@ impl Builder<'_> {
         let line = x.line;
         let v = match &x.node {
             Node::Const(v) => v.clone(),
+            Node::Inject(e, n, x) => e.construct(*n, Some(self.expr(x, env, guard)?))?,
             Node::Name(n) => env
                 .get(n)
                 .or_else(|| self.module.constant(n, self.index))
@@ -347,16 +374,19 @@ impl Builder<'_> {
                 self.choose(tag, &left, &right, line)?
             }
             Node::Match(key, arms) => {
-                let subject = self.expr(key, env, guard)?.scalar()?;
+                let value = self.expr(key, env, guard)?;
+                let subject = value.discriminant()?;
                 let mut values = Vec::with_capacity(arms.len());
-                for (tag, expr) in arms {
-                    let test = self.bin(Bin::Eq, subject, *tag, line)?;
+                for (pattern, expr) in arms {
+                    let test = self.bin(Bin::Eq, subject, pattern.label, line)?;
                     let active = if guard == truth() {
                         test
                     } else {
                         self.bin(Bin::And, guard, test, line)?
                     };
-                    values.push((test, self.expr(expr, env, active)?));
+                    let mut scope = env.clone();
+                    scope.pattern(&value, pattern)?;
+                    values.push((test, self.expr(expr, &scope, active)?));
                 }
                 let (_, mut result) = values.pop().ok_or("match needs an arm")?;
                 for (test, item) in values.into_iter().rev() {

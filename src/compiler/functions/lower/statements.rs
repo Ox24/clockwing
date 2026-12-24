@@ -304,17 +304,22 @@ impl Builder<'_> {
                 // Capture the subject once. Every arm starts with the
                 // same incoming values. Only the matching arm contributes
                 // effects. An exhaustive match needs no synthetic default.
-                let subject = self.expr(key, env, guard)?.scalar()?;
+                let value = self.expr(key, env, guard)?;
+                let subject = value.discriminant()?;
                 let mut accumulated = None;
-                for (label, body) in arms {
-                    let test = self.bin(Bin::Eq, subject, *label, line)?;
+                for (pattern, body) in arms {
+                    let test = self.bin(Bin::Eq, subject, pattern.label, line)?;
                     let active = if guard == truth() {
                         test
                     } else {
                         self.bin(Bin::And, guard, test, line)?
                     };
                     let mut branch = env.clone();
+                    branch.pattern(&value, pattern)?;
                     self.block(body, &mut branch, active, false)?;
+                    if pattern.binder.is_some() {
+                        branch.0.pop();
+                    }
                     if let Some(prior) = accumulated {
                         let mut merged = env.clone();
                         self.join(test, &mut merged, &branch, &prior, line)?;

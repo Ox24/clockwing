@@ -8,10 +8,11 @@ The studies separate four questions. Do the two source readers agree on selected
 
 | Study | Unit and method | Recorded result | Limit |
 |---|---|---|---|
-| [Source readers](results/frontends.json) | Hand-labelled source variants, passed independently as bytes to Rust and Lean | Both accept 173 and reject 227 | Agreement on finite examples cannot establish language equivalence |
+| [Source readers](results/frontends.json) | Hand-labelled source variants, passed independently as bytes to Rust and Lean | Both accept 208 and reject 259 | Agreement on finite examples cannot establish language equivalence |
+| [Cases with data](results/variants.json) | 6 layouts × 6 match orders × 2 contracts | 663,552 rows agree with a separate decoder. Every one of 82,944 malformed calls returns an input fault and fallback. | Finite inputs for one type. Two invalid codes per scalar. |
 | [Control flow](results/control.json) | 384 generated programs × 256 data arrays × 4 prior states, each with a setup call | All 786,432 calls agree, including 148,224 assertion failures | Checks a finite family of nested loops and transfers |
 | [Size specialization](results/families.json) | Five algorithms at eight lengths, each compared with a fixed-size definition | All 40 module pairs are byte-identical, with matching costs and replies across 20,480 calls | Equivalence of the tested compilations only |
-| [Executables](results/programs.json) | 16 entry programs × 10,000 calls × 5 execution paths | All 800,000 statuses and 128-byte result images match the Python oracle | The paths share source and compiler logic. Calls include histories and deliberate faults. They are not independent statistical samples. |
+| [Executables](results/programs.json) | 17 entry programs × 10,000 calls × 5 execution paths | All 850,000 statuses and 128-byte result images match the Python oracle | The paths share source and compiler logic. Calls include histories and deliberate faults. They are not independent statistical samples. |
 | [Specification changes](results/contracts.json) | 16 sets of clauses, each observed at two scopes | Two determine the output, one also determines state | This mutation study uses one transition system |
 | [Event admission](results/events.json) | 7 service losses × 24 start budgets × 33 dispatch prices | 5,544 individually admissible cases, 1,778 accepted together | Grid coverage is neither an acceptance probability nor a measured timing distribution |
 
@@ -26,11 +27,12 @@ node research/events.mjs --check
 node research/control.mjs --check
 node research/families.mjs --check
 node research/values.mjs --check
+node research/variants.mjs --check
 python tools/test_projects.py --full
 python tools/test_events_review.py
 ```
 
-The first eight commands also support `--kit` in a native archive. Retain the Rust compiler for the native comparison. For the source-reader study, [the driver](frontends.py) labels acceptance of the checked source structure. A false user assertion can be well formed. Functional validity is a separate check. [The execution driver](programs.py) builds inputs and reference responses independently with integer formulas, state transitions and fixed byte packing. It calls generated Rust natively and runs direct and Rust-compiled WebAssembly on both V8 and Wasmtime. The cases include malformed values, invalid input, sequence errors, time reversal, late and stale responses, an exact deadline and recovery after a fault. The 160,000 expected responses include 148,362 successes and 11,638 faults. Digests bind the stimuli, expected output, source and direct guest.
+The first nine commands also support `--kit` in a native archive. Retain the Rust compiler for the native comparison. For the source-reader study, [the driver](frontends.py) labels acceptance of the checked source structure. A false user assertion can be well formed. Functional validity is a separate check. [The execution driver](programs.py) builds inputs and reference responses independently with integer formulas, state transitions and fixed byte packing. It calls generated Rust natively and runs direct and Rust-compiled WebAssembly on both V8 and Wasmtime. The cases include malformed values, invalid input, sequence errors, time reversal, late and stale responses, an exact deadline and recovery after a fault. The 170,000 expected responses include 157,641 successes and 12,359 faults. Digests bind the stimuli, expected output, source and direct guest.
 
 For [FIFO arrivals](events.mjs), compare admission with independent arithmetic and replay 65,536 arrivals with both tie orders. A start at the 35,000 ns limit is admitted. Raising entry cost by 1 ns in that case makes the worst start too late. [The fixed review](results/events-review.json) checks the source, profiles, manifest, initialization and two actual modules. Its theorem quantifies over permitted arrival sequences. The test trace supplies regression evidence only.
 
@@ -63,6 +65,14 @@ Run `node research/values.mjs --check` after the native and WebAssembly builds. 
 The [value experiment](values.mjs) generates 28 programs with Boolean values, up to seven nested option types, fixed arrays, records and private state. Four clauses constrain only the outer tag of an otherwise free return. Five variants omit the next-state clause. The separate oracle decodes every representation to nested values in JavaScript. It compares all 242,500 pairs across 1,522 contexts against the browser checker, including the implementation row and all exclusions. The native CLI checks the endpoint tables, and both enumerators and Z3 check every classification.
 
 Of 43,852 permitted assignments, multiple encodings can represent one answer. Exactly 24 programs determine the source result and 19 determine the complete source transition. Only three and two respectively determine every stored component. These are counts over designed cases. They do not estimate how often programmers write imprecise specifications. See [the record](results/values.json) and [the observation rule](../docs/contracts.md#optional-values-and-their-representation).
+
+## Cases with data
+
+Run `node research/variants.mjs --check` or add `--kit` in the release. [The generator](variants.mjs) crosses six declaration orders with six orders of match arms. A three-way choice has an empty case, a case with an optional Boolean and a case with a pair of Booleans. The entire value can itself be absent. A function rebuilds the input using the active fields. One contract requires equality. A weaker version only specifies the kind of reply. A separate decoder uses the declaration order to assign tags and offsets. It predicts 96 legal encodings, nine distinct values, the canonical encoding produced by this particular reconstruction algorithm and the effect of each contract.
+
+The nine classes have sizes 48, 16, 8, 4, 4, 4, 4, 4 and 4. For equality the sum of squares is 2,720. The weaker contract merges classes with the same outer case for a total of 3,072 permitted pairs. The browser compiler and independent decoder agree on every candidate in all 72 programs. The native CLI checks the first and last tables of each program. The native and browser enumerators and Z3 agree on every uniqueness question. Each strong contract determines the reply and each weaker one allows a different reply. None determines every stored field. See the [row counts and digests](results/variants.json).
+
+For each program, the native CLI and browser produce identical WebAssembly bytes. The guest matches all expected output bytes on 6,912 in-range calls. On 6,264 of them it changes an unused field while preserving the source value. For each of the six input fields the driver also tries two invalid encodings, including for fields the active case does not use. All 82,944 return the input fault and prescribed fallback. The check covers every in-range input for these programs. It does not cover every invalid 32-bit value, compiler transformation or target engine.
 
 ## Contract determinacy
 
