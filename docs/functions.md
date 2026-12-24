@@ -116,6 +116,8 @@ A plain `let` is immutable. Use `var` for a local value that changes. Explicit t
 
 Expressions use ordinary precedence, from field and index selection through unary `!` and `-`, multiplicative `* / %`, additive `+ -`, comparisons, equality, `&&` and `||`. Parenthesize mixtures of logical conditions for clarity. Arithmetic uses signed 32-bit intermediates. Division truncates toward zero. The remainder has the dividend's sign or is zero. `-2147483648 % -1` gives zero. `-2147483648 / -1` overflows. A direct operator requires safe intermediate bounds. For a varying divisor the conservative remainder calculation may reject a safe mathematical expression. Use a constant divisor or narrower ranges when appropriate.
 
+Use `==` and `!=` on whole records or arrays as well as scalars. Both sides must have compatible types. Two absent options compare equal regardless of their unused storage. An absent value differs from every present one, including `some(0)`. Every component contributes to the work bound.
+
 The built-ins are `min`, `max`, `abs`, `clamp(x, lo, hi)`, `len`, `get`, `checked_div`, `some` and `none`. `checked_div(a, b)` returns an absent result for either zero division or signed overflow. See [the complete quotient proof](../programs/Channel.lean.inc). `abs` needs a range that excludes the most negative signed 32-bit integer.
 
 ### Bounded algorithms
@@ -130,7 +132,7 @@ The built-ins are `min`, `max`, `abs`, `clamp(x, lo, hi)`, `len`, `get`, `checke
 
 Write `budget N ops`, then zero or more `requires { … }` and `ensures { … }` clauses after the result type. A function without clauses is legal. The guarantees for such a function cover structural and range safety, without inventing a requirement for which value it should return.
 
-A precondition restricts arguments and previous state. At a public boundary a false precondition produces a refusal. At an internal call the caller must establish the callee's precondition on every active path. Each `assert expression;` must hold when reached. An active assertion or postcondition failure is a fault. A postcondition sees the arguments, the state **before** the call, the value `result` and any proposed state named by `after(name)`. Locals in the implementation are deliberately out of scope.
+A precondition restricts arguments and previous state. At a public boundary a false precondition produces a refusal. At an internal call the caller must establish the callee's precondition on every active path. Each `assert expression;` must hold when reached. An active assertion or postcondition failure is a fault. A postcondition sees the arguments, the state **before** the call, the value `result` and any proposed state named by `after(name)`. A direct step’s return is available as `result(alias)`. Ordinary locals stay out of scope.
 
 The cost of a definition includes its expanded callees and contract checks. The budget counts instructions in the checked register program. It is not a time unit. For [the four-tap filter](../programs/filter.cw), the postcondition uses symmetry to state the weighted sum in pairs. In the example profile this gives 44 operations and a 118 µs bound. Expanding the postcondition as four independent products gives 48 operations and a 126 µs bound. The deadline is 125 µs in both cases. The latter is refused. [The regression test](../tests/explore.rs) builds both versions from the same source.
 
@@ -149,7 +151,9 @@ fn difference(sample: i16) -> i32
     return delta;
 }
 
-fn velocity(point: [i16; 2]) -> [i32; 2] {
+fn velocity(point: [i16; 2]) -> [i32; 2]
+    ensures { result == [result(dx), result(dy)] }
+{
     let dx = step difference(point[0]);
     let dy = step difference(point[1]);
     return [dx, dy];
@@ -157,6 +161,8 @@ fn velocity(point: [i16; 2]) -> [i32; 2] {
 ```
 
 Calls to ordinary helpers are pure. A binding of the form `let dx = step difference(…);` creates a named child with private state. `dx` and `dy` retain independent previous samples. A step runs exactly once in an activation, outside branches and loops and before any possible return. Child state commits or resets along with its parent. There is no implicit shared instance behind a function name. A separate direct call to `difference` in the same test uses its own instance. See [motion.cw](../programs/motion.cw) and [nested instances](../projects/banks.cw).
+
+There are two distinct obligations in `velocity`. Each child computes the difference from its own previous input. The parent must return the two child results in order. Swapping the elements would violate only the parent’s postcondition. A step name in `result(dx)` denotes the original return value. It is not a second invocation, and it gives no access to the child’s state. The clause leaves the choice of inputs to the two children unconstrained. When that choice matters, test it separately or state an independent requirement over the original inputs and history.
 
 ### Tests
 

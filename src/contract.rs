@@ -270,3 +270,66 @@ fn failure(p: &Program, source: Option<&str>, context: &[i32], pc: usize) -> Str
     }
     why
 }
+
+/// Substitute only the output ports. Preserve the implementation's next
+/// state and check the whole obligation list on the modified assignment.
+pub(crate) fn probe(
+    p: &Program,
+    args: &[i32],
+    candidate: &[i32],
+) -> Check<(Vec<i32>, Option<usize>)> {
+    if p.inputs.len() != args.len() || p.outputs.len() != candidate.len() || p.clock().is_some() {
+        return Err("unexpected shape for a function call".into());
+    }
+    let mut context = vec![0; p.code.len()];
+    let mut writers = Vec::new();
+    for (pc, op) in p.code.iter().enumerate() {
+        match *op {
+            Op::Input(q) => {
+                let k = p
+                    .inputs
+                    .iter()
+                    .position(|x| x.1 == q)
+                    .ok_or("missing function input")?;
+                context[pc] = args[k];
+            }
+            Op::Old(k) => context[pc] = p.initial[k as usize],
+            Op::Write(q, _) => {
+                let k = p
+                    .outputs
+                    .iter()
+                    .position(|x| x.1 == q)
+                    .ok_or("missing function output")?;
+                writers.push((k, pc));
+            }
+            _ => (),
+        }
+    }
+    writers.sort_unstable();
+    if writers.iter().map(|(k, _)| *k).ne(0..candidate.len()) {
+        return Err("expected one assignment per result field".into());
+    }
+    let mut actual = vec![0; p.code.len()];
+    match evaluate(p, &context, None, &mut actual) {
+        Ok(true) => (),
+        Ok(false) => return Err("The call violates a precondition.".into()),
+        Err(pc) => {
+            return Err(format!(
+                "The implementation violates a constraint on line {}.",
+                p.lines[pc]
+            ))
+        }
+    }
+    let mut choices = actual.clone();
+    let mut returns = Vec::new();
+    for (k, pc) in writers {
+        returns.push(actual[pc]);
+        choices[pc] = candidate[k];
+    }
+    let failed = match evaluate(p, &context, Some(&choices), &mut actual) {
+        Ok(true) => None,
+        Ok(false) => return Err("The candidate violates a precondition.".into()),
+        Err(pc) => Some(p.lines[pc]),
+    };
+    Ok((returns, failed))
+}

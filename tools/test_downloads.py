@@ -1,0 +1,95 @@
+"""Recheck browser downloads after node tools/test_studio.cjs.
+
+Use a trusted CLI and fixed reviewer. These tests never execute shell commands
+from the archive or pass a downloaded proof to Lean.
+"""
+import argparse
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+from zipfile import ZipFile
+
+ROOT = Path(__file__).resolve().parents[1]
+CLI = ROOT / "target/release" / ("clockwing.exe" if os.name == "nt" else "clockwing")
+FILES = {"cases.cwt", "profile.host", "README.txt", "run.cwr"}
+OUTPUT = {"program.wasm", "Origin.lean", "report.txt", "listing.txt", "obligations.smt2"}
+UNITS = {"units/" + n for n in ("program.cwp", "types.cw", "storage.cw", "mailbox.cw", "arrival.cw")}
+
+
+def check(key, full):
+    project, backup = key != "checked", key == "unfinished"
+    src = "units/program.cwp" if project else "program.cw"
+    expected = FILES | (UNITS if project else {src})
+    if not backup:
+        expected |= OUTPUT | ({"linked.cw"} if project else set())
+    else:
+        expected |= {"units/periodic.cw", "units/periodic.cwp", "units/library.cwp"}
+    archive = ROOT / ("tmp/screens/" + key + "-1440")
+    with ZipFile(archive) as z, tempfile.TemporaryDirectory() as work:
+        assert sorted(z.namelist()) == sorted(expected)
+        assert all(i.file_size < 8 * 1024 * 1024 for i in z.infolist())
+        folder = Path(work)
+        for label in sorted(expected):
+            target = folder / label
+            target.parent.mkdir(exist_ok=True)
+            target.write_bytes(z.read(label))
+
+        def run(*cmd, error=None):
+            p = subprocess.run(cmd, cwd=folder, capture_output=True, timeout=1800)
+            if error is not None:
+                assert p.returncode and error in p.stderr, (p.returncode, p.stderr[-500:])
+            else:
+                assert p.returncode == 0, (cmd[:3], p.stdout[-500:], p.stderr[-900:])
+            return p.stdout
+
+        if backup:
+            assert b"missing[i]" in z.read("units/storage.cw")
+            run(CLI, "check", src, error=b"storage.cw:")
+            print("Unfinished project saved including both inactive manifests.", flush=True)
+            return
+        if project:
+            assert b"sporadic 900us" in z.read("units/arrival.cw")
+            run(CLI, "link", src, "independent.cw")
+            assert (folder / "independent.cw").read_bytes() == z.read("linked.cw")
+        else:
+            assert b"deadline 94us" in z.read(src)
+            assert b"jitter 9" in z.read("profile.host")
+            assert b"93 us / 94 us" in z.read("report.txt")
+            assert b"test repeated" in z.read("cases.cwt")
+        for mode, name, args in [("ir", "listing.txt", []), ("smt", "obligations.smt2", []),
+                                ("check", "report.txt", ["profile.host"])]:
+            expected_text = run(CLI, mode, src, *args).replace(b"\r\n", b"\n").rstrip()
+            assert z.read(name).rstrip() == expected_text, (key, name)
+        assert run(CLI, "wasm", src, "profile.host") == z.read("program.wasm")
+        assert b"functional calls only" in run(CLI, "test", src, "cases.cwt")
+        replay = run(CLI, "simulate", src, "profile.host", "run.cwr")
+        assert (b"some(95)" if project else b"Ok \xc2\xb7 -2") in replay
+        attest = (CLI, "attest", src, "profile.host", "program.wasm")
+        script = run(*attest, "--lean").replace(b"\r\n", b"\n")
+        assert z.read("Origin.lean") == script
+        check_proof = (*attest, "--check", "Origin.lean")
+        (folder/"Origin.lean").write_bytes(script+b"\n")
+        run(*check_proof, error=b"certificate differs")
+        (folder/"Origin.lean").write_bytes(script)
+        (folder/src).write_bytes(z.read(src)+b"\n")
+        run(*check_proof, error=b"certificate differs")
+        (folder/src).write_bytes(z.read(src))
+        print(key, "Guest, proof text, report, instructions, solver input, tests and calls match. Edits refused.", flush=True)
+        if full:
+            assert b"LibraryProof.verified" in run(CLI, "verify", src)
+            print(key, "Definitions proved.", flush=True)
+            assert b"Origin.from_source" in run(*check_proof)
+            print(key, "Regenerated proof checked.", flush=True)
+            reviewed = run(sys.executable, ROOT/"tools/review.py", src, "profile.host", "program.wasm")
+            assert b"Lean checked the source" in reviewed
+            print(key, "Independent Lean review passed.", flush=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--full", action="store_true")
+    args = parser.parse_args()
+    for kind in ("unfinished", "checked", "project"):
+        check(kind, args.full)

@@ -157,7 +157,7 @@ theorem rejected (stopped : Visit late 1 8 52 58001) :
   obtain ⟨cfg,parse,_,_,ready,_⟩ := ok
   rw [refused] at parse
   cases parse
-  obtain ⟨_,i,h,b,source,profile,file,_,_,_,_,_,timely⟩ :=
+  obtain ⟨_,i,h,b,source,profile,file,_activation,_period,_phase,_end,_separation,_boundary,timely⟩ :=
     ready Deployment.entry0 (by simp [Deployment.entries])
   change ClockwingFront.read Job0.Origin.source = some i at source
   change ClockwingFront.Host.read Job0.Origin.profile = some h at profile

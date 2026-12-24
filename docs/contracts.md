@@ -12,12 +12,14 @@ ensures { any x in xs { x == result } }
 To see why both clauses matter, take `[8, -3, 5, 2]`. An upper bound alone admits 8 and 9. Requiring that the answer occur in the array rules out 9. Two permitted results must each be no smaller than the other. The full contract determines the answer for every array.
 
 ```sh
-clockwing contract programs/maximum.cw --case '8,-3,5,2' --candidate 9
+clockwing contract programs/maximum.cw --call 'maximum([8, -3, 5, 2])' --candidate 9
 clockwing contract programs/maximum.cw --require-unique
 python tools/review_contract.py programs/maximum.cw
 ```
 
-The first command reports `excluded at line 3` for one proposed answer. The next two check uniqueness for every admitted input. Use `--candidate` to test a specific assignment even when the table of all alternatives would exceed 4,096 rows. List the returned scalars first, then all next-state cells in declaration order. The case lists arguments, then old state. Boolean values use 0 and 1. These checks use the packed representation, including any payload behind an absent tag.
+The first command reports `Excluded at line 3` for one proposed answer. The next two check uniqueness for every admitted input. With `--call`, use an ordinary function call and a typed return literal. This works for libraries too. The checker evaluates the implementation from the initial state, keeps the proposed next state fixed and tests the replacement return against all obligations. Matching one proposal does not establish uniqueness.
+
+The lower-level form `--case '8,-3,5,2' --candidate 9` can test a specific complete assignment even when enumerating all alternatives would exceed 4,096 rows. List the returned scalars first, then all next-state cells in declaration order. The case lists arguments, then old state. Boolean values use 0 and 1. These checks use the packed representation, including any payload behind an absent tag.
 
 Save a copy as `upper.cw` and remove the second clause. The program still computes the same result. Prove that the specification allows the alternative.
 
@@ -28,6 +30,17 @@ python tools/review_contract.py upper.cw --case '8,-3,5,2' --alternative 9
 ```
 
 Both proof routes check a feasible initializer and the implementation's conformance separately. For uniqueness, [the sufficient condition](../proofs/Contract.lean) can drop intermediate arithmetic restrictions and retain the output and state ranges, assertions and postconditions. This enlarges the set of candidate assignments. Uniqueness over the larger set implies uniqueness over the original set. In the other direction, a claimed alternative must satisfy every original constraint. The [regression test](../tools/test_contract_review.py) checks that the full specification refuses the same alternative.
+
+## Composing stateful results
+
+A child’s correctness does not prescribe what a caller returns. The [motion program](../programs/motion.cw) uses two named steps. Its own postcondition requires the return record to contain the two step results in the right fields.
+
+```sh
+clockwing contract programs/motion.cw --call 'motion(Point {x: 2, y: 3})' --candidate 'Motion {dx: 4, dy: 8}'
+clockwing contract programs/motion.cw --state --require-unique
+```
+
+The first command reports `Excluded at line 17`. Removing just the parent’s clause allows this alternative while leaving both child specifications intact. The second command requests uniqueness of all returned scalars and all state updates. Its scope is the declared step wiring. A wrong connection to the caller’s inputs is a separate defect. Compare with [the history tests](../programs/motion.cwt).
 
 ## Specifying a state transition
 

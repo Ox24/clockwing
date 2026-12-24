@@ -52,6 +52,8 @@ struct Builder<'m> {
     stack: usize,
     level: usize,
     blocks: usize,
+    // Return values made available to the direct caller's postconditions.
+    produced: Vec<(String, Data)>,
     // None is a pure call. An empty path denotes the outermost instance.
     path: Option<String>,
 }
@@ -296,6 +298,7 @@ impl Builder<'_> {
             self.refine(&mut scope, x, true)?;
         }
         let mut checks = scope.clone();
+        let mark = self.produced.len();
         let data = self
             .block(&f.code, &mut scope, guard, true)?
             .ok_or_else(|| format!("function '{}' needs a return on every path", f.name))?;
@@ -311,6 +314,9 @@ impl Builder<'_> {
         } else {
             data
         };
+        for (alias, x) in self.produced.drain(mark..) {
+            checks.bind(&format!("result.{alias}"), x, false, None)?;
+        }
         checks.bind("result", result.clone(), false, None)?;
         for x in &f.ensures {
             let claim = self.expr(x, &checks, guard)?.scalar()?.boolean()?;
@@ -377,6 +383,7 @@ pub(super) fn expand(module: &Module, entry: &Entry) -> Check<Program> {
         stack: 0,
         level: 0,
         blocks: 0,
+        produced: Vec::new(),
         path: None,
     };
     b.compile(entry)?;

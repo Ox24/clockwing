@@ -116,6 +116,13 @@ fn execute(mode: u32, source: &[u8], metrics: &mut Vec<i64>) -> Check<String> {
     }
     let mut parts = s.splitn(4, '\0');
     let source = parts.next().unwrap();
+    if mode == 42 {
+        return crate::compare_return(
+            source,
+            parts.next().unwrap_or(""),
+            parts.next().unwrap_or(""),
+        );
+    }
     if mode == 41 {
         let h = Profile::parse(parts.next().unwrap_or(""))?;
         return Ok(crate::simulate(source, &h, parts.next().unwrap_or(""))?.frames);

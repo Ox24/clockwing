@@ -9,8 +9,8 @@
   let mark = null, importCount = 0;
   const single = (key, example) => ({
     ...example, path:key+".cw", files:{[key+".cw"]:example.source}, host:data.host,
-    calls:example.calls.join("\n"), case:key==="maximum"?"8,-3,5,2":"",
-    candidate:key==="maximum"?"9":""
+    calls:example.calls.join("\n"), case:example.calls[0]||"",
+    candidate:key==="maximum"?"9":example.results?.[0]||""
   });
   const panels = ["calls","tests","timing","contract"];
   const fields = ["calls","tests","host","case","candidate"];
@@ -156,15 +156,30 @@
     for (const id of fields) ui(id).value=draft[id]||"";
     ui("function").hidden=true; ui("function").value="";
     mark=null;
-    files(); listing(); promptText();
+    files(); listing(); promptText(); format();
     panel(first?new URLSearchParams(location.search).get("panel"):"calls");
     status("Ready","Run a function or check the source.","waiting");
     if (!draft.edited && !draft.imported && currentPanel==="calls" && draft.calls) action("run");
     if (!draft.edited && currentPanel==="contract" && draft.case) action("compare");
     if (currentPanel==="timing") action("time");
   }
+  function format() {
+    const packed=draft.format==="packed";
+    ui("format").value=packed?"packed":"typed";
+    ui("caseLabel").textContent=packed?"Inputs, then old state":"Function call";
+    ui("candidateLabel").textContent=packed?"Result, then next state":"Proposed return value";
+    ui("compareHint").textContent=packed?"List scalars in declaration order. Use commas and 0 or 1 for booleans."
+      :"Check one call from initial state, keeping its state updates fixed. Enter a literal, such as 9 or some(0).";
+  }
   function compare(source) {
-    const table=checked(engine.evaluate(40,source,draft.case,draft.candidate)).trimEnd();
+    if (draft.format!=="packed") {
+      const result=checked(engine.evaluate(42,source,draft.case||"",draft.candidate||""));
+      const [verdict,program,proposal,scope]=result.split("\n");
+      status(verdict,program+"\n"+proposal,verdict==="Alternative permitted"?"bad":"ok",scope);
+      locate(verdict);
+      return;
+    }
+    const table=checked(engine.evaluate(40,source,draft.case||"",draft.candidate||"")).trimEnd();
     const [head,row]=table.split("\n").map(line=>line.split("\t"));
     const verdict=row[0];
     const fields=row.slice(1).map((item,i)=>head[i+1]+" = "+item).join("\n");
@@ -289,6 +304,18 @@
   }
   function attach() {
     ui("example").onchange=event=>switchTo(event.target.value);
+    ui("format").onchange=()=>{
+      const next=ui("format").value;
+      const examples=active==="maximum"?["8,-3,5,2","9"]:["",""];
+      const args=[draft.case||"",draft.candidate||""];
+      [draft.case,draft.candidate]=draft.last || examples;
+      draft.last=args;
+      draft.format=next;
+      ui("case").value=draft.case;
+      ui("candidate").value=draft.candidate;
+      format();
+      status("Ready","Check the proposed result.","waiting");
+    };
     ui("file").onchange=e=>file(e.target.value);
     ui("binding").onchange=e=>{
       draft.binding=e.target.value;
@@ -361,7 +388,8 @@
     ui("example").replaceChildren();
     for (const [key,program] of Object.entries(data.programs)) add(key,single(key,program));
     const box=data.mailbox;
-    add("mailbox",{...box,path:"mailbox.cw",binding:"periodic",host:data.host,calls:box.calls.join("\n")});
+    add("mailbox",{...box,path:"mailbox.cw",binding:"periodic",host:data.host,calls:box.calls.join("\n"),
+      case:box.calls[0],candidate:box.results[0].replace("data: none","data: none(u8)")});
     add("draft",single("main",{name:"New program",source:"",tests:"",calls:[],
       about:"Write a function, add calls and run them. Add an entry when you need a deadline."}));
     attach();

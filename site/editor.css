@@ -123,3 +123,7 @@
   .studio #code{color:CanvasText;caret-color:CanvasText}
   .studio #code::selection{background:Highlight;color:HighlightText}
 }
+
+.method{gap:7px 10px;margin-bottom:6px}
+.method select{font-size:13px;padding:5px 8px}
+.studio #contractPane .hint {margin-top:7px}

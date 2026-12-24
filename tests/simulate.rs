@@ -150,3 +150,129 @@ fn metadata_names_arguments_and_profile_are_checked() {
     let h = Profile { jitter: 200, ..h };
     assert!(simulate(SOURCE, &h, P).unwrap_err().contains("deadline"));
 }
+
+#[test]
+fn check_proposed_returns_with_actual_source_literals() {
+    use clockwing_lang::compare_return;
+    let s = "maximum([8, -3, 5, 2])";
+    assert!(compare_return(MAX, s, "9")
+        .unwrap()
+        .starts_with("Excluded at line 3"));
+    assert!(compare_return(MAX, s, "8")
+        .unwrap()
+        .starts_with("Matches the implementation"));
+    assert!(compare_return(MAX, s, "8,0").is_err());
+    assert!(compare_return(MAX, s, "true").is_err());
+    assert!(compare_return(MAX, s, "65535").is_err());
+    let library = include_str!("../programs/library.cw");
+    assert!(compare_return(
+        library,
+        "taxi(Point {x: 1, y: 3}, Point {x: 4, y: -3})",
+        "9"
+    )
+    .is_ok());
+    let alt = "Motion { dx: 4, dy: 8 }";
+    assert!(compare_return(SOURCE, P, alt)
+        .unwrap()
+        .starts_with("Excluded at line 17"));
+    let incomplete = SOURCE
+        .lines()
+        .filter(|s| !s.contains("result(dx)"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(compare_return(&incomplete, P, alt)
+        .unwrap()
+        .starts_with("Alternative permitted"));
+    let broken = SOURCE.replace(
+        "return Motion { dx, dy }",
+        "return Motion { dx: dy, dy: dx }",
+    );
+    assert!(compare_return(&broken, P, alt)
+        .unwrap_err()
+        .contains("implementation violates"));
+    let pre = include_str!("../programs/packets.cw");
+    assert!(compare_return(
+        pre,
+        "route(Packet{tag:0,bytes:0,urgent:false}, [1;4])",
+        "Decision{queue:0,accepted:false}"
+    )
+    .unwrap_err()
+    .contains("precondition"));
+    let channel = include_str!("../programs/channel.cw");
+    let empty = "quotient(2, 0)";
+    assert!(compare_return(channel, empty, "none(i32)")
+        .unwrap()
+        .starts_with("Matches"));
+    assert!(compare_return(channel, empty, "some(0)")
+        .unwrap()
+        .starts_with("Excluded"));
+}
+
+#[test]
+fn step_results_are_typed_read_only_and_scoped_to_the_parent_postcondition() {
+    let source = include_str!("../projects/banks.cw");
+    for invalid in [
+        source.replace("result(left)", "result(a)"),
+        source.replace("result(right)", "result(left.a)"),
+        source.replace("return [left, right]", "return [result(left),right]"),
+        source.replace("result(a)", "result(held)"),
+        source.replace("result(a)", "result(x)"),
+        source
+            .replace("return [a, b]", "let local=a;return [a,b]")
+            .replace("result(a)", "result(local)"),
+        source.replace("result(right)", "result()"),
+        SOURCE.replace("result(dx)", "result(dy.previous)"),
+    ] {
+        assert!(compile(&invalid).is_err(), "{invalid}");
+    }
+    assert!(compile(&SOURCE.replace("let dy = step", "assert dx >= 0;let dy = step")).is_ok());
+}
+
+#[test]
+fn structural_equality_does_not_observe_absent_payloads() {
+    let s = r#"
+    enum Tag { First, Last }
+    struct Block { tag: Tag, xs: [u8?; 2] }
+    fn same(a:Block, b:Block) -> bool
+        ensures { result != (a != b) }
+    { return a == b; }
+    entry same deadline 400us fallback false;
+    "#;
+    let p = compile(s).unwrap();
+    let task = p.task(0);
+    let mut machine = clockwing_lang::core::Machine::new(&task);
+    // Compare 16,384 independently packed, sometimes noncanonical pairs.
+    // A false tag hides a different payload from the source language.
+    for n in 0i32..16384 {
+        let v = [
+            n & 1,
+            (n >> 1) & 1,
+            (n >> 2) & 3,
+            (n >> 4) & 1,
+            (n >> 5) & 3,
+            (n >> 7) & 1,
+            (n >> 8) & 1,
+            (n >> 9) & 3,
+            (n >> 11) & 1,
+            (n >> 12) & 3,
+        ];
+        let image = p.image(&v).unwrap();
+        let reply = machine.prepare(&task, &image, Default::default()).finish(0);
+        let same = v[0] == v[5]
+            && [1, 3]
+                .iter()
+                .all(|&i| v[i] == v[i + 5] && (v[i] == 0 || v[i + 1] == v[i + 6]));
+        assert_eq!(reply.fault, clockwing_lang::core::Fault::Ok);
+        assert_eq!(reply.output[0], u8::from(same));
+    }
+    for bad in [
+        s.replace("return a == b", "return a.xs == [some(0)]"),
+        s.replace("return a == b", "return a.tag == 0"),
+        s.replace("return a == b", "return a < b"),
+        s.replace("return a == b", "return a.xs == [0;2]"),
+        s.replace("fn same", "struct Other { tag: Tag, xs: [u8?;2] } fn same")
+            .replace("b:Block", "b:Other"),
+    ] {
+        assert!(compile(&bad).is_err(), "{bad}");
+    }
+}

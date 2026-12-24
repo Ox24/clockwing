@@ -38,6 +38,32 @@ def invert (a : Atom) : Emit Atom := do
   | .reg i => emit bit (.inv i)
   | .blank => failure
 
+/-- Structural equality observes optional tags and only present payloads.
+    Every component still has a fixed cost, even for an absent result. -/
+def equality : Nat → Data → Data → Emit Atom
+  | 0, _, _ => failure
+  | _+1, .one x, .one y => binaryOp .eq x y
+  | d+1, .record 0 [(0,.one x),(1,a)], .record 0 [(0,.one y),(1,b)] => do
+    let tags ← binaryOp .eq x y
+    let payload ← equality d a b
+    let ok ← binaryOp .or (← invert x) payload
+    binaryOp .and tags ok
+  | d+1, x, y => do
+    let parts : List (Data × Data) ← match x,y with
+      | .array xs, .array ys => pure (xs.zip ys)
+      | .record _ xs, .record _ ys => pure ((xs.map Prod.snd).zip (ys.map Prod.snd))
+      | _,_ => failure
+    let (a,b)::tail := parts | failure
+    let first ← equality d a b
+    tail.foldlM (fun acc (l,r) => do binaryOp .and acc (← equality d l r)) first
+
+def compareValues (k : Binary) (a b : Data) : Emit Atom := do
+  if let (.one x,.one y) := (a,b) then return ← binaryOp k x y
+  guard (like a b)
+  let eq ← equality 8 a b
+  if k == .eq then return eq
+  invert eq
+
 def paths (g c : Atom) : Emit (Atom × Atom) := do
   let no ← invert c
   if g == truth then return (c,no)
@@ -174,15 +200,17 @@ structure Binding where
   value : Data
   writable : Bool
   ty : Option Data
+  returned : Option Data
 
 abbrev Scope := List Binding
 def lookup (env : Scope) (n : Nat) : Option Data :=
   (env.find? fun b => b.id == n).map Binding.value
 
-def insert (env : Scope) (id : Nat) (v : Data) (writable : Bool) (ty : Option Data) : Emit Scope := do
+def insert (env : Scope) (id : Nat) (v : Data) (writable : Bool) (ty : Option Data)
+    (returned : Option Data := none) : Emit Scope := do
   guard (env.length < 256 && (lookup env id).isNone)
   if let some t := ty then guard (conforms t v)
-  return env ++ [⟨id,v,writable,ty⟩]
+  return env ++ [⟨id,v,writable,ty,returned⟩]
 
 def join (c : Atom) (base a b : Scope) : Emit Scope := do
   guard (a.length == b.length && base.length == a.length)
@@ -195,4 +223,7 @@ def join (c : Atom) (base a b : Scope) : Emit Scope := do
     transaction. Negative or zero packed names cannot occur in the source.
     Packed identifier bytes have their top bit clear and are nonzero. -/
 def staged (k : Nat) := k * 128
+/-- Two trailing zero digits distinguish a step's return from both a
+    staged state key and any ordinary packed source identifier. -/
+def produced (k : Nat) := k * 128 * 128
 end ClockwingFront.Functions

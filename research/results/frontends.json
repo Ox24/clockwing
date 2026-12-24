@@ -1,6 +1,6 @@
 {
-  "rejected": 90,
-  "accepted": 60,
+  "rejected": 98,
+  "accepted": 64,
   "cases": [
     {
       "case": "blend",
@@ -32,7 +32,7 @@
     },
     {
       "case": "motion",
-      "result": "accept 10 20"
+      "result": "accept 10 24"
     },
     {
       "case": "packets",
@@ -48,7 +48,55 @@
     },
     {
       "case": "nested step owners",
-      "result": "accept 8 17 38"
+      "result": "accept 8 21 54"
+    },
+    {
+      "case": "step result preserved through refinement",
+      "result": "accept 10 29"
+    },
+    {
+      "case": "aggregate equality",
+      "result": "accept 24"
+    },
+    {
+      "case": "optional inequality",
+      "result": "accept 23"
+    },
+    {
+      "case": "optional equality",
+      "result": "accept 18"
+    },
+    {
+      "case": "incompatible array lengths",
+      "result": "reject"
+    },
+    {
+      "case": "incompatible record and array",
+      "result": "reject"
+    },
+    {
+      "case": "optional value and payload",
+      "result": "reject"
+    },
+    {
+      "case": "aggregate ordering",
+      "result": "reject"
+    },
+    {
+      "case": "step in body expression",
+      "result": "reject"
+    },
+    {
+      "case": "step result of argument",
+      "result": "reject"
+    },
+    {
+      "case": "step result of state cell",
+      "result": "reject"
+    },
+    {
+      "case": "not a step result",
+      "result": "reject"
     },
     {
       "case": "hidden stateful call",

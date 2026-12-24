@@ -123,6 +123,10 @@ def eval (m : Table) (call : Invoke) (env : Scope) : Nat → Atom → Term → E
       let b ← scalar (← run y)
       return .one (← remainder a b)
     | .op k x y =>
+      if k == .eq || k == .ne then
+        let lhs ← run x
+        let rhs ← run y
+        return .one (← compareValues k lhs rhs)
       let a ← scalar (← run x)
       let b ← if k == .and || k == .or then do
           bool a
@@ -151,6 +155,9 @@ def eval (m : Table) (call : Invoke) (env : Scope) : Nat → Atom → Term → E
       let data ← run x
       indexed data (← scalar (← run i))
     | .invoke id args =>
+      if id == key "result" then
+        let [.read k] := args | failure
+        return ← need (lookup env (produced k))
       if id == key "after" then
         let [.read k] := args | failure
         return ← need (lookup env (staged k))
@@ -215,7 +222,7 @@ def execute (m : Table) (ev : Evaluation) (step : Option Step) (go : RunBody) (g
     let args ← xs.mapM run
     guard ((← need (args.mapM atoms)).flatten.length ≤ 128)
     let v ← activate name id args
-    return (← insert env name v false ty,none)
+    return (← insert env name v false ty (some v),none)
   | .bind k w ty x => return (← insert env k (← run x) w ty,none)
   | .assign id path op x => return (← assign m run env id path op x,none)
   | .test x =>
@@ -257,6 +264,6 @@ def block (m : Table) (ev : Evaluation) (step : Option Step) : Nat → RunBody
   | 0 => fun _ _ _ _ => failure
   | n+1 => fun env g allow code => do
     let (vars,v) ← sequence m ev step (block m ev none n) g allow env code
-    return (vars.take env.length,v)
+    return (if step.isSome then vars else vars.take env.length,v)
 
 end ClockwingFront.Functions

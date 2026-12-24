@@ -21,7 +21,23 @@ def variants():
     banks = (ROOT / "projects/banks.cw").read_text(encoding="utf-8")
     yield "nested step owners", banks, True
     motion = (SUITE / "motion.cw").read_text(encoding="utf-8")
+    yield "step result preserved through refinement", motion.replace("let dy = step", "assert dx > 0; let dy = step"), True
+    block = "enum Tag {A, B} struct Block {tag:Tag, xs:[u8?;2]} fn cmp(a:Block,b:Block)->bool {return "
+    for title, expr, ok in [
+        ("aggregate equality", "a == b", True),
+        ("optional inequality", "a.xs != b.xs", True),
+        ("optional equality", "a.xs[0] == none(u8)", True),
+        ("incompatible array lengths", "a.xs == [none(u8)]", False),
+        ("incompatible record and array", "a == b.xs", False),
+        ("optional value and payload", "a.xs[0] == 3", False),
+        ("aggregate ordering", "a < b", False),
+    ]:
+        yield title, block+expr+";}", ok
     for title, old, new in [
+        ("step in body expression", "return Motion { dx, dy }", "return Motion { dx: result(dx), dy }"),
+        ("step result of argument", "result(dx)", "result(p)"),
+        ("step result of state cell", "result(dx)", "result(dx.previous)"),
+        ("not a step result", "result(dx)", "result(1)"),
         ("hidden stateful call", "step difference(p.x)", "difference(p.x)"),
         ("step in branch", "let dx = step", "if p.x == 0 {let u=step difference(p.y);}let dx=step"),
         ("step after possible exit", "let dx = step", "if p.x == 0 {return Motion {dx:0,dy:0};}let dx=step"),
@@ -202,7 +218,8 @@ def main():
             paths.append(path)
             native = subprocess.run([executable,"check",path], capture_output=True, timeout=10)
             assert native.returncode == int(not expected), (label, native.stdout[:250], native.stderr[:250])
-            counts = re.findall(r"· (\d+) operations",native.stdout.decode("utf-8"))
+            counts = re.findall(r"· operations (\d+) ",native.stdout.decode("utf-8"))
+            assert not expected or counts, (label, native.stdout[:250])
             result = "accept "+" ".join(counts) if expected else "reject"
             reports.append(dict(case=label, result=result))
         checked = subprocess.run(["lake","env","lean","--tstack=65536","-j1","--run",

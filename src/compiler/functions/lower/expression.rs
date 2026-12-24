@@ -16,6 +16,39 @@ impl Builder<'_> {
         let b = self.slot(y, line)?;
         self.emit(Op::Binary(op, a, b), ty, line)
     }
+    // Compare values in declaration order. An absent optional has no
+    // observable payload. Still charge both sides and every component.
+    fn equal(&mut self, a: &Data, b: &Data, line: usize) -> Check<Atom> {
+        let fields = match (a, b) {
+            (Data::One(x), Data::One(y)) => return self.bin(Bin::Eq, *x, *y, line),
+            (Data::Optional(tag, x), Data::Optional(other, y)) => {
+                let tags = self.bin(Bin::Eq, *tag, *other, line)?;
+                let payload = self.equal(x, y, line)?;
+                let absent = self.invert(*tag, line)?;
+                let ok = self.bin(Bin::Or, absent, payload, line)?;
+                return self.bin(Bin::And, tags, ok, line);
+            }
+            (Data::Array(xs), Data::Array(ys)) if xs.len() == ys.len() => {
+                xs.iter().zip(ys).collect::<Vec<_>>()
+            }
+            (Data::Record(t, xs), Data::Record(u, ys)) if t == u && xs.len() == ys.len() => xs
+                .iter()
+                .zip(ys)
+                .map(|((_, x), (_, y))| (x, y))
+                .collect::<Vec<_>>(),
+            _ => return Err("equality requires the same type and shape".into()),
+        };
+        let mut acc = None;
+        for (x, y) in fields {
+            let item = self.equal(x, y, line)?;
+            acc = Some(if let Some(prev) = acc {
+                self.bin(Bin::And, prev, item, line)?
+            } else {
+                item
+            });
+        }
+        acc.ok_or("empty comparison".into())
+    }
     pub(super) fn invert(&mut self, x: Atom, line: usize) -> Check<Atom> {
         x.boolean()?;
         match x.source {
@@ -241,6 +274,21 @@ impl Builder<'_> {
                 let right = self.expr(b, &rhs, run)?.scalar()?.boolean()?;
                 Data::One(self.bin(*op, left, right, line)?)
             }
+            Node::Binary(op @ (Bin::Eq | Bin::Ne), a, b) => {
+                let left = self.expr(a, env, guard)?;
+                let right = self.expr(b, env, guard)?;
+                Data::One(match (&left, &right) {
+                    (Data::One(x), Data::One(y)) => self.bin(*op, *x, *y, line)?,
+                    _ => {
+                        let eq = self.equal(&left, &right, line)?;
+                        if *op == Bin::Ne {
+                            self.invert(eq, line)?
+                        } else {
+                            eq
+                        }
+                    }
+                })
+            }
             Node::Binary(op, a, b) => {
                 let left = self.expr(a, env, guard)?.scalar()?;
                 let right = self.expr(b, env, guard)?.scalar()?;
@@ -309,6 +357,18 @@ impl Builder<'_> {
                 self.refine(&mut scope, c, false)?;
                 let right = self.expr(b, &scope, no)?;
                 self.choose(test, &left, &right, line)?
+            }
+            Node::Call(n, args) if n == "result" => {
+                let [Expr {
+                    node: Node::Name(key),
+                    ..
+                }] = args.as_slice()
+                else {
+                    return Err("result requires the name of a step".into());
+                };
+                env.get(&format!("result.{key}"))
+                    .cloned()
+                    .ok_or("result(name) is only available for a direct step in a postcondition")?
             }
             Node::Call(n, args) if n == "after" => {
                 let [Expr {

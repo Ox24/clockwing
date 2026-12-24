@@ -91,10 +91,15 @@
           <p class="hint">Times are worst-case assumptions in µs. Memory is in bytes. Use an entry to set a deadline.</p>
         </div>
         <div class="pane" id="contractPane" hidden>
-          <label for="case">Input scalars, then old state</label><input id="case" class="edit" autocomplete="off" spellcheck="false">
-          <label for="candidate">Proposed result, then next state</label><input id="candidate" class="edit" autocomplete="off" spellcheck="false">
+          <div class="row method">
+            <label for="case" id="caseLabel">Function call</label>
+            <select id="format" aria-label="Contract format"><option value="typed">Typed values</option><option value="packed">Packed values</option></select>
+          </div>
+          <input id="case" class="edit" autocomplete="off" spellcheck="false">
+          <label for="candidate" id="candidateLabel">Proposed return value</label><input id="candidate" class="edit" autocomplete="off" spellcheck="false">
           <div class="commands"><button id="compare" class="button">Check candidate</button><button id="finite" class="secondary">Check uniqueness</button></div>
-          <p class="hint">Separate values with commas. Use 0 and 1 for booleans. The finite uniqueness check covers small domains. Use the CLI for symbolic proof.</p>
+          <p class="hint" id="compareHint"></p>
+          <p class="hint">Check uniqueness covers the entry’s entire domain up to 100,000 evaluations. Use the CLI for larger domains.</p>
         </div>
         <div class="report" id="report" role="status" aria-live="polite">
           <div class="row"><h2 id="verdict">Loading compiler…</h2><button class="under" id="locate" hidden>Show line</button></div>

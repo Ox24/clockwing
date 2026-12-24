@@ -86,12 +86,14 @@ arm         = (label | "some" "(" name ")" | "none") "=>" expression
 initField   = name [ ":" expression ]
 call        = callable "(" list(expression) ")"
 callable    = name | "len" | "min" | "max" | "clamp" | "abs" | "get"
-            | "checked_div" | "some" | "after"
+            | "checked_div" | "some" | "after" | "result"
 ```
 
-Binary operators at one level associate to the left. An `if` expression has values in both arms. A `match` expression covers one enumeration or an optional type, without duplicate arms. The `some` binding exists only in its own arm. The body of a reduction is an expression. `all`, `any` and `sum` introduce reductions when followed by a binder. Those words remain available as ordinary function names elsewhere.
+Binary operators at one level associate to the left. Equality and inequality compare integers, Booleans or labels of the same enumeration. Arrays compare element by element at equal lengths. Records must have the same declaration. Two optional values of compatible type are equal when both are absent or both carry equal payloads. These rules apply recursively. An implementation evaluates both operands and charges every component even if an earlier component already differs.
 
-The parser distinguishes record constructors and enumeration labels by earlier declarations. A plain `result` belongs in a postcondition. `after` requires the name of a state binding. Methods, mutation through a reference, arbitrary casts, dynamic dispatch and user-defined operators are outside this grammar.
+An `if` expression has values in both arms. A `match` expression covers one enumeration or an optional type, without duplicate arms. The `some` binding exists only in its own arm. The body of a reduction is an expression. `all`, `any` and `sum` introduce reductions when followed by a binder. Those words remain available as ordinary function names elsewhere.
+
+The parser distinguishes record constructors and enumeration labels by earlier declarations. A plain `result` denotes the function’s proposed return in a postcondition. In the same context `result(alias)` denotes the value returned by the direct child step named `alias`. The alias must be a single identifier. `after` requires the name of a state binding. Neither form permits inspection of a child’s private cells. Methods, mutation through a reference, arbitrary casts, dynamic dispatch and user-defined operators are outside this grammar.
 
 ## Test and project files
 
@@ -103,7 +105,7 @@ check       = "expect" invocation "==" literal ";"
 invocation  = name "(" list(literal) ")"
 ```
 
-A test name must be unique within its `.cwt` file. A `.cwp` project is a separate line-oriented format. Each content line is `source filename.cw`. For constraints on filenames and ordering see [multiple files](functions.md#multiple-files). Deployment manifests use `.cws`. They describe a [periodic system](systems.md) or an [event queue](events.md).
+A test name must be unique within its `.cwt` file. A `.cwr` [simulation script](functions.md#simulate-timed-calls) takes one invocation per line. Optionally precede it with six unsigned integers and a vertical bar. A double slash introduces a comment. A `.cwp` project is a separate line-oriented format. Each content line is `source filename.cw`. For constraints on filenames and ordering see [multiple files](functions.md#multiple-files). Deployment manifests use `.cws`. They describe a [periodic system](systems.md) or an [event queue](events.md).
 
 ## Checking the reference
 

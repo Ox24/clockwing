@@ -9,7 +9,7 @@ mod lower;
 mod parse;
 mod value;
 pub(crate) use execute::failing_call;
-pub use execute::{evaluate, simulate, test_program, Simulation};
+pub use execute::{compare_return, evaluate, simulate, test_program, Simulation};
 pub use lower::compile;
 use value::{Atom, Data, Enumeration, Source, Type};
 

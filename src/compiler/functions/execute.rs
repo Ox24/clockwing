@@ -299,3 +299,45 @@ pub fn test_program(source: &str, suite: &str) -> Check<String> {
     .unwrap();
     Ok(out)
 }
+
+/// Ask whether this particular result satisfies all the obligations,
+/// leaving all proposed state updates as computed. The active call may
+/// refer to a library function with no deployment.
+pub fn compare_return(source: &str, call: &str, result: &str) -> Check<String> {
+    let m = parse::program(source)?;
+    let (name, args) = parse::invocation(&m, call)?;
+    let f = m
+        .functions
+        .iter()
+        .find(|f| f.name == name)
+        .ok_or_else(|| format!("no function named '{name}'"))?;
+    let inputs = arguments(f, &args)?;
+    let data = parse::answer(&m, result)?;
+    f.output
+        .accepts(&data)
+        .map_err(|why| format!("proposed return value — {why}"))?;
+    let values = data
+        .atoms()
+        .into_iter()
+        .map(Atom::number)
+        .collect::<Check<Vec<_>>>()?;
+    let p = definitions(source)?
+        .into_iter()
+        .find(|p| p.name == name)
+        .ok_or("missing function")?;
+    let (actual, failed) = crate::contract::probe(&p, &inputs, &values)?;
+    let render_value = |a: &[i32]| show(&f.output, &mut a.iter().copied());
+    let verdict = if same(
+        &f.output,
+        &mut actual.iter().copied(),
+        &mut values.iter().copied(),
+    ) {
+        "Matches the implementation".to_owned()
+    } else if let Some(line) = failed {
+        format!("Excluded at line {line}")
+    } else {
+        "Alternative permitted".to_owned()
+    };
+    Ok(format!("{verdict}\nProgram   {}\nCandidate {}\nOne call from initial state. The proposed state updates are held fixed.",
+        render_value(&actual),render_value(&values)))
+}

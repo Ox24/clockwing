@@ -50,6 +50,17 @@ async function main(){
       text("contract","programs/maximum.cw","--case","8,-3,5,2","--candidate",n));
   }
   fail(evaluate(40,max,"8,-3,5,2","32768"));
+  const at="motion(Point {x: 2, y: 3})", alternative="Motion {dx: 4, dy: 8}";
+  const alt=success(evaluate(42,motion,at,alternative));
+  assert.equal(alt,text("contract","programs/motion.cw","--call",at,"--candidate",alternative));
+  assert.match(alt,/Excluded at line 17/);
+  assert.match(success(evaluate(42,motion.replace(/^.*result\(dx\).*\n/m,""),at,alternative)),/Alternative permitted/);
+  fail(evaluate(42,motion,at,"4"));
+  for (const [key,x] of Object.entries(examples)) {
+    const file="programs/"+key+".cw", trial=success(evaluate(42,read(file),x.calls[0],x.results[0]));
+    assert.match(trial,/Matches the implementation/);
+    assert.equal(trial,text("contract",file,"--call",x.calls[0],"--candidate",x.results[0]));
+  }
   const incomplete=max.replace(/^.*any x.*\n/m,"");
   assert.match(success(evaluate(40,incomplete,"8,-3,5,2","9")),/\npermitted\t9\n/);
   assert.equal(guest.play(engine,max.replace("xs[0]","0"),read(host),examples.maximum.calls[1]).statuses[0],10);

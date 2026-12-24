@@ -115,6 +115,15 @@ fn calls<'a>(m: &Module, text: &'a str) -> Check<Reader<'a>> {
     })
 }
 
+pub(super) fn answer(m: &Module, text: &str) -> Check<Data> {
+    let mut r = calls(m, text)?;
+    let v = r.initial()?;
+    if !r.peek().is_empty() {
+        return Err("unexpected text after proposed return value".into());
+    }
+    Ok(v)
+}
+
 pub(super) fn invocation(m: &Module, text: &str) -> Check<(String, Vec<Data>)> {
     let mut r = calls(m, text)?;
     let call = r.call()?;

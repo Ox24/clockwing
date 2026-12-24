@@ -29,6 +29,7 @@ const HELP: &str = concat!(
   clockwing route ROUTE [--verify | --lean | --sweep | --replay TRACE]
   clockwing place TASK HOST [FIXED_TASK FIXED_HOST ...]
   clockwing prove TASK [maximum transitions, default 100000]
+  clockwing contract FILE --call 'function(args)' --candidate VALUE
   clockwing contract TASK --case VALUES [--candidate VALUES]
   clockwing contract TASK [--state] [--finite | --smt | --verify | --lean | --check FILE]
   clockwing contract TASK [--state] --require-unique
@@ -190,6 +191,10 @@ fn run(a: &[String]) -> Check<String> {
         return clockwing_lang::schedule(&pairs);
     }
     let source = units::read(&a[1])?;
+    if a[0] == "contract" && a.len() == 6 && a[2] == "--call" && a[4] == "--candidate" {
+        return clockwing_lang::compare_return(&source, &a[3], &a[5])
+            .map_err(|why| source.locate(why));
+    }
     if a[0] == "explore" && a.len() <= 3 {
         return clockwing_lang::contract::examine(
             &source,

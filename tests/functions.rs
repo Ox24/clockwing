@@ -742,9 +742,10 @@ fn explicit_stateful_steps_allocate_separate_owners_and_commit_together() {
         .finish(p.deadline + 1);
     assert_eq!(fail.fault, Fault::Late);
     assert_eq!(&m.state()[..2], &[0, 0]);
-    let gated = MOTION.replace(
+    let gated = MOTION.replacen(
         "ensures { result",
         "requires { sample >= 0 } ensures { result",
+        1,
     );
     let g = compile(&gated).unwrap();
     let gt = g.task(0);

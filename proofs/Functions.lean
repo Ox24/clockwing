@@ -102,7 +102,13 @@ def applyFunction (m : Table) (h : Header) (applyEarlier : Apply) (f : Function)
   guard (conforms f.out v)
   let old ← if path.isSome then stage f vars scope before.cells.length else pure scope
   let res ← if root then zipData publish 8 f.out v else pure v
-  let post ← insert old (key "result") res false none
+  -- Path refinement can change a local's static range. The postcondition
+  -- receives the original child return, never the projected alias.
+  let exports ← vars.foldlM (fun env b => do
+    if let some x := b.returned then
+      insert env (produced b.id) x false none
+    else pure env) old
+  let post ← insert exports (key "result") res false none
   for x in f.post do
     let c ← scalar (← ev post g x)
     obligation (if root then .ensure else .check) g c

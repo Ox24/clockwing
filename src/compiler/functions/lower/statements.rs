@@ -166,7 +166,8 @@ impl Builder<'_> {
                 let value = self
                     .call(id, values, guard, line, Some(path))
                     .map_err(|why| format!("stepping '{name}' — {why}"))?;
-                env.bind(alias, value, false, ty.as_ref())?;
+                env.bind(alias, value.clone(), false, ty.as_ref())?;
+                self.produced.push((alias.clone(), value));
             }
             Action::Bind(n, writable, ty, x) => {
                 let value = self.expr(x, env, guard)?;

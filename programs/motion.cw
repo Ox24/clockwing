@@ -13,7 +13,9 @@ fn difference(sample: i16) -> Delta
 }
 
 // Each name owns one history. Both updates commit together.
-fn motion(p: Point) -> Motion {
+fn motion(p: Point) -> Motion
+    ensures { result == Motion { dx: result(dx), dy: result(dy) } }
+{
     let dx = step difference(p.x);
     let dy = step difference(p.y);
     return Motion { dx, dy };
