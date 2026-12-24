@@ -1,0 +1,72 @@
+{
+  "name": "clockwing",
+  "displayName": "Clockwing",
+  "description": "Syntax highlighting and snippets for Clockwing programs, tests and real-time deployments.",
+  "version": "0.8.0",
+  "publisher": "Ox24",
+  "engines": {
+    "vscode": "^1.82.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Snippets"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Ox24/clockwing.git",
+    "directory": "editors/vscode"
+  },
+  "homepage": "https://ox24.github.io/clockwing/",
+  "icon": "icon.png",
+  "files": [
+    "*.json",
+    "icon.png",
+    "README.md"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "clockwing",
+        "aliases": [
+          "Clockwing",
+          "clockwing"
+        ],
+        "extensions": [
+          ".cw",
+          ".cwt"
+        ],
+        "configuration": "./language.json"
+      },
+      {
+        "id": "clockwing-project",
+        "aliases": [
+          "Clockwing project",
+          "clockwing-project"
+        ],
+        "extensions": [
+          ".cwp",
+          ".cws"
+        ],
+        "configuration": "./project.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "clockwing",
+        "scopeName": "source.clockwing",
+        "path": "./clockwing.tmLanguage.json"
+      },
+      {
+        "language": "clockwing-project",
+        "scopeName": "source.clockwing-project",
+        "path": "./project.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "clockwing",
+        "path": "./snippets.json"
+      }
+    ]
+  }
+}

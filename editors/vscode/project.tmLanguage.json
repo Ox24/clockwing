@@ -1,0 +1,26 @@
+{
+  "name": "Clockwing project",
+  "scopeName": "source.clockwing-project",
+  "fileTypes": [
+    "cwp",
+    "cws"
+  ],
+  "patterns": [
+    {
+      "name": "comment.line.number-sign.clockwing",
+      "match": "#.*$"
+    },
+    {
+      "name": "keyword.other.clockwing",
+      "match": "\\b(?:source|supply|loss|opcode|entry|exit|memory|run|fifo)\\b"
+    },
+    {
+      "name": "constant.numeric.clockwing",
+      "match": "\\b[0-9]+\\b"
+    },
+    {
+      "name": "string.unquoted.clockwing",
+      "match": "[a-zA-Z_0-9./-]+\\.(?:cw|host)\\b"
+    }
+  ]
+}

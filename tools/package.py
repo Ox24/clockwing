@@ -29,7 +29,7 @@ NAME = "clockwing-" + VERSION
 FILES = ("task.rs", "task.wasm", "direct.wasm", "Module.lean", "Delivery.lean", "Origin.lean", "Expansion.lean", "Timing.lean", "Scan.lean", "scan.smt2",
          "admission.txt", "listing.txt", "replay.txt", "guard.v", "Guard.lean")
 SOURCE_PATHS = ("Cargo.toml", "Cargo.lock", "lakefile.toml", "lake-manifest.json", "README.md", "CITATION.cff", "lean-toolchain",
-                "src", "tests", "kernel", "devices", "blocks", "systems", "events", "programs", "projects", "hosts", "examples", "networks", "timed", "profiles", "traces", "proofs",
+                "src", "tests", "editors", "kernel", "devices", "blocks", "systems", "events", "programs", "projects", "hosts", "examples", "networks", "timed", "profiles", "traces", "proofs",
                 "research", "validation", "tools", "paper", "output/pdf", "brand", "docs", "site")
 
 
@@ -106,10 +106,43 @@ def archive(files, suffix, linux=False):
     return path
 
 
+def editor(path, sources):
+    """Compare every contributed file, then emit a time-independent VSIX."""
+    import json
+    from xml.etree import ElementTree
+    prefix = "editors/vscode/"
+    entries = {"extension/"+name.removeprefix(prefix).replace("README.md","readme.md"): data
+               for name,data in sources.items() if name.startswith(prefix)}
+    package = json.loads(entries["extension/package.json"])
+    if package["version"] != VERSION or set(package["contributes"]) != {"languages","grammars","snippets"}:
+        raise ValueError("unexpected editor version or contributions")
+    if any(key in package for key in ("main","browser","scripts","activationEvents","dependencies")):
+        raise ValueError("the clockwing syntax package must be declarative")
+    with zipfile.ZipFile(path) as src:
+        for name in ("extension.vsixmanifest","[Content_Types].xml"):
+            entries[name] = src.read(name)
+        if sorted(src.namelist()) != sorted(entries) or any(src.read(k)!=v for k,v in entries.items()):
+            raise ValueError("VSIX does not match the editor source")
+    metadata = ElementTree.fromstring(entries["extension.vsixmanifest"])
+    identity = metadata.find(".//{*}Identity")
+    if identity is None or any(identity.attrib.get(k) != package[v] for k,v in
+                               [("Version","version"),("Id","name"),("Publisher","publisher")]):
+        raise ValueError("VSIX has a different identity")
+    dest = DEST / (NAME + "-vscode.vsix")
+    with zipfile.ZipFile(dest,"w") as archive:
+        for file,data in sorted(entries.items()):
+            info = zipfile.ZipInfo(file,(2026,12,24,0,0,0))
+            info.create_system = 3
+            info.external_attr = 0o100644 << 16
+            archive.writestr(info,data,compress_type=zipfile.ZIP_DEFLATED)
+    return dest
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--windows", type=Path)
     parser.add_argument("--linux", type=Path)
+    parser.add_argument("--editor", type=Path)
     args = parser.parse_args()
     DEST.mkdir(parents=True, exist_ok=True)
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
@@ -165,7 +198,7 @@ def main():
                   "clockwing-refinement.pdf", "refinement-citation.bib"):
         common["workbench/" + asset] = (site / asset).read_bytes()
     embedded((ROOT/"site/compiler.wasm").read_bytes(), common["workbench/engine.js"])
-    packages = []
+    packages = [editor(args.editor,common)] if args.editor else []
     for name in ("clockwing-language.pdf", "clockwing.pdf", "clockwing-routes.pdf", "clockwing-guard.pdf", "clockwing-timer.pdf", "clockwing-refinement.pdf", "clockwing-latches.pdf"):
         paper = DEST / name
         paper.write_bytes((ROOT / "output/pdf" / name).read_bytes())

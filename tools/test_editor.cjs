@@ -1,0 +1,56 @@
+// Optional validation with VS Code's tokenizer and Oniguruma engine.
+// See editors/README.md for the two pinned development dependencies.
+"use strict";
+const fs = require("node:fs");
+const path = require("node:path");
+const assert = require("node:assert/strict");
+const tm = require("vscode-textmate");
+const oni = require("vscode-oniguruma");
+const dir = path.join(__dirname, "..", "editors", "vscode");
+const pkg = require(path.join(dir, "package.json"));
+
+async function main() {
+  const wasm = fs.readFileSync(require.resolve("vscode-oniguruma/release/onig.wasm"));
+  await oni.loadWASM(wasm.buffer.slice(wasm.byteOffset, wasm.byteOffset + wasm.byteLength));
+  const registry = new tm.Registry({
+    onigLib:Promise.resolve(oni),
+    loadGrammar: async (name) => {
+      const row = pkg.contributes.grammars.find(x => x.scopeName===name);
+      const file = path.join(dir, row.path);
+      return tm.parseRawGrammar(fs.readFileSync(file,"utf8"), file);
+    }
+  });
+  const get = async name=>registry.loadGrammar("source.clockwing"+name);
+  const grammar=await get(""), project=await get("-project");
+  const entries = [
+    [grammar,"fn integrate(x: i16, y: u8?) -> i32 {",["integrate","entity.name.function"],["i16","storage.type.numeric"],["?","keyword.operator"]],
+    [grammar,"    while n > 0 limit 8 { // return",["while","keyword.control"],["// return","comment.line.double-slash"]],
+    [grammar,"entry process sporadic 5ms deadline 200us fallback 0;",["sporadic","keyword.other.activation"],["200us","constant.numeric.duration"]],
+    [grammar,"expect receive(Event.Data, 1) == Status.Gap;",["expect","keyword.other.contract"],["Status","entity.name.type"]],
+    [project,"source storage.cw # deterministic",["source","keyword.other"],["storage.cw","string.unquoted"]],
+    [project,"fifo 1000",["fifo","keyword.other"],["1000","constant.numeric"]]
+  ];
+  for (const [g,text,...expected] of entries){
+    const tokens = g.tokenizeLine(text,tm.INITIAL).tokens;
+    for (const [word,scope] of expected) {
+      assert(tokens.some(t=>text.slice(t.startIndex,t.endIndex)===word && t.scopes.includes(scope+".clockwing")),
+        JSON.stringify({text,word,tokens}));
+    }
+  }
+  const sources=["programs","projects/mailbox","events","systems","examples","blocks","timed"];
+  let count=0;
+  for (const folder of sources) {
+    for (const file of fs.readdirSync(folder)) {
+      if(!/\.cw[tps]?$/.test(file))continue;
+      const lang=/\.cw[ps]$/.test(file)?project:grammar;
+      for(const row of fs.readFileSync(path.join(folder,file),"utf8").split(/\r?\n/)){
+        const result=lang.tokenizeLine(row,tm.INITIAL,200);
+        assert(!result.stoppedEarly && result.ruleStack.depth===1,file+" "+row);
+      }
+      count++;
+    }
+  }
+  registry.dispose();
+  console.log("Matched syntax scopes and tokenized",count,"source, project, system and test files.");
+}
+main().catch(e=>{ console.error(e);process.exitCode=1; });

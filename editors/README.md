@@ -1,0 +1,13 @@
+# Editing Clockwing
+
+[Download the VSIX](https://github.com/Ox24/clockwing/releases/download/v0.8.0/clockwing-0.8.0-vscode.vsix) or copy the [extension directory](vscode) into a development editor profile. It is declarative. It adds syntax highlighting, comment and bracket rules, and snippets. Use the same CLI for building and checking code in any editor.
+
+The [VS Code syntax guide](https://code.visualstudio.com/api/language-extensions/syntax-highlight-guide) describes the TextMate scopes. The optional tokenizer check uses `vscode-textmate` 9.4.1 and `vscode-oniguruma` 2.0.1. Install them with `@vscode/vsce` 4.1.1 in a temporary directory, add that directory's `node_modules` to `NODE_PATH`, and put its `node_modules/.bin` on `PATH`.
+
+```sh
+node tools/test_editor.cjs
+mkdir -p dist
+(cd editors/vscode && vsce package --no-dependencies --skip-license --out ../../dist/clockwing-editor.vsix)
+```
+
+To include the standalone extension in release checksums, pass `--editor dist/clockwing-editor.vsix` to `tools/package.py`. The packager compares the extension files with the release revision. No npm dependencies enter the compiler, workbench or extension.

@@ -1,0 +1,74 @@
+{
+  "name": "Clockwing",
+  "scopeName": "source.clockwing",
+  "fileTypes": [
+    "cw",
+    "cwt"
+  ],
+  "patterns": [
+    {
+      "name": "comment.line.double-slash.clockwing",
+      "match": "//.*$"
+    },
+    {
+      "name": "comment.line.number-sign.clockwing",
+      "match": "#.*$"
+    },
+    {
+      "name": "keyword.control.clockwing",
+      "match": "\\b(?:if|else|match|for|while|in|limit|return|end)\\b"
+    },
+    {
+      "name": "keyword.other.contract.clockwing",
+      "match": "\\b(?:requires|ensures|assert|budget|expect|refuse)\\b"
+    },
+    {
+      "name": "storage.type.clockwing",
+      "match": "\\b(?:fn|struct|enum|type|const|var|state|let|entry|test|task|block|input|output|use|step)\\b"
+    },
+    {
+      "name": "keyword.other.activation.clockwing",
+      "match": "\\b(?:every|sporadic|deadline|fresh|fallback|period|jitter|at|write|next|clock|ops|within)\\b"
+    },
+    {
+      "name": "storage.type.numeric.clockwing",
+      "match": "\\b(?:bool|int|u8|u16|i8|i16|i32)\\b"
+    },
+    {
+      "name": "constant.language.clockwing",
+      "match": "\\b(?:true|false|none)\\b"
+    },
+    {
+      "name": "variable.language.clockwing",
+      "match": "\\bresult\\b"
+    },
+    {
+      "name": "support.function.clockwing",
+      "match": "\\b(?:min|max|abs|clamp|get|len|some|after|checked_div|select|rise|fall|delay)(?=\\s*\\()"
+    },
+    {
+      "name": "constant.numeric.duration.clockwing",
+      "match": "\\b[0-9]+(?:us|ms|s)\\b"
+    },
+    {
+      "name": "constant.numeric.clockwing",
+      "match": "\\b[0-9]+\\b"
+    },
+    {
+      "name": "constant.other.clockwing",
+      "match": "\\b[A-Z][A-Z_0-9]+\\b"
+    },
+    {
+      "name": "entity.name.type.clockwing",
+      "match": "\\b[A-Z][A-Za-z0-9_]*\\b"
+    },
+    {
+      "name": "entity.name.function.clockwing",
+      "match": "\\b[a-z][A-Za-z_0-9]*(?=\\s*\\()"
+    },
+    {
+      "name": "keyword.operator.clockwing",
+      "match": "\\.\\.=?|=>|->|&&|\\|\\||[-*+/!<>=]=?|[?%]"
+    }
+  ]
+}

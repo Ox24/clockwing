@@ -1,0 +1,63 @@
+{
+  "Define a function": {
+    "prefix": "fn",
+    "body": [
+      "fn ${1:identity}(${2:x}: ${3:i16}) -> ${4:i16} {",
+      "\treturn ${5:$2};",
+      "}"
+    ],
+    "description": "Define a function"
+  },
+  "Prove an output condition": {
+    "prefix": "ensures",
+    "body": "ensures { ${1:result >= 0} }",
+    "description": "Prove an output condition"
+  },
+  "Declare private state": {
+    "prefix": "state",
+    "body": "state ${1:last}: ${2:u8} = ${3:0};",
+    "description": "Declare private state"
+  },
+  "Iterate over a fixed array": {
+    "prefix": "for",
+    "body": [
+      "for ${1:item} in ${2:xs} {",
+      "\t$0",
+      "}"
+    ],
+    "description": "Iterate over a fixed array"
+  },
+  "Loop with a checked exit bound": {
+    "prefix": "while",
+    "body": [
+      "while ${1:n > 0} limit ${2:8} {",
+      "\t${3:n -= 1;}",
+      "}"
+    ],
+    "description": "Loop with a checked exit bound"
+  },
+  "Handle an optional value": {
+    "prefix": "match",
+    "body": [
+      "match ${1:get(xs, index)} {",
+      "\tsome(${2:value}) => ${3:$2},",
+      "\tnone => ${4:0},",
+      "}"
+    ],
+    "description": "Handle an optional value"
+  },
+  "Attach a release policy": {
+    "prefix": "entry",
+    "body": "entry ${1:process} ${2|every,sporadic|} ${3:1ms} deadline ${4:200us} fallback ${5:0};",
+    "description": "Attach a release policy"
+  },
+  "Test a function": {
+    "prefix": "test",
+    "body": [
+      "test ${1:example} {",
+      "\texpect ${2:identity(3)} == ${3:3};",
+      "}"
+    ],
+    "description": "Test a function"
+  }
+}
