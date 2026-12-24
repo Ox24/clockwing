@@ -27,6 +27,8 @@ Use a monotonic clock. Round observed elapsed time and age up. Guard timer wrap 
 
 ## PLC or PAC process data
 
+Start with the [capture walkthrough](captures.md) for a runnable input and output mapping, counter rollover, clock uncertainty, missing packets and restart behavior. This is a replay of stable driver buffers. No physical bus is accessed.
+
 The [adapter](../kernel/src/io.rs) takes immutable host snapshots, with one field for each declared input, in order. A field names the zero-based frame number, byte offset and either a bit index (least significant bit 0), signed little-endian 16-bit word or signed little-endian 32-bit word. The adapter checks widths, offsets, count, driver status and generation, and propagates the greatest reported age. The host must bind each profile link to the intended frame, use the correct endianness and supply all expected frames. The core cannot infer a correct wiring map from values.
 
 For the simulated diverter the eye sensor is bit 3 of byte 0 in frame 0. Axis ready and blocked are bits 0 and 4 of byte 1 in frame 1. The logical output bytes map to bits 2 and 3 of a mock command word. The reset command is 8. This mapping is illustrative and specific to the example.

@@ -16,7 +16,7 @@ const screens="tmp/screens";
 fs.mkdirSync(screens,{recursive:true});
 async function check(browser,base,width,offline){
   const page=await browser.newPage({viewport:{width,height:900},acceptDownloads:true});
-  page.setDefaultTimeout(6000);
+  page.setDefaultTimeout(base.startsWith("https:")?30000:6000);
   const errors=[];
   page.on("pageerror",e=>errors.push(String(e)));
   const fit=async()=>{
@@ -47,6 +47,15 @@ async function check(browser,base,width,offline){
   assert.match(await page.innerText("#rows"),/Sequence/);
   await fit();
   if(!offline)await page.screenshot({path:screens+"/lab"+width+".png",fullPage:true});
+  await page.click("[data-file=bus]");
+  await page.click("#run");
+  assert.equal((await page.textContent("#report")).trim(),fs.readFileSync("dist/diverter/capture.txt","utf8").trim());
+  assert.match(await page.innerText("#rows"),/axis.Timestamp/);
+  await fit();
+  await page.fill("#bus",(await page.inputValue("#bus")).replace("2/1960/0001","2/1960/0011"));
+  await page.click("#run");
+  assert.match(await page.textContent("#report"),/2 Ok - 240 89/);
+  await page.click("[data-file=source]");
   await page.click("#prove");assert.match(await page.innerText("#report"),/16 transitions/);
   const initial=await page.inputValue("#source");
   await page.fill("#source",initial.replace("assert !open || (ready && !blocked)","assert !open"));
@@ -55,6 +64,7 @@ async function check(browser,base,width,offline){
   assert.match(await page.innerText("#report"),/line 1/);
   for(const name of ["level","envelope","limit","thermal","diverter"]){
     await page.selectOption("#example",name);
+    assert.equal(await page.isVisible("[data-file=bus]"),name==="diverter");
     await page.waitForSelector("#status.pass");
     await page.click("#run");
     assert.equal((await page.textContent("#report")).trim(),fs.readFileSync("dist/"+name+"/replay.txt","utf8").trim());
@@ -65,6 +75,12 @@ async function check(browser,base,width,offline){
     assert.equal(download.suggestedFilename(),file);
     assert.deepEqual(fs.readFileSync(await download.path()),fs.readFileSync("dist/diverter/"+file));
   }
+  await page.goto(base+"lab.html?task=diverter&file=bus");
+  await page.waitForSelector("#bus");
+  assert.match(await page.innerText("#rows"),/eye.Session/);
+  assert.equal(await page.innerText("#run"),"Run capture");
+  await fit();
+  if(!offline)await page.screenshot({path:screens+"/bus"+width+".png",fullPage:true});
   assert.deepEqual(errors,[]);
   console.log(offline?"offline":"web",width,"passed");
   await page.close();

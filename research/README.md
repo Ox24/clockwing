@@ -13,6 +13,7 @@ lean proofs/Rules.lean
 python tools/build.py --verify
 python tools/adversarial.py
 python research/study.py
+python research/audit.py
 git diff --exit-code -- research/results site/examples.json
 ```
 

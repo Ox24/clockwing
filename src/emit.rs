@@ -124,6 +124,13 @@ pub fn rust(p: &Program, h: &Profile) -> Check<String> {
     let kernel = include_str!("../kernel/src/lib.rs")
         .replace("#![no_std]", "")
         .replace(
+            "pub mod process;",
+            &format!(
+                "pub mod process {{\n{}\n}}",
+                include_str!("../kernel/src/process.rs")
+            ),
+        )
+        .replace(
             "pub mod image;",
             &format!(
                 "pub mod image {{\n{}\n}}",

@@ -1,0 +1,23 @@
+# One output byte. Inputs follow profile link order.
+domain 1
+read detected eye 0 bit3
+read ready axis 1 bit0
+read blocked axis 1 bit4
+write divert 0 bit2
+write inhibit 0 bit3
+
+# cycle session start gate prior  eye                 axis
+# session/sequence/sample_us/hex  - absent  ! unhealthy
+scan 1 7  5 48 81  7/1/1000/08   7/1/960/0001
+scan 2 7  5 48 81  7/2/2000/08   7/2/1960/0001
+scan 3 7  5 48 81  7/2/2000/08   7/3/2960/0001
+scan 4 7  5 48 81  7/4/4000/08   -
+scan 5 7  5 48 81  !             7/5/4960/0001
+scan 6 8  5 48 81  8/6/6000/08   8/6/5960/0001
+scan 7 8  5 48 81  7/7/7000/08   8/7/6960/0001
+scan 8 8  5 48 81  8/8/8000/08   8/8/7959/0001
+scan 9 8  5 48 81  8/9/9000/08   8/9/8960/00
+scan 10 8 5 171 81 8/10/10000/08 8/10/9960/0001
+scan 11 8 5 48 81  8/11/11000/08 8/11/10960/0001
+scan 12 8 5 48 81  8/12/12000/08 8/12/11960/0001
+scan 13 8 5 48 81  8/13/13000/08 8/13/12960/0011

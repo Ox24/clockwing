@@ -48,10 +48,13 @@ The diverter runs every 1,000 µs. Its assumed response bound is 74 µs, leaving
 ```sh
 cargo run -- check examples/diverter.cw profiles/pac.host
 cargo run -- run examples/diverter.cw profiles/pac.host traces/diverter.trace
+cargo run -- bus examples/diverter.cw profiles/pac.host traces/diverter.bus
 cargo run -- schedule examples/level.cw profiles/local.host examples/diverter.cw profiles/pac.host examples/thermal.cw profiles/slow.host
 ```
 
-The [simulation](examples/line.rs) maps packed bits from two producers, checks generation and age, and packs a command byte. For distributed scheduling the model assumes periodic sources, a single latest-value mailbox per source, bounded relative clock error and a designated generation. For independent local tasks, `schedule` checks all periodic reservations on a common lane.
+The [simulation](examples/line.rs) maps packed bits from two producers, checks generation and age, and packs a command byte. The [Bus tab](https://ox24.github.io/clockwing/lab.html?task=diverter&file=bus) replays a [capture](docs/captures.md) with a restart, stale session, repeated counter, missing data and a truncated frame. Change the second axis payload from `0001` to `0011` to see the blocked bit prevent a diversion.
+
+The distributed model assumes periodic sources, a single latest-value mailbox per source, bounded relative clock error and a designated generation. For independent local tasks, `schedule` checks all periodic reservations on a common lane.
 
 To find a start time around existing tasks, use `place`. Only the first task can move. This example reserves two neighbouring slots. The earliest start is 208 µs and the timing ceiling drops from 70 to 41 instructions.
 

@@ -6,8 +6,8 @@ const labels={
   envelope:["Envelope · peak detector","Track the magnitude of signed samples with a fixed decay. The trace starts at the smallest signed 16-bit value."],
   limit:["Limit · contracts","Clip a command to a pair of limits. A reversed pair fails the precondition and selects the fallback."]
 };
-const files=["source","profile","trace"];
-const values=()=>files.map(k=>byId(k).value);
+const files=["source","profile","trace","bus"];
+const values=()=>["source","profile",current==="bus"?"bus":"trace"].map(k=>byId(k).value);
 const options=new URLSearchParams(location.search);
 const example=byId("example");
 let current="source";
@@ -15,7 +15,10 @@ function selectFile(name){
   current=name;
   for(const k of files)byId(k).hidden=k!==name;
   document.querySelectorAll("[data-file]").forEach(b=>b.setAttribute("aria-pressed",String(name===b.dataset.file)));
-  byId("filename").textContent=example.value+"."+({source:"cw",profile:"host",trace:"trace"}[name]);
+  byId("filename").textContent=example.value+"."+({source:"cw",profile:"host",trace:"trace",bus:"bus"}[name]);
+  byId("run").textContent=name==="bus"?"Run capture":"Run trace";
+  byId("context").textContent=name==="bus"?
+    "Replay a sensor and an axis controller. Change 0001 to 0011 on cycle 2 and run the capture. The blocked bit should change the command byte from 85 to 89.":labels[example.value][1];
 }
 function save(name,data){
   const link=document.createElement("a");
@@ -59,10 +62,10 @@ loadEngine().then(({examples,evaluate})=>{
         text.startsWith("INCONCLUSIVE")?"Use the solver queries for a larger domain.":"Inspect the source, host assumptions and trace format.");
     }else if(mode===0){
       report("Timing fits the profile","pass",text,"The bounds depend on this host model. Use Run trace to exercise the runtime guards.");
-    }else if(mode===5){
+    }else if(mode===5||mode===8){
       const faults=text.trim().split("\n").slice(1).filter(row=>row.split(" ")[1]!=="Ok").length;
       report(faults?faults+" rejected scan"+(faults===1?"":"s"):"All scans accepted",faults?"fail":"pass",text,
-        "Rejected scans select the fallback. State columns start with @.");
+        mode===8?"Packed output in hex. A rejected scan applies the fallback while preserving unrelated bits.":"Rejected scans select the fallback. State columns start with @.");
       showTrace(text);
     }else if(mode===1){
       report("Reachable states checked","pass",text,"All reachable states had at least one permitted input. The explorer uses valid zero-time snapshots.");
@@ -75,10 +78,11 @@ loadEngine().then(({examples,evaluate})=>{
   }
   function load(preservePhase){
     const item=examples.find(e=>e.name===example.value);
-    files.forEach(k=>byId(k).value=item[k]);
+    files.forEach(k=>byId(k).value=item[k]||"");
+    document.querySelector("[data-file=bus]").hidden=!item.bus;
     if(preservePhase&&item.name==="diverter")byId("profile").value=retime(item.profile,Object.fromEntries(options));
-    byId("context").textContent=labels[item.name][1];
-    selectFile("source");act(0);
+    const capture=preservePhase&&item.bus&&options.get("file")==="bus";
+    selectFile(capture?"bus":"source");act(capture?8:0);
   }
   for(const id of ["example","save","reset","check","prove","run","export"])byId(id).disabled=false;
   document.querySelectorAll("[data-file]").forEach(b=>b.onclick=()=>selectFile(b.dataset.file));
@@ -86,7 +90,7 @@ loadEngine().then(({examples,evaluate})=>{
   byId("reset").onclick=()=>load(false);
   byId("save").onclick=()=>save(byId("filename").textContent,byId(current).value);
   byId("check").onclick=()=>act(0);
-  byId("run").onclick=()=>act(5);
+  byId("run").onclick=()=>act(current==="bus"?8:5);
   byId("prove").onclick=()=>act(1);
   byId("export").onclick=()=>act(Number(byId("artifact").value));
   files.forEach(k=>byId(k).oninput=()=>report("Edited","", "Run a check to update this result.",""));

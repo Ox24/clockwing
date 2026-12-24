@@ -55,7 +55,14 @@ def generate(name, verify, arm):
             "-o", base/"libgenerated-arm.rlib")
     run("rustc", *options, "tools/runner.rs", "--extern", f"generated={rlib}",
         "-o", base/("runner" + EXE))
-    return dict(name=name, source=src.read_text(), profile=profile.read_text(), trace=trace.read_text())
+    entry = dict(name=name, source=src.read_text(encoding="utf-8"),
+                 profile=profile.read_text(encoding="utf-8"), trace=trace.read_text(encoding="utf-8"))
+    capture = trace.with_suffix(".bus")
+    if capture.exists():
+        entry["bus"] = capture.read_text(encoding="utf-8")
+        out = run(CLI, "bus", src, profile, capture, stdout=subprocess.PIPE).stdout
+        (base / "capture.txt").write_bytes(out.replace(b"\r\n", b"\n"))
+    return entry
 
 
 def main():

@@ -10,6 +10,7 @@ const HELP: &str = "Clockwing 0.1.0   times in microseconds
   clockwing place TASK HOST [FIXED_TASK FIXED_HOST ...]
   clockwing prove TASK [maximum transitions, default 100000]
   clockwing run TASK HOST TRACE
+  clockwing bus TASK HOST CAPTURE.bus
   clockwing ir TASK
   clockwing smt TASK > obligations.smt2
   clockwing vc TASK > Scan.lean
@@ -147,6 +148,7 @@ fn run(a: &[String]) -> Check<String> {
             .map(|(i, (op, l))| format!("{i:3}  line {l:3}  {op:?}\n"))
             .collect()),
         ("run", 4) => replay(&p, &host()?, &read(&a[3])?),
+        ("bus", 4) => clockwing_lang::bus(&p, &host()?, &read(&a[3])?),
         ("audit", 4) => clockwing_lang::audit(&p, &host()?, &read(&a[3])?),
         ("build", 3) => rust(&p, &host()?),
         ("smt", 2) => Ok(clockwing_lang::smt(&p)),

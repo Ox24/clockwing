@@ -75,6 +75,7 @@ fn execute(mode: u32, source: &[u8], metrics: &mut Vec<i64>) -> Check<String> {
         5 => replay(&p, &h, parts.next().unwrap_or("")),
         6 => lean(&p, &h),
         7 => rust(&p, &h),
+        8 => bus(&p, &h, parts.next().unwrap_or("")),
         _ => Err("unknown operation".into()),
     }
 }

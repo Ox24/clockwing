@@ -1,0 +1,43 @@
+# Clockwing 0.1.0
+
+Extract this directory first. Open **workbench/index.html** to explore the timing model, or open **workbench/lab.html** to edit and run a controller. The compiler runs locally. No server, network connection or special kernel is needed. The links to GitHub require a connection.
+
+For the first experiment select the diverter, run its trace, then explore its states. The output changes only after two good scans. Cycle 2 has a repeated sequence number. It resets the state and requests the fallback. Replace the last assertion with `assert !open` and explore again to see the shortest failing trace.
+
+## Command-line kits
+
+The Windows and Linux kits include an executable. In PowerShell, use `.\clockwing.exe` where the following commands show `./clockwing`. Run from the extracted directory.
+
+```sh
+./clockwing --version
+./clockwing check examples/diverter.cw profiles/pac.host
+./clockwing prove examples/diverter.cw
+./clockwing run examples/diverter.cw profiles/pac.host traces/diverter.trace
+./clockwing bus examples/diverter.cw profiles/pac.host traces/diverter.bus
+./clockwing place examples/diverter.cw profiles/pac.host examples/thermal.cw profiles/thermal-slot.host examples/level.cw profiles/level-slot.host
+```
+
+You should see a 74 µs response bound, 16 transitions, a replay with several rejected scans, a capture with hexadecimal command bytes and a 41-instruction ceiling with two fixed neighbours. The following audit is expected to **fail**. It finds observations that contradict the sample profile.
+
+```sh
+./clockwing audit examples/diverter.cw profiles/pac.host research/results/desktop/run3.csv
+```
+
+## Recheck the evidence
+
+All three kits include sources, example host profiles, traces and generated targets. See `generated/diverter/` for the listing, Rust and WebAssembly controllers, expected results and proof files. The distributed case uses `pac.host`. The four local tasks use `local.host`.
+
+Install Lean 4.19.0 and Z3 4.15.3 separately to check the proofs. No local solver is required to run the finite explorer. From any kit run the first three commands. The CLI kits also support the fourth command to regenerate and check obligations from source.
+
+```sh
+lean generated/diverter/Scan.lean
+lean generated/diverter/Timing.lean
+z3 generated/diverter/scan.smt2
+./clockwing verify examples/diverter.cw profiles/pac.host
+```
+
+Expect Lean to list the theorems and their logical dependencies. Z3 should report `sat` then `unsat`. See `docs/verification.md` and `docs/object.md`. The exact source revision and full reproduction scripts are available at the URL in `SOURCE.txt`. The paper is in `workbench/clockwing.pdf`.
+
+## Limits
+
+These are research tools for offline experiments. The timing and memory checks are conditional. The host, external clocks, drivers, deployment stack and physical outputs need separate validation. A timely fallback cannot be guaranteed by a stalled task. Never connect this preview to live equipment.

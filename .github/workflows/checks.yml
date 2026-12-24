@@ -48,6 +48,14 @@ jobs:
           "$cli" verify examples/diverter.cw profiles/pac.host
           "$cli" prove examples/diverter.cw
           "$cli" run examples/limit.cw profiles/local.host traces/limit.trace | diff -u dist/limit/replay.txt -
+          python3 tools/site.py
+          python3 tools/package.py --linux "$cli"
+          mkdir -p "$RUNNER_TEMP/kit"
+          tar -xzf dist/release/clockwing-*-linux-x86_64.tar.gz -C "$RUNNER_TEMP/kit"
+          cd "$RUNNER_TEMP/kit"/clockwing-*-linux-x86_64
+          sha256sum --quiet -c CONTENTS.sha256
+          ./clockwing bus examples/diverter.cw profiles/pac.host traces/diverter.bus | diff -u generated/diverter/capture.txt -
+          ./clockwing verify examples/limit.cw profiles/local.host
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: clockwing-linux-x86_64

@@ -87,7 +87,7 @@ select{max-width:100%;min-width:0;border:1px solid #9aafa4;background:#fffef9;pa
 #context{margin:16px 0 24px;font-size:16px;max-width:850px}
 .bench{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:stretch;gap:18px;margin-bottom:16px}
 .editor,.console{display:flex;flex-direction:column}
-.tabs{display:flex;gap:8px;padding:0 15px;border-bottom:1px solid #456063}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;padding:0 15px;border-bottom:1px solid #456063}
 .tabs button{font-size:15px;font-weight:600;padding:14px 12px;color:#c2d5ce;border-bottom:3px solid transparent}
 .tabs button[aria-pressed=true]{border-bottom-color:#ff7954;color:white}
 .tabs button:hover,.file-meta button:hover{color:white}
@@ -145,6 +145,7 @@ td.ok{color:var(--teal)}td.fault{color:var(--rust);background:#fff1e7}
   .map-key{gap:10px;font-size:12px}.ticks{font-size:11px}
   .ticks span:nth-child(4){display:none}
   .pick label{width:100%}.console-controls button{flex:auto}
+  .tabs{padding:0 5px}.tabs button{padding:13px 8px;font-size:14px}
   .stats dd{font-size:15px}.actions .button{gap:12px;padding:12px 14px}
   .under{font-size:14px}.file-meta{gap:6px}
 }

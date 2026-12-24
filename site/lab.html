@@ -20,10 +20,11 @@
   <p id="context" class="note">Loading the local compiler…</p>
   <section class="bench" aria-label="Interactive compiler">
     <div class="editor">
-      <div class="tabs" role="group" aria-label="Active file"><button data-file="source" aria-pressed="true">Program</button><button data-file="profile" aria-pressed="false">Host</button><button data-file="trace" aria-pressed="false">Trace</button></div>
+      <div class="tabs" role="group" aria-label="Active file"><button data-file="source" aria-pressed="true">Program</button><button data-file="profile" aria-pressed="false">Host</button><button data-file="trace" aria-pressed="false">Trace</button><button data-file="bus" aria-pressed="false" hidden>Bus</button></div>
       <textarea id="source" aria-label="Program source" wrap="off" spellcheck="false" autocapitalize="off" maxlength="65536"></textarea>
       <textarea id="profile" aria-label="Host assumptions" wrap="off" spellcheck="false" autocapitalize="off" maxlength="16384" hidden></textarea>
       <textarea id="trace" aria-label="Input trace" wrap="off" spellcheck="false" autocapitalize="off" maxlength="65536" hidden></textarea>
+      <textarea id="bus" aria-label="Process image capture" wrap="off" spellcheck="false" autocapitalize="off" maxlength="65536" hidden></textarea>
       <div class="file-meta"><span id="filename">Clockwing file</span><button class="link" id="save" disabled>Save this file ↓</button></div>
     </div>
     <div class="console">
@@ -55,6 +56,8 @@
       <p>Open Trace. Each row gives the expected and received generation, valid flag, sample age, start and elapsed time, then the input values. All times are in microseconds. Change the valid flag to zero and run again. A fault resets state and publishes all fallback values together. Columns starting with @ show retained state.</p></details>
     <details><summary>Which checks run in the browser?</summary>
       <p>Check timing performs compilation and profile admission. Run trace simulates rows. Explore states searches for assertion failures through at most 50,000 transitions. An incomplete search cannot certify a program. Try the diverter first. For large integer domains, download the solver queries.</p></details>
+    <details><summary>Can I test packed PLC inputs and outputs?</summary>
+      <p>Choose Diverter, open Bus and click Run capture. Each row provides a prior output byte and two timestamped inputs. Change the axis bytes on cycle 2 from <code>0001</code> to <code>0011</code> to set the blocked bit. The output changes from <code>85</code> to <code>89</code> in hexadecimal. No packet leaves this page. See the <a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/captures.md">capture format ↗</a>.</p></details>
     <details><summary>How do I check a downloaded proof?</summary>
       <p>The compiler emits an obligation. Run <code>lean Timing.lean</code> or <code>lean Scan.lean</code> with Lean 4.19.0. Use <code>z3 scan.smt2</code> for the independent queries. Expect <code>sat</code> then <code>unsat</code>. A proof file still needs to pass its checker. Review the generated statement and assumptions.</p></details>
     <div class="actions"><a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/language.md">Language reference ↗</a><a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/verification.md">Verification scope ↗</a></div>

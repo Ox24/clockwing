@@ -67,6 +67,7 @@
     <div>
       <h2>One scan at a time.</h2>
       <p>Every task reads one snapshot. It stages the next state and outputs together. A failed check resets the state and substitutes the declared fallback.</p>
+      <p>For distributed control, <a class="under" href="lab.html?task=diverter&amp;file=bus">replay two packed input frames</a> and watch the command byte change after a controller restart.</p>
       <p>In this controller, the fan turns on at 65 and stays on until the reading drops to 55. The postcondition checks what the program actually wrote.</p>
       <div class="actions"><a class="button" href="lab.html?task=thermal">Try the controller →</a><a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/language.md">Language guide ↗</a></div>
     </div>

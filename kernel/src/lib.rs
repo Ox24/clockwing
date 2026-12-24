@@ -4,6 +4,7 @@
 #![forbid(unsafe_code)]
 pub mod image;
 pub mod io;
+pub mod process;
 
 pub const SLOTS: usize = 256;
 pub const STATES: usize = 16;

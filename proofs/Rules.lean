@@ -212,4 +212,14 @@ theorem timely (start elapsed tail actual age d f : Nat)
     elapsed + actual ≤ d ∧ age + (elapsed + actual - start) ≤ f := by
   omega
 
+/-- The producer-clock label may be later than the physical sample by
+    up to the relative clock uncertainty. The host takes the maximum bound
+    over the accepted frames before using the shared freshness gate. -/
+theorem packet_age (sample label skew read gate tail actual oldest fresh : Int)
+    (clock : label - skew ≤ sample) (snapshot : sample ≤ read)
+    (advance : read ≤ gate) (delivery : 0 ≤ actual ∧ actual ≤ tail)
+    (age : read + skew - label ≤ oldest)
+    (guard : oldest + (gate - read) + tail ≤ fresh) :
+    0 ≤ gate + actual - sample ∧ gate + actual - sample ≤ fresh := by omega
+
 end Clockwing
