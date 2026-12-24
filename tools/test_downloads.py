@@ -98,7 +98,10 @@ def check(key, full):
         print(key, "Guest, proof text, report, instructions, solver input, tests and calls match. Edits refused.", flush=True)
         if full:
             assert b"LibraryProof.verified" in run(CLI, "verify", src)
-            print(key, "Definitions proved.", flush=True)
+            reviewed = run(sys.executable, ROOT/"tools/review_library.py", src)
+            assert b"Lean checked ReviewLibrary." in reviewed
+            assert b"tools/review_library.py "+src.encode() in z.read("README.txt")
+            print(key, "Definitions proved and independently reviewed.", flush=True)
             if starter:
                 assert b"Determinacy.determined" in run(CLI, "contract", src, "--require-unique")
                 print(key, "Entry result determined.", flush=True)

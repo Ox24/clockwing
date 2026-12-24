@@ -110,8 +110,8 @@ entry find deadline 250us fallback none(Index);</pre>
   </div>
   <div class="trio">
     <div><h3>Values and errors</h3>
-      <p>Use records, enums and fixed arrays. A <code>match</code> must cover every case. A checked division returns an optional value so the caller can handle a missing result.</p>
-      <a href="editor.html?example=channel">Handle a failed division →</a></div>
+      <p>An enum case can carry data. Return <code>Reply.Need(2)</code> when two units are missing. A <code>match</code> binds the amount and requires a response to each case.</p>
+      <a href="editor.html?example=credit&amp;panel=contract">Check a typed reply →</a></div>
     <div><h3>Bounded control flow</h3>
       <p>Use <code>for</code>, <code>break</code>, <code>continue</code> and early returns. A data-dependent <code>while</code> declares a limit. The verifier checks that the loop finishes within it.</p>
       <a href="editor.html?example=varint">Write an integer encoder →</a></div>
@@ -146,11 +146,12 @@ ensures { any x in xs { x == result } }</pre>
   <p class="explain">Run these commands from the kit in a POSIX shell with <code>clockwing</code>, Z3, Lean and Python on your path. In PowerShell, use <code>.\clockwing.exe</code> if the binary is in the current directory. Choose an unused directory for <code>--emit</code>.</p>
   <pre class="shell" id="commands" tabindex="0"><code>clockwing test programs/maximum.cw programs/maximum.cwt
 clockwing verify programs/maximum.cw
+python tools/review_library.py programs/maximum.cw
 clockwing contract programs/maximum.cw --require-unique
 clockwing verify programs/maximum.cw profiles/local.host --emit maximum-build
 python tools/review.py programs/maximum.cw profiles/local.host maximum-build/program.wasm</code></pre>
   <ol class="trio proof-steps">
-    <li><h3>Test and prove</h3><p>Tests run specific calls. Verification checks each function, including helpers. Z3 searches for violations. Lean checks the proof for all legal inputs and previous states.</p></li>
+    <li><h3>Test and prove</h3><p>Tests run specific calls. Verification checks every definition for all legal inputs and previous states. A reviewer can repeat the functional proof with Lean from source alone.</p></li>
     <li><h3>Review the specification</h3><p>A correct implementation can satisfy an incomplete contract. Check for alternative results. Add <code>--state</code> if the next state must also be determined.</p></li>
     <li><h3>Verify delivery</h3><p>The final command reads the source, host assumptions and exact guest bytes in a separate Lean checker. It does not execute the supplied module or rely on its generated proof script.</p></li>
   </ol>

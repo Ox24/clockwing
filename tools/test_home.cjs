@@ -46,6 +46,7 @@ async function check(browser,base,width,offline) {
   assert.match(await page.innerText("#caution"),/permitted by applicable law/);
   assert.match(await page.innerText("#caution"),/accept no liability/);
   assert.match(await page.innerText("#caution"),/live machinery/);
+  assert.match(await page.textContent("#commands"),/python tools\/review_library.py programs\/maximum.cw/);
   assert.match(await page.textContent("#commands"),/verify programs\/maximum.cw profiles\/local.host --emit maximum-build/);
   assert.match(await page.textContent("#comparison"),/Excluded at line 3/);
   assert.match(await page.textContent("#reason"),/26 µs/);

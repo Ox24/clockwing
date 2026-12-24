@@ -3,6 +3,7 @@
    kernel reduction. No compiler function or external text is evaluated. -/
 import Clockwing.Events
 import Project
+import Library
 import Lean
 
 open Lean Lean.Elab Lean.Elab.Command
@@ -146,5 +147,38 @@ elab "#clockwing_contract" : command => do
   literal "context" ctx
   literal "assignment" choice
   logInfo m!"Read {raw.length} source bytes."
+
+/- All functions, including unused helpers and size specializations. Only
+   literal data crosses the boundary. Unit keys name optional cold inputs.
+   Neither a module name nor an input field is read as Lean syntax. -/
+elab "#clockwing_library" : command => do
+  let raw ← file "CW_SOURCE" 65536
+  let some images := ClockwingFront.Functions.units raw | throwError "cannot read function library"
+  unless 1 ≤ images.length && images.length ≤ 128 do throwError "expected 1 to 128 units"
+  let [n] ← numbers "CW_ARG_COUNT" [0] | throwError "expected sample count"
+  unless 0 ≤ n && n ≤ 128 do throwError "expected at most one sample per definition"
+  let mut keys := []
+  for j in [:n.toNat] do
+    let some name ← IO.getEnv s!"CW_ARG_NAME_{j}" | throwError "missing sample name"
+    let k := ClockwingFront.key name
+    unless images.any (fun i => i.header.name == k) do
+      throwError "unknown function or size for initial values"
+    if keys.contains k then throwError "duplicate sample"
+    keys := keys ++ [k]
+  let mut examples := []
+  for i in images do
+    let defaults := i.inputs.map (fun x => min x.high (max x.low 0))
+    let k := i.header.name
+    let mut args := defaults
+    if keys.contains k then
+      args ← numbers s!"CW_ARGS_{keys.idxOf k}" []
+    unless args.length == i.inputs.length do throwError "wrong number of initial arguments"
+    examples := args :: examples
+    logInfo m!"Unit {i.header.name} {i.code.length} {i.states.length}."
+  literal "source" raw
+  literal "images" images
+  literal "listings" (images.map ClockwingFront.Image.code)
+  literal "examples" examples.reverse
+  logInfo m!"Read {raw.length} source bytes and {images.length} units."
 
 end ClockwingReview

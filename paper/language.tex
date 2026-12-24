@@ -826,6 +826,10 @@ The module definition is deliberately small. The interpreter, byte decoder and c
 
 A compiler-generated proof is convenient for distribution. A reviewer also needs a way to control the statement. The tools \code{review.py} and \code{review\_system.py} accept the data files and use fixed proof scripts from a trusted checkout. They do not execute submitted Lean code. The scripts obtain proposed literals, recheck the parsing and equality goals by kernel reduction and prove the general obligations for those literals. They also exhibit a successful initial call sequence. For programs whose starting conditions exclude the default sample, a reviewer can provide a concrete witness consisting of the offset and input values.
 
+The library path \code{review\_library.py} takes only the structured module or ordered project and optional examples of legal initial arguments. It checks every definition, including each specialization and any helper omitted from a deployment. By default each scalar argument starts at the in-range value nearest zero. A function requiring a nonempty packet needs a different example. The example is used only to establish non-vacuity. Safety remains universally quantified over the declared domain.
+
+The reviewer reconstructs the ordered list of images and checks that the instruction lists in the functional proof are exactly their code projections. For each image the checker verifies layout, ownership and one admitted context from the seeded state. Induction on the two aligned lists combines these facts with the universal proofs for the code to give \code{Functions.Checked}. The project theorem adds the exact source assembly equation. In a negative test an unused size violates its contract while the selected entry still passes. The library reviewer rejects it. A contradictory precondition also fails review, even though its implication would hold vacuously.
+
 The checker prints theorem identities and axiom dependencies. The wrapper checks them and records lengths and file digests. Permitted dependencies are the standard Lean principles of propositional extensionality, classical choice and quotient soundness. A proof hole, missing theorem, unexpected diagnostic or incomplete check fails review. File digests help identify the data used in a run. Within Lean the equalities concern the complete byte lists.
 
 This route needs Python, the checked project definitions and Lean. The front-end compiler, its proof generator and the external solver can be absent. The two routes share the specification and theorem library, so a common modeling error can survive both. There is also a trust boundary at the loader. The reviewer must select the intended files and a trusted manifest, confirm that the recorded bytes are the ones to be deployed and protect the integrity of the checker itself.
@@ -1421,12 +1425,14 @@ The examples are small and deliberately exercise particular design decisions. Th
 
 The release includes source, test fixtures, compiler binaries, an offline browser workbench and the manuscript sources~\cite{artifact08}. Use a trusted copy of the kit with the prescribed Lean and solver versions. The following shell commands use the Linux executable from the kit root. The Windows kit provides \code{clockwing.exe}. Commands that emit files require new destinations.
 
-First run the signed maximum and its tests, then trace a search. Check all definitions in the first module and require a unique result. Then validate an exact file. The final three commands explore all inputs of the encoder and count permitted assignments for first-match search and typed replies.
+First inspect the size family and check all eight functions directly from their source. Run the signed maximum and its tests, then trace a search. Check the maximum and require a unique result. Then validate an exact file. The final three commands explore all inputs of the encoder and count permitted assignments for first-match search and typed replies.
 \begin{source}
 \begin{verbatim}
 p=programs/maximum.cw
 h=profiles/local.host
 ./clockwing inspect programs/center.cw
+python tools/review_library.py \
+    programs/center.cw
 ./clockwing eval "$p" 'maximum([8,-3,5,2])'
 ./clockwing test "$p" programs/maximum.cwt
 ./clockwing trace programs/search.cw \
@@ -1512,7 +1518,7 @@ A programmer can write and verify a Clockwing function before deciding how it wi
 \section*{Availability and disclosure}
 The language guide and workbench are at \url{https://ox24.github.io/clockwing/}. The source and release archives are at \url{https://github.com/Ox24/clockwing}. This independent preprint has not been peer reviewed. OpenAI Codex assisted with research, design, implementation, proofs, experiments, figures and writing. No safety certification is claimed.
 
-\IEEEtriggeratref{27}
+\IEEEtriggeratref{22}
 \bibliographystyle{IEEEtran}
 \bibliography{references,refinement,language,citation,route-citation,timer-citation,refinement-citation,guard-citation,latch-citation}
 \end{document}

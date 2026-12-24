@@ -68,6 +68,7 @@ The calls return `8` and `-2`. Try initializing `best` to `0` in a copy. The pro
 
 ```sh
 clockwing verify programs/maximum.cw
+python tools/review_library.py programs/maximum.cw
 clockwing contract programs/maximum.cw --require-unique
 clockwing check programs/maximum.cw profiles/local.host
 clockwing verify programs/maximum.cw profiles/local.host --emit checked-maximum
@@ -77,6 +78,7 @@ python tools/review.py programs/maximum.cw profiles/local.host checked-maximum/p
 | Question | What the check establishes |
 |---|---|
 | Is the implementation correct? | `verify FILE` checks **every definition**, including unused helpers, against its stated requirements. This also works for a library without an entry. |
+| Can a reviewer check the definitions from source alone? | [`review_library.py`](docs/verification.md#review-every-function-from-source) uses a fixed Lean proof. It accepts a single module or a multi-file project and needs no Clockwing compiler or Z3. |
 | Is the specification precise? | `contract FILE --require-unique` checks that the specified result is determined. Delete just the second `ensures`. The same code remains correct, yet the specification now allows `9` for the first call. [Try both specifications](https://ox24.github.io/clockwing/#proof). |
 | Can it meet the deadline? | `check FILE HOST` applies the host prices. Here 32 instructions at 2 µs plus 10 µs each for start, fixed work and publication give **94 µs**. A 94 µs deadline is admitted. A 93 µs deadline is refused. |
 | Which executable does the proof cover? | `verify FILE HOST --emit DIR` checks the selected entry and saves the direct WebAssembly, source, profile, proof and report in a new directory. A reviewer can check the original files and delivered bytes independently with `tools/review.py`. |
@@ -169,6 +171,10 @@ python research/frontends.py --check
 python research/programs.py --check
 node research/events.mjs --check
 node research/values.mjs --check
+node research/variants.mjs --check
+node research/control.mjs --check
+node research/families.mjs --check
+python tools/test_library_review.py
 python research/contracts.py --check --verify
 python tools/test_docs.py
 python tools/check_delivery.py --full

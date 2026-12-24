@@ -150,6 +150,9 @@ pub(crate) fn build(p: &Program, embed: bool) -> String {
     | simp [truncDiv] <;> omega
     | simp only [truncDiv, true_and] <;> omega"
     };
+    // The bridge is still reflexivity. Normalize the interpreter in small
+    // definitional steps before conversion, so repeated register reads do
+    // not force the elaborator to unfold a large term at every occurrence.
     let mut defs = String::new();
     let mut domains = vec![];
     let mut goals = vec![];
@@ -217,7 +220,10 @@ def contract (image state : Nat → Int) : Prop :=
     {}
 
 theorem bridge (image state : Nat → Int) :
-    Safe program image state ↔ contract image state := Iff.rfl
+    Safe program image state ↔ contract image state := by
+  dsimp only [contract,program,Safe,walk,calculate,fits,List.getD,List.getElem?_cons_zero,
+    List.getElem?_cons_succ,Option.getD,Nat.reduceAdd,Nat.sub_zero,Nat.reduceSub]
+  rfl
 
 theorem correct (image state : Nat → Int) : Safe program image state := by
 {methods}

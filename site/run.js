@@ -112,6 +112,10 @@ const ClockwingRun = (() => {
       files.push(["profile.host",edit.host]);
       if (edit.calls.trim()) files.push(["run.cwr",edit.calls]);
     }
+    commands.push("", "Independent functional check from a trusted source kit",
+      "python /path/to/clockwing/tools/review_library.py "+unit,
+      "This checks every definition. Supply --initial 'name=value,...' for any",
+      "function whose precondition excludes the default. See docs/verification.md.");
     files.push(["README.txt",[
       "Clockwing 0.8.0    "+(timed ? "Verification inputs" : "Source files"),
       "",

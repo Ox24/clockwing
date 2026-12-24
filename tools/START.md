@@ -38,6 +38,10 @@ In a Windows kit replace `./clockwing` with `.\clockwing.exe` in PowerShell. Use
 
 The search checks 32,768 inputs. The fourth motion call is late and resets both child instances. The mailbox project shows how several files can form one program. [The FIFO workbench](workbench/events.html) lets two independent sources release jobs at the same instant.
 
+### Check a library from its source
+
+From a trusted kit, run `python tools/review_library.py programs/center.cw`. The [library reviewer](docs/verification.md#review-every-function-from-source) needs Python 3.11+ and Lean 4.19.0 with Lake. It checks both functions at all four sizes, using only the supplied source and trusted proof code. For a multi-file example run `python tools/review_library.py projects/mailbox/library.cwp --json`. Use the resulting digests to identify the reviewed files.
+
 ### Verify the delivered program
 
 The browser exports proposed proofs. To check a program, install Lean 4.19.0 and Z3 4.15.3 and use a native kit. Choose a new output directory. With Python 3.11+ and Lake, the final command also works from a trusted source-only kit using the guest in `programs/generated/maximum/direct.wasm`.

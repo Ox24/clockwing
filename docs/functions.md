@@ -221,6 +221,7 @@ python tools/review.py programs/maximum.cw profiles/local.host maximum-build/pro
 | `contract FILE --verify` | For the selected entry, can two different return values satisfy the written obligations under the same conditions? |
 | `check FILE HOST` | Does the entry meet its static resource and time bounds using the given costs? |
 | `verify FILE HOST` | Does the exact guest built from the entry meet the functional and timing obligations in the model? |
+| [`tools/review_library.py`](verification.md#review-every-function-from-source) | Can a reviewer prove the obligations for the whole library directly from source, without installing Clockwing or Z3? |
 | `tools/review.py` | Can the fixed Lean checker reconstruct the entry from the supplied source and host and accept these exact WebAssembly bytes? |
 
 An entry proof covers its expansion. Use the library check too when you intend to reuse helpers outside that expansion. `--emit` saves the source, profile, WebAssembly, proposed proof and checked report. The independent reviewer consumes the three data files. Run it from a trusted checkout. Never execute Lean text received from an untrusted build. For a nontrivial initial precondition, supply an admissible first example as described in [independent review](origin.md).
@@ -624,6 +625,7 @@ The project lists one to sixteen distinct files in dependency order. Use local l
 clockwing test projects/mailbox/library.cwp projects/mailbox/cases.cwt
 clockwing verify projects/mailbox/library.cwp
 clockwing check projects/mailbox/periodic.cwp profiles/local.host
+python tools/review_library.py projects/mailbox/library.cwp
 clockwing verify projects/mailbox/arrival.cwp profiles/local.host --emit queue-build
 python tools/review.py projects/mailbox/arrival.cwp profiles/local.host queue-build/program.wasm
 clockwing link projects/mailbox/arrival.cwp queue.cw

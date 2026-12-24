@@ -105,12 +105,25 @@ def evidence(log, project=False):
     return sizes, limits
 
 
+def load_source(path):
+    if path.suffix == ".cwp":
+        return load_project(path)
+    return load_file(path, FILES[0][1]), {}
+
+
+def freeze_project(work, extra, env):
+    """Give Lean only the manifest and files frozen by load_project."""
+    for i, (name, raw) in enumerate(extra.items(), -1):
+        key = "CW_MANIFEST" if i < 0 else f"CW_UNIT_{i}"
+        dest = Path(work) / key
+        dest.write_bytes(raw)
+        env[key] = str(dest.resolve())
+        if i >= 0:
+            env[f"CW_NAME_{i}"] = name
+
+
 def review(task, profile, binary, example=None):
-    extra = {}
-    if Path(task).suffix == ".cwp":
-        source, extra = load_project(Path(task))
-    else:
-        source = load_file(Path(task), FILES[0][1])
+    source, extra = load_source(Path(task))
     data = {"source": source, "profile": load_file(Path(profile), FILES[1][1]),
             "binary": load_file(Path(binary), FILES[2][1])}
     env = os.environ.copy()
@@ -129,13 +142,7 @@ def review(task, profile, binary, example=None):
         command = ["lake","env","lean","--tstack=65536","-j1"]
         script = None
         if extra:
-            for i, (name, raw) in enumerate(extra.items(), -1):
-                key = "CW_MANIFEST" if i < 0 else f"CW_UNIT_{i}"
-                dest = Path(work) / key
-                dest.write_bytes(raw)
-                env[key] = str(dest.resolve())
-                if i >= 0:
-                    env[f"CW_NAME_{i}"] = name
+            freeze_project(work, extra, env)
             command.append("--stdin")
             script = SCRIPT.read_bytes() + b"\n" + (ROOT / "tools/ReviewProject.lean.inc").read_bytes()
         else:

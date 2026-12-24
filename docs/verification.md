@@ -19,6 +19,7 @@
 | [`refine`](refinement.md) | Does this exact direct file implement the checked register program? | Byte identity in both directions, state invariants, call histories, output semantics and measured paths in a closed model | Source translation, model fidelity, engine and deployment remain external |
 | [`expand`](origin.md) | Does Lean recover the task from the source and profile? | Independent reader, layout, private state, profile arithmetic | No functional or binary proof at this step |
 | [`attest`](origin.md) | Does the actual module implement these source bytes? | `Origin.from_source` binds source, host and guest, including error paths and byte transfers | Formal source semantics, engine behavior and real costs need separate review |
+| [`review_library.py`](#review-every-function-from-source) | Can I check all functions directly from their definitions? | A fixed Lean proof reads the library or project, checks every declared size and confirms a valid initial call per definition. |
 | [`review.py`](origin.md) | Can I check these three files without compiler output or Z3? | Fixed Lean script proves the file theorem and exhibits a successful initial call | Requires a trusted checker and a feasible initial example |
 | [`events --verify`](events.md) | Are queue capacity, start and handoff bounded for all legal arrivals? | Separate guests, private state and FIFO prefix induction under minimum gaps | Requires bounded dispatch, service, correct FIFO behavior and one processor |
 | [`system --verify`](systems.md) | Does every release reach handoff by its absolute deadline? | Charge every path, prove service, honor each deadline and separate all reservations | Single processor, bounded wake, correct dispatch and declared upper costs |
@@ -44,6 +45,27 @@
 - A [project](functions.md#multiple-files) adds ordered source boundaries. The checker reads the project manifest and each source. A standalone linked file only supports a claim about its own bytes.
 - The [independent reader](../proofs/Functions.lean) gives meaning to structured source by expansion. It uses its own token trees, resolution, guarded flow and range rules. The reader and its definitions are part of what one must review. [Iteration proofs](../proofs/Iterations.lean) cover the reader's actual range plan. For in-range endpoints they establish the number of reserved positions, the exact ordered list of selected indices, and agreement for any accumulator step that skips inactive positions. The reduction theorem needs only a right identity. These results leave the translation of general statement bodies open. [Source traces](functions.md#step-through-a-call) separately compare the direct interpreter and the register program on specific calls.
 - Every release of an admitted deployment is covered in the specified model. An entry with only a deadline describes one isolated invocation. For recurring work, choose a release model and justify its service and arrival assumptions.
+
+## Review every function from source
+
+Use a trusted checkout or native kit with Python 3.11 or later and Lean 4.19.0 including Lake. The reviewer takes a `.cw` module or a `.cwp` project. You can also use it when the library has no entry.
+
+```sh
+python tools/review_library.py programs/library.cw
+python tools/review_library.py programs/center.cw --json
+python tools/review_library.py projects/mailbox/library.cwp
+python tools/review_library.py programs/packets.cw --initial 'route=0,1,1,0,2,7,9'
+```
+
+The last example has a precondition on the message length. The default witness picks the value nearest zero in each input field. The default length of zero violates `msg.bytes > 0`. The supplied witness gives tag 0, length 1, urgent 1 and four queue capacities. Arguments are integers in field order. Include all elements of an array, record fields in declaration order, and all stored fields of an optional or enum value. Supply Booleans as 0 or 1. Do not include an execution time or old state. Repeat `--initial` for different definitions or sizes, such as `--initial 'mean[1]=-9' --initial 'center[2]=-1,1'`. A witness establishes that a legal first call **exists**. The functional proof still covers all admitted calls and all declared previous states.
+
+[The driver](../tools/review_library.py) freezes the supplied bytes, hashes them and passes only data to a [fixed proof](../tools/ReviewLibrary.lean). It does not invoke Clockwing, Cargo, Z3 or a WebAssembly runtime. It does execute the trusted Lean and Lake code from the reviewer's kit. Keep that kit and its build cache separate from the submitted files. Never run a submitted proof, build configuration or compiled Lean module as part of this review.
+
+1. Lean reads the bytes again, expands the functions in declaration order and checks that every proposed instruction list is the one obtained from source. For a project it also proves that the original manifest and files assemble to those bytes.
+2. It checks private state ownership, valid storage layouts and a first call from the declared initial state for **each** definition.
+3. It proves the obligations for arbitrary arguments and old state subject to their domain. The [composition lemma](../proofs/LibraryReview.lean) pairs those proofs with the exact ordered expansions to obtain `Functions.Checked`. The [family theorem](../proofs/Families.lean) then applies to every size in each declared interval.
+
+The report lists each name, operation count and number of private state cells. `--json` includes a digest of the linked source and each original project file. A missing obligation, invalid witness, tactic failure or timeout leaves the claim unestablished. A library result alone says nothing about a particular guest, a deadline or uniqueness. Check these separately with [independent delivery review](origin.md) and [contract review](contracts.md#review-a-claim-without-the-compiler).
 
 ## Functional contracts
 
