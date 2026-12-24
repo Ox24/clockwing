@@ -1,0 +1,180 @@
+{
+  "source_sha256": "98cc514bc81603c27c63d62c675ba7ebf319d34f4e7b10adb2c994615c95031c",
+  "contexts_per_variant": 332,
+  "assignments_per_context": 4,
+  "assignment_rows": 21248,
+  "variants": [
+    {
+      "mask": 0,
+      "clauses": [],
+      "permitted": 1328,
+      "contexts_with_output_choice": 332,
+      "contexts_with_transition_choice": 332
+    },
+    {
+      "mask": 1,
+      "clauses": [
+        "hot"
+      ],
+      "permitted": 1084,
+      "contexts_with_output_choice": 210,
+      "contexts_with_transition_choice": 332
+    },
+    {
+      "mask": 2,
+      "clauses": [
+        "cold"
+      ],
+      "permitted": 944,
+      "contexts_with_output_choice": 140,
+      "contexts_with_transition_choice": 332
+    },
+    {
+      "mask": 3,
+      "clauses": [
+        "hot",
+        "cold"
+      ],
+      "permitted": 700,
+      "contexts_with_output_choice": 18,
+      "contexts_with_transition_choice": 332
+    },
+    {
+      "mask": 4,
+      "clauses": [
+        "hold"
+      ],
+      "permitted": 1292,
+      "contexts_with_output_choice": 314,
+      "contexts_with_transition_choice": 332
+    },
+    {
+      "mask": 5,
+      "clauses": [
+        "hot",
+        "hold"
+      ],
+      "permitted": 1048,
+      "contexts_with_output_choice": 192,
+      "contexts_with_transition_choice": 332
+    },
+    {
+      "mask": 6,
+      "clauses": [
+        "cold",
+        "hold"
+      ],
+      "permitted": 908,
+      "contexts_with_output_choice": 122,
+      "contexts_with_transition_choice": 332
+    },
+    {
+      "mask": 7,
+      "clauses": [
+        "hot",
+        "cold",
+        "hold"
+      ],
+      "permitted": 664,
+      "contexts_with_output_choice": 0,
+      "contexts_with_transition_choice": 332
+    },
+    {
+      "mask": 8,
+      "clauses": [
+        "remember"
+      ],
+      "permitted": 664,
+      "contexts_with_output_choice": 332,
+      "contexts_with_transition_choice": 332
+    },
+    {
+      "mask": 9,
+      "clauses": [
+        "hot",
+        "remember"
+      ],
+      "permitted": 542,
+      "contexts_with_output_choice": 210,
+      "contexts_with_transition_choice": 210
+    },
+    {
+      "mask": 10,
+      "clauses": [
+        "cold",
+        "remember"
+      ],
+      "permitted": 472,
+      "contexts_with_output_choice": 140,
+      "contexts_with_transition_choice": 140
+    },
+    {
+      "mask": 11,
+      "clauses": [
+        "hot",
+        "cold",
+        "remember"
+      ],
+      "permitted": 350,
+      "contexts_with_output_choice": 18,
+      "contexts_with_transition_choice": 18
+    },
+    {
+      "mask": 12,
+      "clauses": [
+        "hold",
+        "remember"
+      ],
+      "permitted": 646,
+      "contexts_with_output_choice": 314,
+      "contexts_with_transition_choice": 314
+    },
+    {
+      "mask": 13,
+      "clauses": [
+        "hot",
+        "hold",
+        "remember"
+      ],
+      "permitted": 524,
+      "contexts_with_output_choice": 192,
+      "contexts_with_transition_choice": 192
+    },
+    {
+      "mask": 14,
+      "clauses": [
+        "cold",
+        "hold",
+        "remember"
+      ],
+      "permitted": 454,
+      "contexts_with_output_choice": 122,
+      "contexts_with_transition_choice": 122
+    },
+    {
+      "mask": 15,
+      "clauses": [
+        "hot",
+        "cold",
+        "hold",
+        "remember"
+      ],
+      "permitted": 332,
+      "contexts_with_output_choice": 0,
+      "contexts_with_transition_choice": 0
+    }
+  ],
+  "negative_control": {
+    "temp": 64,
+    "old": 0,
+    "intended": [
+      0,
+      0
+    ],
+    "actual": [
+      1,
+      1
+    ],
+    "determines_transition": true
+  }
+}

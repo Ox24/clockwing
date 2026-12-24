@@ -1,0 +1,118 @@
+"""Cross-check contract proofs directly from bytes. Also test fail-closed CLI use."""
+from hashlib import sha256
+import os
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+import review
+import review_contract as verifier
+
+ROOT = review.ROOT
+CLI = ROOT / "target/release" / ("clockwing.exe" if os.name == "nt" else "clockwing")
+WEAK = ROOT / "examples/thermal.cw"
+FULL = ROOT / "paper/examples/complete.cw"
+ORDER = """task Order period 1000 deadline 100 fresh 110
+input high : bool at 20
+input low : int[-2,2] at 0
+output first : int[-2,2] at 20 fallback 0
+output second : bool at 1 fallback false
+requires high
+write second = high
+write first = low
+ensures result(second) == high
+"""
+
+
+class ContractReview(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        verifier.prepare()
+        cls.folder = TemporaryDirectory()
+        cls.addClassCleanup(cls.folder.cleanup)
+        cls.task = Path(cls.folder.name) / "case.cw"
+
+    def test_strong_claim(self):
+        result = verifier.check(FULL, state=True)
+        self.assertEqual(result["theorem"], "ReviewContract.determined")
+        self.assertEqual(result["sha256"], sha256(FULL.read_bytes()).hexdigest())
+
+    def test_weaker_specification(self):
+        alternative = dict(case="60,0", alternative="1,0")
+        result = verifier.check(WEAK, **alternative)
+        self.assertEqual(result["theorem"], "ReviewContract.alternatives")
+        with self.assertRaises(review.Rejected):
+            verifier.check(WEAK)
+        with self.assertRaises(review.Rejected):
+            verifier.check(FULL, **alternative)
+
+    def test_state_only_alternative(self):
+        with self.assertRaises(review.Rejected):
+            verifier.check(WEAK, case="60,0", alternative="0,1")
+        result = verifier.check(WEAK, state=True, case="60,0", alternative="0,1")
+        self.assertEqual(result["scope"], "outputs and next state")
+
+    def test_private_cells_and_clock(self):
+        result = verifier.check(ROOT / "blocks/merge.cw", state=True,
+                                case="0,1,1,1,0,0", alternative="0,0,0,1,0")
+        self.assertEqual(result["theorem"], "ReviewContract.alternatives")
+        result = verifier.check(ROOT / "timed/settle.cw", state=True,
+                                case="8,1,0,0,0,0", alternative="1,1,0,0,0,1,1")
+        self.assertEqual(result["theorem"], "ReviewContract.alternatives")
+
+    def test_declaration_order_precondition_and_negatives(self):
+        self.task.write_bytes(ORDER.encode())
+        with self.assertRaises(review.Rejected):
+            verifier.check(self.task, case="1,-1", alternative="-2,1")
+        result = verifier.check(self.task, initial="1,0", case="1,-1", alternative="-2,1")
+        self.assertEqual(result["theorem"], "ReviewContract.alternatives")
+
+    def test_no_vacuity(self):
+        for text in (ORDER.replace("requires high", "requires false"),
+                     ORDER.replace("write second = high", "write second = false")):
+            self.task.write_bytes(text.encode())
+            with self.assertRaises(review.Rejected):
+                verifier.check(self.task, initial="1,0", case="1,-1", alternative="-2,1")
+
+    def test_witness_requires_exact_values(self):
+        for request in [dict(case="60,0", alternative="1"), dict(case="60", alternative="1,0"),
+                        dict(case="126,0", alternative="1,0"), dict(case="60,0", alternative="2,0"),
+                        dict(case="60,0", alternative="0,0")]:
+            with self.subTest(request=request), self.assertRaises(review.Rejected):
+                verifier.check(WEAK, **request)
+        for args in (dict(initial="#eval foo"), dict(case="60,0"), dict(alternative="1,0")):
+            with patch.object(subprocess, "run", side_effect=AssertionError), self.assertRaises(review.Rejected):
+                verifier.check(WEAK, **args)
+
+    def test_missing_claim_or_unexpected_axiom(self):
+        log = "Read 331 source bytes.\n"
+        for key in ["code", "listed", "layout", "safe", "feasible", "valid", "unique", "determined"]:
+            log += f"'ReviewContract.{key}' depends on axioms: [propext, Quot.sound]\n"
+        verifier.evidence(log, 331, False)
+        for bad in [log.replace("propext", "sorryAx", 1), log.replace("331", "2"),
+                    log.replace("unique", "determined"), log + "warning\n", log + log]:
+            with self.assertRaises(review.Rejected):
+                verifier.evidence(bad, 331, False)
+        with self.assertRaises(review.Rejected):
+            verifier.evidence(log, 331, True)
+
+    def test_strict_cli_and_reordered_proof(self):
+        def run(*args, expected=0):
+            p = subprocess.run([CLI, "contract", *args], cwd=ROOT, timeout=360, capture_output=True)
+            data = p.stdout + p.stderr
+            self.assertEqual(p.returncode, expected, data)
+            return data
+        self.assertIn(b"Determinacy.alternatives", run(WEAK, "--require-unique", expected=1))
+        self.assertIn(b"Determinacy.determined", run(FULL, "--state", "--require-unique"))
+        proof = Path(self.folder.name) / "Proof.lean"
+        proof.write_bytes(run(WEAK, "--lean"))
+        self.assertIn(b"Determinacy.alternatives", run(WEAK, "--check", proof))
+        self.assertIn(b"differs", run(WEAK, "--state", "--check", proof, expected=1))
+        proof.write_bytes(proof.read_bytes() + b"-- changed\n")
+        self.assertIn(b"differs", run(WEAK, "--check", proof, expected=1))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

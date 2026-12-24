@@ -16,7 +16,7 @@ pub(super) fn run(p: &Program, source: &str, rest: &[String]) -> Check<String> {
         }
         ["--finite"] => return explore(p, scope, 100_000),
         ["--smt"] => return Ok(query(p, scope)),
-        [] | ["--lean" | "--verify"] | ["--check", _] => (),
+        [] | ["--lean" | "--verify" | "--require-unique"] | ["--check", _] => (),
         _ => return Err(HELP.into()),
     }
     let report = analyze(p, scope, |s| checker("z3", &["-T:20", "-in"], s))?;
@@ -54,5 +54,11 @@ pub(super) fn run(p: &Program, source: &str, rest: &[String]) -> Check<String> {
             return Err(format!("Missing Lean declaration {k}"));
         }
     }
-    Ok(format!("{result}\nLean checked conformance, nonempty initial conditions and {theorem} for the supplied source.\nScope is one successful reaction, with no deadline or physical safety claim."))
+    let summary = format!("{result}\nLean checked conformance, nonempty initial conditions and {theorem} for the supplied source.\nScope is one successful reaction, with no deadline or physical safety claim.");
+    if args == ["--require-unique"] && !report.determined() {
+        return Err(format!(
+            "Contract does not determine the requested results.\n{summary}"
+        ));
+    }
+    Ok(summary)
 }

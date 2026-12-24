@@ -92,4 +92,34 @@ elab "#clockwing_config" : command => do
   literal "manifest" raw
   literal "settings" cfg
 
+/- A source-only review consumes no generated proof, host or executable.
+   The three optional lists are values, never syntax. A fixed proof checks
+   that the supplied context and writer choices are legal for the source. -/
+private def numbers (key : String) (defaultValues : List Int) : IO (List Int) := do
+  let some raw ← IO.getEnv key | return defaultValues
+  if raw.isEmpty then return []
+  if raw.length > 4096 then throw (IO.userError "overlong sample")
+  let some values := (raw.splitOn ",").mapM String.toInt? |
+    throw (IO.userError "expected comma-separated integers")
+  return values
+
+elab "#clockwing_contract" : command => do
+  let raw ← file "CW_SOURCE" 65536
+  let some image := ClockwingFront.read raw | throwError "cannot read controller source"
+  let samples := image.inputs.map (fun x => min x.high (max x.low 0))
+  let defaults := match image.code with
+    | .clock _ :: _ => 0 :: samples
+    | _ => samples
+  let first ← numbers "CW_INITIAL" defaults
+  let ctx ← numbers "CW_CONTEXT" []
+  let choice ← numbers "CW_ALTERNATIVE" []
+  unless first.length == defaults.length do throwError "wrong number of initial values"
+  literal "source" raw
+  literal "image" image
+  literal "listing" image.code
+  literal "sample" first
+  literal "context" ctx
+  literal "assignment" choice
+  logInfo m!"Read {raw.length} source bytes."
+
 end ClockwingReview

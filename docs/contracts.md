@@ -1,0 +1,110 @@
+# Does the contract determine the result?
+
+[Interactive example](https://ox24.github.io/clockwing/#contracts) · [Thermal](../examples/thermal.cw) · [Full specification](../paper/examples/complete.cw) · [Lean definitions](../proofs/Contract.lean) · [Experiment](../research/results/contracts.json)
+
+A passing implementation can leave important decisions unspecified. Consider a fan that switches on at 65, off at 55, and holds its previous setting in between. Thermal has one postcondition.
+
+```text
+ensures temp < 65 || result(fan)
+```
+
+It requires cooling in the hot range. A controller that always runs the fan also meets this requirement. At 60 with the fan previously off, the actual controller chooses off. The contract still permits on.
+
+## Inspect one case
+
+Use a native kit in an isolated test environment with simulated I/O. Run the commands from the kit root. For a checkout, replace `./clockwing` with `cargo run --`. The [browser example](https://ox24.github.io/clockwing/#contracts) performs this calculation locally.
+
+```sh
+./clockwing contract examples/thermal.cw --case 60,0
+./clockwing contract paper/examples/complete.cw --case 60,0
+```
+
+The table shows the two results for each candidate pair. One pair is computed by the program. Other permitted pairs show a choice in the specification. An excluded row identifies the first failed condition for that candidate.
+
+| Command | Next memory | One clause | All four |
+|---|---|---|---|
+| Off | Off | Program | Program |
+| On | Off | Permitted | Violates the hold rule |
+| Off | On | Permitted | Violates the memory rule |
+| On | On | Permitted | Violates the hold rule |
+
+The complete task defines `mid` before the writers. Its four postconditions specify both values.
+
+```text
+let mid = temp > 55 && temp < 65
+next on = run
+write fan = run
+ensures temp < 65 || result(fan)
+ensures temp > 55 || !result(fan)
+ensures !mid || result(fan) == on
+ensures result(on) == result(fan)
+```
+
+There are 166 integer temperatures and two possible old states. The three temperature rules determine the command in all 332 contexts. Without the last rule, either value may be stored even when only one command is permitted. An incorrect stored value can change the next command in the middle range.
+
+| Rules in force | Permitted assignments across 332 contexts | Contexts with a choice of command | Contexts with a choice of command or next state |
+|---|---:|---:|---:|
+| Hot | 1,084 | 210 | 332 |
+| Hot, cold, hold | 664 | 0 | 332 |
+| All four | 332 | 0 | 0 |
+
+## Check all admissible contexts
+
+```sh
+./clockwing contract examples/thermal.cw --finite
+./clockwing contract paper/examples/complete.cw --state --finite
+./clockwing contract examples/thermal.cw --verify
+./clockwing contract paper/examples/complete.cw --state --require-unique
+```
+
+The last two commands require Z3 4.15.3 and Lean 4.19.0. Use `--state` immediately after the source path to include every next-state cell.
+
+| Mode | Result | Limits |
+|---|---|---|
+| `--case VALUES` | All assignments at one context, including the program row | Up to 4,096 assignments and 1 MiB of text |
+| `--finite` | Enumerate contexts and assignments until a difference, a failed obligation or full agreement | At most 100,000 evaluations. A difference found early says nothing about conformance elsewhere. |
+| No mode | Ask Z3 for an alternative and replay any concrete result | Relies on the translation and solver. The output names changed writers and source lines. |
+| `--smt` | Raw second query asking for a difference | Assumes feasibility and conformance were checked separately. A bare unsatisfiable result is insufficient. |
+| `--lean` | Generate a standalone Lean proof proposal | Generation runs Z3. It does not check the proof. |
+| `--verify` | Check a proof of agreement or a proof of a difference against the source bytes | Both are conclusive answers and return success. |
+| `--require-unique` | Require a Lean proof of agreement for automated builds | A verified alternative, failure or inconclusive result gives a nonzero exit code. |
+| `--check FILE` | Regenerate the proof, compare the bytes after CRLF normalization, then check the regenerated proof | Solver versions can select different witnesses. Supplied proof text is never executed. |
+
+A nonzero exit code can also signal syntax, precondition, solver, proof or resource failures. See the diagnostic before drawing a conclusion. A solver timeout, an abandoned enumeration and a tactic failure establish neither agreement nor a counterexample.
+
+For `--case` give the snapshot offset in microseconds first **only for clocked tasks**, then inputs in declaration order, then old state in cell order. Use comma-separated integers with `0` and `1` for Booleans. Output columns come first in declaration order, followed by every next-state cell in cell order. This includes block cells and implicit timer or edge cells. The diagnostic for a wrong field count lists the required names. A clocked task's host bookkeeping is outside this vector.
+
+## Review a claim without the compiler
+
+Use Python 3.11+, Lake and Lean from a trusted checkout or native kit. The reviewer reads one source file. To review a counterexample, supply the context and a complete alternative in the order above. To require agreement, omit the two lists.
+
+```sh
+python tools/review_contract.py examples/thermal.cw --case 60,0 --alternative 1,0
+python tools/review_contract.py paper/examples/complete.cw --state
+```
+
+The first command proves the program chooses a different output under exactly those conditions and both assignments satisfy the specification. The second requires a result and proves agreement of all permitted assignments, including state. Add `--json` for the source digest, byte count, scope and theorem name.
+
+The reviewer tries an initial offset of zero and an input tuple with each value as close as possible to zero. A precondition can exclude this sample. Use `--initial` to supply an admissible input with the offset first for clocked tasks. Old state at initialization always comes from the source. For a leading negative value, use the form `--case=-5,0`. A witness at a declared state may be unreachable. Use `prove` separately to explore reachability.
+
+[The driver](../tools/review_contract.py) freezes the source bytes and selects a [fixed proof](../tools/ReviewContract.lean) with one of two endings. It does not read an author-supplied Lean script. No Rust executable, external solver, target profile or WebAssembly runtime is involved. The driver accepts only the expected theorem names and standard Lean axiom dependencies. Trust still includes the review package, its library and reader, Lean and the local execution environment.
+
+## What the proof means
+
+Fix a decoded input image, any clock offset and all old state. A context is admissible if it meets the declared ranges and task preconditions. For an admissible context, run the unmodified expressions. When testing alternatives, replace the value stored at **every** task output and next-state writer with an independent, in-range choice. Recompute the dependent expressions, including all `result` references. Keep the range and arithmetic checks, assertions, caller obligations and postconditions. A `let` or exported block value remains its defining expression.
+
+The proof has three parts.
+
+1. Lean reads the source, checks layout and state isolation and exhibits an admissible input at initialization. The implementation satisfies its obligations for every admissible context over declared ranges.
+2. The actual result therefore belongs to the relation for each such context. This prevents a contradictory relation from establishing agreement by having no results.
+3. For each fixed context, all permitted assignments agree on the observed writers, or a particular pair disproves agreement. Only output writes are observed by default. With `--state` the comparison includes every next-state write. Both modes allow all writers to vary together during the search.
+
+The Lean definition quantifies over two arbitrary assignments. Z3 can search for just one alternative to the program because the program is already a permitted assignment. A reported difference includes a concrete program row and a legal alternative. The [source semantics](../proofs/Clockwing/Semantics.lean) are also used by the normal verification path.
+
+## Limits of this result
+
+This question concerns one successful source reaction under the chosen expressions. Changing `temp >= 65` to `temp >= 64` and using `ensures result(fan) == run` plus `ensures result(on) == run` determines both results. At 64 with the previous fan off it still violates the intended rule. Use requirements independent of implementation aliases and test the boundary cases.
+
+An allowed choice can be deliberate, especially for private state. The analysis covers declared states, including unreachable ones. It does not decide which future input sequences are possible, whether another implementation would be appropriate, or whether the behavior matches a physical requirement. A rejected input takes the fault path. Use the [file proof](origin.md) for executable behavior and the [system theorem](systems.md) for handoff by every deadline, including fault responses. Timing also needs validated platform bounds.
+
+[IronSpec](https://www.usenix.org/conference/osdi24/presentation/goldweber) studies tests and mutations of specifications. [specdet](https://github.com/q5438722/spec-completeness-checking) checks observational determinism for contracts in Verus. [Kind 2](https://arxiv.org/abs/2205.09082) addresses the separate question of contract realizability. Clockwing checks a particular stateful source program and makes the choice of observable state explicit.

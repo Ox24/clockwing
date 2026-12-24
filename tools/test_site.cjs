@@ -79,7 +79,9 @@ async function check(browser,base,width,offline){
   await page.waitForSelector("#fanResult.pass");
   await page.waitForSelector("#boundResult.pass");
   await fit();
-  assert.match(await page.innerText("h1"),/language for real-time systems/i);
+  assert.equal((await page.innerText("h1")).replace(/\s+/g," "),"A programming language for hard real-time systems");
+  assert.doesNotMatch(await page.innerText(".hero"),/how much code|when should|scans?|fits\b/i);
+  assert.match(await page.innerText(".proof-steps"),/counterexample against the source/);
   assert.doesNotMatch(await page.innerText("main"),/\bscans?\b|\bfits?\b/i);
   assert.match(await page.textContent("#fanWhy"),/332 transitions/);
   const warning=page.locator("#caution");
@@ -106,7 +108,7 @@ async function check(browser,base,width,offline){
   assert.match(await page.textContent("#subsetCount"),/4 of 4 assignments allowed at 60/);
   assert.equal(await page.locator("#permittedRows .program").count(),1);
   assert.equal(await page.locator("#permittedRows .permitted").count(),3);
-  assert.match(await page.textContent("#proofScript"),/clockwing contract paper\/examples\/complete.cw --state --verify/);
+  assert.match(await page.textContent("#proofScript"),/clockwing contract paper\/examples\/complete.cw --state --require-unique/);
   if(!offline)await page.locator("#contracts").screenshot({path:screens+"/choices"+width+".png"});
   await page.click("[data-clauses='3']");
   assert.match(await page.innerText("#subsetCount"),/2 of 4/);

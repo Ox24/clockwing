@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#fbf8ef">
-  <meta name="description" content="Learn Clockwing, a programming language for real-time systems. Write typed tasks with deadlines, verify contracts with Lean and Z3, and generate Rust or WebAssembly.">
+  <meta name="description" content="Write periodic tasks in Clockwing, a programming language for hard real-time systems. Check output contracts and deadline proofs. Generate Rust or WebAssembly.">
   <link rel="canonical" href="https://ox24.github.io/clockwing/">
   <meta property="og:image" content="https://ox24.github.io/clockwing/brand/swallow.png">
-  <meta property="og:title" content="Clockwing · A language for real-time systems">
+  <meta property="og:title" content="Clockwing · A programming language for hard real-time systems">
   <meta property="og:description" content="Write a periodic task. Check its output contracts and prove a response bound under explicit worst-case assumptions.">
   <link rel="icon" href="brand/icon.svg">
   <link rel="stylesheet" href="style.css">
-  <title>Clockwing · A language for real-time systems</title>
+  <title>Clockwing · A programming language for hard real-time systems</title>
   <script defer src="project-data.js"></script>
   <script defer src="engine.js"></script>
   <script defer src="guide.js"></script>
@@ -24,10 +24,10 @@
 <section class="hero wrap">
   <div>
     <p class="eyebrow"><span class="dot"></span> Clockwing &nbsp; / &nbsp; Research preview 0.8.0</p>
-    <h1>A language for <span>real-time</span> systems</h1>
-    <p class="intro">Write a periodic task, specify what it must compute and declare a hard deadline. Clockwing generates code and machine-checkable proofs of program properties and response bounds.</p>
+    <h1>A programming language for hard <span>real-time</span> systems</h1>
+    <p class="intro">Write a task with typed inputs, persistent state and fallback outputs. Specify what it must compute. Check that the generated WebAssembly implements the program and that every release meets its deadline.</p>
     <div class="actions"><a class="button" href="#language">Learn the language <span>↓</span></a><a class="under" href="lab.html?task=thermal">Open workbench →</a></div>
-    <p class="note">Timing proofs require worst-case bounds for the target system.</p>
+    <p class="note">Deadline proofs require worst-case bounds for execution, scheduling and I/O on the target system.</p>
     <div class="hero-links"><a class="under hero-paper" href="clockwing-language.pdf">Read the language paper ↗</a><a class="under hero-paper" href="#caution">Execution risks and liability ↓</a></div>
   </div>
   <figure><img src="brand/swallow.png" width="1536" height="1024" alt="Clockwing’s fork-tailed swallow in flight over a factory and a river."></figure>
@@ -166,14 +166,15 @@
 ./clockwing prove examples/thermal.cw
 ./clockwing verify examples/thermal.cw profiles/local.host
 ./clockwing contract examples/thermal.cw --verify
-./clockwing contract paper/examples/complete.cw --state --verify
+./clockwing contract paper/examples/complete.cw --state --require-unique
 ./clockwing wasm examples/thermal.cw profiles/local.host fan.wasm
 ./clockwing attest examples/thermal.cw profiles/local.host fan.wasm</code></pre></div>
   </div>
   <dl class="proof-steps">
     <div><dt>check</dt><dd>Reject unsafe arithmetic, overlapping ports, missing assignments and unsupported host budgets. This is the compiler’s admission check.</dd></div>
     <div><dt>prove</dt><dd>Explore the reachable states. For Thermal, expect two states and 332 transitions. This check isolates program behavior from timing and transport faults.</dd></div>
-    <div><dt>verify</dt><dd>Z3 checks that initialization admits an input, then seeks a violation over all declared states. Lean checks the generated register program, its contracts and the timing inequalities. This step checks the compiled plan. The next step connects it to the files.</dd></div>
+    <div><dt>verify</dt><dd>Z3 checks that initialization admits an input, then seeks a violation over all declared states. Lean checks the generated register program, its contracts and the timing inequalities. This step checks the compiled plan.</dd></div>
+    <div><dt>contract</dt><dd>Check whether the same inputs and previous state permit a different output. Add <code>--state</code> to include the next state. Lean checks the proof of agreement or the counterexample against the source. <code>--require-unique</code> fails the build if a choice remains. <a class="under" href="https://github.com/Ox24/clockwing/blob/v0.8.0/docs/contracts.md">Read the definition ↗</a></dd></div>
     <div><dt>wasm · attest</dt><dd>Emit an import-free WebAssembly file. A separate reader in Lean parses the program and profile, expands blocks and checks state ownership. It connects those files to the exact module bytes, call behavior and operation counts.</dd></div>
     <div><dt>Independent review</dt><dd>In a trusted source kit, run <code>python tools/review.py examples/thermal.cw profiles/local.host fan.wasm</code>. This checks the three files and an accepted first call using Lean. It needs no compiler, external solver or proof supplied by the program author.</dd></div>
   </dl>

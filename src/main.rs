@@ -23,6 +23,7 @@ const HELP: &str = concat!(
   clockwing prove TASK [maximum transitions, default 100000]
   clockwing contract TASK --case VALUES
   clockwing contract TASK [--state] [--finite | --smt | --verify | --lean | --check FILE]
+  clockwing contract TASK [--state] --require-unique
   clockwing run TASK HOST TRACE
   clockwing bus TASK HOST CAPTURE.bus
   clockwing domain TASK HOST LAYOUT [--rust | --lean | --verify | --replay LOG | --audit LOG]

@@ -125,6 +125,10 @@ Use consecutive local job numbers and supply the actual snapshot offset. Rejecte
 
 The source is limited to 64 KiB, nesting to 32 expression levels and the lowered program to 256 instructions. Run `clockwing ir TASK` to see source lines and operand slots. Constants, reads, arithmetic, gates and writes cost slots. Aliasing a register using `let` does not. The expanded code has no user loops, recursion, dynamic calls, exceptions, pointers, heap, locks, floating point or unbounded queues. Use state for a bounded piece of work each period.
 
+## Testing a specification
+
+The compiler checks whether the implementation meets its promises. A different question is whether those promises leave an unintended choice. Run `clockwing contract examples/thermal.cw --case 60,0` to inspect all assignments, or `clockwing contract paper/examples/complete.cw --state --require-unique` to require a proof of agreement. A deliberate choice is legal in Clockwing. See [contract determinacy](contracts.md).
+
 ## Trace format
 
 Each non-comment row is whitespace-separated.

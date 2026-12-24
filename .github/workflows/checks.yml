@@ -57,6 +57,8 @@ jobs:
           node research/blocks.mjs --check
           node research/system.mjs --check
           python3 research/language.py --check
+          python3 research/contracts.py --check --verify
+          python3 tools/test_contract_review.py
           "$RUNNER_TEMP/solver/bin/python" validation/check.py --blocks --compare research/results/blocks-validation.json
           python3 tools/test_bundle.py
           python3 tools/test_project.py
@@ -131,6 +133,9 @@ jobs:
           node research/blocks.mjs --kit --check
           node research/system.mjs --kit --check
           python3 research/language.py --kit --check
+          python3 research/contracts.py --kit --check
+          python3 tools/review_contract.py paper/examples/complete.cw --state
+          python3 tools/review_contract.py examples/thermal.cw --case 60,0 --alternative 1,0
           python3 tools/systems.py --kit
           python3 research/origins.py --kit --check --only merge pair stereo
           ./clockwing expand blocks/merge.cw profiles/local.host --check blocks/generated/merge/Expansion.lean

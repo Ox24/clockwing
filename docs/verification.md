@@ -5,6 +5,8 @@
 | `check` | Does this program meet its static limits? | Type and interval checks, memory, response and selected phase bounds | Assertions still execute and can fail |
 | `verify` | Do admission, Z3 and both Lean checks succeed together? | All four checks pass | Requires external checkers on PATH |
 | `prove` | Can a valid input sequence violate an assertion or postcondition? | Exhaustion of the finite reachable graph | Budget exhaustion is inconclusive |
+| [`contract --verify`](contracts.md) | Can the same inputs and old state permit another result? | Lean proves agreement or validates a pair of legal results | Use `--state` to observe memory and `--require-unique` to reject alternatives in a build |
+| [`review_contract.py`](contracts.md#review-a-claim-without-the-compiler) | Can I check agreement or a particular alternative directly? | Fixed Lean script checks the source, conformance, admissible initialization and requested claim | One successful reaction over declared ranges |
 | `smt` + Z3 | Is there an in-range state and input that violates the scan contract? | `sat` then `unsat` | Over-approximates reachable states |
 | `vc` + Lean | Can Lean prove the emitted scan proposition? | Kernel accepts the proof | Conditional on preconditions and translation |
 | `lean` + Lean | Do these numeric assumptions imply the timing bounds? | Checked instance and general lemmas | No machine timing measurement |
@@ -40,6 +42,10 @@ The SMT and functional Lean generators separately translate the instruction list
 The [Lean IR model](../proofs/IR.lean) interprets the concrete list over decoded integer inputs and state. `Scan.shape` checks earlier register references, slot count and complete port extents. `Scan.layout` compares accesses with the declaration tables and checks for overlap and invalid initialization. `Scan.bridge` checks definitional equality between that interpretation and the separately generated formula. `Scan.correct` proves the resulting conditional obligations. The separate `Instance.image_matches` theorem checks the [encoded controller words](object.md). Byte execution in Rust, the physical wiring and transport remain outside these proofs.
 
 Also run a domain check to exclude vacuity. The generated proof tactic handles the examples, but arbitrary nonlinear arithmetic or complicated conditions can defeat automation. A failed tactic does not establish a bug. Inspect the emitted statement before supplying another proof. `#print axioms` makes dependencies visible. The checked examples use Lean's standard foundations and no proof holes. Run `python tools/adversarial.py` after the release build to try false postconditions, changed instructions and invalid numeric certificates.
+
+## Contract determinacy
+
+Run `clockwing contract TASK --verify` after conformance to search for other permitted results. The Z3 query compares the implementation with another assignment to every writer. Lean checks the original source bytes. A positive proof covers all pairs. A negative proof contains a particular program result and a permitted alternative. Neither result decides whether the specification expresses the intended behavior. The [detailed reference](contracts.md) describes the two scopes, non-vacuity, solver checks, proof replay and the separate strict mode for automation.
 
 ## Timing assumptions
 

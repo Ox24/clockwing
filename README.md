@@ -5,7 +5,7 @@
 
 # Clockwing
 
-**Clockwing is a programming language for real-time systems with machine-checkable contracts.**
+**Clockwing is a programming language for hard real-time systems with machine-checkable contracts.**
 
 A program states what each task computes, how it responds to faults and when its output must be ready. The Rust compiler checks bounded arithmetic and memory use, then emits Rust or import-free WebAssembly. A finite explorer, Z3 and Lean check different properties of the program.
 
@@ -62,6 +62,20 @@ python tools/review.py examples/thermal.cw profiles/local.host fan.wasm
 The example [host](profiles/local.host) reserves 10 µs from release to snapshot, 10 µs of fixed work, 2 µs per instruction and 10 µs through handoff. The worst-case sum is `10 + 10 + 14 × 2 + 10 = 58` µs. The condition is inclusive. Try [58 µs](https://ox24.github.io/clockwing/lab.html?task=thermal&deadline=58) and [57 µs](https://ox24.github.io/clockwing/lab.html?task=thermal&deadline=57). A rejection means the model cannot guarantee the deadline. The proof does not measure a particular processor.
 
 The postcondition above still permits a fan that always runs. In the [full contract](paper/examples/complete.cw), three additional clauses specify switch-off at 55, retention between the thresholds and agreement between state and output. This version has 30 instructions and a local response bound of 90 µs. [Edit the complete program](https://ox24.github.io/clockwing/project.html?project=complete).
+
+## Check the specification itself
+
+[Inspect all four choices at 60 degrees](https://ox24.github.io/clockwing/#contracts). With the previous fan off, the one-clause contract permits any combination of command and new state. Three clauses determine the output. The fourth determines what the program remembers.
+
+```sh
+./clockwing contract examples/thermal.cw --case 60,0
+./clockwing contract examples/thermal.cw --verify
+./clockwing contract paper/examples/complete.cw --state --require-unique
+python tools/review_contract.py examples/thermal.cw --case 60,0 --alternative 1,0
+python tools/review_contract.py paper/examples/complete.cw --state
+```
+
+The first command prints a table. The second proves there is a choice. The third requires a proof of agreement on all outputs and next states. The last two check the claims independently with Lean from the source bytes. [What agreement means](docs/contracts.md) explains why a contract that repeats a mistaken algorithm can still pass.
 
 ## Compose a program from blocks
 

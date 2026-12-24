@@ -26,6 +26,21 @@ Choose **Wasm** in [Technical studies](workbench/studies.html#wasm) to run the L
 
 Open **workbench/domain.html** and deliver the missing write on job 3. Continue to **Lost writes** to change the input or drop any of twelve messages. The two counters can produce identical command bits while revealing different losses. The [device study](workbench/clockwing-latches.pdf) and [host integration guide](docs/domain.md) describe the timing and error model.
 
+## Check the specification
+
+Use [the interactive comparison](workbench/index.html#contracts) to see all four combinations of command and next state at 60. In a native kit, the first two commands below need no other software. Proof commands need Z3 and Lean. The last two use a fixed source reviewer with Python, Lake and Lean.
+
+```sh
+./clockwing contract examples/thermal.cw --case 60,0
+./clockwing contract paper/examples/complete.cw --state --finite
+./clockwing contract examples/thermal.cw --verify
+./clockwing contract paper/examples/complete.cw --state --require-unique
+python tools/review_contract.py examples/thermal.cw --case 60,0 --alternative 1,0
+python tools/review_contract.py paper/examples/complete.cw --state
+```
+
+The short specification permits a different output with the same input and previous state. The four-clause specification fixes both values. See [the scope and limitations](docs/contracts.md).
+
 ## Check a program or project
 
 The task workbench can download a verification ZIP containing the source, profile, WebAssembly and proof proposals. Extract the ZIP and use its README for the exact commands. In the project workbench, edit a block, a host profile or the shared processor manifest. Check the project and download a multi-task ZIP for Lean. Edits stay local to the tab.

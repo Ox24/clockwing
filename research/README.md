@@ -1,5 +1,13 @@
 # Reproducing the Clockwing experiments
 
+## Contract determinacy
+
+Run `python research/contracts.py --check --verify` after building the release compiler and browser module. In an extracted native kit add `--kit`. The study needs Python 3.11+, Node 20+, Z3 4.15.3 and Lean 4.19.0. Omit `--verify` to replay the experiment without the Lean batch. Use `python tools/test_contract_review.py` in the source checkout for independent review tests.
+
+The [experiment](contracts.py) deletes every subset of the four postconditions from [one program](../paper/examples/complete.cw), leaving the implementation unchanged. The [browser driver](relations.mjs) computes every candidate result, including which clause first excludes it. Python compares all 21,248 rows with a separate three-interval model. Each variant gives 332 contexts and four assignments per context. The three temperature bands contain 122, 192 and 18 contexts. If the selected temperature clauses cover `m` contexts, the output has `664 − m` choices summed across contexts. Omitting the memory clause doubles the permitted assignments.
+
+The two observation scopes yield 32 classifications. The native and browser enumerators and Z3 agree on all of them. Two subsets fix the output and only one also fixes the next state. For each, Lean checks the exact source, a permitted initialization, conformance and a witness or an agreement theorem. A 33rd proof concerns an implementation that turns on one degree early and reuses its own expression in its specification. It has a unique result despite violating the intended behavior at 64. See the [full record](results/contracts.json) and [proof boundary](../docs/contracts.md).
+
 ## Language and hard deadlines in version 0.7.0
 
 [Main paper](../output/pdf/clockwing-language.pdf) · [Source](../paper/language.tex) · [Program proofs](../docs/origin.md) · [Deployment model](../docs/systems.md)
