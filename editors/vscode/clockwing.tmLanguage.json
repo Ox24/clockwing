@@ -15,6 +15,10 @@
       "match": "#.*$"
     },
     {
+      "name": "keyword.control.fold.clockwing",
+      "match": "\\b(?:all|any|sum)(?=\\s+[A-Za-z][A-Za-z0-9_]*\\s+in\\b)"
+    },
+    {
       "name": "keyword.control.clockwing",
       "match": "\\b(?:if|else|match|for|while|in|limit|return|end)\\b"
     },

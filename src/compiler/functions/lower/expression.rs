@@ -246,6 +246,30 @@ impl Builder<'_> {
                 let right = self.expr(b, env, guard)?.scalar()?;
                 Data::One(self.bin(*op, left, right, line)?)
             }
+            Node::Reduce(op, k, x, end, body) => {
+                let items = self.items(x, end.as_deref(), env, guard)?;
+                let mut scope = env.clone();
+                let mut acc = None;
+                // This is a finite fold. Each body instance is active, even
+                // when a Boolean result could be known from an earlier item.
+                for v in items {
+                    self.spend()?;
+                    scope.bind(k, v, false, None)?;
+                    let value = self.expr(body, &scope, guard)?.scalar()?;
+                    let checked = if *op == Bin::Add {
+                        value.integer()?
+                    } else {
+                        value.boolean()?
+                    };
+                    scope.0.pop();
+                    acc = Some(if let Some(prev) = acc {
+                        self.bin(*op, prev, checked, line)?
+                    } else {
+                        checked
+                    });
+                }
+                Data::One(acc.ok_or("empty reduction")?)
+            }
             Node::Unpack(x, n, yes, no) => {
                 let Data::Optional(tag, value) = self.expr(x, env, guard)? else {
                     return Err("some/none match requires an optional value".into());

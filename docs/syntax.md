@@ -1,0 +1,110 @@
+# Clockwing v0.8 syntax
+
+Read [the guide](functions.md) for executable examples, inference rules, runtime faults and implementation limits. This grammar describes structured `.cw` modules. The [older task notation](language.md) has its own grammar and cannot be mixed into a function module.
+
+Names and punctuation are case sensitive. Terminals appear in double quotes below. Square brackets around a production mean optional, braces mean repetition and `|` separates alternatives. Comma-separated lists may end in a trailing comma. The generic production `list(X)` can be empty, `items(X)` cannot.
+
+## Declarations
+
+```ebnf
+module      = { declaration } [ entry ] EOF
+declaration = "type" name "=" type ";"
+            | "const" name [ ":" type ] "=" literal ";"
+            | "enum" name "{" items(name) "}"
+            | "struct" name "{" items(field) "}"
+            | function
+field       = name ":" type
+function    = "fn" name "(" list(field) ")" "->" type
+              [ "budget" count "ops" ]
+              { "requires" "{" expression "}" }
+              { "ensures" "{" expression "}" }
+              "{" { state } { statement } "}"
+state       = "state" name ":" type "=" literal ";"
+entry       = "entry" name [ ("every" | "sporadic") duration ]
+              "deadline" duration [ "fresh" duration ] "fallback" literal ";"
+type        = base { "?" }
+base        = "bool" | "u8" | "i8" | "u16" | "i16" | "i32"
+            | "int" "[" signed "..=" signed "]"
+            | "[" type ";" count "]" | typeName
+duration    = count ("us" | "ms" | "s")
+signed      = [ "-" ] count
+count       = digits | unsignedConstantName
+digits      = digit { digit }
+name        = letter { letter | digit | "_" }
+list(X)     = [ items(X) ]
+items(X)    = X { "," X } [ "," ]
+```
+
+At least one function is required. The entry, if present, must refer to a declared function. There are no mutual or recursive calls. `duration` permits whitespace between number and unit. `count` is an unsigned 32-bit decimal number or a nonnegative integer constant. Signed literals and range endpoints must fit in a signed 32-bit integer.
+
+Initializers, fallbacks and test arguments are literals. This subset includes signed integers, Booleans, enum labels, previously declared constants, arrays including repeated values, records, `some(literal)` and `none(type)`. Arithmetic belongs in an executable expression. A record abbreviation `Point { x, y }` uses the values named `x` and `y`.
+
+## Statements
+
+```ebnf
+block       = "{" { statement } "}"
+statement   = ("let" | "var") name [ ":" type ] "=" expression ";"
+            | "let" name [ ":" type ] "=" "step" call ";"
+            | name { selector } update expression ";"
+            | conditional
+            | "for" binder block
+            | "while" expression "limit" count block
+            | "assert" expression ";"
+            | "return" expression ";"
+conditional = "if" expression block [ "else" (block | conditional) ]
+binder      = name "in" expression [ ".." expression ]
+update      = "=" | "+=" | "-=" | "*=" | "/=" | "%="
+selector    = "." name | "[" expression "]"
+```
+
+No local may shadow another live local, parameter or state binding. A step introduces a private child by the name on the left. It must occur once, at function-body level, before a possible early return. A function with explicit state or child steps cannot be called as a pure expression. A bare call has no statement form. Bind the value or use it directly in an expression.
+
+The two forms of a binder iterate over a nonempty fixed array or a nonempty half-open interval. A range must evaluate to constant endpoints. The compiler snapshots the array expression before the loop. A loop body cannot return from its enclosing function.
+
+## Expressions
+
+```ebnf
+expression  = or
+or          = and { "||" and }
+and         = equality { "&&" equality }
+equality    = ordering { ("==" | "!=") ordering }
+ordering    = additive { ("<" | "<=" | ">" | ">=") additive }
+additive    = product { ("+" | "-") product }
+product     = unary { ("*" | "/" | "%") unary }
+unary       = ("!" | "-") unary | primary { selector }
+primary     = signed | "true" | "false" | name | "result" | label
+            | "(" expression ")"
+            | "[" items(expression) "]" | "[" expression ";" count "]"
+            | typeName "{" items(initField) "}"
+            | "none" "(" type ")" | call
+            | "if" expression valueBlock "else" valueBlock
+            | "match" expression "{" items(arm) "}"
+            | ("all" | "any" | "sum") binder valueBlock
+valueBlock  = "{" expression "}"
+label       = typeName "." name
+arm         = (label | "some" "(" name ")" | "none") "=>" expression
+initField   = name [ ":" expression ]
+call        = callable "(" list(expression) ")"
+callable    = name | "len" | "min" | "max" | "clamp" | "abs" | "get"
+            | "checked_div" | "some" | "after"
+```
+
+Binary operators at one level associate to the left. An `if` expression has values in both arms. A `match` expression covers one enumeration or an optional type, without duplicate arms. The `some` binding exists only in its own arm. The body of a reduction is an expression. `all`, `any` and `sum` introduce reductions when followed by a binder. Those words remain available as ordinary function names elsewhere.
+
+The parser distinguishes record constructors and enumeration labels by earlier declarations. A plain `result` belongs in a postcondition. `after` requires the name of a state binding. Methods, mutation through a reference, arbitrary casts, dynamic dispatch and user-defined operators are outside this grammar.
+
+## Test and project files
+
+```ebnf
+suite       = test { test } EOF
+test        = "test" name "{" check { check } "}"
+check       = "expect" invocation "==" literal ";"
+            | "refuse" invocation ";"
+invocation  = name "(" list(literal) ")"
+```
+
+A test name must be unique within its `.cwt` file. A `.cwp` project is a separate line-oriented format. Each content line is `source filename.cw`. For constraints on filenames and ordering see [multiple files](functions.md#multiple-files). Deployment manifests use `.cws`. They describe a [periodic system](systems.md) or an [event queue](events.md).
+
+## Checking the reference
+
+The [compiler parser](../src/compiler/functions/parse.rs) consumes tokens with line and column locations. The [Lean reader](../proofs/FunctionExpr.lean) starts from independently balanced token trees. [The conformance corpus](../research/frontends.py) compares acceptance, rejection and operation counts. This comparison alone cannot establish equal semantics. For a delivered program, the Lean proof reconstructs the source image and checks the concrete instruction list and emitted bytes. The two readers share a specification, so both can still implement an unintended rule.

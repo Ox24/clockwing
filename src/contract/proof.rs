@@ -91,13 +91,27 @@ theorem alternatives : ¬ Decided source {incl} :=
             )
             .unwrap();
         } else {
+            let focus = if p.functions.is_empty() {
+                String::new()
+            } else {
+                format!(
+                    "
+  first
+  | apply sufficient
+    intro image old a b
+    simp only [constraints,explicitRequirement,{REDUCE}]
+    all_goals clockwing_boolean
+  | skip"
+                )
+            };
             writeln!(
                 s,
                 "
-theorem unique : Unique {incl} Scan.program := by
-  intro image old a b
-  simp only [{REDUCE}]
-  all_goals first | simp [truncDiv,fits] <;> omega | simp only [truncDiv,fits] <;> omega
+theorem unique : Unique {incl} Scan.program := by{focus}
+  all_goals
+    intro image old a b
+    simp only [{REDUCE}]
+    all_goals first | simp [truncDiv,fits] <;> omega | simp only [truncDiv,fits] <;> omega
 
 theorem determined : Decided source {incl} :=
   decided source {incl} expected valid unique

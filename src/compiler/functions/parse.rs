@@ -797,6 +797,29 @@ impl<'a> Reader<'a> {
         let line = self.line();
         let word = self.peek();
         let left = match word {
+            // The binder is local to the body. sum(...), all(...) and
+            // any(...) remain available as ordinary function names.
+            "all" | "any" | "sum"
+                if self
+                    .words
+                    .get(self.index + 2)
+                    .is_some_and(|t| t.word == "in") =>
+            {
+                let op = match self.take()? {
+                    "all" => Bin::And,
+                    "any" => Bin::Or,
+                    _ => Bin::Add,
+                };
+                let n = self.name()?;
+                self.want("in")?;
+                let x = self.expr(0, d + 1)?;
+                let end = if self.eat("..") {
+                    Some(Box::new(self.expr(0, d + 1)?))
+                } else {
+                    None
+                };
+                Node::Reduce(op, n, Box::new(x), end, Box::new(self.braced(d)?))
+            }
             "match" => self.alternatives(d)?,
             "none" => {
                 self.take()?;

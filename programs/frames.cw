@@ -8,7 +8,10 @@ struct Stats {
 }
 
 fn summarize(xs: [Sample; N]) -> Stats
-    ensures { result.low <= result.high }
+    ensures { all x in xs { result.low <= x && x <= result.high } }
+    ensures { any x in xs { result.low == x } }
+    ensures { any x in xs { result.high == x } }
+    ensures { result.mean == (sum x in xs { x }) / N }
     ensures { result.low <= result.mean && result.mean <= result.high }
 {
     var lo = xs[0];

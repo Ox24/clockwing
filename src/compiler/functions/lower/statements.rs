@@ -6,6 +6,38 @@ enum Key<'a> {
 }
 
 impl Builder<'_> {
+    pub(super) fn items(
+        &mut self,
+        x: &Expr,
+        end: Option<&Expr>,
+        env: &Env,
+        guard: Atom,
+    ) -> Check<Vec<Data>> {
+        let data = self.expr(x, env, guard)?;
+        let items = if let Some(y) = end {
+            let from = data
+                .scalar()?
+                .integer()?
+                .number()
+                .map_err(|_| "loop start must be constant")?;
+            let to = self
+                .expr(y, env, guard)?
+                .scalar()?
+                .integer()?
+                .number()
+                .map_err(|_| "loop end must be constant")?;
+            if to <= from || i64::from(to) - i64::from(from) > MAX_REPEAT as i64 {
+                return Err("loop needs 1 to 128 fixed iterations".into());
+            }
+            (from..to).map(Data::int).collect()
+        } else {
+            let Data::Array(xs) = data else {
+                return Err("for expects an array or a constant range".into());
+            };
+            xs
+        };
+        Ok(items)
+    }
     fn updated(
         &mut self,
         old: &Data,
@@ -171,29 +203,7 @@ impl Builder<'_> {
                 self.refine(env, x, true)?;
             }
             Action::For(k, x, end, body) => {
-                let data = self.expr(x, env, guard)?;
-                let items = if let Some(y) = end {
-                    let from = data
-                        .scalar()?
-                        .integer()?
-                        .number()
-                        .map_err(|_| "loop start must be constant")?;
-                    let to = self
-                        .expr(y, env, guard)?
-                        .scalar()?
-                        .integer()?
-                        .number()
-                        .map_err(|_| "loop end must be constant")?;
-                    if to <= from || i64::from(to) - i64::from(from) > MAX_REPEAT as i64 {
-                        return Err("loop needs 1 to 128 fixed iterations".into());
-                    }
-                    (from..to).map(Data::int).collect()
-                } else {
-                    let Data::Array(xs) = data else {
-                        return Err("for expects an array or a constant range".into());
-                    };
-                    xs
-                };
+                let items = self.items(x, end.as_ref(), env, guard)?;
                 for v in items {
                     self.spend()?;
                     env.bind(k, v, false, None)?;

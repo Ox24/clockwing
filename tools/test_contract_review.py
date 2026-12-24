@@ -34,6 +34,19 @@ class ContractReview(unittest.TestCase):
         cls.addClassCleanup(cls.folder.cleanup)
         cls.task = Path(cls.folder.name) / "case.cw"
 
+    def test_maximum_needs_both_clauses(self):
+        full = ROOT / "programs/maximum.cw"
+        strong = verifier.check(full)
+        self.assertEqual(strong["theorem"], "ReviewContract.determined")
+        no_membership = b"".join(line for line in full.read_bytes().splitlines(keepends=True)
+                                 if b"any x" not in line)
+        self.assertNotEqual(no_membership, full.read_bytes())
+        self.task.write_bytes(no_membership)
+        weak = verifier.check(self.task, case="8,-3,5,2", alternative="9")
+        self.assertEqual(weak["theorem"], "ReviewContract.alternatives")
+        with self.assertRaises(review.Rejected):
+            verifier.check(full, case="8,-3,5,2", alternative="9")
+
     def test_strong_claim(self):
         result = verifier.check(FULL, state=True)
         self.assertEqual(result["theorem"], "ReviewContract.determined")

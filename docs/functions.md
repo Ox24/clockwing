@@ -1,0 +1,229 @@
+# Clockwing language guide
+
+Clockwing is a small, statically typed programming language for computations with hard deadlines. Functions operate on values, own a fixed amount of state and return a value. A separate declaration gives an invocation a deadline. An application can use the same code in a library, in a periodic job or in a handler for events with a minimum spacing.
+
+Clockwing has a compiler written in Rust, an independent source reader written in Lean and a fixed-memory WebAssembly target. You write the program in `.cw` files. There is no embedded Rust, C or Lean in the source language. See [the design criteria](models.md) and [the comparison with Rattle](rattle.md).
+
+This guide uses the v0.8 research preview. Run the examples in isolation. The example machine prices are hypothetical. A hard real-time claim about a device needs evidence for the entire path to the specified endpoint.
+
+## Write a function
+
+Open [maximum.cw](../programs/maximum.cw). Every value in `xs` lies between −32,768 and 32,767. The result has the same type.
+
+```clockwing
+fn maximum(xs: [i16; 4]) -> i16
+    ensures { all x in xs { x <= result } }
+    ensures { any x in xs { x == result } }
+{
+    var best = xs[0];
+    for x in xs {
+        if x > best { best = x; }
+    }
+    return best;
+}
+
+entry maximum deadline 120us fallback 0;
+```
+
+The first property requires an upper bound. An implementation that always returned 32,767 could satisfy it. The second requires the bound to occur in the array. Together the two properties specify the maximum, even for four equal elements. Each predicate applies to the whole array.
+
+Call the function with two different buffers. The second tests a common error in reductions, initializing the best value to zero.
+
+```sh
+clockwing eval programs/maximum.cw 'maximum([8, -3, 5, 2])' 'maximum([-8, -3, -5, -2])'
+clockwing test programs/maximum.cw programs/maximum.cwt
+clockwing check programs/maximum.cw
+```
+
+The calls return `8` and `-2`. The test file also covers repeated values and the integer endpoints. Try replacing `xs[0]` with `0` in a copy. Type checking still succeeds. The test on the negative buffer and the second postcondition both catch the defect.
+
+## Decide what to verify
+
+Use the CLI from a trusted source. The proof commands use Z3 and Lean on the path. For a first run with only the compiler, use `eval`, `test` and `check`. Run the following in a checkout or extracted kit with a new destination directory.
+
+```sh
+clockwing verify programs/maximum.cw
+clockwing contract programs/maximum.cw --verify
+clockwing check programs/maximum.cw profiles/local.host
+clockwing verify programs/maximum.cw profiles/local.host --emit maximum-build
+python tools/review.py programs/maximum.cw profiles/local.host maximum-build/program.wasm
+```
+
+| Operation | Question answered |
+| --- | --- |
+| `eval FILE CALL…` | What do these ordinary function calls return, starting with fresh state? |
+| `test FILE TESTS` | Do the calls in each test group produce the specified values and refusals? |
+| `check FILE` | Does every definition have valid types, bounded control flow and storage? |
+| `explore FILE [FUNCTION]` | Does a complete enumeration of the declared inputs and previous states find a failed assertion or contract? |
+| `verify FILE` | Can Lean establish the claims for every definition, including helpers unused by an entry? |
+| `contract FILE --verify` | For the selected entry, can two different return values satisfy the written obligations under the same conditions? |
+| `check FILE HOST` | Does the entry meet its static resource and time bounds using the given costs? |
+| `verify FILE HOST` | Does the exact guest built from the entry meet the functional and timing obligations in the model? |
+| `tools/review.py` | Can the fixed Lean checker reconstruct the entry from the supplied source and host and accept these exact WebAssembly bytes? |
+
+An entry proof covers its expansion. Use the library check too when you intend to reuse helpers outside that expansion. `--emit` saves the source, profile, WebAssembly, proposed proof and checked report. The independent reviewer consumes the three data files. Run it from a trusted checkout. Never execute Lean text received from an untrusted build. For a nontrivial initial precondition, supply an admissible first example as described in [independent review](origin.md).
+
+`contract` checks the freedom left by the specification. It can prove that **more than one result is permitted** and return success because that is the fact it established. Use `--require-unique` in a gate that must reject ambiguity. Add `--state` when the next state must also be fixed. This analysis observes the flattened writers, including the payload under an absent optional tag. Source-level tests ignore that payload. See [contract semantics](contracts.md).
+
+## Find a failed obligation
+
+The [variable-length encoder](../programs/varint.cw) encodes all 65,536 unsigned 16-bit integers. Run `clockwing explore programs/varint.cw`. Now change `limit 2` to `limit 1` in a copy. The first failing argument is 16,384. Both versions use bounded control flow, but only the original establishes that the loop is finished.
+
+```text
+counterexample · encode · line 17 · loop still active after 1 iteration
+  while n >= 128 limit 1 {
+Reproduce from initialization with encode(16384)
+```
+
+On a failed symbolic check Z3 may choose a different example. Clockwing replays the solver's observations in its integer evaluator and checks the suggested call from initialization. A failure from another prior state includes that state's values. Some states inside declared ranges may never be reachable. For an entry, `clockwing prove FILE` separately explores the reachable graph from the declared seed.
+
+`explore` checks the selected entry or the only function in a library. Supply a function name to select a helper. It checks at most 500,000 argument and prior-state combinations. An incomplete search is inconclusive. An empty initial precondition domain is an error. Neither a test nor a successful search discharges the target timing assumptions.
+
+## Data and control flow
+
+A file contains definitions in dependency order. Use `//` for a line comment. Newlines and indentation carry no meaning. Names start with an ASCII letter and contain letters, digits and underscores. They are case sensitive. Each function has typed parameters, one explicit return type and a return on every path. A record can carry several results. Constants, record types, enumerations and helpers must be declared before use.
+
+```clockwing
+type Lane = int[0..=3];
+struct Frame { samples: [i16; 4], enabled: bool }
+
+fn read(frame: Frame, lane: Lane) -> i16? {
+    if !frame.enabled { return none(i16); }
+    return some(frame.samples[lane]);
+}
+
+fn scaled(frame: Frame, lane: Lane, divisor: i32) -> i32? {
+    return match read(frame, lane) {
+        some(x) => checked_div(x, divisor),
+        none => none(i32),
+    };
+}
+```
+
+This is a complete library. Use `clockwing eval path.cw 'scaled(Frame { samples: [8, 2, 4, 6], enabled: true }, 0, 2)'` to obtain `some(4)`. A zero divisor returns `none`. Both outcomes are normal return values. An invalid lane is outside the argument type and cannot enter through a source call.
+
+| Kind | Forms and rules |
+| --- | --- |
+| Truth | `bool` with `true` and `false`. There is no implicit integer-to-Boolean conversion. |
+| Integer | `u8`, `u16`, `i8`, `i16`, `i32`, or an inclusive interval such as `int[-30..=50]`. An expression fits a destination when its inferred interval is contained in the declared one. |
+| Array | `[T; N]` with fixed nonzero length. Initialize with `[1, 2, 3]` or `[0; N]`. Access with `xs[i]` when i is statically in bounds, or `get(xs, i)` for a fallible lookup. |
+| Record | `struct Point { x: i16, y: i16 }`. Construct with `Point { x: 2, y: 7 }` or field shorthand `Point { x, y }`. Read `p.x`. The field order in the declaration determines the layout. |
+| Enumeration | `enum Mode { Ready, Waiting }`. Compare `Mode.Ready` with members of the same declaration. A `match` must cover each variant exactly once. Numeric casts are unavailable. |
+| Option | `T?` with `some(value)` and `none(T)`. Inspect with `match`. The payload is visible only in the `some` arm. `some(0)` and `none(i32)` differ. |
+| Alias | `type Samples = [i16; 4];` gives an existing type another spelling. Record and enumeration declarations introduce distinct types. |
+
+A plain `let` is immutable. Use `var` for a local value that changes. Explicit types limit all assignments. Without an annotation the checker follows the value range as it changes, including at a branch join. You can update a whole value, field, array element or nested path. No alias to the previous contents survives through a pointer. Plain arguments are values.
+
+Expressions use ordinary precedence, from field and index selection through unary `!` and `-`, multiplicative `* / %`, additive `+ -`, comparisons, equality, `&&` and `||`. Parenthesize mixtures of logical conditions for clarity. Arithmetic uses signed 32-bit intermediates. Division truncates toward zero. The remainder has the dividend's sign or is zero. `-2147483648 % -1` gives zero. `-2147483648 / -1` overflows. A direct operator requires safe intermediate bounds. For a varying divisor the conservative remainder calculation may reject a safe mathematical expression. Use a constant divisor or narrower ranges when appropriate.
+
+The built-ins are `min`, `max`, `abs`, `clamp(x, lo, hi)`, `len`, `get`, `checked_div`, `some` and `none`. `checked_div(a, b)` returns an absent result for either zero division or signed overflow. See [the complete quotient proof](../programs/Channel.lean.inc). `abs` needs a range that excludes the most negative signed 32-bit integer.
+
+### Bounded algorithms
+
+- `if` supports an optional `else` in a statement. As an expression it requires both values. An early `return` is valid outside a loop.
+- `for x in xs` visits the elements of the original array value in order. `for i in 0..N` visits zero up to but excluding N. Both bounds must be constant when the body is expanded.
+- `while condition limit N` lets data determine which iterations are active. An additional test must be false after the last permitted iteration. If it is true, the program violates an assertion. It cannot silently return a partial result. Return, break and continue inside loops are unsupported.
+- `all x in xs { predicate }` and `any x in xs { predicate }` are finite conjunction and disjunction. `sum i in 0..N { expression }` adds integers in order. All three forms work over arrays or fixed ranges. The bound name is local. All elements of an active reduction are checked, including the last one. Every partial sum must fit.
+- `&&` and `||` guard the right operand's call obligations. The compiler builds total expressions on both paths and charges both. A test like `i >= 0 && i < len(xs)` can refine the range of a named integer. Use `get` if the checker cannot establish a direct index. A predicate such as `y != 0` can leave two disjoint signed intervals, so `checked_div` is useful.
+
+### Contracts
+
+Write `budget N ops`, then zero or more `requires { … }` and `ensures { … }` clauses after the result type. A function without clauses is legal. The guarantees for such a function cover structural and range safety, without inventing a requirement for which value it should return.
+
+A precondition restricts arguments and previous state. At a public boundary a false precondition produces a refusal. At an internal call the caller must establish the callee's precondition on every active path. Each `assert expression;` must hold when reached. An active assertion or postcondition failure is a fault. A postcondition sees the arguments, the state **before** the call, the value `result` and any proposed state named by `after(name)`. Locals in the implementation are deliberately out of scope.
+
+The cost of a definition includes its expanded callees and contract checks. The budget counts instructions in the checked register program. It is not a time unit. For [the four-tap filter](../programs/filter.cw), the postcondition uses symmetry to state the weighted sum in pairs. In the example profile this gives 44 operations and a 118 µs bound. Expanding the postcondition as four independent products gives 48 operations and a 126 µs bound. The deadline is 125 µs in both cases. The latter is refused. [The regression test](../tests/explore.rs) builds both versions from the same source.
+
+### State and composition
+
+A `state` declaration at the beginning of a function body has a constant initializer and persists across successful calls. Assignment changes the private working value immediately for subsequent statements. Publication commits all state and the return value together. A fault discards staged changes and resets the instance to its declared initial values.
+
+```clockwing
+fn difference(sample: i16) -> i32
+    ensures { result == sample - previous }
+    ensures { after(previous) == sample }
+{
+    state previous: i16 = 0;
+    let delta = sample - previous;
+    previous = sample;
+    return delta;
+}
+
+fn velocity(point: [i16; 2]) -> [i32; 2] {
+    let dx = step difference(point[0]);
+    let dy = step difference(point[1]);
+    return [dx, dy];
+}
+```
+
+Calls to ordinary helpers are pure. A binding of the form `let dx = step difference(…);` creates a named child with private state. `dx` and `dy` retain independent previous samples. A step runs exactly once in an activation, outside branches and loops and before any possible return. Child state commits or resets along with its parent. There is no implicit shared instance behind a function name. A separate direct call to `difference` in the same test uses its own instance. See [motion.cw](../programs/motion.cw) and [nested instances](../projects/banks.cw).
+
+### Tests
+
+A `.cwt` file contains groups of expectations. Each group starts fresh. Calls within the group share their respective instances. `expect` checks a typed value. `refuse` accepts only a failed precondition. A parse error, out-of-range literal, unknown function or failed assertion still fails the test.
+
+```text
+test axes {
+    expect velocity([5, -3]) == [5, -3];
+    expect velocity([4, 3]) == [-1, 6];
+    expect velocity([4, 3]) == [0, 0];
+}
+```
+
+Save the preceding function pair and tests as `axes.cw` and `axes.cwt`. Run `clockwing test axes.cw axes.cwt`. These tests run with zero elapsed time and no I/O. To exercise stale data, overruns and malformed inputs, use [host replay](hosts.md) and [the target comparison](../research/programs.py).
+
+## Release and completion
+
+A library has no entry. A deployable file ends with one entry. Select one of these declarations for the function above.
+
+| Entry | Meaning |
+| --- | --- |
+| `entry velocity deadline 150us fallback [0; 2];` | Bound one invocation from release to handoff. No assumption on how often it is called. |
+| `entry velocity every 1ms deadline 150us fallback [0; 2];` | A periodic job with a relative deadline measured from the nominal release. |
+| `entry velocity sporadic 1ms deadline 150us fallback [0; 2];` | An event handler. Consecutive releases of this handler must be at least one millisecond apart. No upper bound on the gap is implied. |
+
+Use positive whole durations in `us`, `ms` or `s`. An optional `fresh 100us` before `fallback` limits the age of the current arguments at handoff. It defaults to the deadline. The deadline must not exceed the period or minimum separation when one is present. For periodic communication the host profile can account for upstream release, delivery and clock offsets. The profile does not make an application thread run.
+
+For a local entry the example [host](../profiles/local.host) reserves 10 µs for release jitter, 10 µs for fixed work, 2 µs per expanded instruction and 10 µs for the final commit. For `maximum` the bound is 10 + 10 + 2 × 32 + 10 = **94 µs**. A deadline of 94 µs is accepted, 93 µs is refused. These are assumptions in a model. A hard deadline on actual hardware requires defensible worst-case bounds for processing, preemption, runtime services, transfer and publication. An observed mean, an operation count and a runtime overrun check cannot supply those bounds.
+
+The runtime checks validity, sequence, input ranges and the entry preconditions. On a completed call, it checks elapsed time and age with the reserved commit tail included. A fault returns the declared fallback and a separate fault code, even when the fallback also happens to be a normal return value. A job that never gets CPU time cannot run its fallback. An independent timeout or output mechanism may be required. Read [failure handling](guard.md), [periodic deployment](systems.md), [sporadic FIFO deployment](events.md) and [communication paths](routes.md) before treating a local result as a system claim.
+
+## Multiple files
+
+The [mailbox project](../projects/mailbox/) combines a fixed queue, an enumeration of operations and a result with an optional payload. The same library backs a periodic and an event-driven application. To inspect its event-driven form, open [arrival.cwp](../projects/mailbox/arrival.cwp).
+
+```text
+source types.cw
+source storage.cw
+source mailbox.cw
+source arrival.cw
+```
+
+The project lists one to sixteen distinct files in dependency order. Use local lowercase filenames beginning with a letter. Digits and underscores are allowed after the first character. Device names, paths, links to external directories and duplicate files are refused. A `#` introduces a manifest comment. A single line feed follows the exact bytes of each input in the combined text, including the last. The helper definitions share one namespace. There are no build scripts or implicit imports.
+
+```sh
+clockwing test projects/mailbox/library.cwp projects/mailbox/cases.cwt
+clockwing verify projects/mailbox/library.cwp
+clockwing check projects/mailbox/periodic.cwp profiles/local.host
+clockwing verify projects/mailbox/arrival.cwp profiles/local.host --emit queue-build
+python tools/review.py projects/mailbox/arrival.cwp profiles/local.host queue-build/program.wasm
+clockwing link projects/mailbox/arrival.cwp queue.cw
+```
+
+A verified project binds the manifest, original files in order and linked bytes. Changing a comment can preserve the guest bytes while invalidating a prior source identity certificate. Exported projects retain the original sources under `units/`. The `link` command writes a new standalone file for tools that consume only `.cw`, including system manifests. A proof about that standalone file alone does not establish its provenance.
+
+## Limits of this implementation
+
+| Resource | Current bound |
+| --- | --- |
+| Source or linked module | 64 KiB, 16,384 tokens, 128 declarations, 48 characters per identifier |
+| Types | 128 scalar components, eight levels, 32 cases per enum |
+| Expansion | 12 nested calls and 128 expanded calls per definition, 1 to 128 fixed iterations per loop or reduction, 8,192 expansion steps |
+| Executable program | 256 register instructions, including preconditions, assertions and postconditions |
+| Persistent state | 16 scalar cells per structured instance tree |
+| ABI | Separate 128-byte argument and result images. Booleans take one byte. Integers and enum tags take four little-endian bytes. Option tags are Booleans. |
+| Workspace | 1,280 bytes for the reference machine. The direct WebAssembly guest reserves one 64 KiB page. The host, stack and execution engine require separate accounting. |
+
+The most restrictive applicable limit wins. For example, an array of 64 integers is a valid local value. Passing it as an entry parameter would need 256 bytes. Even non-deployed functions currently use the same test ABI. Expansion removes calls and loops. Execution uses fixed offsets and no guest heap, recursion, threads, blocking I/O or unbounded iteration. The compiler, editor, test harness and proof checker allocate offline.
+
+Integer intervals deliberately reject some mathematically safe programs. An inconclusive solver response, failed Lean tactic or exceeded compiler limit supplies no certificate. A rejected proof attempt alone is not a counterexample. See [the language grammar](syntax.md), [the verification architecture](verification.md) and [the lower-level task and block notation](language.md).

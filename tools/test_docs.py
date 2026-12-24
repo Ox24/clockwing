@@ -27,6 +27,51 @@ class Examples(unittest.TestCase):
             return p.stdout.decode()
         return run("check",path,WORK)
 
+    def test_structured_examples(self):
+        def run(*cmd, success=True):
+            p = subprocess.run([CLI, *cmd], capture_output=True, timeout=60, cwd=ROOT)
+            self.assertEqual(p.returncode, int(not success), (cmd,p.stderr[:512]))
+            return (p.stdout+p.stderr).decode("utf-8")
+        with TemporaryDirectory() as work:
+            demo=Path(work)/"demo.cw"
+            suite=Path(work)/"suite.cwt"
+            cases=0
+            for doc in DOCS:
+                blocks=re.findall(r"^\x60{3}clockwing\n([^\x60]+?)\n\x60{3}",
+                                  doc.read_text(encoding="utf-8"),re.M)
+                for source in blocks:
+                    if not re.search(r"^fn ",source,re.M):
+                        continue
+                    with self.subTest(doc=doc.name, source=source[:60]):
+                        demo.write_bytes((source+"\n").encode())
+                        self.assertIn("for every definition",run("check",demo))
+                        cases+=1
+                        if re.search(r"^entry ",source,re.M):
+                            self.assertIn("ADMITTED",run("check",demo,WORK))
+                        if doc.name!="functions.md":
+                            continue
+                        if "fn maximum(" in source:
+                            self.assertEqual(demo.read_bytes(),(ROOT/"programs/maximum.cw").read_bytes())
+                            for d in (93,94,120):
+                                demo.write_bytes(source.replace("120us",f"{d}us").encode())
+                                self.assertIn(f"94 us / {d} us",run("check",demo,WORK,success=d>=94))
+                            demo.write_bytes(source.replace("xs[0]","0").encode())
+                            run("check",demo)
+                            self.assertIn("Postcondition",run("test",demo,"programs/maximum.cwt",success=False))
+                        elif "fn scaled(" in source:
+                            sample="Frame { samples: [8, 2, 4, 6], enabled: true }"
+                            self.assertEqual(run("eval",demo,f"scaled({sample}, 0, 2)",f"scaled({sample}, 0, 0)").splitlines(),
+                                             ["some(4)","none"])
+                            run("eval",demo,f"scaled({sample}, 4, 2)",success=False)
+                        elif "fn velocity(" in source:
+                            axes=re.search(r"^test axes \{[^}]+\}",doc.read_text(encoding="utf-8"),re.M)[0]
+                            suite.write_bytes(axes.encode())
+                            self.assertIn("3 checks",run("test",demo,suite))
+                            for activation in ("","every 1ms","sporadic 1ms"):
+                                demo.write_bytes((source+"\nentry velocity "+activation+" deadline 150us fallback [0; 2];").encode())
+                                self.assertIn("ADMITTED",run("check",demo,WORK))
+            self.assertGreaterEqual(cases,3)
+
     def test_examples(self):
         names=set()
         with TemporaryDirectory() as work:

@@ -285,12 +285,35 @@ theorem le_max (a b k : Int) : k ≤ max a b ↔ k ≤ a ∨ k ≤ b := by omega
 theorem not_both (a b : Int) : 1 - min a b = max (1 - a) (1 - b) := by omega
 theorem one_sub (x : Int) : 1 - x ≤ 1 ↔ 0 ≤ x := by omega
 
+-- Comparisons return integer flags. Abstract those flags while choosing
+-- a branch so that a single condition schedules just one case split.
+
+def flag (p : Prop) [Decidable p] : Int := if p then 1 else 0
+theorem pack (p : Prop) [Decidable p] : (if p then (1:Int) else 0) = flag p := rfl
+theorem is_on (p : Prop) [Decidable p] : flag p = 1 ↔ p := by
+  by_cases h : p <;> simp [flag,h]
+theorem guard_left (x : Int) (p : Prop) [Decidable p] :
+    min x (flag p) = 1 ↔ 1 ≤ x ∧ p := by
+  by_cases h : p <;> simp [flag,h] <;> omega
+theorem guard_right (x : Int) (p : Prop) [Decidable p] :
+    min (flag p) x = 1 ↔ p ∧ 1 ≤ x := by
+  by_cases h : p <;> simp [flag,h] <;> omega
+theorem flag_true : flag True = 1 := rfl
+theorem flag_false : flag False = 0 := rfl
+
+theorem eq_one (x : Int) : x = 1 ↔ x ≤ 1 ∧ 1 ≤ x := by omega
+theorem one_eq (x : Int) : 1 = x ↔ x ≤ 1 ∧ 1 ≤ x := by omega
+theorem flag_upper (p : Prop) [Decidable p] : flag p ≤ 1 := by unfold flag; split <;> omega
+theorem flag_positive (p : Prop) [Decidable p] : 1 ≤ flag p ↔ p := by
+  by_cases h : p <;> simp [flag,h]
+theorem one_sub_le (x : Int) : 1 ≤ 1 - x ↔ x ≤ 0 := by omega
+
 end ClockwingPredicates
 
 /-- Normalize integer tests through joins before invoking the linear
     arithmetic procedure. The kernel checks the resulting proof.
     Keep the raw formula as a fallback for division or range arguments. -/
-macro "clockwing_predicates" : tactic => `(tactic|
+macro "clockwing_predicate" : tactic => `(tactic|
   first
   | (intro pre
      simp only [ClockwingIR.truncDiv, ClockwingPredicates.not_both]
@@ -305,3 +328,38 @@ macro "clockwing_predicates" : tactic => `(tactic|
   | simp [ClockwingIR.truncDiv, ClockwingIR.fits] <;> omega
   | simp only [ClockwingIR.truncDiv,ClockwingIR.fits,true_and] <;> omega
   | omega)
+
+/- Keep predicates in their arithmetic representation until the control
+    flow is decided. Splitting on every comparison inside a conjunction
+    multiplies the number of cases needlessly. Bound the depth of this
+    search, and keep the original arithmetic tactic as a fallback. -/
+open ClockwingPredicates in
+macro "clockwing_joins" : tactic => `(tactic|
+  (intro env
+   simp only [pack,is_on,ne_eq]
+   simp only [guard_left,guard_right]
+   iterate 5
+     all_goals try
+       split <;> try simp (disch := decide) [Int.min_eq_left, Int.min_eq_right,
+         flag_true,flag_false,is_on,guard_left,guard_right]
+   all_goals simp only [one_eq,eq_one,le_min,max_le,min_le,le_max,one_sub,one_sub_le,
+       flag_upper,flag_positive] <;> (try simp only [flag] at *) <;>
+       (first | omega | (simp_all [le_max,max_le,min_le,le_min] <;> omega))
+   done))
+
+/-- Solve independent checks separately. An assertion used to refine a
+    later path still has to hold in the original environment. -/
+macro "clockwing_predicates" : tactic => `(tactic|
+  first
+  | clockwing_joins
+  | (intro env
+     repeat' apply And.intro
+     all_goals revert env; clockwing_predicate
+     done)
+  | clockwing_predicate)
+
+/- Normalize finite conjunctions and disjunctions of integer tests. -/
+open ClockwingPredicates in
+macro "clockwing_boolean" : tactic => `(tactic|
+  simp only [eq_one,le_min,max_le,min_le,le_max,one_le,upper,ClockwingIR.fits,
+    true_and,and_true] <;> omega)

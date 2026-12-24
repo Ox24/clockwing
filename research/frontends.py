@@ -83,6 +83,23 @@ def variants():
         assert old in src
         yield title, src.replace(old, new), False
     for title, body, valid in [
+        ("entire array", "assert all y in [x,2,3] { y >= 0 }; return x;",True),
+        ("existential", "return if any i in 0..4 { x==i } { x } else { -1 };",True),
+        ("sum", "return (sum i in -3..2 { x*i })+1;",True),
+        ("single boolean", "assert all k in 0..1 { k==0 };return x;",True),
+        ("single integer", "return sum i in [3] { i*x };",True),
+        ("nested", "return sum i in 0..3 { sum j in [x,i] { j } };",True),
+        ("index binding", "let a=[x,0];assert all i in 0..len(a) { a[i]>=0 };return x;",True),
+        ("sum overflow", "return sum i in 0..2 { 2147483647 };",False),
+        ("bad single sum", "let n=sum i in 0..1 { true };return x;",False),
+        ("bad single all", "let n=all i in [x] { i };return x;",False),
+        ("empty fold", "return sum i in 0..0 { i };",False),
+        ("fold too long", "return sum i in 0..129 { i };",False),
+        ("fold shadow", "return sum x in 0..2 { x };",False),
+        ("fold escape", "assert any k in 0..4 {x==k}; return k;",False),
+        ("variable fold", "return sum i in 0..x {i};",False),
+        ("invalid collection", "return sum i in x {i};",False),
+        ("sum unreachable code", "return sum i in [x,0] {1/i};",False),
         ("get","let ys = [3,2,1]; return match get(ys,x) { some(y)=>y, none=>0 };",True),
         ("optional argument","let y:u8?=some(x); return match y {none=>1,some(v)=>v};",True),
         ("explicit missing","let y=none([u8;3]); return match y {some(t)=>t[0],none=>0};",True),
@@ -143,6 +160,9 @@ def variants():
             code = "fn sticky(x: u8) -> u8 {state old: u8=0; old=x;return old;} " + code
         yield title, code, valid
     for label, src, ok in [
+        ("contextual keywords","fn sum(all:u8,any:u8)->i32 {return all+any;} fn f(x:u8)->i32 {return sum(x,x);}",True),
+        ("fold function", "fn g(x:u8)->bool requires {x>0} {return x<5;} fn f(xs:[u8;2])->bool {return true || any x in xs {g(x)};}",True),
+        ("sum enum", "enum E {A} fn f()->i32 {return sum i in [E.A] {i};}",False),
         ("guarded index from requirement","fn get_at(i:i16)->u8 requires { i>=0 && i<4 } {return [1,2,3,4][i];}",True),
         ("signed divisor spans zero","fn f(x:i16)->i32 {return if x!=0 {1/x}else{0};}",False),
         ("signed bounds","fn f(x:i16)->i8 {return if -128<=x && x<128 {x}else{0};}",True),

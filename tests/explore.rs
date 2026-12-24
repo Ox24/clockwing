@@ -113,3 +113,59 @@ fn find_the_first_integer_that_needs_three_bytes() {
         "{fail}"
     );
 }
+
+#[test]
+fn bounded_folds_check_the_entire_domain_and_the_last_element() {
+    let source = include_str!("../programs/frames.cw").replace("-4095..=4095", "-3..=3");
+    assert!(examine(&source, "", 2401)
+        .unwrap()
+        .contains("2401 admitted"));
+    // The particular arithmetic error is still in range and keeps the
+    // mean between the endpoints for many arrays. The sum catches it.
+    let wrong = source.replace("total += x;", "total += xs[0];");
+    assert!(examine(&wrong, "", 2401)
+        .unwrap_err()
+        .contains("result.mean =="));
+    let before = source.replace("hi = max(hi, x);", "hi = max(hi, xs[0]);");
+    assert!(examine(&before, "", 2401)
+        .unwrap_err()
+        .contains("all x in xs"));
+    let singleton = "fn value()->i32 {return sum i in -2..2 {sum j in [i,i] {j}};}";
+    assert_eq!(evaluate(singleton, &["value()".into()]).unwrap(), "-4");
+}
+
+#[test]
+fn every_fold_body_is_active_but_outer_control_flow_is_respected() {
+    let source = "fn positive(i:u8)->bool requires {i>0} {return true;}
+    fn select(xs:[u8;2])->bool {return any x in xs {positive(x)};}";
+    assert!(evaluate(source, &["select([1,0])".into()]).is_err());
+    let skipped = source.replace("return any", "return true || any");
+    assert_eq!(
+        evaluate(&skipped, &["select([1,0])".into()]).unwrap(),
+        "true"
+    );
+    let single = source.replace("any x in xs {positive(x)}", "all x in [true] {x}");
+    assert_eq!(
+        evaluate(&single, &["select([1,0])".into()]).unwrap(),
+        "true"
+    );
+}
+
+#[test]
+fn extra_contracts_occupy_real_slots_under_the_same_deadline() {
+    use clockwing_lang::{analyze, Profile};
+    let host = Profile::parse(include_str!("../profiles/local.host")).unwrap();
+    let source = include_str!("../programs/filter.cw");
+    let p = compile(source).unwrap();
+    let report = analyze(&p, &host);
+    report.require().unwrap();
+    assert_eq!((p.code.len(), report.response), (44, 118));
+    let other = source.replace("0..2 {", "0..N {").replace(
+        "(after(history)[i] + after(history)[3 - i])",
+        "after(history)[i]",
+    );
+    let longer = compile(&other).unwrap();
+    let bound = analyze(&longer, &host);
+    assert_eq!((longer.code.len(), bound.response), (48, 126));
+    assert!(bound.require().is_err());
+}

@@ -1,4 +1,6 @@
-# Writing a Clockwing task
+# Task and block reference
+
+Start with [the function language](functions.md) for new code. This reference describes the original notation for explicit port layouts, timed blocks and existing deployments.
 
 A task maps one snapshot of inputs and old state to a candidate output image and next state. The host chooses when to call it. Every declaration and statement occupies one line. Blank lines and `#` comments are ignored. Time uses whole microseconds.
 

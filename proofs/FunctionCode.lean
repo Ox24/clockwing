@@ -81,6 +81,16 @@ def branchResult (g key : Atom) (run : Atom → Term → Emit Data)
   let (_,last)::rest := values.reverse | failure
   rest.foldlM (fun acc (test,x) => choose test x acc) last
 
+def steps (run : Term → Emit Data) (a : Term) (b : Option Term) : Emit (List Data) := do
+  let data ← run a
+  if let some y := b then
+    let start ← need (integral data)
+    let last ← need (integral (← run y))
+    guard (start < last && last-start ≤ 128)
+    return (List.range (last-start).toNat).map fun i => .one (lit (start+Int.ofNat i))
+  let .array xs := data | failure
+  return xs
+
 def eval (m : Table) (call : Invoke) (env : Scope) : Nat → Atom → Term → Emit Data
   | 0, _, _ => failure
   | n+1, g, t => do
@@ -89,6 +99,17 @@ def eval (m : Table) (call : Invoke) (env : Scope) : Nat → Atom → Term → E
     match t with
     | .val x => return .one x
     | .missing v => return v
+    | .fold op id a b body =>
+      let items ← steps run a b
+      let result ← items.foldlM (fun (acc : Option Atom) item => do
+        spend
+        let scope ← insert env id item false none
+        let x ← scalar (← eval m call scope n g body)
+        if op == .add then guard (!x.ty.bit && x.tag == 0) else bool x
+        match acc with
+        | none => return some x
+        | some y => return some (← binaryOp op y x)) none
+      return .one (← need result)
     | .unpack x id a b =>
       let .record 0 [(0,.one tag),(1,payload)] ← run x | failure
       let (on,off) ← paths g tag
@@ -145,16 +166,6 @@ def eval (m : Table) (call : Invoke) (env : Scope) : Nat → Atom → Term → E
 abbrev Evaluation := Scope → Atom → Term → Emit Data
 abbrev Result := Scope × Option Data
 abbrev RunBody := Scope → Atom → Bool → Commands → Emit Result
-
-def steps (run : Term → Emit Data) (a : Term) (b : Option Term) : Emit (List Data) := do
-  let data ← run a
-  if let some y := b then
-    let start ← need (integral data)
-    let last ← need (integral (← run y))
-    guard (start < last && last-start ≤ 128)
-    return (List.range (last-start).toNat).map fun i => .one (lit (start+Int.ofNat i))
-  let .array xs := data | failure
-  return xs
 
 def assign (m : Table) (run : Term → Emit Data) (env : Scope)
     (id : Nat) (path : List Part) (op : Option Update) (x : Term) : Emit Scope := do

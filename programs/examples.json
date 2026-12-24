@@ -1,4 +1,10 @@
 {
+  "maximum": {
+    "name": "First function",
+    "about": "Find the largest of four signed integers. The result bounds every element and occurs in the array.",
+    "calls": ["maximum([8, -3, 5, 2])", "maximum([-8, -3, -5, -2])"],
+    "results": ["8", "-2"]
+  },
   "frames": {
     "name": "Buffer statistics",
     "about": "Reduce a fixed buffer to a record. Change one sample or edit a postcondition.",

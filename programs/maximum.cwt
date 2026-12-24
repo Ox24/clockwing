@@ -1,0 +1,7 @@
+test largest {
+    expect maximum([8, -3, 5, 2]) == 8;
+    expect maximum([-8, -3, -5, -2]) == -2;
+    expect maximum([2, 9, 9, -1]) == 9;
+    expect maximum([-32768; 4]) == -32768;
+    expect maximum([0, 0, 0, 32767]) == 32767;
+}

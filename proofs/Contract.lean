@@ -76,6 +76,39 @@ def Unique (includeState : Bool) (code : List Instr) : Prop :=
     permits image old a 0 [] code → permits image old b 0 [] code →
     agree includeState a b 0 code
 
+/-- To prove uniqueness we may drop intermediate arithmetic restrictions.
+    This admits *more* candidates. The converse implication would be
+    unsound. A concrete alternative always checks the full relation. -/
+def explicitRequirement (r : Values) (x : Int) (op : Instr) : Prop :=
+  match op with
+  | .check .. | .ensure .. | .write .. | .next .. => promises r x op
+  | _ => True
+
+def constraints (image old cand : Values) (pc : Nat) (rs : List Int) : List Instr → Prop
+  | [] => True
+  | op :: os =>
+    let r := readReg pc rs
+    let x := if writer op then cand pc else value image old r op
+    explicitRequirement r x op ∧ constraints image old cand (pc+1) (x::rs) os
+
+theorem relax (image old cand : Values) (pc : Nat) (rs : List Int) (code : List Instr)
+    (h : permits image old cand pc rs code) : constraints image old cand pc rs code := by
+  induction code generalizing pc rs with
+  | nil => exact True.intro
+  | cons op os ih =>
+    rw [permits] at h
+    rw [constraints]
+    refine ⟨?_,ih _ _ h.2.2⟩
+    cases op <;> first | exact h.2.1 | exact True.intro
+
+theorem sufficient (incl : Bool) (code : List Instr)
+    (test : ∀ image old a b : Values, domain image old 0 [] code →
+      constraints image old a 0 [] code → constraints image old b 0 [] code →
+      agree incl a b 0 code) : Unique incl code :=
+  fun i s a b h x y => test i s a b h (relax _ _ _ _ _ _ x) (relax _ _ _ _ _ _ y)
+
+#print axioms sufficient
+
 theorem identified (incl : Bool) (code : List Instr) (safe : ∀ image old, Safe code image old)
     (det : Unique incl code) (image old : Values)
     (env : domain image old 0 [] code) :

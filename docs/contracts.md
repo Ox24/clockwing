@@ -1,6 +1,33 @@
 # Does the contract determine the result?
 
-[Interactive example](https://ox24.github.io/clockwing/#contracts) · [Thermal](../examples/thermal.cw) · [Full specification](../paper/examples/complete.cw) · [Lean definitions](../proofs/Contract.lean) · [Experiment](../research/results/contracts.json)
+## Specifying a function
+
+In [maximum.cw](../programs/maximum.cw) the return value is both an upper bound and a member of its input array. The implementation uses comparisons. The two postconditions contain no algorithm.
+
+```text
+ensures { all x in xs { x <= result } }
+ensures { any x in xs { x == result } }
+```
+
+To see why both clauses matter, take `[8, -3, 5, 2]`. An upper bound alone admits 8 and 9. Requiring that the answer occur in the array rules out 9. Two permitted results must each be no smaller than the other. The full contract determines the answer for every array.
+
+```sh
+clockwing contract programs/maximum.cw --require-unique
+python tools/review_contract.py programs/maximum.cw
+```
+
+Save a copy as `upper.cw` and remove the second clause. The program still computes the same result. Prove that the specification allows the alternative.
+
+```sh
+clockwing contract upper.cw --verify
+python tools/review_contract.py upper.cw --case '8,-3,5,2' --alternative 9
+```
+
+Both proof routes check a feasible initializer and the implementation's conformance separately. For uniqueness, [the sufficient condition](../proofs/Contract.lean) can drop intermediate arithmetic restrictions and retain the output and state ranges, assertions and postconditions. This enlarges the set of candidate assignments. Uniqueness over the larger set implies uniqueness over the original set. In the other direction, a claimed alternative must satisfy every original constraint. The [regression test](../tools/test_contract_review.py) checks that the full specification refuses the same alternative.
+
+## Specifying a state transition
+
+[Interactive example](https://ox24.github.io/clockwing/core.html#contracts) · [Thermal](../examples/thermal.cw) · [Full specification](../paper/examples/complete.cw) · [Lean definitions](../proofs/Contract.lean) · [Experiment](../research/results/contracts.json)
 
 A passing implementation can leave important decisions unspecified. Consider a fan that switches on at 65, off at 55, and holds its previous setting in between. Thermal has one postcondition.
 

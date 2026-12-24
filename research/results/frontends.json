@@ -1,6 +1,6 @@
 {
-  "rejected": 79,
-  "accepted": 50,
+  "rejected": 90,
+  "accepted": 60,
   "cases": [
     {
       "case": "blend",
@@ -12,19 +12,23 @@
     },
     {
       "case": "dispatch",
-      "result": "accept 6 59"
+      "result": "accept 6 48 98"
     },
     {
       "case": "filter",
-      "result": "accept 20 27"
+      "result": "accept 20 44"
     },
     {
       "case": "frames",
-      "result": "accept 28"
+      "result": "accept 65"
     },
     {
       "case": "library",
       "result": "accept 21 44"
+    },
+    {
+      "case": "maximum",
+      "result": "accept 32"
     },
     {
       "case": "motion",
@@ -80,31 +84,31 @@
     },
     {
       "case": "single invocation",
-      "result": "accept 28"
+      "result": "accept 65"
     },
     {
       "case": "minimum gap",
-      "result": "accept 28"
+      "result": "accept 65"
     },
     {
       "case": "microseconds",
-      "result": "accept 28"
+      "result": "accept 65"
     },
     {
       "case": "explicit return type",
-      "result": "accept 28"
+      "result": "accept 65"
     },
     {
       "case": "negative division",
-      "result": "accept 28"
+      "result": "accept 65"
     },
     {
       "case": "comment bytes",
-      "result": "accept 28"
+      "result": "accept 65"
     },
     {
       "case": "swapped fields",
-      "result": "accept 28"
+      "result": "accept 65"
     },
     {
       "case": "deadline beyond period",
@@ -228,6 +232,74 @@
     },
     {
       "case": "clipped result",
+      "result": "reject"
+    },
+    {
+      "case": "entire array",
+      "result": "accept 9"
+    },
+    {
+      "case": "existential",
+      "result": "accept 16"
+    },
+    {
+      "case": "sum",
+      "result": "accept 18"
+    },
+    {
+      "case": "single boolean",
+      "result": "accept 4"
+    },
+    {
+      "case": "single integer",
+      "result": "accept 4"
+    },
+    {
+      "case": "nested",
+      "result": "accept 10"
+    },
+    {
+      "case": "index binding",
+      "result": "accept 7"
+    },
+    {
+      "case": "sum overflow",
+      "result": "reject"
+    },
+    {
+      "case": "bad single sum",
+      "result": "reject"
+    },
+    {
+      "case": "bad single all",
+      "result": "reject"
+    },
+    {
+      "case": "empty fold",
+      "result": "reject"
+    },
+    {
+      "case": "fold too long",
+      "result": "reject"
+    },
+    {
+      "case": "fold shadow",
+      "result": "reject"
+    },
+    {
+      "case": "fold escape",
+      "result": "reject"
+    },
+    {
+      "case": "variable fold",
+      "result": "reject"
+    },
+    {
+      "case": "invalid collection",
+      "result": "reject"
+    },
+    {
+      "case": "sum unreachable code",
       "result": "reject"
     },
     {
@@ -444,6 +516,18 @@
     },
     {
       "case": "state in helper",
+      "result": "reject"
+    },
+    {
+      "case": "contextual keywords",
+      "result": "accept 4 3"
+    },
+    {
+      "case": "fold function",
+      "result": "accept 9 22"
+    },
+    {
+      "case": "sum enum",
       "result": "reject"
     },
     {

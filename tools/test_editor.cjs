@@ -25,6 +25,8 @@ async function main() {
   const entries = [
     [grammar,"fn integrate(x: i16, y: u8?) -> i32 {",["integrate","entity.name.function"],["i16","storage.type.numeric"],["?","keyword.operator"]],
     [grammar,"    while n > 0 limit 8 { // return",["while","keyword.control"],["// return","comment.line.double-slash"]],
+    [grammar,"assert all i in 0..4 { xs[i] > 0 };",["all","keyword.control.fold"]],
+    [grammar,"return sum(x, y);",["sum","entity.name.function"]],
     [grammar,"entry process sporadic 5ms deadline 200us fallback 0;",["sporadic","keyword.other.activation"],["200us","constant.numeric.duration"]],
     [grammar,"expect receive(Event.Data, 1) == Status.Gap;",["expect","keyword.other.contract"],["Status","entity.name.type"]],
     [project,"source storage.cw # deterministic",["source","keyword.other"],["storage.cw","string.unquoted"]],
