@@ -6,6 +6,16 @@ Timur Tasci · Independent research preprint · 24 December 2026 · Version 0.1.
 
 [Read the paper](../output/pdf/clockwing.pdf) · [BibTeX](citation.bib) · [Experiment record](../research/README.md) · [Scope of the proofs](../docs/verification.md)
 
+## Which Sample Reaches the Fan?
+
+**Two Age Bounds for Stateful Multi-Rate Control**
+
+Timur Tasci · Independent technical note · 24 December 2026 · Version 0.2.0
+
+[Read the note](../output/pdf/clockwing-routes.pdf) · [BibTeX](route-citation.bib) · [Interactive experiment](https://ox24.github.io/clockwing/route.html) · [Counting proof](../proofs/Cooling.lean)
+
+A filter keeps one old reading. The newest sample may be 922 µs old at the fan handoff, while the other operand may be 1,922 µs old. The note derives a 73-term counting formula for the example and compares it to exhaustive phase maps, a separate event calendar and a proof in Lean. It also examines a lost packet and describes the symbolic comparison of the generated WebAssembly with the controller instructions.
+
 ## Checking the evidence
 
 Start in the repository root with the tools in the [build guide](../README.md#build-and-reproduce).
@@ -14,6 +24,8 @@ Start in the repository root with the tools in the [build guide](../README.md#bu
 2. Run `python research/study.py` to regenerate the timing grid and its independent enumeration. Run `python research/audit.py` to recompute the claims about the released grid and the three archived desktop traces.
 3. Check `git diff --exit-code -- research/results`. The historical Windows traces are inputs. `python research/probe.py` takes new measurements in a separate directory. Variation is expected.
 4. To refresh the figures, use Python 3.10+ and ReportLab 4.4.9. Run `python paper/figures.py`. The generated plots are vector PDFs. The manuscript also imports `scans.tex` and `desktop.tex`. All generated inputs are included for readers who only need to typeset the paper.
+
+For the note, after the build run `lean proofs/Cooling.lean`, `python research/routes.py --check` and `node tools/test_route.cjs`. See the [experiment record](../research/README.md#multi-rate-routes-in-version-020) and [symbolic checks](../validation/README.md) for reproduction details. The script `python paper/route_figures.py` checks the derived coordinates and both age distributions against the archived map before writing the three figures.
 
 ## Typesetting
 
@@ -26,7 +38,7 @@ pdflatex -no-shell-escape -halt-on-error clockwing.tex
 pdflatex -no-shell-escape -halt-on-error clockwing.tex
 ```
 
-This builds `clockwing.pdf`. The release copy lives in `output/pdf` at the repository root. Font, TeX and PDF metadata differences can change the bytes across systems.
+This builds `clockwing.pdf`. To build the note, replace `clockwing` with `routes` in the four commands. Keep `citation.bib`, `references.bib`, `routes.bib` and the figures directory together. The release copies live in `output/pdf` at the repository root, where `routes.pdf` is named `clockwing-routes.pdf`. Font, TeX and PDF metadata differences can change the bytes across systems.
 
 ## How to read the result
 

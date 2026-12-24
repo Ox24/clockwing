@@ -108,7 +108,7 @@ async function check(browser,base,width,offline){
   assert.match(await page.innerText("#recovery"),/74.9/);
   await page.click("#drop");
   assert.match(await page.innerText("#packet"),/Invalid/);
-  await page.check("#tight");
+  await page.click("#tight");
   assert.match(await page.innerText("#answer"),/previous sample is too old/);
   assert.match(await page.innerText("#total"),/5,166/);
   assert.equal(await page.textContent("#oldest"),"1922 µs");
@@ -116,6 +116,13 @@ async function check(browser,base,width,offline){
   await page.waitForSelector("#answer.pass");
   assert.equal(await page.textContent("#atFan"),"810 µs");
   assert.equal(await page.inputValue("#filter"),"164");
+  await slide("historyLimit",1809);
+  assert.equal(await page.textContent("#total"),"0 of 750,000 fit");
+  await page.locator("#historyLimit").press("ArrowRight");
+  await page.waitForSelector("#answer.pass");
+  assert.equal(await page.textContent("#total"),"6 of 750,000 fit");
+  await page.click("#loose");
+  assert.equal(await page.textContent("#total"),"41,214 of 750,000 fit");
   await page.click("#stale");
   assert.match(await page.innerText("#answer"),/old data/);
   await slide("fan",300);
@@ -128,8 +135,17 @@ async function check(browser,base,width,offline){
   assert.match(await page.innerText("#answer"),/old data/);
   await page.click("#map");
   await fit();
-  const [proof]=await Promise.all([page.waitForEvent("download"),page.click("a[download]")]);
+  const [proof]=await Promise.all([page.waitForEvent("download"),page.click("#routeProof")]);
   assert.deepEqual(fs.readFileSync(await proof.path()),fs.readFileSync("dist/networks/Route.lean"));
+  assert.equal(await page.getAttribute('.study-box a.button','href'),"clockwing-routes.pdf");
+  if(!offline){
+    const [citation]=await Promise.all([page.waitForEvent("download"),page.click('a[href="route-citation.bib"]')]);
+    assert.deepEqual(fs.readFileSync(await citation.path()),fs.readFileSync("paper/route-citation.bib"));
+  }
+  await page.goto(base+"route.html?filter=164&fan=298&history=1810");
+  await page.waitForSelector("#answer.pass");
+  assert.equal(await page.textContent("#total"),"6 of 750,000 fit");
+  assert.equal(await page.textContent("#oldest"),"1810 µs");
   assert.deepEqual(errors,[]);
   console.log(offline?"offline":"web",width,"passed");
   await page.close();

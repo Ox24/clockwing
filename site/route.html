@@ -12,7 +12,7 @@
 <body>
 <a class="skip" href="#main">Skip to phase map</a>
 <header><nav class="wrap"><a class="brand" href="index.html"><img src="brand/clockwing.svg" alt="Clockwing" width="193" height="38"></a>
-<div><a href="index.html#timing">Timing</a><a href="route.html" aria-current="page">Routes</a><a href="lab.html">Workbench</a><a href="clockwing.pdf">Paper</a><a href="https://github.com/Ox24/clockwing">GitHub ↗</a></div></nav></header>
+<div><a href="index.html#timing">Timing</a><a href="route.html" aria-current="page">Routes</a><a href="lab.html">Workbench</a><a href="clockwing-routes.pdf">Note</a><a href="https://github.com/Ox24/clockwing">GitHub ↗</a></div></nav></header>
 <main id="main" class="wrap lab">
   <p class="eyebrow">Clockwing &nbsp; / &nbsp; Multi-rate control</p>
   <div class="row heading"><h1>Follow a sample.</h1><a class="under" href="#loss">Try a lost packet ↓</a></div>
@@ -24,7 +24,7 @@
   </ol>
   <section class="atlas" aria-label="Timing experiment">
     <figure>
-      <div class="row"><strong>Every start-time pair</strong><span class="note" id="total">41,214 of 750,000 fit</span></div>
+      <div class="row"><strong>Every start-time pair</strong><span class="note" id="total" aria-live="polite">Counting…</span></div>
       <div class="plane">
         <span class="vertical">Filter phase (µs)</span>
         <div class="yaxis"><span>749</span><span>500</span><span>250</span><span>0</span></div>
@@ -37,6 +37,12 @@
         <span class="horizontal">Fan phase (µs)</span>
       </div>
       <figcaption class="legend"><span>Fits</span><span>Too old</span><span>Uncertain sample</span></figcaption>
+      <div class="budget">
+        <label for="historyLimit">Fan history limit <output id="historyTime" for="historyLimit">1,940 µs</output></label>
+        <input id="historyLimit" type="range" min="1800" max="1940" value="1940" aria-describedby="rangeHint">
+        <div class="small-actions"><button class="link" id="tight">Try 1,850 µs</button><button class="link" id="loose">Restore 1,940 µs</button></div>
+        <p class="note" id="rangeHint">Limit the age of both readings in the average. Changing this limit leaves the 940 µs limit on the latest reading in place.</p>
+      </div>
     </figure>
     <div class="controls">
       <label for="filter">Filter phase <output for="filter" id="filterTime">200 µs</output></label>
@@ -44,7 +50,6 @@
       <label for="fan">Fan phase <output for="fan" id="fanTime">410 µs</output></label>
       <input id="fan" min="0" max="999" value="410" type="range">
       <div class="small-actions"><button class="secondary" id="fast">Minimize age</button><button class="link" id="stale">Try stale data</button><button class="link" id="reset">Reset</button></div>
-      <label class="strict"><input id="tight" type="checkbox">Tighten the history limit to 1,850 µs</label>
       <div class="decision" role="status"><strong id="answer">Checking the phases…</strong>
         <p id="reason"></p>
         <dl class="stats"><div><dt>At filter</dt><dd id="atFilter">—</dd></div><div><dt>Fan · current</dt><dd id="atFan">—</dd></div><div><dt>Fan · oldest</dt><dd id="oldest">—</dd></div></dl>
@@ -82,9 +87,10 @@
   </section>
   <section class="study-box">
     <h2>Check the assumptions.</h2>
-    <p>Each node has a separate execution budget. Its mailbox keeps the newest delivered generation. Every read must have a unique source. The current sample must reach the filter output within 500 µs and the fan output within 940 µs of sampling. For both readings together, the limits are 1,250 µs and 1,940 µs respectively. The checkbox lowers the fan’s history limit to 1,850 µs. The model assumes on-time delivery. The packet loss above deliberately violates it.</p>
+    <p>Each node has a separate execution budget. Its mailbox keeps the newest delivered generation. Every read must have a unique source. The current sample must reach the filter output within 500 µs and the fan output within 940 µs of sampling. The reference limits on the older reading are 1,250 µs and 1,940 µs respectively. Tighten the fan’s limit to 1,850 µs and only 5,166 pairs still fit. Below 1,810 µs none fit. The model assumes on-time delivery. The packet loss above deliberately violates it.</p>
     <p>Lean checks the reference schedule for every integer release. The other phase choices use local calculations tested against all 750,000 results from the compiler. These are conditional timing bounds. No hardware deadline has been established.</p>
-    <div class="actions"><a class="button" id="routeProof" download="Route.lean" href="Route.lean">Reference proof · Lean ↓</a><a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/routes.md">Model and commands ↗</a><a class="under" href="https://github.com/Ox24/clockwing/tree/main/networks">Controller source ↗</a></div>
+    <p>In <em>Which Sample Reaches the Fan?</em> we derive a formula for the number of phase pairs that fit any history limit in this example. The <a class="under" href="https://github.com/Ox24/clockwing/blob/main/proofs/Cooling.lean">counting proof ↗</a> checks that every allowed pair appears exactly once.</p>
+    <div class="actions"><a class="button" href="clockwing-routes.pdf">Technical note · PDF ↗</a><a class="under" download href="route-citation.bib">BibTeX ↓</a><a class="under" id="routeProof" download="Route.lean" href="Route.lean">Reference proof · Lean ↓</a><a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/routes.md">Model and commands ↗</a><a class="under" href="https://github.com/Ox24/clockwing/tree/main/networks">Controller source ↗</a></div>
   </section>
 </main>
 <footer><div class="wrap row"><a href="index.html">← Clockwing</a><span>Timur Tasci · Independent research</span></div></footer>

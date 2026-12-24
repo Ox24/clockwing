@@ -1,0 +1,236 @@
+\documentclass[conference,10pt,letterpaper]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb}
+\usepackage{newtxtext,newtxmath}
+\usepackage{graphicx,booktabs,array,microtype,url}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Which Sample Reaches the Fan? Two Age Bounds for Stateful Multi-Rate Control},pdfauthor={Timur Tasci},pdfsubject={Clockwing technical note 0.2.0},pdfkeywords={multi-rate control, data age, provenance, Lean, WebAssembly}}
+\urlstyle{same}
+\newcommand{\cw}{\textsc{Clockwing}}
+\newcommand{\us}{\ensuremath{\,\mu\mathrm{s}}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newtheorem{theorem}{Theorem}
+\setlength{\emergencystretch}{1.2em}
+\setlength{\textfloatsep}{10pt plus 2pt minus 1pt}
+\setlength{\floatsep}{8pt plus 2pt minus 1pt}
+\pagestyle{plain}
+\raggedbottom
+\title{Which Sample Reaches the Fan?\\[3pt]
+\large Two Age Bounds for Stateful Multi-Rate Control}
+\author{\IEEEauthorblockN{Timur Tasci}
+\IEEEauthorblockA{Independent Researcher\\
+Clockwing technical note 0.2.0 \enspace$\cdot$\enspace 24 December 2026}}
+\begin{document}
+\maketitle
+\thispagestyle{plain}
+
+\begin{abstract}
+A controller can receive a new packet carrying a value computed from old readings. We distinguish the age of the current input from the age of the oldest input that can contribute to a published value. For a line of periodic controllers with bounded timing uncertainty, we first identify a unique sender job at every read. We then follow the output's finite state dependencies through earlier jobs. In a three-controller example the current reading is at most 922\us{} old at handoff, while a second reading used by the same filter can be 1,922\us{} old. Tightening the limit on the latter by 90\us{} reduces the number of admissible phase pairs from 41,214 to 5,166 out of 750,000. An independent calendar reproduces both sweeps. For this example we derive a 73-term counting formula and check the phase characterization in Lean. The study uses synthetic timing assumptions. A lost-packet experiment demonstrates why an age bound for successful scans needs a separate recovery policy.
+\end{abstract}
+
+\begin{IEEEkeywords}
+data age, multi-rate control, synchronous languages, verification, distributed control
+\end{IEEEkeywords}
+
+\section{A fresh packet with two readings}
+
+A temperature probe publishes twice a millisecond. A filter reads the latest value every 750\us{} and sends the mean of its current and previous readings to a fan controller. Every millisecond the controller decides whether to request cooling. An engineer wants to know the age of the measurement behind a command. There are two answers even before considering the sensor's own dynamics.
+
+Figure~\ref{path} follows the third fan job. Filter job 2 reads probe job 3. Its previous reading came from probe job 1. Probe job 2 appeared and was superseded between reads. Counting backwards one probe period from the new reading underestimates the age of the other operand by 500\us{}.
+
+This note extends the single-consumer timing contracts in \cw{}~\cite{tasci2026clockwing}. A task declares a period, deadline and maximum age of the current sample. A route connects tasks on separate resources. Its optional \code{history} condition bounds how far into sampled input history a value can reach through retained state. We ask when each read has one possible sender, how to propagate both age constraints, and which of the admissible phase pairs survive a tighter history requirement.
+
+\begin{figure}[t]
+\centering\includegraphics[width=.98\columnwidth]{figures/route-path.pdf}
+\caption{Nominal releases of the probe (P), filter (F) and actuator controller (A). The highlighted inputs to A2 come from P1 and P3. The dashed segment represents one stored filter reading. Edges show dependencies. Their lengths do not measure transmission time.}
+\label{path}
+\end{figure}
+
+\subsection{Relation to prior work}
+
+The scan convention follows synchronous dataflow~\cite{lustre}. Time-triggered communication also appears in Giotto~\cite{giotto}. Timing analysis of distributed cause-effect chains addresses data propagation across activation rates and clocks~\cite{age}. Job-level dependencies can fix which invocations exchange data~\cite{klaus}. Here we ask whether the existing phase and delivery bounds already imply a deterministic association. We add no synchronization to force that association.
+
+Maximum data age and maximum reaction time have closely related formalizations for cause-effect chains~\cite{equivalence}. Our question concerns the operands contributing to one delivered value. A sensor job can be skipped entirely. We make no promise that every external change will affect a command. The finite dependency analysis also stops at the controller input. A physical measurement may itself have a long acquisition window or a filter inside the device.
+
+\section{A line of periodic controllers}
+
+All times in the analysis are integer microseconds. Each node has a separate execution resource, one input and one output. Each channel holds the delivered packet with the greatest generation index. A read sees a delivery on the same tick. The model assumes periodic production, a common reference epoch, bounded clock error, successful handoff and bounded transport. It excludes packet loss, torn reads and the return of obsolete generations to the mailbox.
+
+\subsection{Selecting a generation}
+
+A sender releases at nominal times $a+kP$ for integer $k$ and period $P>0$. The release may move by at most $S$ in either direction. The response from actual release to handoff lies in $[0,R]$. A wire adds a delay in $[l,u]$. A receiver nominally released at $x$ reads in $[x-E,x+E+J]$, where $E$ bounds its clock error and $J$ bounds delay after release. Each node separately requires its response plus twice its clock error to fit one period to avoid overlapping releases.
+
+The latest sender job certain to have arrived before even the earliest read has index
+\begin{equation}
+ k(x)=\left\lfloor\frac{x-E-a-S-R-u}{P}\right\rfloor .
+ \label{eq:k}
+\end{equation}
+Write $s(x)=a+Pk(x)$. The two endpoint comparisons are
+\begin{align}
+ s(x)+S+R+u &\le x-E, \label{eq:arrive}\\
+ x+E+J &< s(x)+P-S+l. \label{eq:overwrite}
+\end{align}
+Equation~\eqref{eq:arrive} follows from the floor. If~\eqref{eq:overwrite} holds, no later generation can have arrived. If it fails, choosing the earliest next arrival and the latest read admits a newer generation. Choosing the latest arrivals and earliest read admits $k(x)$. Necessity uses independent attainable endpoints in the model. A platform with more correlated timings can admit additional cases.
+
+\subsection{Checking every release}
+
+For each prefix of the line, let $H$ be the least common multiple of its periods. Each link satisfies $s(x+H)=s(x)+H$ because $P$ divides $H$. Induction from the final node to the probe preserves this shift at every link. Checking the $H/P_{\rm end}$ sink releases of that prefix therefore covers every integer release. The check is performed for \emph{each} prefix. This includes intermediate jobs that the current sink job skips but whose outputs might be retained in state.
+
+Let $o(x)$ be the nominal source time found by following these selected jobs. The upper bound for the age of the newly received chain of inputs at the last handoff is
+\begin{equation}
+ A(x)=x-o(x)+S_0+S_{\rm end}+R_{\rm end}.
+ \label{eq:age}
+\end{equation}
+The source may have sampled at $o(x)-S_0$, and the handoff can be as late as $x+S_{\rm end}+R_{\rm end}$. Intermediate clock errors already constrain the choices of sender. An intermediate nominal time cancels between adjacent differences once the choice is fixed.
+
+\section{How far can an expression reach?}
+
+The filter has one retained cell. At every successful scan it reads the old cell and assigns the current measurement as the next value. The following lines use signed tenths of a degree Celsius. Division truncates toward zero.
+\begin{verbatim}
+state previous : int[-400,1250] = 200
+let value = (previous + sample) / 2
+next previous = sample
+write filtered = value
+\end{verbatim}
+
+\subsection{Lookback from the instruction list}
+
+Every register receives a finite set of sources. A read contributes the current input or an old cell. A literal contributes nothing. Unary operations propagate their operand set. Binary operations take the union. A selection includes its guard and both arms. We collect the output set and one writer set per retained cell. For an old cell in the active set replace it by the sources of its writer and move back one job. Record each depth at which the current-input marker appears. The greatest such depth, or zero if none appears, gives a conservative lookback $d$.
+
+With $q$ cells, an unresolved path through more than $q$ old cells repeats a cell. In that case the checker declines to certify a finite history bound. A cycle can be harmless, for instance if a branch can never select it. This analysis does not rely on that fact. A feedback cell outside the output dependency graph does not obstruct the check.
+
+\begin{table}[t]
+\centering
+\caption{Synthetic node parameters in microseconds. Each clock has error at most 3\us{}. Both wires take 20--80\us{}.}
+\label{params}
+\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Node & Period & Phase & Jitter & Response & Fresh & History\\
+\midrule
+Probe &500&40&10&38&100&---\\
+Filter&750&200&10&48&500&1,250\\
+Fan&1,000&410&10&46&940&1,940\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Propagation through state}
+
+At a receiver released at $x$, a finite lookback $d$ permits dependence on any read at a job nominally released between $x-dP_{\rm recv}$ and $x$. To bound the earliest possible contributing source time, choose $s(x-dP_{\rm recv})$ and repeat upstream. At the source itself subtract its own lookback in periods.
+
+\begin{theorem}
+Under the deterministic selections of~\eqref{eq:arrive}--\eqref{eq:overwrite}, this recursion gives a lower bound on the nominal time of every source reached by a permitted sequence of local lookbacks.
+\end{theorem}
+\begin{IEEEproof}
+The floor of a nondecreasing function is nondecreasing. By~\eqref{eq:k}, $s(x-dP_{\rm recv})\le s(t)$ for every permitted $t$. Subtracting the preceding node's fixed lookback preserves the order. Repeating the argument over the remaining links gives the claim, including the final subtraction at the source.
+\end{IEEEproof}
+
+Replacing $o(x)$ in~\eqref{eq:age} by this lower bound gives the history bound $B(x)$. The same hyperperiod shift applies. The two bounds need not be attained on the same job. Branch conditions and algebraic cancellation can make $B$ conservative. The result concerns syntactic value dependencies in uninterrupted successful scans. The influence of prior faults, initialization, control modes, human commands or missed updates requires a separate model.
+
+\section{A phase calculation for the cooling route}
+
+Table~\ref{params} fixes the periods and timing envelopes. Each task has 10\us{} of assumed fixed work, 2\us{} per instruction and a 10\us{} publication reserve. The probe, filter and fan contain 4, 9 and 8 instructions respectively. Their stated responses include jitter. All three pass the separate local deadlines of 100, 120 and 100\us{}. There is no target measurement behind these prices.
+
+\begin{table}[t]
+\centering
+\caption{One repetition at phases 200 and 410\us{}. Ages include uncertainty and handoff. Negative indices refer to prior releases in steady state.}
+\label{traces}
+\small
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+Fan & Filter & New probe & Prior probe & $A$ (\us) & $B$ (\us)\\
+\midrule
+0&0&0&$-2$&422&1,422\\
+1&1&1&0&922&1,422\\
+2&2&3&1&922&1,922\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+At the reference phases the three jobs in Table~\ref{traces} exhaust a 3,000\us{} repetition. For fan job 2 the probe times are 1,540 and 540\us{}. The latest fan handoff is at 2,459\us{}. Subtracting the earliest source snapshots gives 922 and 1,922\us{}. The current-input limit of 940\us{} leaves 18\us{} of slack. A tighter 1,850\us{} history limit fails by 72\us{}.
+
+\subsection{Residues of the two links}
+
+Vary the filter phase $y$ over $0,\ldots,749$ and fan phase $z$ over $0,\ldots,999$. To remove the floor functions, write
+\begin{align}
+ y&=40+a+250m, &124\le a<374,\\
+ z&=y+b+250n, &134\le b<384.
+\end{align}
+These are unique Euclidean decompositions with $m,n$ integers. The lower endpoints 124 and 134 are the sums of both clock errors, the corresponding sender response and the maximum wire time. From~\eqref{eq:k}, filter job $j$ has nominal offset from its chosen probe equal to
+\begin{equation}
+ a+250((m+j)\bmod 2).
+\end{equation}
+Its largest offset is $a+250$. Adding 54 for the endpoint errors and filter response yields $a\le196$ from the 500\us{} limit. The earlier reading adds 750 to this maximum, so the 1,250\us{} condition gives the same restriction. The strict overwrite condition permits offsets up to 503 and is already satisfied.
+
+For fan job $i$ let $r=(n+4i)\bmod 3$. Its selected filter job is $\lfloor(n+4i)/3\rfloor$ and its nominal offset is $b+250r$. All three values of $r$ occur. The largest allowed offset before replacement is 753, giving $b\le253$. Define $s=(m+n-r)\bmod 2$. The new and prior probe ages at the fan satisfy
+\begin{align}
+ A_i &=a+b+52+250(r+s),\\
+ B_i &=a+b+52+750+250(r+1-s).
+\end{align}
+When $m+n$ is odd, $r=2$ gives $A_i\ge1{,}060$, violating the current limit. When it is even, the two maxima are
+\begin{equation}
+ A_{\max}=a+b+552,\qquad B_{\max}=a+b+1{,}552.
+ \label{eq:max}
+\end{equation}
+Thus all admitted pairs in this experiment have a 1,000\us{} difference between the two maxima. This identity depends on these rates, phases and the two-reading filter.
+
+\begin{figure}[t]
+\centering\includegraphics[width=.98\columnwidth]{figures/route-map.pdf}
+\caption{Admissible phases. The dark subset meets the tighter history limit. Each of the six regions is a translation of the same integer set. Each filled horizontal run comes from the checked phase table.}
+\label{map}
+\end{figure}
+
+\subsection{Counting the phase pairs}
+
+For even $m+n$ write $d=(m+n)/2$. The admissible coordinates reduce to
+\begin{equation}
+ (y,z)=(40+a+250m,\ 40+a+b+500d),
+\end{equation}
+with $m\in\{0,1,2\}$ and $d\in\{0,1\}$. Every choice gives a distinct pair. Conversely the phase ranges and~\eqref{eq:max} force those index ranges. For history limit $L$, put $Q=\min(388,L-1{,}552)$. The current and history tests reduce to $a+b\le Q$. There are six copies of each admissible residue pair in Fig.~\ref{map}. Counting the possible values of $b$ for each $a$ gives
+\begin{equation}
+ N(L)=6\sum_{a=124}^{196}\max(0,\min(253,Q-a)-133).
+ \label{eq:count}
+\end{equation}
+The 73 terms give $N(1{,}940)=41{,}214$ and $N(1{,}850)=5{,}166$. The minimum current bound is 810\us{}, attained at $a{=}124$ and $b{=}134$. One such phase choice is $(164,298)$. Its history bound is 1,810\us{}.
+
+A sum of independent link maxima would charge $a+250$ and $b+500$ before adding 52. This exceeds $A_{\max}$ by 250\us{} for every admitted pair. Even the smallest such estimate, 1,060\us{}, exceeds 940\us{}. The pessimism results from discarding which jobs can coincide.
+
+\begin{figure}[t]
+\centering\includegraphics[width=.98\columnwidth]{figures/route-counts.pdf}
+\caption{Number of admissible pairs as the history budget changes. All other limits stay fixed. The curve sums the archived frequencies of the oldest contributing reading.}
+\label{counts}
+\end{figure}
+
+\section{Evidence and limits}
+
+\subsection{Independent checks}
+
+The Rust implementation follows job indices backwards for every prefix. A separate Python program constructs calendars of earliest and latest arrival times and searches them for the last visible message. It reads both filter operands explicitly. The two implementations agree on every phase pair for both limits. A third check enumerates the residue coordinates from~\eqref{eq:count} and compares the entire admitted set and both histograms. Figure~\ref{counts} shows the sensitivity to $L$. These are exhaustive counts in a constructed grid. There is no sampling distribution or estimate of practical failure frequency.
+
+The first failing test attributes 360,000 pairs to uncertain probe selection and 171,000 to current age at the filter. Another 113,880 lose deterministic filter selection at the fan. A further 63,906 exceed the current age limit there. Among the remaining 41,214, changing only the history budget removes 36,048.
+
+Lean~\cite{lean} checks the endpoint argument, periodic shift and monotonicity of the backwards traversal. A separate decoder reconstructs the syntactic dependency graph from the controller words. The route certificate checks the finite lookbacks, bounds and numerical witnesses. In \code{Cooling.lean}, the theorem \code{counted} proves that for any integer $L$ a list of length $N(L)$ contains each admissible pair exactly once and no others. A corollary checks both counts. The mapping between these formal models and the actual host remains a review obligation.
+
+\subsection{Executing the controllers}
+
+Following work on translation validation~\cite{validation,alive}, the development tools compare individual direct WebAssembly modules to a separate interpretation of the controller words. An offline symbolic interpreter builds fixed-width constraints for Z3~\cite{z3}. Each of eight modules has an accepting initial scan and ten unsatisfiable counterexample queries covering memory access, transaction order, traps, status, output, state and range preservation. Thirteen one-byte changes to a separate diverter example preserve its path counts and controller table. The value checks reject all thirteen. One changes a 180\us{} deadline to 179\us{}. Wasmtime reproduces the discrepancy at elapsed time 170\us{} with a 10\us{} reserve.
+
+The comparison trusts the reference, decoders, symbolic interpreters and solver. A conditional Lean simulation theorem composes corresponding obligations across call histories. It does not import the solver verdicts. The checks establish no engine execution-time bound. A deployment needs a separate analysis of the executable and target~\cite{wasm}.
+
+\subsection{A packet that never arrives}
+
+A 65-job replay drops probe packet 12. Filter job 8 sees generation 11 and resets its previous value to $20.0\,^\circ$C. Fan job 6 receives an invalid frame and requests its demonstration fallback. With delivery intact it also requests cooling. Only the status distinguishes these two commands. One scan later the filter reports $49.9\,^\circ$C after the reset, compared with $74.9\,^\circ$C under normal delivery. The fan commands now differ. All replay rows agree between the native kernel and the browser's three WebAssembly modules.
+
+Loss violates the assumptions behind the phase proof. The runtime checks the current input age supplied by the host. The history limit is checked statically. No timestamp accompanies every stored value. A deployment must supervise loss, clock faults, handoff, invalid history and restart. A cold start cannot use fictitious negative-index samples. A stalled processor cannot guarantee timely fallback.
+
+\section{Conclusion and reproducibility}
+
+A contract on the newest sensor reading leaves open how much older the other operands can be. In this example a single retained cell adds one millisecond to the maximum age. The residue calculation makes the tighter requirement directly testable. Generalizing it to networks with joins, correlated jitter or feedback histories remains open.
+
+The versioned source and records~\cite{distribution} include the two routes, checker, proofs, phase table and figure scripts. The experiment runs at \url{https://ox24.github.io/clockwing/route.html}. This independent technical note has not undergone peer review. OpenAI Codex assisted with the formulation, literature review, code, experiments, proofs, figures and text. There was no live bus, real-time kernel, hardware validation or safety certification.
+
+\bibliographystyle{IEEEtran}
+\bibliography{citation,references,routes}
+\end{document}

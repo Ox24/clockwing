@@ -33,8 +33,10 @@ def assemble(dest, offline=False, preview=False):
         for name in ["compiler.wasm","examples.json"]:
             shutil.copyfile(src/name,dest/name)
     if not preview:
-        shutil.copyfile(ROOT/"output/pdf/clockwing.pdf",dest/"clockwing.pdf")
-        shutil.copyfile(ROOT/"paper/citation.bib",dest/"citation.bib")
+        for paper in ["clockwing.pdf", "clockwing-routes.pdf"]:
+            shutil.copyfile(ROOT/"output/pdf"/paper, dest/paper)
+        for citation in ["citation.bib", "route-citation.bib"]:
+            shutil.copyfile(ROOT/"paper"/citation, dest/citation)
 
 
 if __name__=="__main__":

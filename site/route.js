@@ -90,34 +90,60 @@ const routeDemo = (() => {
     return result;
   }
 
+  // Formula (12) in the note, proved in proofs/Cooling.lean. Count the
+  // admissible rows separately from painting the individual calendar cells.
+  function count(limit) {
+    const cap=Math.min(388,limit-1552);
+    let total=0;
+    for (let a=124;a<=196;a++) total+=6*Math.max(0,Math.min(253,cap-a)-133);
+    return total;
+  }
+
   function startPage() {
     const el=id=>document.getElementById(id);
     const filter=el("filter"), fan=el("fan"), field=el("field"), canvas=el("map");
     const ctx=canvas.getContext("2d");
-    const images=new Map();
-    const limit=()=>el("tight").checked?1850:1940;
-    function drawMap() {
-    const bound=limit();
-    if (images.has(bound)) {ctx.putImageData(images.get(bound),0,0);return}
+    const budget=el("historyLimit"), limit=()=>Number(budget.value);
+    const params=new URLSearchParams(location.search);
+    for(const [name,input] of [["filter",filter],["fan",fan],["history",budget]]){
+      const value=params.get(name);
+      if(/^\d{1,4}$/.test(value) && Number(value)>=Number(input.min) && Number(value)<=Number(input.max))input.value=value;
+    }
     const img=ctx.createImageData(1000,750);
     const colors={ok:[0,108,98,255],stale:[233,150,109,255],uncertain:[220,228,218,255]};
+    // Keep only the cells whose outcome can change with the history limit.
+    const cells=[];
     for (let a=0;a<750;a++) for (let b=0;b<1000;b++) {
-      const flag=plan(a,b,bound).outcome;
-      const color=flag==="admitted"?colors.ok:(flag.endsWith("stale") || flag==="last_history")?colors.stale:colors.uncertain;
-      img.data.set(color,4*((749-a)*1000+b));
+      const result=plan(a,b);
+      const pixel=4*((749-a)*1000+b);
+      if (result.outcome==="admitted") cells.push({pixel,old:result.history});
+      else img.data.set(result.outcome.endsWith("stale")?colors.stale:colors.uncertain,pixel);
     }
-    images.set(bound,img);
-    ctx.putImageData(img,0,0);
+    function drawMap() {
+      const bound=limit();
+      let observed=0;
+      for (const {pixel,old} of cells) {
+        const fits=old<=bound;
+        if(fits)observed++;
+        img.data.set(fits?colors.ok:colors.stale,pixel);
+      }
+      const total=count(bound);
+      if (total!==observed) throw Error("History formula and map disagree");
+      el("total").textContent=total.toLocaleString("en-US")+" of 750,000 fit";
+      el("historyTime").textContent=bound.toLocaleString("en-US")+" µs";
+      budget.setAttribute("aria-valuetext",el("historyTime").textContent);
+      ctx.putImageData(img,0,0);
     }
     drawMap();
     const time=n=>n===undefined?"—":n+" µs";
     const draw=()=>{
       const a=Number(filter.value), b=Number(fan.value);
       const r=plan(a,b,limit());
-      el("total").textContent=(el("tight").checked?"5,166":"41,214")+" of 750,000 fit";
       const ok=r.outcome==="admitted";
       el("filterTime").textContent=time(a);
       el("fanTime").textContent=time(b);
+      filter.setAttribute("aria-valuetext",time(a));
+      fan.setAttribute("aria-valuetext",time(b));
       field.style.setProperty("--x",(b+0.5)/10+"%");
       field.style.setProperty("--y",(749.5-a)/7.5+"%");
       el("atFilter").textContent=time(r.atFilter);
@@ -158,8 +184,10 @@ const routeDemo = (() => {
     };
     const set=(a,b)=>{filter.value=a;fan.value=b;draw()};
     filter.oninput=fan.oninput=draw;
-    el("tight").onchange=()=>{drawMap();draw()};
-    el("reset").onclick=()=>{el("tight").checked=false;drawMap();set(200,410)};
+    budget.oninput=()=>{drawMap();draw()};
+    el("tight").onclick=()=>{budget.value=1850;drawMap();draw()};
+    el("loose").onclick=()=>{budget.value=1940;drawMap();draw()};
+    el("reset").onclick=()=>{budget.value=1940;drawMap();set(200,410)};
     el("fast").onclick=()=>set(164,298);
     el("stale").onclick=()=>set(200,435);
     canvas.onclick=e=>{
@@ -201,7 +229,7 @@ const routeDemo = (() => {
       el("replayTitle").textContent="Replay unavailable. "+e.message;
     }
   }
-  return {plan,replay,startPage};
+  return {plan,replay,count,startPage};
 })();
 if (typeof module!=="undefined") module.exports=routeDemo;
 else routeDemo.startPage();

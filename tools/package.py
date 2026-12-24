@@ -1,6 +1,6 @@
 """Make portable release archives from tested outputs, with an explicit file list.
 
-Pass --windows EXE and/or --linux BIN. Always produces the paper and offline
+Pass --windows EXE and/or --linux BIN. Always produces both papers and the offline
 workbench. The executables are copied, never run by this script.
 """
 import argparse
@@ -92,17 +92,21 @@ def main():
     for file in ("Route.lean", "replay.csv", "timing.txt"):
         common["networks/generated/"+file] = (DIST/"networks"/file).read_bytes()
     site = DIST / "offline"
-    for pattern in ("*.html", "*.js", "*.css", "Route.lean", "brand/*.svg", "brand/swallow.png", "clockwing.pdf", "citation.bib"):
+    for pattern in ("*.html", "*.js", "*.css", "Route.lean", "brand/*.svg", "brand/swallow.png",
+                    "clockwing.pdf", "clockwing-routes.pdf", "citation.bib", "route-citation.bib"):
         for p in site.glob(pattern):
             common["workbench/" + p.relative_to(site).as_posix()] = p.read_bytes()
     if b"window.clockwingOffline=" not in common["workbench/engine.js"]:
         raise RuntimeError("Run python tools/site.py before packing")
-    paper = DEST / "clockwing.pdf"
-    paper.write_bytes((ROOT / "output/pdf/clockwing.pdf").read_bytes())
-    if common["workbench/clockwing.pdf"] != paper.read_bytes():
-        raise RuntimeError("Workbench paper is stale")
+    packages = []
+    for name in ("clockwing.pdf", "clockwing-routes.pdf"):
+        paper = DEST / name
+        paper.write_bytes((ROOT / "output/pdf" / name).read_bytes())
+        if common["workbench/" + name] != paper.read_bytes():
+            raise RuntimeError(f"Workbench copy of {name} is stale")
+        packages.append(paper)
     common["START.md"] = (ROOT / "tools/START.md").read_bytes()
-    packages = [paper, archive(common, "offline")]
+    packages.append(archive(common, "offline"))
     if args.windows:
         exe = args.windows.read_bytes()
         if not exe.startswith(b"MZ"):

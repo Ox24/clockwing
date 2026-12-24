@@ -29,8 +29,12 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:4/3;image-rendering:pix
 .legend span:before{content:"";display:inline-block;width:12px;height:12px;margin:0 7px 0 0;vertical-align:-1px;background:#006c62}
 .legend span:nth-child(2):before{background:#e9966d}
 .legend span:nth-child(3):before{background:#dce4da}
-.controls label.strict{display:flex;justify-content:start;align-items:center;gap:8px;margin-top:18px;font-size:14px;cursor:pointer}
-.strict input{accent-color:var(--teal);width:18px;height:18px;margin:0}
+.budget{margin-top:22px;border-top:1px solid var(--line);padding-top:18px}
+.budget label{font-size:15px;font-weight:600;display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 12px}
+.budget output{font:600 16px var(--mono);color:var(--teal)}
+.budget input[type=range]{margin:8px 0}
+.budget .small-actions{gap:8px 18px}
+.budget .note{margin-top:14px}
 .ledger td:nth-last-child(-n+2),.ledger th:nth-last-child(-n+2){text-align:right}
 .decision{border-top:1px solid #b9ccc2;margin-top:24px;padding-top:20px}
 .decision>strong{font-size:clamp(19px,2.1vw,26px);line-height:1.2}

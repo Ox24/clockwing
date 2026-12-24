@@ -34,6 +34,7 @@ jobs:
           lean proofs/Trace.lean
           lean proofs/History.lean
           lean proofs/Route.lean
+          lean proofs/Cooling.lean
       - name: Check Lean, Z3, native, WebAssembly and bare-metal ARM targets
         run: |
           python3 tools/build.py --verify --arm

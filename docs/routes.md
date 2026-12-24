@@ -2,7 +2,7 @@
 
 A probe runs every 500 µs, a filter every 750 µs and a fan controller every 1,000 µs. The filter averages the current reading and its previous reading. The newest sample can be **922 µs** old by the time the fan command is handed off. The earlier reading can be **1,922 µs** old. Which limit should the engineer put in the requirements? Clockwing lets them specify both.
 
-[Explore the phase map](https://ox24.github.io/clockwing/route.html) · [Run the lost-packet case](https://ox24.github.io/clockwing/route.html#loss) · [Inspect the three programs](../networks)
+[Explore the phase map](https://ox24.github.io/clockwing/route.html) · [Run the lost-packet case](https://ox24.github.io/clockwing/route.html#loss) · [Inspect the three programs](../networks) · [Read the four-page note](../output/pdf/clockwing-routes.pdf)
 
 ## Run it
 
@@ -70,6 +70,21 @@ The [history analysis](../src/route/history.rs) follows the inputs used by the o
 At each node the oldest possible read uses the maximum local lookback. The sender selection is monotone, so moving to an earlier read can only leave the upstream index unchanged or move it back. The calculation bounds syntactic dependencies under uninterrupted successful operation. Branch correlations, algebraic cancellation and initialization can make the bound conservative. It does not bound how long a mode, guard, reset, fault or independent supervisory decision can influence later behavior.
 
 `fresh` checks the current chain of reads at admission and again through the age supplied to the kernel. `history` is a static admission condition. It does not add a per-value timestamp to target state. A real host must monitor synchronization, arrivals, continuity, generation and valid history. If those assumptions can fail, invalidate the affected state and enforce a recovery policy independently.
+
+## Counting every phase pair
+
+The [technical note](../output/pdf/clockwing-routes.pdf) derives a shortcut for the three rates and timing constants of this example. The filter and fan phases, in that order, can be written as
+
+```text
+(40 + a + 250m, 40 + a + b + 500d)
+124 ≤ a ≤ 196         134 ≤ b ≤ 253
+0 ≤ m ≤ 2             0 ≤ d ≤ 1
+a + b ≤ 388           a + b + 1552 ≤ L
+```
+
+Here `L` is the fan history limit. All variables are integers. The maximum current age is `a + b + 552` µs and the maximum history age is `a + b + 1552` µs. The same fan job attains both bounds. For each of the 73 values of `a`, count the remaining `b` values and multiply by six. This gives 41,214 pairs for `L = 1940` and 5,166 for `L = 1850`. At [exactly 1,810 µs](https://ox24.github.io/clockwing/route.html?filter=164&fan=298&history=1810) six pairs fit. One microsecond less admits none.
+
+Run `lean proofs/Cooling.lean` to check this derivation independently of the sweep. The theorem `counted` constructs a duplicate-free list of precisely the pairs satisfying the two links’ constraints at **all integer releases**, for any integer history limit. It proves that the list length equals the formula. The theorem `exact_results` specializes the proof to both budgets. The argument is specific to these periods, envelopes and expression history. Use the general route checker for changed programs or parameters.
 
 ## Fault and recovery experiment
 

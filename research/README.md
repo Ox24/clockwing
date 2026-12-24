@@ -83,15 +83,18 @@ The [post-release study](../validation/README.md) used the same five direct modu
 
 ## Multi-rate routes in version 0.2.0
 
-A second study uses the [three programs and their two links](../docs/routes.md) in `networks/cooling.route`. It holds the source phase at 40 µs and varies the other phases over all 750 × 1,000 integer pairs. The two treatments change only the fan's input history limit. The current-sample limit is 940 µs in both. The [event calendar](routes.py) constructs explicit earliest and latest deliveries, selects the last visible generation by binary search and follows both filter operands. The Rust implementation instead uses integer division and a backwards walk. The browser calculations are tested against the Rust sweep and the two age distributions.
+[Which Sample Reaches the Fan?](../output/pdf/clockwing-routes.pdf) · [BibTeX](../paper/route-citation.bib) · [Counting argument in Lean](../proofs/Cooling.lean)
+
+A second study uses the [three programs and their two links](../docs/routes.md) in `networks/cooling.route`. It holds the source phase at 40 µs and varies the other phases over all 750 × 1,000 integer pairs. The two treatments change only the fan's input history limit. The current-sample limit is 940 µs in both. The [event calendar](routes.py) constructs explicit earliest and latest deliveries, selects the last visible generation by binary search and follows both filter operands. The Rust implementation instead uses integer division and a backwards walk. The browser calculations are tested against every cell of both Rust sweeps and the two age distributions. A third check compares the browser formula with the cumulative distribution for all 2,001 integer limits from 0 to 2,000 µs. A 2,315-row replay comparison covers normal delivery, every single loss position in two traces and out-of-range values.
 
 ```sh
+lean proofs/Cooling.lean
 python research/routes.py --check
 node tools/test_route.cjs
 python validation/check.py --network --compare research/results/route-validation.json
 ```
 
-Run these commands after the full build. The last uses the [validator dependencies](../validation/README.md). Omit `--check` in the first command to regenerate the archive. A changed history depth, a shortened history bound and a shortened current-age bound must each cause Lean to fail. The experiment also compares each controller image in the route proof with the words from its local proof.
+Run these commands after the full build. The last uses the [validator dependencies](../validation/README.md). Omit `--check` from `research/routes.py` to regenerate the archive. The Lean file derives the exact number of admissible pairs for any integer history limit in the cooling example. It uses no CSV input. Run `python paper/route_figures.py` with ReportLab 4.4.9 to regenerate the three vector figures and compare the formula with the admitted set and both histograms. A changed history depth, a shortened history bound and a shortened current-age bound must each cause Lean to fail. The experiment also compares each controller image in the route proof with the words from its local proof.
 
 | First outcome | History ≤ 1,940 µs | History ≤ 1,850 µs |
 |---|---:|---:|

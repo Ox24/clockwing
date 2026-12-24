@@ -88,8 +88,8 @@
   <div class="split">
     <div>
       <h2>Follow a sample across three controllers.</h2>
-      <p>A temperature probe, filter and fan run at different rates. Adjust the phases to keep the current sample fresh at both handoffs. Then drop a packet and watch the controllers respond in WebAssembly.</p>
-      <div class="actions"><a class="button" href="route.html">Explore the route →</a><a class="under" href="route.html#loss">Lose one packet ↓</a></div>
+      <p>A temperature probe, filter and fan run at different rates. The filter averages two readings. The newer one can be 922 µs old when the controller issues the fan command. The other can be a full millisecond older. Move the start times and try losing a packet.</p>
+      <div class="actions"><a class="button" href="route.html">Explore the route →</a><a class="under" href="clockwing-routes.pdf">Read the technical note ↗</a></div>
     </div>
     <div class="codebox"><div><span>cooling.route</span><span>Microseconds</span></div>
     <pre><code><b>node</b> sensor.cw sensor.host 3

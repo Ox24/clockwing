@@ -87,7 +87,7 @@ cargo run -- route networks/cooling.route --replay networks/temperatures.trace
 cargo run -- route networks/cooling.route --verify
 ```
 
-The last command checks the three tasks and a proof over all integer releases. [Move both phases and drop a packet](https://ox24.github.io/clockwing/route.html) in the browser or read [the model and limits](docs/routes.md). An independent event calendar agreed with the CLI on all 750,000 phase pairs under each of two history limits.
+The last command checks the three tasks and a proof over all integer releases. [Move both phases and drop a packet](https://ox24.github.io/clockwing/route.html) in the browser or read [the model and limits](docs/routes.md). An independent event calendar agreed with the CLI on all 750,000 phase pairs under each of two history limits. The four-page [technical note](output/pdf/clockwing-routes.pdf) derives a formula for any history limit in this example. [Lean checks the exact counts](proofs/Cooling.lean) of 41,214 and 5,166.
 
 ## Can this desktop meet the example assumptions?
 
