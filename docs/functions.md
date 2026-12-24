@@ -85,7 +85,7 @@ An entry proof covers its expansion. Use the library check too when you intend t
 The [variable-length encoder](../programs/varint.cw) encodes all 65,536 unsigned 16-bit integers. Run `clockwing explore programs/varint.cw`. Now change `limit 2` to `limit 1` in a copy. The first failing argument is 16,384. Both versions use bounded control flow, but only the original establishes that the loop is finished.
 
 ```text
-counterexample · encode · line 17 · loop still active after 1 iteration
+counterexample · encode · line 16 · loop still active after 1 iteration
   while n >= 128 limit 1 {
 Reproduce from initialization with encode(16384)
 ```
@@ -138,11 +138,52 @@ The built-ins are `min`, `max`, `abs`, `clamp(x, lo, hi)`, `len`, `get`, `checke
 ### Bounded algorithms
 
 - `if` supports an optional `else` in a statement. As an expression it requires both values. A `return` anywhere in the function, including inside nested loops, ends that call.
-- `for x in xs` visits the elements of the original array value in order. `for i in 0..N` visits zero up to but excluding N. Both bounds must be constant when the body is expanded.
+- `for x in xs` visits the elements of the original array value in order. `for i in from..to` evaluates both endpoints once, then visits increasing integers from `from` up to but excluding `to`. Both endpoints may depend on the input. If `to <= from` the loop does nothing.
 - `while condition limit N` lets data determine which iterations are active. If control reaches the next test after N iterations, the condition must be false. A true condition violates an assertion. A `break` or `return` leaves the loop without another test.
 - `continue;` skips to the next iteration. `break;` leaves the innermost loop. Code after an unconditional transfer in the same block is rejected. Include a return for the case where the loop finishes normally.
-- `all x in xs { predicate }` and `any x in xs { predicate }` are finite conjunction and disjunction. `sum i in 0..N { expression }` adds integers in order. All three forms work over arrays or fixed ranges. The bound name is local. All elements of an active reduction are checked, including the last one. Every partial sum must fit.
+- `all x in xs { predicate }` and `any x in xs { predicate }` are finite conjunction and disjunction. `sum i in 0..N { expression }` adds integers in order. All three forms work over arrays or bounded ranges. The bound name is local. On an empty range the results are `true`, `false` and `0` respectively. All selected elements are checked, including the last one. Every partial sum must fit.
 - `&&` and `||` guard the right operand's call obligations. The compiler builds total expressions on both paths and charges both. A test like `i >= 0 && i < len(xs)` can refine the range of a named integer. Use `get` if the checker cannot establish a direct index. A predicate such as `y != 0` can leave two disjoint signed intervals, so `checked_div` is useful.
+
+### Variable-length work
+
+[Running totals](../programs/prefix.cw) processes a buffer that may be only partly filled. The caller supplies the number of valid positions. The first clause describes every prefix sum. The second requires every unused element of the result to be zero.
+
+```clockwing
+// Running totals for a variable number of signed increments.
+type Count = int[0..=4];
+type Increments = [i16; 4];
+type Totals = [i32; 4];
+
+fn prefix(xs: Increments, count: Count) -> Totals
+    ensures { all i in 0..count { result[i] == sum j in 0..i + 1 { xs[j] } } }
+    ensures { all i in count..len(xs) { result[i] == 0 } }
+{
+    var total = 0;
+    var out = [0; 4];
+    for i in 0..count {
+        total += xs[i];
+        out[i] = total;
+    }
+    return out;
+}
+
+entry prefix deadline 200us fallback [0; 4];
+```
+
+```sh
+clockwing eval programs/prefix.cw 'prefix([3,-2,7,9],3)' 'prefix([3,-2,7,9],0)'
+clockwing trace programs/prefix.cw 'prefix([3,-2,7,9],3)'
+clockwing verify programs/prefix.cw
+clockwing check programs/prefix.cw profiles/local.host
+```
+
+The first call returns `[3, 1, 8, 0]`. The second returns four zeros. Try changing the count to `4`. The last total becomes `17`. Changing it to `5` fails at the call boundary. The type `Count` allows any number of valid positions from zero to four.
+
+The compiler reserves positions from the lowest possible start to the highest possible stop, excluding that stop. It rejects a span below 1 or above 128. For example, `start..stop` with both endpoints in `int[-2..=2]` reserves positions −2, −1, 0 and 1. Calling with `1..-1` visits none. Changing a variable inside a loop cannot move either endpoint.
+
+A [Lean proof](../proofs/Iterations.lean) checks that the active positions match the source range in order. Even a call with no data pays for the worst case in the timing model. For `prefix` the register program has 67 instructions and the example host gives a bound of 164 µs for every count. [Try the calls in the editor](https://ox24.github.io/clockwing/editor.html?example=prefix&panel=trace).
+
+### Early exits
 
 [First match](../programs/search.cw) shows how the loop and the specification can describe the same computation in different ways. The loop stops at the first match. The contract rules out an earlier match and requires proof of absence before returning `none`.
 
@@ -151,10 +192,12 @@ type Code = int[0..=7];
 type Index = int[0..=3];
 
 fn find(xs: [Code; 4], key: Code) -> Index?
-    ensures { match result {
-        some(i) => xs[i] == key && all j in 0..4 { j >= i || xs[j] != key },
-        none => all x in xs { x != key },
-    } }
+    ensures {
+        match result {
+            some(i) => xs[i] == key && all j in 0..4 { j >= i || xs[j] != key },
+            none => all x in xs { x != key },
+        }
+    }
 {
     for i in 0..len(xs) {
         if xs[i] == key { return some(i); }
@@ -312,7 +355,7 @@ A verified project binds the manifest, original files in order and linked bytes.
 | --- | --- |
 | Source or linked module | 64 KiB, 16,384 tokens, 128 declarations, 48 characters per identifier |
 | Types | 128 scalar components, eight levels, 32 cases per enum |
-| Expansion | 12 nested calls and 128 expanded calls per definition, 1 to 128 fixed iterations per loop or reduction, 8,192 expansion steps and at most 32 guarded continuations in one statement list |
+| Expansion | 12 nested calls and 128 expanded calls per definition, 1 to 128 possible positions per loop or reduction, 8,192 expansion steps and at most 32 guarded continuations in one statement list |
 | Executable program | 256 register instructions, including preconditions, assertions and postconditions |
 | Persistent state | 16 scalar cells per structured instance tree |
 | ABI | Separate 128-byte argument and result images. Booleans take one byte. Integers and enum tags take four little-endian bytes. Option tags are Booleans. |

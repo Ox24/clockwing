@@ -60,7 +60,11 @@ selector    = "." name | "[" expression "]"
 
 No local may shadow another live local, parameter or state binding. A step introduces a private child by the name on the left. It must occur once, at function-body level, before a possible early return. A function with explicit state or child steps cannot be called as a pure expression. A bare call has no statement form. Bind the value or use it directly in an expression.
 
-The two forms of a binder iterate over a nonempty fixed array or a nonempty half-open interval. A range must evaluate to constant endpoints. The compiler snapshots the array expression before the loop. Inside a loop, `continue;` advances to the next iteration and `break;` exits the innermost loop. A `return` ends the whole function. The checker still requires a return on the path after a loop, even when a programmer knows the body always returns. A statement immediately following an unconditional transfer in the same block is unreachable and rejected. A `while` condition must be false after the permitted iterations unless `break` or `return` has already ended the loop.
+A binder evaluates the array expression or the two integer endpoints once. An array contributes its elements in order. The range `a..b` contributes each integer `i` in increasing order for which `a <= i && i < b`. On a given call, `a >= b` gives zero iterations. For an empty range, `all` gives `true`, `any` gives `false` and `sum` gives `0`. A reduction checks its body at every selected position, even when a Boolean result is already determined.
+
+For expansion, subtract the inferred lower bound of `a` from the inferred upper bound of `b` in mathematical integers. The difference must be between 1 and 128 inclusive. A statically empty range such as `3..3` is rejected. An input-dependent range such as `0..count` where `count: int[0..=4]` is valid. The deadline check charges for the whole expansion.
+
+Inside a loop, `continue;` advances to the next iteration and `break;` exits the innermost loop. A `return` ends the whole function. The checker still requires a return on the path after a loop, even when a programmer knows the body always returns. A statement immediately following an unconditional transfer in the same block is unreachable and rejected. A `while` condition must be false after the permitted iterations unless `break` or `return` has already ended the loop.
 
 ## Expressions
 

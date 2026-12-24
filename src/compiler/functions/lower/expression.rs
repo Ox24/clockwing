@@ -298,17 +298,22 @@ impl Builder<'_> {
                 let items = self.items(x, end.as_deref(), env, guard)?;
                 let mut scope = env.clone();
                 let mut acc = None;
-                // This is a finite fold. Each body instance is active, even
-                // when a Boolean result could be known from an earlier item.
-                for v in items {
+                // Evaluate all selected terms. An inactive position
+                // contributes the identity and imposes no call obligation.
+                for (v, selected) in items {
                     self.spend()?;
                     scope.bind(k, v, false, None)?;
-                    let value = self.expr(body, &scope, guard)?.scalar()?;
-                    let checked = if *op == Bin::Add {
+                    let active = self.conjunction(guard, selected, line)?;
+                    let value = self.expr(body, &scope, active)?.scalar()?;
+                    let term = if *op == Bin::Add {
                         value.integer()?
                     } else {
                         value.boolean()?
                     };
+                    let neutral = Atom::literal(i32::from(*op == Bin::And), *op != Bin::Add);
+                    let checked = self
+                        .choose(selected, &Data::One(term), &Data::One(neutral), line)?
+                        .scalar()?;
                     scope.0.pop();
                     acc = Some(if let Some(prev) = acc {
                         self.bin(*op, prev, checked, line)?

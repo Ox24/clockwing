@@ -82,15 +82,65 @@ def branchResult (g key : Atom) (run : Atom → Term → Emit Data)
   let (_,last)::rest := values.reverse | failure
   rest.foldlM (fun acc (test,x) => choose test x acc) last
 
-def steps (run : Term → Emit Data) (a : Term) (b : Option Term) : Emit (List Data) := do
+def conjunction (a b : Atom) : Emit Atom := do
+  if a == truth then return b
+  if b == truth then return a
+  binaryOp .and a b
+
+namespace Iteration
+
+/-- Literal positions are represented independently of the instructions
+    used to test their two endpoints. -/
+def indices (start : Int) : Nat → List Int
+  | 0 => []
+  | n+1 => start :: indices (start+1) n
+
+structure Position where
+  index : Int
+  lowKnown : Bool
+  highKnown : Bool
+
+def position (l h : Ty) (i : Int) : Position :=
+  ⟨i,decide (l.hi ≤ i),decide (i < h.lo)⟩
+
+def plan (l h : Ty) : List Position :=
+  (indices l.lo (h.hi-l.lo).toNat).map (position l h)
+
+end Iteration
+
+/-- Evaluate each endpoint once. Enumerate the largest possible interval,
+    retaining literal indices. The two boundary tests select exactly the
+    half-open range of this invocation, possibly no items. -/
+def steps (run : Term → Emit Data) (a : Term) (b : Option Term) :
+    Emit (List (Data × Atom)) := do
   let data ← run a
   if let some y := b then
-    let start ← need (integral data)
-    let last ← need (integral (← run y))
-    guard (start < last && last-start ≤ 128)
-    return (List.range (last-start).toNat).map fun i => .one (lit (start+Int.ofNat i))
+    let l ← scalar data
+    let h ← scalar (← run y)
+    guard (!l.ty.bit && !h.ty.bit && l.tag == 0 && h.tag == 0)
+    let span := h.ty.hi - l.ty.lo
+    guard (0 < span && span ≤ 128)
+    return ← (Iteration.plan l.ty h.ty).mapM fun p => do
+      let low ← if p.lowKnown then pure truth else binaryOp .le l (lit p.index)
+      let high ← if p.highKnown then pure truth else binaryOp .lt (lit p.index) h
+      return (.one (lit p.index),← conjunction low high)
   let .array xs := data | failure
-  return xs
+  return xs.map fun x => (x,truth)
+
+def foldSteps (env : Scope) (g : Atom) (op : Binary) (id : Nat)
+    (items : List (Data × Atom)) (run : Scope → Atom → Emit Data) : Emit Data := do
+  let result ← items.foldlM (fun (acc : Option Atom) (item,selected) => do
+    spend
+    let scope ← insert env id item false none
+    let active ← conjunction g selected
+    let x ← scalar (← run scope active)
+    if op == .add then guard (!x.ty.bit && x.tag == 0) else bool x
+    let neutral := lit (if op == .and then 1 else 0) (op != .add)
+    let term ← select selected x neutral
+    match acc with
+    | none => return some term
+    | some y => return some (← binaryOp op y term)) none
+  return .one (← need result)
 
 def eval (m : Table) (call : Invoke) (env : Scope) : Nat → Atom → Term → Emit Data
   | 0, _, _ => failure
@@ -102,15 +152,7 @@ def eval (m : Table) (call : Invoke) (env : Scope) : Nat → Atom → Term → E
     | .missing v => return v
     | .fold op id a b body =>
       let items ← steps run a b
-      let result ← items.foldlM (fun (acc : Option Atom) item => do
-        spend
-        let scope ← insert env id item false none
-        let x ← scalar (← eval m call scope n g body)
-        if op == .add then guard (!x.ty.bit && x.tag == 0) else bool x
-        match acc with
-        | none => return some x
-        | some y => return some (← binaryOp op y x)) none
-      return .one (← need result)
+      foldSteps env g op id items (fun scope active => eval m call scope n active body)
     | .unpack x id a b =>
       let .record 0 [(0,.one tag),(1,payload)] ← run x | failure
       let (on,off) ← paths g tag
@@ -231,11 +273,14 @@ def execute (m : Table) (ev : Evaluation) (step : Option Step) (go : RunBody) (g
     return (← refinePath m env x true,none)
   | .loop k a b code =>
     let items ← steps run a b
-    let vars ← items.foldlM (fun acc item => do
+    let vars ← items.foldlM (fun acc (item,selected) => do
       spend
       let frame ← insert acc k item false none
-      let (next,none) ← go frame g false code | failure
-      return next.take acc.length) env
+      let active ← conjunction g selected
+      let (next,none) ← go frame active false code | failure
+      let changed := next.take acc.length
+      if selected == truth then return changed
+      join selected acc changed acc) env
     return (vars,none)
   | .bounded test limit code =>
     let vars ← (List.range limit).foldlM (fun acc _ => do

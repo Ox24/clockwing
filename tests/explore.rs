@@ -108,7 +108,7 @@ fn find_the_first_integer_that_needs_three_bytes() {
         .contains("65536 admitted"));
     let fail = examine(&source.replace("limit 2", "limit 1"), "", 65536).unwrap_err();
     assert!(
-        fail.contains("line 17 · loop still active after 1 iteration")
+        fail.contains("line 16 · loop still active after 1 iteration")
             && fail.contains("encode(16384)"),
         "{fail}"
     );

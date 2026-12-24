@@ -224,9 +224,9 @@ fn malformed_programs_and_non_total_computations_are_rejected() {
         ("while x > 0 { } return x;", "unbounded"),
         (
             "var n = 0; for i in 0..x { n += i; } return n;",
-            "loop end must be constant",
+            "128 possible positions",
         ),
-        ("for i in 0..129 { } return 0;", "128 fixed"),
+        ("for i in 0..129 { } return 0;", "128 possible positions"),
         ("for i in 0..2 { return i; }", "loop fallthrough"),
         (
             "var n = x; for i in 0..128 { n += x + 1; } return n;",

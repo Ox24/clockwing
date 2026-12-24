@@ -2,10 +2,15 @@
 type Total = int[0..=1016];
 
 fn pending(sizes: [u8; 4]) -> Total
-    ensures { result == sum i in 0..4 {
-        if sizes[i] != 255 && all j in 0..4 { j >= i || sizes[j] != 0 }
-        { sizes[i] } else { 0 }
-    } }
+    ensures {
+        result == sum i in 0..4 {
+            if sizes[i] != 255 && all j in 0..4 { j >= i || sizes[j] != 0 } {
+                sizes[i]
+            } else {
+                0
+            }
+        }
+    }
 {
     var total = 0;
     for size in sizes {

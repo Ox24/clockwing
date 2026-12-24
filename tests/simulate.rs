@@ -174,7 +174,7 @@ fn check_proposed_returns_with_actual_source_literals() {
     let alt = "Motion { dx: 4, dy: 8 }";
     assert!(compare_return(SOURCE, P, alt)
         .unwrap()
-        .starts_with("Excluded at line 17"));
+        .starts_with("Excluded at line 18"));
     let incomplete = SOURCE
         .lines()
         .filter(|s| !s.contains("result(dx)"))

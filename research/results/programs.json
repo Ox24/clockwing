@@ -1,5 +1,5 @@
 {
-  "executions": 600000,
+  "executions": 650000,
   "paths": [
     "native",
     "V8 direct",
@@ -18,7 +18,7 @@
       "reused": 72,
       "rows": 10000,
       "slots": 149,
-      "source_sha256": "89ec5edb01bb68485bdd0844360438d138cbe6a536451b0b2e63dcfdb4c21e30",
+      "source_sha256": "08ceee4f7634349bfe323fa809bd3ec5ad8aef3ecf0b57af9fd3665f6d568b28",
       "status": {
         "0": 9279,
         "1": 103,
@@ -60,7 +60,7 @@
       "reused": 19,
       "rows": 10000,
       "slots": 78,
-      "source_sha256": "bfb8a1fcb9418b3ef7f2303a03eb88ee0aeef74502d08bf890dcaacf214b4029",
+      "source_sha256": "c2cacde1a5dc7133c2eb27c82c5c3b79f97ee357d1704eb3899d17c2a0139d5f",
       "status": {
         "0": 9279,
         "1": 103,
@@ -81,7 +81,7 @@
       "reused": 6,
       "rows": 10000,
       "slots": 92,
-      "source_sha256": "f74be295bb3f91f72e08d17cbe88554e2686150933374268c38dee4ca1517bbb",
+      "source_sha256": "59f91f1ae83482d958a14998089d2cd9e5d42aa85d331e0adb54cf2b6b9a548f",
       "status": {
         "0": 9279,
         "1": 103,
@@ -102,7 +102,7 @@
       "reused": 2,
       "rows": 10000,
       "slots": 42,
-      "source_sha256": "fa8d1f3b2e9c0cc5411daa63b85da26497843053c6a4017a4998848713d90e09",
+      "source_sha256": "477fe76a16c33e15a8da73088db93a2ce24247c340161e864e5866eb07c11fce",
       "status": {
         "0": 9279,
         "1": 103,
@@ -165,7 +165,7 @@
       "reused": 0,
       "rows": 10000,
       "slots": 24,
-      "source_sha256": "5064f3e3650e0009ec1ced89afc9632d6f87e21a6035efba5fcd61fcf6173e99",
+      "source_sha256": "6960143f7815076b9b8b128748ee527c0c90173befbccd76c6947abfd2146914",
       "status": {
         "0": 9279,
         "1": 103,
@@ -198,6 +198,27 @@
         "9": 102
       }
     },
+    "prefix": {
+      "deadline_us": 200,
+      "direct_sha256": "136992cd98f07bb661ba781778e2df72f54d89961ec6bd8f3eab535c4076ca35",
+      "guest_bytes": 3205,
+      "input_sha256": "e7187b911a2bf942bcfcb670b580e3658cae38d9eadace000db81dfdf1992bd4",
+      "output_sha256": "f180948d79d17a0fa2b8390e430bcc91e608bf516ae6fd7d3636aeb758e8e18c",
+      "response_us": 164,
+      "reused": 26,
+      "rows": 10000,
+      "slots": 67,
+      "source_sha256": "2cf4fee6120cec6495bd2c169674f0e506b7d025347ae5c7c20eb6ef90d53547",
+      "status": {
+        "0": 9279,
+        "1": 103,
+        "2": 103,
+        "3": 103,
+        "6": 103,
+        "7": 103,
+        "8": 206
+      }
+    },
     "search": {
       "deadline_us": 250,
       "direct_sha256": "5d46b5ef57e0e6ab34b09917c846ba6a07d90477720d4ccd7d2514e4637d6508",
@@ -208,7 +229,7 @@
       "reused": 35,
       "rows": 10000,
       "slots": 97,
-      "source_sha256": "34dd7238ae30bf655cb50efa1d6495ede1fa6e972e40877ba800c5a7db74d532",
+      "source_sha256": "6cb13b2adf7ddf91297e8104d0fe0082343bdafdf61918eacc3acbb0899d608e",
       "status": {
         "0": 9279,
         "1": 103,
@@ -229,7 +250,7 @@
       "reused": 15,
       "rows": 10000,
       "slots": 52,
-      "source_sha256": "3174f29961dfca2f63a282fc9e71daf54a73c68039b4c34767b3f46f00788ee1",
+      "source_sha256": "ac85b01f1eaee163a2e4bc6f8d925422e23dea1aadcc4030a93a88395b6f295a",
       "status": {
         "0": 9279,
         "1": 103,
@@ -250,7 +271,7 @@
       "reused": 36,
       "rows": 10000,
       "slots": 80,
-      "source_sha256": "e53ce069ceb618ae13bc4335dce4ca7d98ceb8a80c11e7a905420647bd480ad1",
+      "source_sha256": "7ed086aed5634c16008acbf867aab1311b3a4874a9fdacd534baf9765bd50e8d",
       "status": {
         "0": 9279,
         "1": 103,
@@ -262,5 +283,5 @@
       }
     }
   },
-  "rows": 120000
+  "rows": 130000
 }

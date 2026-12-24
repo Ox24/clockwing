@@ -1,6 +1,12 @@
 test selection {
-    expect choose([Job {ready: false, due: 0}; 4]) == 4;
-    expect choose([Job {ready: true, due: 65535}; 4]) == 0;
-    expect choose([Job {ready: false, due: 1}, Job {ready: true, due: 9},
-                   Job {ready: true, due: 7}, Job {ready: true, due: 7}]) == 2;
+    expect choose([Job { ready: false, due: 0 }; 4]) == 4;
+    expect choose([Job { ready: true, due: 65535 }; 4]) == 0;
+    expect choose(
+        [
+            Job { ready: false, due: 1 },
+            Job { ready: true, due: 9 },
+            Job { ready: true, due: 7 },
+            Job { ready: true, due: 7 }
+        ]
+    ) == 2;
 }

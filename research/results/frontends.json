@@ -1,6 +1,6 @@
 {
-  "rejected": 104,
-  "accepted": 74,
+  "rejected": 112,
+  "accepted": 88,
   "cases": [
     {
       "case": "batch",
@@ -41,6 +41,10 @@
     {
       "case": "packets",
       "result": "accept 43"
+    },
+    {
+      "case": "prefix",
+      "result": "accept 67"
     },
     {
       "case": "search",
@@ -215,7 +219,7 @@
       "result": "reject"
     },
     {
-      "case": "variable loop",
+      "case": "loop span too large",
       "result": "reject"
     },
     {
@@ -347,7 +351,91 @@
       "result": "reject"
     },
     {
-      "case": "variable fold",
+      "case": "bounded fold",
+      "result": "accept 12"
+    },
+    {
+      "case": "offset upper bound",
+      "result": "accept 15"
+    },
+    {
+      "case": "lower bound from input",
+      "result": "accept 14"
+    },
+    {
+      "case": "two variable bounds",
+      "result": "accept 20"
+    },
+    {
+      "case": "signed lower bound",
+      "result": "accept 29"
+    },
+    {
+      "case": "bounded universal",
+      "result": "accept 18"
+    },
+    {
+      "case": "bounded existential",
+      "result": "accept 13"
+    },
+    {
+      "case": "update inside range",
+      "result": "accept 14"
+    },
+    {
+      "case": "dynamic early return",
+      "result": "accept 37"
+    },
+    {
+      "case": "two dynamic exits",
+      "result": "accept 34"
+    },
+    {
+      "case": "bounded nested fold",
+      "result": "accept 13"
+    },
+    {
+      "case": "maximum bounded span",
+      "result": "accept 8"
+    },
+    {
+      "case": "bounded literal index",
+      "result": "accept 14"
+    },
+    {
+      "case": "Boolean endpoint",
+      "result": "reject"
+    },
+    {
+      "case": "aggregate start",
+      "result": "reject"
+    },
+    {
+      "case": "negative maximum span",
+      "result": "reject"
+    },
+    {
+      "case": "overlong variable span",
+      "result": "reject"
+    },
+    {
+      "case": "wide difference",
+      "result": "reject"
+    },
+    {
+      "case": "one bad selected index",
+      "result": "reject"
+    },
+    {
+      "case": "unused partial element",
+      "result": "reject"
+    },
+    {
+      "case": "Boolean term on variable span",
+      "result": "reject"
+    },
+    {
+      "case": "integer term on variable span",
       "result": "reject"
     },
     {

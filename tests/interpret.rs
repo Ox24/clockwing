@@ -50,7 +50,7 @@ fn nested_loops_only_trace_the_selected_iterations_and_leave_early() {
         include_str!("../programs/search.cw"),
         &["find([1,4,0,4],4)"],
     );
-    assert!(search.contains("12\t1\treturn\tsome(1)"));
+    assert!(search.contains("14\t1\treturn\tsome(1)"));
     assert!(!search.contains("i = 2"));
     assert_eq!(search.matches("\treduce\t").count(), 1);
 }
@@ -127,7 +127,7 @@ fn inner_faults_are_assertions_outer_faults_have_their_own_kind() {
 fn the_while_bound_is_observable_and_not_silent_truncation() {
     let src = include_str!("../programs/varint.cw").replace("limit 2", "limit 1");
     let t = run(&src, &["encode(16384)", "encode(16383)"]);
-    assert!(t.contains("17\t1\tlimit\tcondition still true"));
+    assert!(t.contains("16\t1\tlimit\tcondition still true"));
     assert_eq!(
         transfers(&t),
         [

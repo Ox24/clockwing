@@ -3,10 +3,12 @@ fn mailbox(op: Action, value: u8) -> Reply
     ensures { result.size == after(used) }
     ensures { (result.status == Outcome.Full) == (op == Action.Send && used == CAPACITY) }
     ensures { (result.status == Outcome.Empty) == (op == Action.Take && used == 0) }
-    ensures { match result.data {
-        some(x) => op == Action.Take && used > 0 && x == items[0],
-        none => op != Action.Take || used == 0,
-    } }
+    ensures {
+        match result.data {
+            some(x) => op == Action.Take && used > 0 && x == items[0],
+            none => op != Action.Take || used == 0,
+        }
+    }
 {
     state items: Slots = [0; CAPACITY];
     state used: Count = 0;

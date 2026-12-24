@@ -64,7 +64,7 @@ async function main(){
   const at="motion(Point {x: 2, y: 3})", alternative="Motion {dx: 4, dy: 8}";
   const alt=success(evaluate(42,motion,at,alternative));
   assert.equal(alt,text("contract","programs/motion.cw","--call",at,"--candidate",alternative));
-  assert.match(alt,/Excluded at line 17/);
+  assert.match(alt,/Excluded at line 18/);
   assert.match(success(evaluate(42,motion.replace(/^.*result\(dx\).*\n/m,""),at,alternative)),/Alternative permitted/);
   fail(evaluate(42,motion,at,"4"));
   for (const [key,x] of Object.entries(examples)) {
@@ -118,7 +118,7 @@ async function main(){
   const short=read("programs/varint.cw").replace("limit 2","limit 1");
   const witness=evaluate(39,short);
   fail(witness);
-  assert.match(witness.text,/line 17 · loop still active after 1 iteration/);
+  assert.match(witness.text,/line 16 · loop still active after 1 iteration/);
   assert.match(witness.text,/encode\(16384\)/);
   fail(evaluate(31,short,"encode(16384)"));
   assert.match(evaluate(39,read("programs/frames.cw")).text,/INCONCLUSIVE/);

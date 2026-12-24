@@ -78,10 +78,12 @@ type Code = int[0..=7];
 type Index = int[0..=3];
 
 fn find(xs: [Code; 4], key: Code) -> Index?
-    ensures { match result {
-        some(i) => xs[i] == key && all j in 0..4 { j >= i || xs[j] != key },
-        none => all x in xs { x != key },
-    } }
+    ensures {
+        match result {
+            some(i) => xs[i] == key && all j in 0..4 { j >= i || xs[j] != key },
+            none => all x in xs { x != key },
+        }
+    }
 {
     for i in 0..len(xs) {
         if xs[i] == key { return some(i); }
@@ -104,6 +106,7 @@ The search returns `some(1)` and `none`. [Step through the first call](https://o
 
 | Example | What to look for |
 |---|---|
+| [Running totals](programs/prefix.cw) | Input-dependent loop bounds, indexed writes, a nested sum and a [proof of the iteration rule](proofs/Iterations.lean) |
 | [Integer encoder](programs/varint.cw) | A data-dependent `while` with a proved limit and writes to a fixed buffer |
 | [Frame statistics](programs/frames.cw) and [image compositing](programs/blend.cw) | Records, arrays, reductions, range inference and integer products |
 | [Channel reader](programs/channel.cw) | Recoverable index and arithmetic errors as values, with an [author's proof](programs/Channel.lean.inc) |

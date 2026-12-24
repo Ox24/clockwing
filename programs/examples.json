@@ -11,6 +11,12 @@
     "calls": ["find([5, 1, 2, 1], 1)", "find([5, 1, 2, 1], 7)", "find([0; 4], 0)"],
     "results": ["some(1)", "none", "some(0)"]
   },
+  "prefix": {
+    "name": "Running totals",
+    "about": "Process a variable number of increments. The type of count bounds every loop and reduction. Try zero, three and four with the same data.",
+    "calls": ["prefix([3, -2, 7, 9], 3)", "prefix([3, -2, 7, 9], 0)", "prefix([3, -2, 7, 9], 4)"],
+    "results": ["[3, 1, 8, 0]", "[0, 0, 0, 0]", "[3, 1, 8, 17]"]
+  },
   "batch": {
     "name": "Batch descriptors",
     "about": "Count pending bytes in a batch. Skip vacant slots marked 255 and stop at the first zero. Move a large descriptor beyond the end marker.",

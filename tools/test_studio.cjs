@@ -116,7 +116,7 @@ async function check(browser,base,width,offline) {
   await shot("limit");
   await click("trace");
   assert.equal(await verdict(),"Loop limit exceeded");
-  assert.match(await text("stepWhere"),/Call 3 · varint\.cw · line 17/);
+  assert.match(await text("stepWhere"),/Call 3 · varint\.cw · line 16/);
   assert.match(await text("stepLine"),/while n >= 128 limit 1/);
   await shot("trace-limit");
   await page.locator("#position").press("End");

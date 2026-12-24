@@ -7,6 +7,7 @@ fn difference(sample: i16) -> Delta
     ensures { after(previous) == sample }
 {
     state previous: i16 = 0;
+
     let delta = sample - previous;
     previous = sample;
     return delta;

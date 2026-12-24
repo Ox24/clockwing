@@ -8,8 +8,7 @@ fn earlier(job: Job, limit: int[0..=65536]) -> bool {
 
 fn first(jobs: [Job; 4], slot: Slot, chosen: Job) -> bool {
     return chosen.ready && all i in 0..4 {
-        !jobs[i].ready || chosen.due < jobs[i].due ||
-        (chosen.due == jobs[i].due && slot <= i)
+        !jobs[i].ready || chosen.due < jobs[i].due || (chosen.due == jobs[i].due && slot <= i)
     };
 }
 

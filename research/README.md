@@ -8,9 +8,9 @@ The studies separate four questions. Do the two source readers agree on selected
 
 | Study | Unit and method | Recorded result | Limit |
 |---|---|---|---|
-| [Source readers](results/frontends.json) | Hand-labelled source variants, passed independently as bytes to Rust and Lean | Both accept 74 and reject 104 | Agreement on finite examples cannot establish language equivalence |
+| [Source readers](results/frontends.json) | Hand-labelled source variants, passed independently as bytes to Rust and Lean | Both accept 88 and reject 112 | Agreement on finite examples cannot establish language equivalence |
 | [Control flow](results/control.json) | 192 generated programs × 256 data arrays × 4 prior states, each with a setup call | All 393,216 calls agree, including 74,112 assertion failures | Checks a finite family of nested loops and transfers |
-| [Executables](results/programs.json) | 12 entry programs × 10,000 calls × 5 execution paths | All 600,000 statuses and 128-byte result images match the Python oracle | The paths share source and compiler logic. Calls include histories and deliberate faults. They are not independent statistical samples. |
+| [Executables](results/programs.json) | 13 entry programs × 10,000 calls × 5 execution paths | All 650,000 statuses and 128-byte result images match the Python oracle | The paths share source and compiler logic. Calls include histories and deliberate faults. They are not independent statistical samples. |
 | [Specification changes](results/contracts.json) | 16 sets of clauses, each observed at two scopes | Two determine the output, one also determines state | This mutation study uses one transition system |
 | [Event admission](results/events.json) | 7 service losses × 24 start budgets × 33 dispatch prices | 5,544 individually admissible cases, 1,778 accepted together | Grid coverage is neither an acceptance probability nor a measured timing distribution |
 
@@ -22,11 +22,13 @@ python research/frontends.py --check
 python research/programs.py --check
 python research/contracts.py --check --verify
 node research/events.mjs --check
+node research/control.mjs --check
+node research/values.mjs --check
 python tools/test_projects.py --full
 python tools/test_events_review.py
 ```
 
-The first five commands also support `--kit` in a native archive. Retain the Rust compiler for the native comparison. For the source-reader study, [the driver](frontends.py) labels acceptance of the checked source structure. A false user assertion can be well formed. Functional validity is a separate check. [The execution driver](programs.py) builds inputs and reference responses independently with integer formulas, state transitions and fixed byte packing. It calls generated Rust natively and runs direct and Rust-compiled WebAssembly on both V8 and Wasmtime. The cases include malformed values, invalid input, sequence errors, time reversal, late and stale responses, an exact deadline and recovery after a fault. Digests bind the stimuli, expected output, source and direct guest.
+The first seven commands also support `--kit` in a native archive. Retain the Rust compiler for the native comparison. For the source-reader study, [the driver](frontends.py) labels acceptance of the checked source structure. A false user assertion can be well formed. Functional validity is a separate check. [The execution driver](programs.py) builds inputs and reference responses independently with integer formulas, state transitions and fixed byte packing. It calls generated Rust natively and runs direct and Rust-compiled WebAssembly on both V8 and Wasmtime. The cases include malformed values, invalid input, sequence errors, time reversal, late and stale responses, an exact deadline and recovery after a fault. The 130,000 expected responses include 120,525 successes and 9,475 faults. Digests bind the stimuli, expected output, source and direct guest.
 
 For [FIFO arrivals](events.mjs), compare admission with independent arithmetic and replay 65,536 arrivals with both tie orders. A start at the 35,000 ns limit is admitted. Raising entry cost by 1 ns in that case makes the worst start too late. [The fixed review](results/events-review.json) checks the source, profiles, manifest, initialization and two actual modules. Its theorem quantifies over permitted arrival sequences. The test trace supplies regression evidence only.
 

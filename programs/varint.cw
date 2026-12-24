@@ -5,10 +5,9 @@ fn encode(value: u16) -> Encoded
     ensures { (result.used == 1) == (value < 128) }
     ensures { (result.used == 3) == (value >= 16384) }
     ensures {
-        result.bytes[0] + 128 * result.bytes[1] + 16384 * result.bytes[2]
-          == value + if result.used == 1 { 0 } else {
-              if result.used == 2 { 128 } else { 16512 }
-          }
+        result.bytes[0] + 128 * result.bytes[1] +
+            16384 * result.bytes[2] == value +
+            if result.used == 1 { 0 } else { if result.used == 2 { 128 } else { 16512 } }
     }
 {
     var n = value;

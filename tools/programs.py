@@ -80,8 +80,8 @@ PROOFS = {
 # The edited functions pass their own source checks. For each one Lean
 # must prove the NEGATION of the unchanged external specification.
 COUNTEREXAMPLES = {
-    "Search": ("    ensures { match result {",
-               "    requires { key != 7 }\n    ensures { match result {", "excluded_key"),
+    "Search": ("    ensures {\n        match result {",
+               "    requires { key != 7 }\n    ensures {\n        match result {", "excluded_key"),
     "Motion": ("step difference(p.x)", "step difference(p.y)", "wrong_axis"),
 }
 

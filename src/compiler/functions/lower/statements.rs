@@ -6,38 +6,63 @@ enum Key<'a> {
 }
 
 impl Builder<'_> {
+    // Each index is a literal even for a run-time slice. Capture both
+    // endpoints once before the body, then charge the full static interval.
+    // The Boolean attached to each item determines if that iteration runs.
     pub(super) fn items(
         &mut self,
         x: &Expr,
         end: Option<&Expr>,
         env: &Env,
         guard: Atom,
-    ) -> Check<Vec<Data>> {
+    ) -> Check<Vec<(Data, Atom)>> {
         let data = self.expr(x, env, guard)?;
-        let items = if let Some(y) = end {
-            let from = data
-                .scalar()?
-                .integer()?
-                .number()
-                .map_err(|_| "loop start must be constant")?;
-            let to = self
-                .expr(y, env, guard)?
-                .scalar()?
-                .integer()?
-                .number()
-                .map_err(|_| "loop end must be constant")?;
-            if to <= from || i64::from(to) - i64::from(from) > MAX_REPEAT as i64 {
-                return Err("loop needs 1 to 128 fixed iterations".into());
-            }
-            (from..to).map(Data::int).collect()
-        } else {
+        let Some(y) = end else {
             let Data::Array(xs) = data else {
-                return Err("for expects an array or a constant range".into());
+                return Err("for expects an array or a bounded integer range".into());
             };
-            xs
+            return Ok(xs.into_iter().map(|x| (x, truth())).collect());
         };
+        let start = data.scalar()?.integer()?;
+        let stop = self.expr(y, env, guard)?.scalar()?.integer()?;
+        let span = i64::from(stop.ty.hi) - i64::from(start.ty.lo);
+        if !(1..=MAX_REPEAT as i64).contains(&span) {
+            return Err(format!(
+                "range needs 1 to 128 possible positions, found {} from {} to {} exclusive",
+                span.max(0),
+                start.ty.lo,
+                stop.ty.hi
+            ));
+        }
+        let mut items = Vec::with_capacity(span as usize);
+        for i in start.ty.lo..stop.ty.hi {
+            let at = Atom::literal(i, false);
+            let above = if i >= start.ty.hi {
+                truth()
+            } else {
+                self.bin(Bin::Le, start, at, x.line)?
+            };
+            let below = if i < stop.ty.lo {
+                truth()
+            } else {
+                self.bin(Bin::Lt, at, stop, y.line)?
+            };
+            let active = self.conjunction(above, below, x.line)?;
+            items.push((Data::One(at), active));
+        }
         Ok(items)
     }
+
+    pub(super) fn conjunction(&mut self, a: Atom, b: Atom, line: usize) -> Check<Atom> {
+        if a == truth() {
+            Ok(b)
+        } else if b == truth() {
+            Ok(a)
+        } else {
+            self.bin(Bin::And, a, b, line)
+        }
+    }
+
     fn updated(
         &mut self,
         old: &Data,
@@ -205,11 +230,21 @@ impl Builder<'_> {
             }
             Action::For(k, x, end, body) => {
                 let items = self.items(x, end.as_ref(), env, guard)?;
-                for v in items {
+                for (v, selected) in items {
                     self.spend()?;
-                    env.bind(k, v, false, None)?;
-                    self.block(body, env, guard, false)?;
-                    env.0.pop();
+                    if selected == truth() {
+                        env.bind(k, v, false, None)?;
+                        self.block(body, env, guard, false)?;
+                        env.0.pop();
+                    } else {
+                        let active = self.conjunction(guard, selected, line)?;
+                        let before = env.clone();
+                        let mut next = before.clone();
+                        next.bind(k, v, false, None)?;
+                        self.block(body, &mut next, active, false)?;
+                        next.0.pop();
+                        self.join(selected, env, &next, &before, line)?;
+                    }
                 }
             }
             Action::While(test, limit, body) => {

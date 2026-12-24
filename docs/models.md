@@ -33,6 +33,6 @@ Clockwing takes the third approach. The old equation syntax remains useful for e
 
 ## Criteria for accepting an implementation
 
-Use unrelated algorithms with different data layouts and release patterns. Test the same function without a deployment, with fixed releases and with irregular arrivals. Vary inputs that change branch outcomes, loop lengths at compile time, state updates, invalid arguments and overload. Compare to independent algorithms. Reject an unsound time or memory budget even if the ordinary test inputs still appear to work.
+Use unrelated algorithms with different data layouts and release patterns. Test the same function without a deployment, with fixed releases and with irregular arrivals. Vary inputs that change branch outcomes, loop lengths at run time, static bounds, state updates, invalid arguments and overload. Compare to independent algorithms. Reject an unsound time or memory budget even if the ordinary test inputs still appear to work.
 
 A source proof and a measured response distribution answer different questions. Verify exact finite properties with exhaustive tables or checked theorems where possible. Measure a physical deployment separately, document the service premise and attack it with adverse loads. An observed overrun refutes a proposed upper bound. An observed maximum does not establish one.

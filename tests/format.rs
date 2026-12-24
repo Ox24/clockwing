@@ -88,6 +88,8 @@ fn every_shipped_program_preserves_tests_and_the_executable() {
         let tests = fs::read_to_string(file.with_extension("cwt")).unwrap();
         let new = stable(&old);
         let suite = stable(&tests);
+        assert_eq!(new, old, "{}", file.display());
+        assert_eq!(suite, tests, "{}", file.with_extension("cwt").display());
         assert_eq!(
             test_program(&old, &tests).unwrap(),
             test_program(&new, &suite).unwrap()
@@ -99,7 +101,7 @@ fn every_shipped_program_preserves_tests_and_the_executable() {
             guests += 1;
         }
     }
-    assert!(guests >= 12);
+    assert!(guests >= 13);
     let root = Path::new("projects/mailbox");
     let file = |name: &str| fs::read_to_string(root.join(name)).unwrap();
     let project =
@@ -109,6 +111,8 @@ fn every_shipped_program_preserves_tests_and_the_executable() {
     let original =
         clockwing_lang::project::Project::load(file("arrival.cwp"), |s| Ok(file(s))).unwrap();
     let code = |s: &str| wasm(&compile(s).unwrap(), &host).unwrap();
+    assert_eq!(project.source(), original.source());
+    assert_eq!(stable(&file("cases.cwt")), file("cases.cwt"));
     assert_eq!(code(project.source()), code(original.source()));
 }
 

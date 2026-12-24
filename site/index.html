@@ -92,10 +92,12 @@ find([5, 1, 2, 1], 7)
 type Index = int[0..=3];
 
 fn find(xs: [Code; 4], key: Code) -&gt; Index?
-    ensures { match result {
-        some(i) =&gt; xs[i] == key && all j in 0..4 { j &gt;= i || xs[j] != key },
-        none =&gt; all x in xs { x != key },
-    } }
+    ensures {
+        match result {
+            some(i) =&gt; xs[i] == key && all j in 0..4 { j &gt;= i || xs[j] != key },
+            none =&gt; all x in xs { x != key },
+        }
+    }
 {
     for i in 0..len(xs) {
         if xs[i] == key { return some(i); }

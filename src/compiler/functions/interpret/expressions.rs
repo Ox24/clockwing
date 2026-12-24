@@ -11,7 +11,7 @@ impl Run<'_, '_> {
         if let Some(y) = end {
             let from = start.int()?;
             let to = self.expression(y, env)?.int()?;
-            if !(1..=MAX_REPEAT as i64).contains(&(i64::from(to) - i64::from(from))) {
+            if i64::from(to) - i64::from(from) > MAX_REPEAT as i64 {
                 return Err("invalid iteration range".into());
             }
             Ok((from..to).map(Value::Int).collect())

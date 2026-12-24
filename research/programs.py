@@ -26,6 +26,7 @@ ROWS = 10_000
 SPEC = {
     "maximum": ("4i", "i", 120, (0,), 32768),
     "search": ("5i", "Bi", 250, (0,0), 8),
+    "prefix": ("5i", "4i", 200, (0,0,0,0), 32768),
     "batch": ("4i", "i", 400, (0,), 256),
     "motion": ("2i", "2i", 150, (0, 0), 32768),
     "frames": ("4i", "3i", 200, (0, 0, 0), -4096),
@@ -52,6 +53,11 @@ def stimulus(name, index, state, draw):
             xs[pos] = key
             xs[3] = key
         return [*xs, key]
+    if name == "prefix":
+        if index < 80:
+            xs = [32767 if index & (1<<i) else -32768 for i in range(4)]
+            return [*xs, index//16]
+        return [*(draw(65536)-32768 for _ in range(4)), draw(5)]
     if name == "batch":
         values = [0,1,254,255]
         if index < 256:
@@ -112,6 +118,8 @@ def oracle(name, xs, state):
     if name == "search":
         data, key = xs[:-1], xs[-1]
         return [1, data.index(key)] if key in data else [0, 0]
+    if name == "prefix":
+        return [sum(xs[:i+1]) if i < xs[4] else 0 for i in range(4)]
     if name == "batch":
         prefix = xs[:xs.index(0)] if 0 in xs else xs
         return [sum(x for x in prefix if x != 255)]
