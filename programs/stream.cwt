@@ -1,0 +1,14 @@
+test wrap {
+    expect receive(Event.Restart, 254) == Status.Accepted;
+    expect receive(Event.Data, 255) == Status.Accepted;
+    expect receive(Event.Data, 0) == Status.Accepted;
+}
+
+test gap {
+    expect receive(Event.Data, 0) == Status.Gap;
+    expect receive(Event.Restart, 1) == Status.Accepted;
+    expect receive(Event.Data, 3) == Status.Gap;
+    expect receive(Event.Data, 2) == Status.Gap;
+    expect receive(Event.Restart, 4) == Status.Accepted;
+    expect receive(Event.Timeout, 5) == Status.Waiting;
+}

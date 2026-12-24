@@ -8,7 +8,7 @@ mod execute;
 mod lower;
 mod parse;
 mod value;
-pub use execute::evaluate;
+pub use execute::{evaluate, test_program};
 pub use lower::compile;
 use value::{Atom, Data, Enumeration, Source, Type};
 

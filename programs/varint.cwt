@@ -1,0 +1,8 @@
+test boundaries {
+    expect encode(0) == Encoded { bytes: [0; 3], used: 1 };
+    expect encode(127) == Encoded { bytes: [127, 0, 0], used: 1 };
+    expect encode(128) == Encoded { bytes: [128, 1, 0], used: 2 };
+    expect encode(16383) == Encoded { bytes: [255, 127, 0], used: 2 };
+    expect encode(16384) == Encoded { bytes: [128, 128, 1], used: 3 };
+    expect encode(65535) == Encoded { bytes: [255, 255, 3], used: 3 };
+}

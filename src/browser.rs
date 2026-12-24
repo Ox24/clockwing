@@ -82,6 +82,9 @@ fn execute(mode: u32, source: &[u8], metrics: &mut Vec<i64>) -> Check<String> {
     }
     let mut parts = s.splitn(4, '\0');
     let source = parts.next().unwrap();
+    if mode == 36 {
+        return test_program(source, parts.next().unwrap_or(""));
+    }
     if mode == 32 {
         return check_definitions(source);
     }

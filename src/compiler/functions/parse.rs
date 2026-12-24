@@ -102,8 +102,8 @@ pub(super) fn program(src: &str) -> Check<Module> {
     Ok(r.module)
 }
 
-pub(super) fn invocation(m: &Module, text: &str) -> Check<(String, Vec<Data>)> {
-    let mut r = Reader {
+fn calls<'a>(m: &Module, text: &'a str) -> Check<Reader<'a>> {
+    Ok(Reader {
         words: lex(text)?,
         index: 0,
         module: Module {
@@ -112,20 +112,87 @@ pub(super) fn invocation(m: &Module, text: &str) -> Check<(String, Vec<Data>)> {
             ..Module::default()
         },
         limits: 0,
-    };
-    let name = r.name()?;
-    r.want("(")?;
-    let args = r.list(")", 0)?;
+    })
+}
+
+pub(super) fn invocation(m: &Module, text: &str) -> Check<(String, Vec<Data>)> {
+    let mut r = calls(m, text)?;
+    let call = r.call()?;
     if !r.peek().is_empty() {
         return Err("unexpected text after function call".into());
     }
-    Ok((
-        name,
-        args.iter().map(|x| r.literal(x)).collect::<Check<_>>()?,
-    ))
+    Ok(call)
+}
+
+pub(super) struct Expectation {
+    pub line: usize,
+    pub name: String,
+    pub args: Vec<Data>,
+    pub expected: Option<Data>,
+}
+
+pub(super) fn suite(m: &Module, text: &str) -> Check<Vec<(String, Vec<Expectation>)>> {
+    let mut r = calls(m, text)?;
+    r.tests().map_err(|why| r.locate(why))
 }
 
 impl<'a> Reader<'a> {
+    fn call(&mut self) -> Check<(String, Vec<Data>)> {
+        let name = self.name()?;
+        self.want("(")?;
+        let args = self.list(")", 0)?;
+        Ok((
+            name,
+            args.iter().map(|x| self.literal(x)).collect::<Check<_>>()?,
+        ))
+    }
+    fn tests(&mut self) -> Check<Vec<(String, Vec<Expectation>)>> {
+        let mut names = BTreeSet::new();
+        let mut cases = Vec::new();
+        let mut count = 0;
+        while !self.peek().is_empty() {
+            self.want("test")?;
+            let label = self.name()?;
+            if !names.insert(label.clone()) {
+                return Err(format!("duplicate test '{label}'"));
+            }
+            self.want("{")?;
+            let mut steps = Vec::new();
+            while !self.eat("}") {
+                count += 1;
+                if count > 4096 {
+                    return Err("more than 4096 expectations".into());
+                }
+                let line = self.line();
+                let refuse = self.eat("refuse");
+                if !refuse {
+                    self.want("expect")?
+                }
+                let (name, args) = self.call()?;
+                let expected = if refuse {
+                    None
+                } else {
+                    self.want("==")?;
+                    Some(self.initial()?)
+                };
+                self.want(";")?;
+                steps.push(Expectation {
+                    line,
+                    name,
+                    args,
+                    expected,
+                });
+            }
+            if steps.is_empty() {
+                return Err(format!("test '{label}' has no expectations"));
+            }
+            cases.push((label, steps));
+        }
+        if cases.is_empty() {
+            return Err("expected at least one test".into());
+        }
+        Ok(cases)
+    }
     fn locate(&self, why: String) -> String {
         if why.starts_with("line ") {
             return why;

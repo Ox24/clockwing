@@ -538,3 +538,71 @@ fn option_payload_scope_shape_and_state() {
     rejects(&src.replace("none=>none(u8)", "none=>some(256)"), "escapes");
     assert!(evaluate(src, &["remember(some(0))".into()]).is_err());
 }
+
+#[test]
+fn test_groups_are_typed_isolated_and_fail_on_the_wrong_kind_of_refusal() {
+    use clockwing_lang::test_program;
+    let suite = "test start { expect filter(8) == 1; expect filter(0) == 3; }
+                 test again { expect filter(0) == 0; }";
+    let log = test_program(FILTER, suite).unwrap();
+    assert!(log.contains("ok · again · 1 check\n") && log.contains("2 tests passed · 3 checks"));
+    let item = "test demo { refuse positive(0); }";
+    assert!(test_program(BRANCH, item)
+        .unwrap()
+        .contains("1 test passed · 1 check ·"));
+    for (case, expected) in [
+        ("test bad { refuse gate(-1,true); }", "got Assertion"),
+        ("test bad { refuse positive(1); }", "got 1"),
+        ("test bad { expect positive(0) == 0; }", "got Precondition"),
+        ("test bad { refuse missing(0); }", "no function named"),
+        ("test bad { refuse positive(-32769); }", "argument"),
+        (
+            "test bad { expect positive(1) == true; }",
+            "invalid expected",
+        ),
+        (
+            "test bad {\n expect positive(4) == 5; }",
+            "test bad · line 2 · positive",
+        ),
+        ("test bad { expect positive(1) == 1 + 1; }", "literal"),
+        ("test bad { expect positive(1) = 1; }", "=="),
+        ("test bad { refuse positive(0) }", ";"),
+        ("test bad { }", "no expectations"),
+        (
+            "test a { refuse positive(-1); } test a { refuse positive(-1); }",
+            "duplicate test",
+        ),
+        ("", "at least one"),
+    ] {
+        let why = test_program(BRANCH, case).unwrap_err();
+        assert!(why.contains(expected), "{case} — {why}");
+    }
+    assert!(test_program(
+        &format!("fn broken(x:u8)->u8 {{return x+1;}} {BRANCH}"),
+        item
+    )
+    .unwrap_err()
+    .contains("broken"));
+}
+
+#[test]
+fn test_values_consume_the_whole_option_before_the_next_field() {
+    let source = "struct Pair { choice: u8??, other: u8 }
+        fn select(i: i16, x: u8?) -> Pair {
+            return Pair { choice: get([x;2], i), other: 42 };
+        }";
+    let test = "test nested {
+        expect select(-1,some(9)) == Pair { choice: none(u8?), other: 42 };
+        expect select(0,none(u8)) == Pair { choice: some(none(u8)), other: 42 };
+        expect select(1,some(0)) == Pair { choice: some(some(0)), other: 42 };
+    }";
+    use clockwing_lang::test_program;
+    test_program(source, test).unwrap();
+    for (from, to) in [
+        ("none(u8?)", "some(none(u8))"),
+        ("other: 42", "other: 0"),
+        ("some(some(0))", "some(none(u8))"),
+    ] {
+        assert!(test_program(source, &test.replacen(from, to, 1)).is_err());
+    }
+}

@@ -4,7 +4,7 @@ mod functions;
 mod instances;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use functions::definitions;
-pub use functions::{check_definitions, evaluate, FunctionCost, Release};
+pub use functions::{check_definitions, evaluate, test_program, FunctionCost, Release};
 mod temporal;
 pub use instances::Instance;
 use instances::{Definitions, Destination, Interface};

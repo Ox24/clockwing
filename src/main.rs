@@ -12,6 +12,7 @@ const HELP: &str = concat!(
     env!("CARGO_PKG_VERSION"),
     "   times in microseconds
   clockwing eval FILE 'function(args)' [...]
+  clockwing test FILE TESTS.cwt
   clockwing check FILE [HOST]
   clockwing guard TASK HOST [--rtl | --lean | --verify | --replay TRACE]
   clockwing guard TASK HOST --limits MAX_OFFER_GAP MAX_HELD_AGE
@@ -127,6 +128,12 @@ fn run(a: &[String]) -> Check<String> {
     }
     if a.len() < 2 {
         return Err(HELP.into());
+    }
+    if a[0] == "test" {
+        if a.len() != 3 {
+            return Err(HELP.into());
+        }
+        return clockwing_lang::test_program(&read(&a[1])?, &read(&a[2])?);
     }
     if a[0] == "eval" {
         return clockwing_lang::evaluate(&read(&a[1])?, &a[2..]);

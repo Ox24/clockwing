@@ -1,0 +1,9 @@
+test distance {
+    expect taxi(Point {x: 1, y: 3}, Point {x: 4, y: -3}) == 9;
+    expect taxi(Point {x: -32768, y: 32767}, Point {x: 32767, y: -32768}) == 131070;
+}
+
+test tie {
+    expect nearest(Point {x: 0, y: 0}, Point {x: -1, y: 0}, Point {x: 1, y: 0})
+        == Point {x: -1, y: 0};
+}

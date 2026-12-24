@@ -1,0 +1,10 @@
+test backpressure {
+    expect route(Packet { tag: 2, bytes: 64, urgent: false }, [1, 2, 64, 5])
+        == Decision { accepted: true, queue: 4 };
+    expect route(Packet { tag: 2, bytes: 64, urgent: true }, [1, 2, 63, 5])
+        == Decision { queue: 0, accepted: false };
+}
+
+test empty_message {
+    refuse route(Packet { tag: 0, bytes: 0, urgent: true }, [0; 4]);
+}

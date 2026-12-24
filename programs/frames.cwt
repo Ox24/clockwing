@@ -1,0 +1,5 @@
+test statistics {
+    expect summarize([-4, 6, 8, 1]) == Stats { low: -4, high: 8, mean: 2 };
+    expect summarize([-5, -4, -2, 0]) == Stats { low: -5, high: 0, mean: -2 };
+    expect summarize([4095; 4]) == Stats { low: 4095, high: 4095, mean: 4095 };
+}

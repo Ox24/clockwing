@@ -1,0 +1,15 @@
+test arithmetic {
+    expect quotient(-2147483648, -1) == none(i32);
+    expect quotient(-2147483648, 1) == some(-2147483648);
+    expect quotient(0, 0) == none(i32);
+    expect quotient(0, -1) == some(0);
+    expect quotient(-13, 4) == some(-3);
+    expect quotient(13, -4) == some(-3);
+}
+
+test selection {
+    expect channel(1, [9, 8, 7, 6], 4) == some(2);
+    expect channel(3, [0; 4], 3) == some(0);
+    expect channel(4, [1; 4], 3) == none(i32);
+    expect channel(-1, [9; 4], 3) == none(i32);
+}
