@@ -52,6 +52,23 @@ def sources(revision):
     return result
 
 
+def local_links(text):
+    """Read inline destinations in the Markdown subset used in the kit.
+
+    Size-qualified calls in code also use ](. Mask code spans rather than
+    removing link labels so links with a code-formatted title are checked.
+    """
+    prose = re.sub(r"^ {0,3}(\x60{3,}|~{3,})[^\n]*\n.*?^ {0,3}\1[ \t]*\r?$",
+                   "", text, flags=re.M | re.S)
+    prose = re.sub(r"(?<!\x60)(\x60+)(?!\x60)[^\n]*?(?<!\x60)\1(?!\x60)", "code", prose)
+    for url in re.findall(r"\]\(([^)\s]+)", prose):
+        if url.startswith(("https://", "http://", "mailto:")):
+            continue
+        path = re.split("[#?]", url, maxsplit=1)[0]
+        if path:
+            yield path
+
+
 def check_links(files):
     # The guide is read at the kit root and all relative Markdown paths
     # must resolve without a connection, including links to source files.
@@ -59,9 +76,7 @@ def check_links(files):
     for path, data in files.items():
         if not path.endswith(".md"):
             continue
-        for ref in re.findall(r'\]\(([^)#?]+)', data.decode("utf-8")):
-            if ref.startswith(("https://", "http://", "mailto:")):
-                continue
+        for ref in local_links(data.decode("utf-8")):
             dest = normpath(join(dirname(path), ref))
             if dest not in files and dest not in folders:
                 raise RuntimeError(f"Missing local kit link in {path} to {ref}")

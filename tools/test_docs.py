@@ -6,6 +6,11 @@ import re
 import subprocess
 import unittest
 
+if __package__:
+    from .package import check_links, local_links
+else:
+    from package import check_links, local_links
+
 ROOT=Path(__file__).resolve().parents[1]
 CLI=ROOT/"target/release"/("clockwing.exe" if os.name=="nt" else "clockwing")
 DOCS=[ROOT/"README.md",*sorted((ROOT/"docs").glob("*.md")),
@@ -208,13 +213,23 @@ class Examples(unittest.TestCase):
 
     def test_internal_links(self):
         for file in DOCS:
-            # A size-qualified call such as center[3]([1,2,3]) has the
-            # same delimiters as a link. Inspect prose, excluding code.
-            prose=re.sub(r"^\x60{3}[^\n]*\n.*?^\x60{3}[ \t]*$", "", file.read_text(encoding="utf-8"), flags=re.M|re.S)
-            prose=re.sub(r"\x60[^\x60\n]*\x60", "code", prose)
-            for path in re.findall(r"\]\(([^ )]+)\)",prose):
-                if ":" not in path and not path.startswith("#"):
-                    self.assertTrue((file.parent/path.split("#")[0]).exists(),f"{file.name} links to {path}")
+            for path in local_links(file.read_text(encoding="utf-8")):
+                self.assertTrue((file.parent/path).exists(),f"{file.name} links to {path}")
+
+    def test_kit_link_check_distinguishes_calls_from_destinations(self):
+        sample = (
+            "Try `center[3]([2,-7,0])` and ``read[2](x)``.\n"
+            "```clockwing\nfn f() -> u8 {return get_at[1]([0]);}\n```\n"
+            "~~~sh\nclockwing eval p.cw 'center[2]([1,0])'\n~~~\n"
+            "[`center[3]`](programs/center.cw) [guide](docs/read.md#calls)\n"
+            "[site](https://example.net/) [topic](#local) ![logo](logo.svg?raw=1)"
+        )
+        self.assertEqual(list(local_links(sample)), ["programs/center.cw", "docs/read.md", "logo.svg"])
+        kit = {"README.md": sample.encode(), "programs/center.cw": b"", "docs/read.md": b"", "logo.svg": b""}
+        check_links(kit)
+        del kit["programs/center.cw"]
+        with self.assertRaisesRegex(RuntimeError, "programs/center.cw"):
+            check_links(kit)
 
 
 if __name__=="__main__":
