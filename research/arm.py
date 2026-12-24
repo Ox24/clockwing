@@ -9,6 +9,7 @@ import csv
 from hashlib import sha256
 from importlib.metadata import version
 import json
+import os
 from pathlib import Path
 import shutil
 import struct
@@ -35,11 +36,20 @@ def require(ok, text):
         raise RuntimeError(text)
 
 
-def build(src, tmp):
+def project_rustc():
+    # A rustup directory override no longer applies inside TemporaryDirectory.
+    # Resolve the selected compiler here, before changing the working directory.
+    root = subprocess.check_output(["rustc", "--print", "sysroot"], cwd=ROOT, text=True).strip()
+    compiler = Path(root) / "bin" / ("rustc.exe" if os.name == "nt" else "rustc")
+    require(compiler.is_file(), f"missing compiler in selected Rust sysroot: {compiler}")
+    return compiler
+
+
+def build(src, tmp, compiler):
     shutil.copyfile(src, tmp/"unit.rs")
     for f in ("firmware.rs", "board.ld"):
         shutil.copyfile(ROOT/"hosts"/f, tmp/f)
-    options = ["rustc", "--edition=2021", "--target", TARGET, "-Dwarnings", "-Cpanic=abort",
+    options = [compiler, "--edition=2021", "--target", TARGET, "-Dwarnings", "-Cpanic=abort",
                "-Coverflow-checks=yes", "-Copt-level=s", f"--remap-path-prefix={tmp}=."]
     subprocess.run(options+["--crate-type=rlib", "unit.rs"], cwd=tmp, check=True)
     subprocess.run(options+["-Clto=fat", "-Ccodegen-units=1", "-Clink-arg=-Tboard.ld", "firmware.rs",
@@ -179,10 +189,11 @@ def study(kit):
     root=ROOT/("devices/generated" if kit else "dist/devices")
     report=dict(unicorn=version("unicorn"),pyelftools=version("pyelftools"),target=TARGET,
                 cpu="Cortex-M4",optimizer="s, fat LTO",stack_page_bytes=4096,programs={})
+    compiler = project_rustc()
     with tempfile.TemporaryDirectory() as work:
         for name,cases in [("diverter",["diverter","loss"]),("limit",["limit"]),("settle",["settle","ticks"]),
                            ("rank",["rank"])]:
-            p=build(root/name/"controller.rs",Path(work))
+            p=build(root/name/"controller.rs",Path(work),compiler)
             runs={case:compare(p,root,name,case) for case in cases}
             report["programs"][name]=dict(load_bytes=len(p[0]),load_sha256=sha256(p[0]).hexdigest(),
                                           section_bytes=p[3],runs=runs)
