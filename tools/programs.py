@@ -73,6 +73,7 @@ def native(folder, target, arm=False, portable=True):
 
 
 PROOFS = {
+    "Center": ("translate", "determined", "exact_source"),
     "Channel": ("quotient", "channel", "exact_source"),
     "Search": ("first_index", "implementation", "exact_source"),
     "Motion": ("exact_source", "accumulated", "reconstruction"),
@@ -127,6 +128,26 @@ def extension(cli):
         author(cli, module, negative=True)
 
 
+def scope(cli):
+    """Proving an entry must not be reported as proving its entire library."""
+    with tempfile.TemporaryDirectory() as work:
+        source=Path(work)/"sample.cw"
+        source.write_bytes(b"""fn sample[N in 1..=4](xs:[u8;N])->u8
+    ensures { N != 2 || result == xs[1 % N] }
+{
+    return xs[0];
+}
+entry sample[3] deadline 120us fallback 0;
+""")
+        run(cli,"check",source)
+        bad=subprocess.run([cli,"verify",source],capture_output=True,timeout=300)
+        reason=bad.stdout+bad.stderr
+        assert bad.returncode==1 and b"sample[2]" in reason and b"counterexample" in reason,reason
+        good=run(cli,"verify",source,HOST)
+        assert b"Origin.from_source" in good and b"LibraryProof.verified" not in good,good
+        print("Proof scope distinguishes an admissible entry and a false unused contract",flush=True)
+
+
 def generate(cli, out, verify=False, arm=False, kit=False, full=False):
     for name, spec in cases().items():
         src = Path("programs") / (name + ".cw")
@@ -135,7 +156,7 @@ def generate(cli, out, verify=False, arm=False, kit=False, full=False):
         assert actual == spec["results"], (name, spec["results"], actual)
         run(cli, "check", src)
         assert b"functional calls only" in run(cli, "test", src, src.with_suffix(".cwt"))
-        if verify and (full or spec.get("library") or name == "filter"):
+        if verify and (full or spec.get("library") or name in ("filter", "center")):
             assert b"LibraryProof.verified" in run(cli, "verify", src)
         if spec.get("library"):
             continue
@@ -171,6 +192,7 @@ def generate(cli, out, verify=False, arm=False, kit=False, full=False):
                 assert b"Origin.from_source" in check
             print("  Source, feasibility, behavior, memory, host and guest checked", flush=True)
     if verify:
+        scope(cli)
         extension(cli)
         with tempfile.TemporaryDirectory() as work:
             for src in ("frames", "packets", "filter"):
@@ -187,7 +209,7 @@ if __name__ == "__main__":
     ap.add_argument("--kit", action="store_true")
     ap.add_argument("--verify", action="store_true")
     ap.add_argument("--arm", action="store_true")
-    ap.add_argument("--proof",action="store_true",help="Check three external specifications and two proved counterexamples")
+    ap.add_argument("--proof",action="store_true",help="Check four external specifications and two proved counterexamples")
     ap.add_argument("--full", action="store_true", help="Also check every generated proof with the CLI")
     args = ap.parse_args()
     tool = ROOT / ("" if args.kit else "target/release") / ("clockwing" + EXE)

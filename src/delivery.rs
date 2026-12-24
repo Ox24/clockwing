@@ -208,7 +208,12 @@ fn validate(
     if let Some((source, profile)) = texts {
         check_origin(&log, true)?;
         let project = source.validate(&log)?;
-        return Ok(format!("{project}Checked {} source, {} profile and {} WebAssembly bytes · Z3 feasibility and Lean proof\nIndependent expansion, private state, conditional schedule and verified behavior in the closed Wasm model\n{}\n{}",source.len(),profile.len(),bytes.len(),bounds.summary(true),log));
+        let scope = if p.functions.is_empty() {
+            String::new()
+        } else {
+            format!("Entry {} and its calls. To verify all definitions and sizes, run 'clockwing verify FILE' without a host.\n",p.name)
+        };
+        return Ok(format!("{project}{scope}Checked {} source, {} profile and {} WebAssembly bytes · Z3 feasibility and Lean proof\nIndependent expansion, private state, conditional schedule and verified behavior in the closed Wasm model\n{}\n{}",source.len(),profile.len(),bytes.len(),bounds.summary(true),log));
     }
     Ok(format!("Checked {} bytes · Z3 feasibility and Lean proof\nIR contract, state and output ranges, arbitrary call histories, timing gates, fallback, encoding and decoding in the closed Wasm model\n{}\n{}",bytes.len(),bounds.summary(true),log))
 }
@@ -256,7 +261,7 @@ pub(super) fn functions(source: &Unit, options: &[String]) -> Check<String> {
         }
     }
     let project = source.validate(&log)?;
-    Ok(format!("{summary}{project}Lean checked all function bodies against the source, including initial feasibility, range safety and contracts.\nTheorem LibraryProof.verified · no host or timing claim."))
+    Ok(format!("{summary}{project}Lean checked all function bodies against the source, including every declared size, initial feasibility, range safety and contracts.\nTheorem LibraryProof.verified · no host or timing claim."))
 }
 
 pub(super) fn compiled(

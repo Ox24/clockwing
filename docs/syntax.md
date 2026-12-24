@@ -14,13 +14,15 @@ declaration = "type" name "=" type ";"
             | "struct" name "{" items(field) "}"
             | function
 field       = name ":" type
-function    = "fn" name "(" list(field) ")" "->" type
+function    = "fn" name [ dimension ] "(" list(field) ")" "->" type
               [ "budget" count "ops" ]
               { "requires" "{" expression "}" }
               { "ensures" "{" expression "}" }
               "{" { state } { statement } "}"
 state       = "state" name ":" type "=" literal ";"
-entry       = "entry" name [ ("every" | "sporadic") duration ]
+dimension   = "[" name "in" count "..=" count "]"
+target      = name [ "[" count "]" ]
+entry       = "entry" target [ ("every" | "sporadic") duration ]
               "deadline" duration [ "fresh" duration ] "fallback" literal ";"
 type        = base { "?" }
 base        = "bool" | "u8" | "i8" | "u16" | "i16" | "i32"
@@ -36,6 +38,8 @@ items(X)    = X { "," X } [ "," ]
 ```
 
 At least one function is required. The entry, if present, must refer to a declared function. There are no mutual or recursive calls. `duration` permits whitespace between number and unit. `count` is an unsigned 32-bit decimal number or a nonnegative integer constant. Signed literals and range endpoints must fit in a signed 32-bit integer.
+
+A [size parameter](functions.md#reuse-a-function-across-buffer-sizes) denotes a different constant in each member of the declared family. Its name must be fresh. It is in scope from the parameter list to the end of the function. Its range must be nonempty and contain at most 32 consecutive members in 1 through 128. The module may contain at most 128 concrete functions after expansion. A family needs an explicit size at every call and entry. A size is a `count`, including the enclosing size parameter when in scope. It cannot depend on a runtime argument. Decimal spellings with leading zeros name the same member.
 
 Initializers, fallbacks and test arguments are literals. This subset includes signed integers, Booleans, enum labels, previously declared constants, arrays including repeated values, records, `some(literal)` and `none(type)`. Arithmetic belongs in an executable expression. A record abbreviation `Point { x, y }` uses the values named `x` and `y`.
 
@@ -61,7 +65,7 @@ update      = "=" | "+=" | "-=" | "*=" | "/=" | "%="
 selector    = "." name | "[" expression "]"
 ```
 
-No local may shadow another live local, parameter or state binding. A step introduces a private child by the name on the left. It must occur once, at function-body level, before a possible early return. A function with explicit state or child steps cannot be called as a pure expression. A bare call has no statement form. Bind the value or use it directly in an expression.
+Parameters, state, locals, loop and reduction variables and optional payload names cannot shadow a visible constant, size parameter or other live binding. Record field names have their own scope. A step introduces a private child by the name on the left. It must occur once, at function-body level, before a possible early return. A function with explicit state or child steps cannot be called as a pure expression. A bare call has no statement form. Bind the value or use it directly in an expression.
 
 In a `match` statement every arm has a block, including `{}` for a case with no effect. In a `match` expression each arm supplies a value. Both forms evaluate the subject once, require every case exactly once and select by the original subject. There is no fallthrough between cases. Commas separate cases. A binding from `some(name)` is immutable and visible only inside that arm. Only the selected path can change state, transfer control or fail an assertion. Every path contributes to the static cost.
 
@@ -95,7 +99,7 @@ label       = typeName "." name
 arm         = pattern "=>" expression
 initField   = name [ ":" expression ]
 call        = callable "(" list(expression) ")"
-callable    = name | "len" | "min" | "max" | "clamp" | "abs" | "get"
+callable    = target | "len" | "min" | "max" | "clamp" | "abs" | "get"
             | "checked_div" | "some" | "after" | "result"
 ```
 
@@ -112,7 +116,7 @@ suite       = test { test } EOF
 test        = "test" name "{" check { check } "}"
 check       = "expect" invocation "==" literal ";"
             | "refuse" invocation ";"
-invocation  = name "(" list(literal) ")"
+invocation  = target "(" list(literal) ")"
 ```
 
 A test name must be unique within its `.cwt` file. A `.cwr` [simulation script](functions.md#simulate-timed-calls) takes one invocation per line. Optionally precede it with six unsigned integers and a vertical bar. A double slash introduces a comment. A `.cwp` project is a separate line-oriented format. Each content line is `source filename.cw`. For constraints on filenames and ordering see [multiple files](functions.md#multiple-files). Deployment manifests use `.cws`. They describe a [periodic system](systems.md) or an [event queue](events.md).

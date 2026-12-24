@@ -68,7 +68,7 @@
     },
     {
       "name": "entity.name.function.clockwing",
-      "match": "\\b[a-z][A-Za-z_0-9]*(?=\\s*\\()"
+      "match": "\\b[a-z][A-Za-z_0-9]*(?=\\s*(?:\\[[^\\]\\n]*\\]\\s*)?\\()"
     },
     {
       "name": "keyword.operator.clockwing",

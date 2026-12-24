@@ -18,6 +18,61 @@ SUITE = ROOT / "programs"
 def variants():
     for path in sorted(SUITE.glob("*.cw")):
         yield path.stem, path.read_text(encoding="utf-8"), True
+    # Specialize every declared size including those the entry never uses.
+    fam = "fn first[N in 1..=4](xs:[u8;N])->u8 {return xs[0];} "
+    for label, src, ok in [
+        ("every length independent",fam,True),
+        ("select concrete size",fam+"entry first[3] deadline 250us fallback 0;",True),
+        ("size through another family",fam+"fn wrap[K in 1..=3](xs:[u8;K])->u8 {return first[K](xs);}",True),
+        ("named lower upper and call","const LO=1;const HI=4;"+fam.replace("1..=4","LO..=HI")+"entry first[HI] deadline 250us fallback 0;",True),
+        ("size in return type","fn repeat[N in 2..=4](x:i8)->[i8;N]{return [x;N];}",True),
+        ("nested array size","fn get0[N in 1..=4](x:[[u8;N];2])->u8{return x[1][N-1];}",True),
+        ("size as interval endpoint","fn cap[N in 1..=3](x:int[0..=N])->int[0..=N]{return x;}",True),
+        ("size in contract and loop","fn steps[N in 1..=4]()->i32 ensures{result==N}{var x=0;while x<N limit N{x+=1;}return x;}",True),
+        ("size in state initializer","fn stay[N in 1..=3]()->i32{state old:i32=N; return old;}",True),
+        ("step specialized twice","fn prev[N in 1..=2](x:u8)->u8{state last:u8=N;let y=last;last=x;return y;} fn pair(a:u8)->[u8;2]{let x=step prev[1](a);let y=step prev[2](a);return [x,y];}",True),
+        ("size across first decimal boundary","fn size[N in 9..=11]()->u8{return N;}entry size[010] deadline 1ms fallback 0;",True),
+        ("maximum size and family","fn size[N in 97..=128]()->u8{return N;}entry size[100] deadline 1ms fallback 0;",True),
+        ("binder reused after declaration",fam+"const N=3;fn p()->u8{return first[N]([N;N]);}",True),
+        ("size not needed for array indexing",fam+"fn select(xs:[u8;4],i:int[0..=3])->u8{return xs[i];}",True),
+        ("minimum size zero",fam.replace("1..=4","0..=4"),False),
+        ("size too high","fn size[N in 129..=129]()->u8{return N;}",False),
+        ("too many sizes","fn size[N in 1..=33]()->u8{return N;}",False),
+        ("reversed size bounds",fam.replace("1..=4","2..=1"),False),
+        ("open size range",fam.replace("1..=4","1..4"),False),
+        ("missing size binder",fam.replace("N in ",""),False),
+        ("size shadows constant","const N=1;"+fam,False),
+        ("size shadows function",fam.replace("first","N"),False),
+        ("field may reuse constant","const K=1;struct R{K:i8}fn field(p:R)->i8{return p.K;}",True),
+        ("local hides array size","const K=1;fn g()->u8{let K=2;return [0;K][0];}",False),
+        ("argument hides static argument","const K=1;"+fam+"fn g(K:u8)->u8{return first[K]([K]);}",False),
+        ("state hides constant","const K=1;fn g()->u8{state K:u8=2;return K;}",False),
+        ("loop hides constant","const K=1;fn g()->u8{for K in 0..1{}return 1;}",False),
+        ("reduction hides constant","const K=1;fn g()->u8{return sum K in 0..1{K};}",False),
+        ("value arm hides constant","const K=1;fn g(x:u8?)->u8{return match x{some(K)=>K,none=>0};}",False),
+        ("block arm hides constant","const K=1;fn g(x:u8?)->u8{match x{some(K)=>{return K;},none=>{return 0;}}}",False),
+        ("argument shadows size",fam.replace("xs","N"),False),
+        ("local shadows size",fam.replace("return","let N=1;return"),False),
+        ("write to static size",fam.replace("return","N=3;return"),False),
+        ("binder escapes",fam+"fn bad()->u8{return N;}",False),
+        ("another family of same name",fam+fam.replace("1..=4","5..=6"),False),
+        ("family and plain function",fam+"fn first()->u8{return 0;}",False),
+        ("plain and family","fn first()->u8{return 0;}"+fam,False),
+        ("specialization needs literal or constant",fam+"fn bad(x:u8)->u8{return first[x]([1]);}",False),
+        ("expression as size",fam+"fn bad()->u8{return first[1+1]([1,2]);}",False),
+        ("too many dimensions",fam.replace("1..=4","1..=4,K in 1..=4"),False),
+        ("self family call",fam.replace("return xs[0]","return first[1]([1])"),False),
+        ("later family call","fn bad()->u8{return first[1]([1]);}"+fam,False),
+        ("wrong size argument",fam+"fn bad()->u8{return first[2]([1]);}",False),
+        ("incomplete specialization",fam+"fn bad()->u8{return first([1]);}",False),
+        ("missing entry size",fam+"entry first deadline 1ms fallback 0;",False),
+        ("entry size out of bounds",fam+"entry first[5] deadline 1ms fallback 0;",False),
+        ("ordinary function indexed","fn normal()->u8{return 0;}entry normal[1] deadline 1ms fallback 0;",False),
+        ("dead member out of range",fam.replace("xs[0]","xs[1]")+"entry first[3] deadline 1ms fallback 0;",False),
+        ("dead member over budget",fam.replace("u8 {","u8 budget 2 ops {")+"entry first[1] deadline 1ms fallback 0;",False),
+        ("instance capacity","".join(f"fn z{i}[N in 1..=32]()->u8{{return N;}}" for i in range(5)),False),
+    ]:
+        yield label, src, ok
     # Each arm is a separate lexical scope. Expressions and statement
     # bodies share the label checks but have distinct result rules.
     header = ("enum E {A,B} enum F {A,B} "

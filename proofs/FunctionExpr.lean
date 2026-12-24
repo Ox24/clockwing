@@ -61,14 +61,14 @@ def arms {α : Type} (m : Table) (readArm : Seq → Option α) (items : Seq) :
   guard (pairs.map (fun p => p.1.ref)).Nodup
   return pairs
 
-def optionArms {α : Type} (readArm : Seq → Option α) (items : Seq) : Option (Nat × α × α) := do
+def optionArms {α : Type} (m : Table) (readArm : Seq → Option α) (items : Seq) : Option (Nat × α × α) := do
   let [a,b] ← pieces items | none
   let (yes,no) := if (a.head?.map (same (kw "some"))).getD false then (a,b) else (b,a)
   let k :: .par [n] :: forward :: body := yes | none
   let t :: arrow :: other := no | none
   guard (same (kw "some") k && same (kw "none") t &&
     same (sym "=>") forward && same (sym "=>") arrow)
-  return (← name n,← readArm body,← readArm other)
+  return (← localName m n,← readArm body,← readArm other)
 
 def primary (m : Table) (parse unary : Parser) : Parser := fun input => do
   let first :: xs := input | none
@@ -91,7 +91,7 @@ def primary (m : Table) (parse unary : Parser) : Parser := fun input => do
       if let k :: i :: ys := xs then
         if same (kw "in") i then
           let op := if n == key "sum" then Binary.add else if n == key "all" then Binary.and else Binary.or
-          let id ← name k
+          let id ← localName m k
           let (a,tok::ts) ← parse ys | none
           if let .body body := tok then return (.fold op id a none (← closed parse body),ts)
           guard (same (sym "..") tok)
@@ -101,7 +101,7 @@ def primary (m : Table) (parse unary : Parser) : Parser := fun input => do
       let (x,.body items::tail) ← parse xs | none
       if let k :: _ := items then
         if same (kw "some") k || same (kw "none") k then
-          let (id,yes,no) ← optionArms (closed parse) items
+          let (id,yes,no) ← optionArms m (closed parse) items
           return (.unpack x id yes no,tail)
       return (.cases x (← arms m (closed parse) items),tail)
     if n == key "none" then
@@ -118,7 +118,11 @@ def primary (m : Table) (parse unary : Parser) : Parser := fun input => do
       if same (sym ".") dot then
         if let some (.one t) := m.types.lookup n then
           if t.tag != 0 then return (.val (← variant m n k),rest)
+    if let .arr [size] :: .par args :: tail := xs then
+      let id ← Family.target m n size
+      return (.invoke id (← (← pieces args).mapM (closed parse)),tail)
     if let .par args :: tail := xs then
+      guard (m.families.lookup n).isNone
       return (.invoke n (← (← pieces args).mapM (closed parse)),tail)
     if let .body fs :: tail := xs then
       if let some t := m.types.lookup n then

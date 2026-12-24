@@ -68,6 +68,24 @@ impl Type {
         };
         Some(Self::Scalar(Ty { bit: false, lo, hi }))
     }
+    // Shared by diagnostics, counterexample replay and the editor.
+    pub fn spelling(&self) -> String {
+        match self {
+            Type::Scalar(ty) if ty.bit => "bool".into(),
+            Type::Scalar(ty) => match (ty.lo, ty.hi) {
+                (0, 255) => "u8".into(),
+                (-128, 127) => "i8".into(),
+                (0, 65535) => "u16".into(),
+                (-32768, 32767) => "i16".into(),
+                (i32::MIN, i32::MAX) => "i32".into(),
+                (lo, hi) => format!("int[{lo}..={hi}]"),
+            },
+            Type::Record(n, _) => n.clone(),
+            Type::Enum(e) => e.name.clone(),
+            Type::Array(n, x) => format!("[{}; {n}]", x.spelling()),
+            Type::Optional(x) => format!("{}?", x.spelling()),
+        }
+    }
     fn depth(&self) -> usize {
         match self {
             Self::Enum(_) | Self::Scalar(_) => 1,

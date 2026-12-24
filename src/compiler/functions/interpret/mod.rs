@@ -162,6 +162,10 @@ impl<'src> Run<'src, '_> {
 
     fn invoke(&mut self, f: &'src Function, args: Vec<Value>) -> Eval<Value> {
         let mut env = Locals::default();
+        if let Some((key, n)) = &f.size {
+            self.event(f.line, "size", format_args!("{key} = {n}"))?;
+            env.push(key, Value::Int(*n as i32));
+        }
         for ((key, _), v) in f.params.iter().zip(args) {
             self.event(f.line, "argument", format_args!("{key} = {v}"))?;
             env.push(key, v);

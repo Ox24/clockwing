@@ -8,6 +8,19 @@
     ],
     "description": "Define a function"
   },
+  "Define a function over several sizes": {
+    "prefix": "fnsized",
+    "body": [
+      "fn ${1:total}[${2:N} in ${3:1}..=${4:4}](${5:xs}: [${6:i16}; $2]) -> i32",
+      "\tensures { result == sum x in $5 { x } }",
+      "{",
+      "\tvar acc = 0;",
+      "\tfor x in $5 { acc += x; }",
+      "\treturn acc;",
+      "}"
+    ],
+    "description": "Check a function for each declared size"
+  },
   "Prove an output condition": {
     "prefix": "ensures",
     "body": "ensures { ${1:result >= 0} }",

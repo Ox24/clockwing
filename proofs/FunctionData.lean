@@ -103,6 +103,13 @@ structure Table where
   types : Bind := []
   consts : Bind := []
   enums : List (Nat × List Nat) := []
+  families : List (Nat × Nat × Nat) := []
+
+/-- Size arguments and ordinary terms must agree on constant names. -/
+def localName (m : Table) (k : Tree) : Option Nat := do
+  let id ← name k
+  guard (m.consts.lookup id).isNone
+  return id
 
 def variant (m : Table) (t : Nat) (k : Tree) : Option Atom := do
   let .one a ← m.types.lookup t | none
@@ -118,6 +125,33 @@ def uint (m : Table) : Tree → Option Nat
     guard (0 ≤ v)
     return v.toNat
   | _ => none
+
+namespace Family
+
+/-- Canonical source spelling base[n] encoded in the same base 128
+    representation as identifiers. The parameter is between 1 and 128.
+    Brackets cannot occur in an unqualified name. -/
+def memberKey (base n : Nat) : Nat :=
+  let openBracket := 128 * base + 91
+  let digits :=
+    if n < 10 then 128 * openBracket + (48 + n)
+    else if n < 100 then
+      128 * (128 * openBracket + (48 + n/10)) + (48 + n%10)
+    else
+      128 * (128 * (128 * openBracket + 49) + (48 + n%100/10)) + (48 + n%10)
+  128 * digits + 93
+
+def sizes (lo hi : Nat) : List Nat := List.range' lo (hi + 1 - lo)
+
+/-- The table contains only completed families. Hence no member
+    can call another member of its own family, even at a smaller size. -/
+def target (m : Table) (base : Nat) (size : Tree) : Option Nat := do
+  let (lo,hi) ← m.families.lookup base
+  let n ← uint m size
+  guard (lo ≤ n && n ≤ hi)
+  return memberKey base n
+
+end Family
 
 def int (m : Table) : Seq → Option Int
   | [x] => do return Int.ofNat (← uint m x)

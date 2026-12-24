@@ -24,6 +24,7 @@ ROWS = 10_000
 # Values are packed without ABI padding. Only bool occupies one byte.
 # name → (arguments, results, deadline, fallback, malformed first component).
 SPEC = {
+    "center": ("4i", "4i", 200, (0,0,0,0), 32768),
     "maximum": ("4i", "i", 120, (0,), 32768),
     "search": ("5i", "Bi", 250, (0,0), 8),
     "prefix": ("5i", "4i", 200, (0,0,0,0), 32768),
@@ -74,7 +75,7 @@ def stimulus(name, index, state, draw):
         if index < 4:
             return [-32768, 32767] if index%2==0 else [32767, -32768]
         return [draw(65536)-32768,draw(65536)-32768]
-    if name == "maximum":
+    if name in ("maximum","center"):
         if index < 16:
             return [32767 if index & (1<<i) else -32768 for i in range(4)]
         return [draw(65536)-32768 for _ in range(4)]
@@ -141,6 +142,9 @@ def oracle(name, xs, state):
         previous = state[:2]
         state[:2] = xs
         return [a-b for a,b in zip(xs,previous,strict=True)]
+    if name == "center":
+        bias = signed_divide(sum(xs), len(xs))
+        return [x-bias for x in xs]
     if name == "maximum":
         return [max(xs)]
     if name == "frames":
@@ -254,7 +258,8 @@ def experiment(name, engine, driver, folder, kit):
                         "kit" if kit else "source"], check=True, timeout=120)
     source = Path("programs") / f"{name}.cw"
     listing = (folder/"listing.txt").read_text(encoding="utf-8")
-    fields = re.search(r"Reused literal loads · (\d+)\nfn \w+  line \d+  slots 0\.\.(\d+) ",listing)
+    fields = re.search(r"Reused literal loads · (\d+)\nfn \w+(?:\[\d+\])?  line \d+  slots 0\.\.(\d+) ",listing)
+    assert fields, (name, listing.splitlines()[:3])
     reused, cost = map(int, fields.groups())
     report = (folder/"report.txt").read_text(encoding="utf-8")
     response, deadline = map(int, re.search(r"jitter = (\d+) us / (\d+) us deadline", report).groups())

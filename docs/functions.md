@@ -37,6 +37,59 @@ clockwing check programs/maximum.cw
 
 The calls return `8` and `-2`. The test file also covers repeated values and the integer endpoints. Try replacing `xs[0]` with `0` in a copy. Type checking still succeeds. The test on the negative buffer and the second postcondition both catch the defect.
 
+## Reuse a function across buffer sizes
+
+[Open the buffer example](https://ox24.github.io/clockwing/editor.html?example=center&panel=functions). A function can take a size parameter. In [center.cw](../programs/center.cw) the same two functions handle buffers of one, two, three or four integers. Each declared size has a concrete signature. A call such as `center[3]([2, -7, 0])` returns `[3, -6, 1]`.
+
+```clockwing
+// The same two functions accept four buffer lengths.
+type Residual = int[-65535..=65535];
+
+fn mean[N in 1..=4](xs: [i16; N]) -> i16
+    ensures { result == (sum x in xs { x }) / N }
+{
+    var total = 0;
+    for x in xs { total += x; }
+    return total / N;
+}
+
+fn center[N in 1..=4](xs: [i16; N]) -> [Residual; N]
+    ensures { all i in 0..N { result[i] - result[0] == xs[i] - xs[0] } }
+    ensures { sum x in result { x } == (sum x in xs { x }) % N }
+{
+    let bias = mean[N](xs);
+    var out = [0; N];
+    for i in 0..N {
+        out[i] = xs[i] - bias;
+    }
+    return out;
+}
+
+entry center[4] every 1ms deadline 200us fallback [0; 4];
+```
+
+Here `N` is fixed while the function is compiled. `mean[N]` takes exactly that many samples. For the three-element call, the total is −5 and integer division truncates toward zero, giving a mean of −1. Subtracting the same bias preserves each difference with the first sample. The outputs sum to −2, the signed remainder of −5 divided by three. Requiring a zero sum would rule out valid results. Both properties together specify the whole output vector. The [external proof](../programs/Center.lean.inc) derives this result for any positive length and checks the implementation at all four declared sizes.
+
+The entry binds only `center[4]` to the 1 ms release and 200 µs deadline. Under [the example host](../profiles/local.host) its 57 operations give a 144 µs response bound. The three-element version has 46 operations. It needs its own entry and timing check before deployment. An input-dependent number of live elements within one fixed buffer is a different case. See [variable-length work](#variable-length-work).
+
+```sh
+clockwing inspect programs/center.cw
+clockwing eval programs/center.cw 'center[3]([2,-7,0])'
+clockwing test programs/center.cw programs/center.cwt
+clockwing explore programs/center.cw 'mean[1]'
+clockwing verify programs/center.cw
+clockwing contract programs/center.cw --require-unique
+clockwing verify programs/center.cw profiles/local.host
+```
+
+**Inspect a function.** The CLI and the editor's **Check code** action list the concrete signatures, original source positions, contract counts, operation counts, private cells and bytes in each argument and result image. The editor can jump to a definition, explore its finite domain or append a call without deleting your earlier calls. Templates type-check. A precondition may still refuse the chosen arguments. Counts describe a standalone call, including functions it calls. Adding the rows would count some work twice.
+
+**Choose the proof scope.** The library command `verify FILE` checks eight definitions here. The [coverage theorem](../proofs/Families.lean) connects a successful proof to every size of each family. An unused size with an unsatisfied contract prevents library verification. `contract FILE --require-unique` checks that the specified entry has at most one permitted result per admissible context. `verify FILE HOST` checks the deployed entry, including its expanded calls, against a host and actual guest. It supplies no deployment guarantee for another size.
+
+**Choose the size before execution.** Use a positive integer, a previously declared integer constant or the enclosing size parameter. Each function can declare one inclusive range of up to 32 sizes between 1 and 128. Parameters may appear in types, constant positions, contracts and the body. An earlier family can be called at a fixed size or the enclosing size. Forward calls, recursion, omitted sizes and runtime size arguments are rejected. A size adds no argument to the executable. The ordinary storage and expansion bounds still apply to every member checked.
+
+During functional evaluation, `previous[1]` and `previous[2]` own separate histories. `previous[02]` and `previous[2]` refer to the same member. A [child step](#state-and-composition) owns a history per instance, even when two steps call the same size.
+
 ## Format a source file
 
 Use **Format** in the [editor](https://ox24.github.io/clockwing/editor.html) or **Format tests** in the Tests panel. Alt + Shift + F acts on the focused editor. Undo the layout with the same button or Ctrl/⌘ + Z before editing again. Each source file in a project can be formatted separately.
@@ -84,6 +137,7 @@ python tools/review.py programs/maximum.cw profiles/local.host maximum-build/pro
 | `eval FILE CALL…` | What do these ordinary function calls return, starting with fresh state? |
 | `trace FILE CALL…` | Which statements run and which changes commit or reset on each call? |
 | `test FILE TESTS` | Do the calls in each test group produce the specified values and refusals? |
+| `inspect FILE` | Which functions and sizes can I call, where are they defined, and how much storage and work do they require? |
 | `check FILE` | Does every definition have valid types, bounded control flow and storage? |
 | `explore FILE [FUNCTION]` | Does a complete enumeration of the declared inputs and previous states find a failed assertion or contract? |
 | `verify FILE` | Can Lean establish the claims for every definition, including helpers unused by an entry? |
@@ -432,6 +486,7 @@ A verified project binds the manifest, original files in order and linked bytes.
 | Resource | Current bound |
 | --- | --- |
 | Source or linked module | 64 KiB, 16,384 tokens, 128 declarations, 48 characters per identifier |
+| Size parameters | One per function, 1 to 32 consecutive sizes between 1 and 128, at most 128 functions after expansion |
 | Types | 128 scalar components, eight levels, 32 cases per enum |
 | Expansion | 12 nested calls and 128 expanded calls per definition, 1 to 128 possible positions per loop or reduction, 8,192 expansion steps and at most 32 guarded continuations in one statement list |
 | Executable program | 256 register instructions, including preconditions, assertions and postconditions |

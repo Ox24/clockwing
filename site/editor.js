@@ -6,6 +6,7 @@
   const code = ui("code");
   const demos = new Map(), drafts = new Map();
   let active, draft, currentPanel = "calls", engine;
+  let members=[];
   let mark = null, importCount = 0, steps = [];
   const single = (key, example) => ({
     ...example, path:key+".cw", files:{[key+".cw"]:example.source}, host:data.host,
@@ -23,6 +24,9 @@
     steps=[];
     ui("trace").setAttribute("aria-expanded","false");
     ui("stepper").hidden=true;
+    ui("outline").hidden=true;
+    ui("check").setAttribute("aria-expanded","false");
+    members=[];
     ui("ink").classList.remove("tracing");
     ui("verdict").textContent=title;
     ui("out").textContent=text;
@@ -278,7 +282,6 @@
     clearLayout();
     draft.edited=true;
     listing();
-    ui("function").hidden=true;
     ui("function").value="";
     status("Edited","Run a check on the current text.","waiting");
   }
@@ -307,11 +310,14 @@
     ui("example").value=key;
     ui("context").textContent=draft.about;
     for (const id of fields) ui(id).value=draft[id]||"";
-    ui("function").hidden=true; ui("function").value="";
+    ui("function").value="";
     mark=null;
     files(); listing(); promptText(); format();
     panel(first?new URLSearchParams(location.search).get("panel"):"calls");
     status("Ready","Run a function or check the source.","waiting");
+    if (first && new URLSearchParams(location.search).get("panel")==="functions") {
+      action("check"); return;
+    }
     if (!draft.edited && !draft.imported && currentPanel==="calls" && draft.calls)
       action(first && new URLSearchParams(location.search).get("panel")==="trace"?"trace":"run");
     if (!draft.edited && currentPanel==="contract" && draft.case) action("compare");
@@ -351,6 +357,55 @@
       locate(verdict);
     }
   }
+  function chosen() { return members[ui("function").selectedIndex]; }
+  function showMember() {
+    const m=chosen();
+    if (!m) return;
+    draft.selection=m.name;
+    const loc=traceLocation(m.line);
+    ui("goDefinition").textContent=loc.path+" · line "+loc.row+" ↗";
+    ui("signature").textContent=m.signature;
+    const count=(n,label)=>n+" "+label+(+n===1?"":"s");
+    ui("memberInfo").textContent=[
+      m.binding?"Entry · "+m.binding:"Callable function · no separate deadline",
+      count(m.ops,"operation")+" · "+count(m.cells,"persistent cell")+" · "+m.input+" B in · "+m.output+" B out",
+      count(m.pre,"precondition")+" · "+count(m.post,"postcondition")
+    ].join("\n");
+  }
+  function outline(text) {
+    const rows=text.split("\n").map(line=>{
+      const [row,name,signature,ops,cells,input,output,pre,post,binding,call]=line.split("\t");
+      if (!call || !Number.isInteger(+row)) throw Error("Incomplete function listing");
+      return {line:+row,name,signature,ops,cells,input,output,pre,post,binding,call};
+    });
+    status(rows.length===1?"One signature checked":rows.length+" signatures checked","","ok",
+      "Types and resource limits checked for all definitions. Run clockwing verify FILE to check their contracts. Timing applies only to the selected entry.");
+    members=rows;
+    const field=ui("function");
+    field.replaceChildren();
+    for (const m of members) option(field,m.name,m.name+(m.binding?" · entry":""));
+    const preferred=members.find(m=>m.name===draft.selection) || members.find(m=>m.binding) || members[0];
+    field.value=preferred.name;
+    ui("outline").hidden=false;
+    ui("check").setAttribute("aria-expanded","true");
+    showMember();
+  }
+  function appendCall() {
+    const m=chosen();
+    if (!m) return;
+    panel("calls");
+    const calls=ui("calls"), n=calls.value.length;
+    const gap=n && !calls.value.endsWith("\n")?"\n":"";
+    calls.setRangeText(gap+m.call,n,n,"end");
+    calls.dispatchEvent(new Event("input",{bubbles:true}));
+    calls.focus();
+    calls.setSelectionRange(n+gap.length+m.name.length+1,calls.value.length-1);
+    calls.scrollTop=calls.scrollHeight;
+    const stamped=calls.value.split("\n").some(s=>s.split("//")[0].includes("|"));
+    status("Call appended",m.call,"waiting",stamped?
+      "This list contains timing stamps. To call a helper, first remove the stamps and use Run calls.":
+      "Edit the arguments, then use Run calls. The template checks types only and may fail a precondition.");
+  }
   function timing(source) {
     const r=engine.evaluate(0,source,draft.host);
     if (!r.ok) {
@@ -360,7 +415,7 @@
     }
     const a=r.metrics;
     status(a[7]+" µs ≤ "+a[2]+" µs",r.text,"ok",
-      "Conditional bound for this entry. Shared CPU time and hardware assumptions require separate evidence.");
+      "This bound covers the timed entry and its calls. Other sizes and shared CPU interference need their own checks.");
   }
   function traceLocation(row) {
     if (!draft.manifests) return {path:draft.path,row};
@@ -453,14 +508,12 @@
           break;
         }
         case "test": status("Unit tests passed", get(36,draft.tests)); break;
-        case "check": status("Source checked",get(32)); break;
+        case "check": outline(get(47)); break;
         case "explore": {
-          const result=engine.evaluate(39,source,ui("function").value);
+          const result=engine.evaluate(39,source,chosen()?.name||"");
           if (!result.ok && result.text.startsWith("Choose a function from ")) {
-            ui("function").replaceChildren(new Option("Function",""));
-            for (const name of result.text.slice("Choose a function from ".length).split(", ")) option(ui("function"),name,name);
-            ui("function").hidden=false;
-            status("Select a function",result.text+". Then choose Explore inputs.","waiting");
+            outline(get(47));
+            ui("detail").textContent="Choose a function, then select Explore this function.";
           } else status("Exhaustive search passed",checked(result));
           break;
         }
@@ -595,6 +648,16 @@
         if (id==="calls") promptText();
       };
     }
+    ui("function").onchange=showMember;
+    ui("goDefinition").onclick=()=>{
+      const m=chosen();
+      if (!m) return;
+      mark=traceLocation(m.line);
+      showLocation();
+      paint();
+    };
+    ui("tryMember").onclick=()=>action("explore");
+    ui("addCall").onclick=appendCall;
     ui("locate").onclick=showLocation;
     code.oninput=()=>{
       if (draft.path.endsWith(".cwp")) draft.manifests[draft.binding]=code.value;

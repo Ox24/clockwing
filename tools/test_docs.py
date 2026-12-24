@@ -58,6 +58,13 @@ class Examples(unittest.TestCase):
                             demo.write_bytes(source.replace("xs[0]","0").encode())
                             run("check",demo)
                             self.assertIn("Postcondition",run("test",demo,"programs/maximum.cwt",success=False))
+                        elif "fn center[" in source:
+                            self.assertEqual(demo.read_bytes(),(ROOT/"programs/center.cw").read_bytes())
+                            self.assertEqual(run("eval",demo,"center[3]([2,-7,0])").strip(),"[3, -6, 1]")
+                            self.assertIn("12 checks",run("test",demo,"programs/center.cwt"))
+                            self.assertIn("144 us / 200 us",run("check",demo,WORK))
+                            self.assertEqual(len(run("inspect",demo,"--rows").splitlines()),8)
+                            self.assertIn("65536 admitted",run("explore",demo,"mean[1]"))
                         elif "fn access(" in source:
                             self.assertEqual(demo.read_bytes(),(ROOT/"programs/slots.cw").read_bytes())
                             self.assertEqual(run("eval",demo,"access(Request.Reserve,0,0)",
@@ -136,10 +143,10 @@ class Examples(unittest.TestCase):
             s = re.sub(r"//[^\n]*", "", s)
             return re.findall(r"\w+|\.\.=|==|<=|>=|!=|->|=>|\|\||&&|\.\.|\S", s)
         sources = [p for p in parts if re.search(r"^fn ", p, re.M)]
-        self.assertEqual(len(sources), 4)
+        self.assertEqual(len(sources), 5)
         with TemporaryDirectory() as work:
             for name, cue in (("maximum","fn maximum("), ("motion","fn motion("), ("search","fn find("),
-                              ("prefix","fn prefix(")):
+                              ("prefix","fn prefix("), ("center","fn center[")):
                 with self.subTest(program=name):
                     sample = next(p for p in sources if cue in p)
                     master = ROOT/"programs"/(name+".cw")
@@ -167,14 +174,19 @@ class Examples(unittest.TestCase):
             owners = (ROOT/"programs/slots.cw").read_text(encoding="utf-8")
             self.assertIn(arm, "\n".join(line[12:] for line in owners.splitlines()))
             table = (ROOT/"paper/language_programs.tex").read_text(encoding="utf-8").splitlines()
-            self.assertEqual(len(table), 14)
+            self.assertEqual(len(table), 15)
+            self.assertTrue(any("center & Buffer centering & 57 & 2 & 3,786 & 144 & 200" in x for x in table))
             self.assertTrue(any("slots & Slot ownership & 161 & 40 & 5,112 & 352 & 500" in x for x in table))
             self.assertTrue(any("prefix & Running totals & 67 & 26 & 3,205 & 164 & 200" in x for x in table))
             self.assertTrue(any("search & First match & 97 & 35 & 3,455 & 224 & 250" in x for x in table))
 
     def test_internal_links(self):
         for file in DOCS:
-            for path in re.findall(r"\]\(([^ )]+)\)",file.read_text(encoding="utf-8")):
+            # A size-qualified call such as center[3]([1,2,3]) has the
+            # same delimiters as a link. Inspect prose, excluding code.
+            prose=re.sub(r"^\x60{3}[^\n]*\n.*?^\x60{3}[ \t]*$", "", file.read_text(encoding="utf-8"), flags=re.M|re.S)
+            prose=re.sub(r"\x60[^\x60\n]*\x60", "code", prose)
+            for path in re.findall(r"\]\(([^ )]+)\)",prose):
                 if ":" not in path and not path.startswith("#"):
                     self.assertTrue((file.parent/path.split("#")[0]).exists(),f"{file.name} links to {path}")
 

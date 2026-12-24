@@ -57,7 +57,7 @@
           </div>
         </div>
         <div class="tools">
-          <button id="check">Check code</button><select id="function" aria-label="Function to explore" hidden></select><button id="explore">Explore inputs</button><button id="ir">View IR</button>
+          <button id="check" aria-controls="outline" aria-expanded="false">Check code</button><button id="explore">Explore inputs</button><button id="ir">View IR</button>
           <span id="cursor">Ln 1, Col 1</span>
         </div>
       </section>
@@ -105,6 +105,19 @@
         </div>
         <div class="report" id="report" role="status" aria-live="polite">
           <div class="row"><h2 id="verdict">Loading compiler…</h2><button class="under" id="locate" hidden>Show line</button></div>
+          <div id="outline" hidden>
+            <div class="member-row">
+              <label for="function">Function</label>
+              <select id="function"></select>
+              <button id="goDefinition" class="under">Go to definition</button>
+            </div>
+            <pre id="signature"></pre>
+            <div id="memberInfo"></div>
+            <div class="member-row">
+              <button class="under" id="addCall">Append call</button>
+              <button class="under" id="tryMember">Explore this function</button>
+            </div>
+          </div>
           <div id="stepper" hidden>
             <div class="transport">
               <button id="previous" class="under" aria-label="Previous step">← Back</button>
@@ -133,7 +146,7 @@
         <p>When a check gives a location, select <strong>Show line</strong> to go to the offending name or operator. In a project this opens the source file that contains the error. A failing test, an invalid call or a malformed profile opens the corresponding input.</p>
         <p><strong>Trace calls</strong> follows ordinary function calls one step at a time. Use the slider or arrow keys to inspect branches, assignments, checked conditions and state updates. An assertion failure opens at the failed step. The compiled guest pays for every expanded branch even when only one appears in the source trace.</p>
         <p>To inject a fault, open Motion estimation and choose <strong>Try a late call</strong>. A stamped call starts with the expected sequence, received sequence, validity (0 or 1), input age, start and completion check followed by <code>|</code>. Start and completion are offsets from the release. Age and both offsets use microseconds.</p>
-        <p><strong>Check code</strong> checks all function definitions. <strong>Explore inputs</strong> tries the declared input and state ranges up to 500,000 combinations, including unreachable states. <strong>View IR</strong> shows the instructions for the timed entry. The compiler runs locally. No proof checker runs in this page.</p>
+        <p><strong>Check code</strong> checks every definition and every declared size. Select a function to see its signature, find its declaration or append an editable call. A call template can still fail a precondition. <strong>Explore inputs</strong> tries the declared input and state ranges up to 500,000 combinations, including unreachable states. <strong>View IR</strong> shows the instructions for the timed entry. The compiler runs locally. No proof checker runs in this page.</p>
       </div>
     </details>
   </div>

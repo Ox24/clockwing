@@ -8,17 +8,6 @@ fn show(t: &Type, values: &mut impl Iterator<Item = i32>) -> String {
     render(t, values, false)
 }
 
-fn type_name(t: &Type) -> String {
-    match t {
-        Type::Scalar(ty) if ty.bit => "bool".into(),
-        Type::Scalar(ty) => format!("int[{}..={}]", ty.lo, ty.hi),
-        Type::Record(n, _) => n.clone(),
-        Type::Enum(e) => e.name.clone(),
-        Type::Array(n, x) => format!("[{}; {n}]", type_name(x)),
-        Type::Optional(x) => format!("{}?", type_name(x)),
-    }
-}
-
 fn render(t: &Type, values: &mut impl Iterator<Item = i32>, literal: bool) -> String {
     match t {
         Type::Enum(e) => {
@@ -45,7 +34,7 @@ fn render(t: &Type, values: &mut impl Iterator<Item = i32>, literal: bool) -> St
             if present {
                 format!("some({x})")
             } else if literal {
-                format!("none({})", type_name(t))
+                format!("none({})", t.spelling())
             } else {
                 "none".into()
             }
@@ -193,7 +182,7 @@ fn invoke<'a>(
     })
 }
 
-fn arguments(function: &Function, args: &[Data]) -> Check<Vec<i32>> {
+pub(super) fn arguments(function: &Function, args: &[Data]) -> Check<Vec<i32>> {
     let name = &function.name;
     if function.params.len() != args.len() {
         return Err(format!(

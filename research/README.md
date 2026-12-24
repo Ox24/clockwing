@@ -8,9 +8,10 @@ The studies separate four questions. Do the two source readers agree on selected
 
 | Study | Unit and method | Recorded result | Limit |
 |---|---|---|---|
-| [Source readers](results/frontends.json) | Hand-labelled source variants, passed independently as bytes to Rust and Lean | Both accept 98 and reject 132 | Agreement on finite examples cannot establish language equivalence |
+| [Source readers](results/frontends.json) | Hand-labelled source variants, passed independently as bytes to Rust and Lean | Both accept 114 and reject 167 | Agreement on finite examples cannot establish language equivalence |
 | [Control flow](results/control.json) | 384 generated programs × 256 data arrays × 4 prior states, each with a setup call | All 786,432 calls agree, including 148,224 assertion failures | Checks a finite family of nested loops and transfers |
-| [Executables](results/programs.json) | 14 entry programs × 10,000 calls × 5 execution paths | All 700,000 statuses and 128-byte result images match the Python oracle | The paths share source and compiler logic. Calls include histories and deliberate faults. They are not independent statistical samples. |
+| [Size specialization](results/families.json) | Five algorithms at eight lengths, each compared with a fixed-size definition | All 40 module pairs are byte-identical, with matching costs and replies across 20,480 calls | Equivalence of the tested compilations only |
+| [Executables](results/programs.json) | 15 entry programs × 10,000 calls × 5 execution paths | All 750,000 statuses and 128-byte result images match the Python oracle | The paths share source and compiler logic. Calls include histories and deliberate faults. They are not independent statistical samples. |
 | [Specification changes](results/contracts.json) | 16 sets of clauses, each observed at two scopes | Two determine the output, one also determines state | This mutation study uses one transition system |
 | [Event admission](results/events.json) | 7 service losses × 24 start budgets × 33 dispatch prices | 5,544 individually admissible cases, 1,778 accepted together | Grid coverage is neither an acceptance probability nor a measured timing distribution |
 
@@ -23,14 +24,23 @@ python research/programs.py --check
 python research/contracts.py --check --verify
 node research/events.mjs --check
 node research/control.mjs --check
+node research/families.mjs --check
 node research/values.mjs --check
 python tools/test_projects.py --full
 python tools/test_events_review.py
 ```
 
-The first seven commands also support `--kit` in a native archive. Retain the Rust compiler for the native comparison. For the source-reader study, [the driver](frontends.py) labels acceptance of the checked source structure. A false user assertion can be well formed. Functional validity is a separate check. [The execution driver](programs.py) builds inputs and reference responses independently with integer formulas, state transitions and fixed byte packing. It calls generated Rust natively and runs direct and Rust-compiled WebAssembly on both V8 and Wasmtime. The cases include malformed values, invalid input, sequence errors, time reversal, late and stale responses, an exact deadline and recovery after a fault. The 140,000 expected responses include 129,804 successes and 10,196 faults. Digests bind the stimuli, expected output, source and direct guest.
+The first eight commands also support `--kit` in a native archive. Retain the Rust compiler for the native comparison. For the source-reader study, [the driver](frontends.py) labels acceptance of the checked source structure. A false user assertion can be well formed. Functional validity is a separate check. [The execution driver](programs.py) builds inputs and reference responses independently with integer formulas, state transitions and fixed byte packing. It calls generated Rust natively and runs direct and Rust-compiled WebAssembly on both V8 and Wasmtime. The cases include malformed values, invalid input, sequence errors, time reversal, late and stale responses, an exact deadline and recovery after a fault. The 150,000 expected responses include 139,083 successes and 10,917 faults. Digests bind the stimuli, expected output, source and direct guest.
 
 For [FIFO arrivals](events.mjs), compare admission with independent arithmetic and replay 65,536 arrivals with both tie orders. A start at the 35,000 ns limit is admitted. Raising entry cost by 1 ns in that case makes the worst start too late. [The fixed review](results/events-review.json) checks the source, profiles, manifest, initialization and two actual modules. Its theorem quantifies over permitted arrival sequences. The test trace supplies regression evidence only.
+
+## Size specialization
+
+[The driver](families.mjs) generates a dot product, a centering operation with a helper, a first-match search, a variable-length prefix sum and a pair of stateful difference operators. For each of eight buffer sizes it generates a program with one size parameter per function and another with concrete sizes throughout. Both versions use the same algorithm. The native and browser compilers must agree on each signature listing and direct WebAssembly file. For each pair we require identical guest bytes, operation counts, persistent cells, argument and result sizes, response bounds and simulation frames. At the example host prices the response bound must be admitted at equality and refused one microsecond below it.
+
+Each program takes 256 calls including four invalid frames and four late gates, with recovery after each. A separate JavaScript implementation provides the expected input, status and all output bytes. The browser executes the direct WebAssembly. Both front ends produce the same simulated frames. All 40 pairs passed across 20,480 calls including 640 injected faults. The stateful operators used 2 to 16 persistent scalar cells. Their modelled bounds ranged from 50 to 190 µs. Byte identity rules out a runtime cost difference for these direct module pairs on an identical execution path. It says nothing about compilation cost or programs beyond the comparison.
+
+[The coverage proof](../proofs/Families.lean) is independent of this experiment. For every size named by a declaration, it connects the parsed document and a successful library proof to a checked function with that size. The deployment proof is narrower. A failure at an unused size prevents library verification even if a different entry can be delivered.
 
 ## Source execution and compiled control flow
 

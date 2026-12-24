@@ -281,6 +281,9 @@ impl Builder<'_> {
         self.index = index;
         self.stack += 1;
         let mut scope = Env::default();
+        if let Some((key, n)) = &f.size {
+            scope.bind(key, Data::int(*n as i32), false, None)?;
+        }
         if args.len() != f.params.len() {
             return Err(format!("'{}' expects {} arguments", f.name, f.params.len()));
         }

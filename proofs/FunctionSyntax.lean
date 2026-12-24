@@ -39,6 +39,7 @@ structure Function where
   post : List Term
   cells : List (Nat × Data × Data)
   code : Commands
+  dimension : Option (Nat × Nat) := none
 
 structure Module where
   table : Table := {}
@@ -99,7 +100,7 @@ def command (m : Table) (parse : BlockReader) (t : Tree) (xs : Seq) : Option (Co
       parse commands
     if let k :: _ := items then
       if same (kw "some") k || same (kw "none") k then
-        let (id,yes,no) ← optionArms readArm items
+        let (id,yes,no) ← optionArms m readArm items
         return (.optional x id yes no,tail)
     return (.dispatch x (← arms m readArm items),tail)
   if same (kw "while") t then
@@ -111,7 +112,7 @@ def command (m : Table) (parse : BlockReader) (t : Tree) (xs : Seq) : Option (Co
   if same (kw "for") t then
     let k :: i :: ys := xs | none
     guard (same (kw "in") i)
-    let id ← name k
+    let id ← localName m k
     let (a,tok::ts) ← expr m ys | none
     if let .body loop := tok then return (.loop id a none (← parse loop),ts)
     guard (same (sym "..") tok)
@@ -133,9 +134,9 @@ def command (m : Table) (parse : BlockReader) (t : Tree) (xs : Seq) : Option (Co
       if same (kw "step") tag then
         guard (same (kw "let") t)
         let (.invoke id params,ys) ← rhs m args | none
-        return (.step (← name k) ty id params,ys)
+        return (.step (← localName m k) ty id params,ys)
     let (e,ys) ← rhs m ts
-    return (.bind (← name k) (same (kw "var") t) ty e,ys)
+    return (.bind (← localName m k) (same (kw "var") t) ty e,ys)
   let id ← name t
   let (path,op,ys) ← lhs m [] xs
   let (e,tail) ← rhs m ys
@@ -161,7 +162,7 @@ def stateRows (m : Table) : Nat → List (Nat × Data × Data) → Seq →
     let (ty,r) ← typeOf m 8 ts
     let (v,rest) ← initializer m r
     guard (conforms ty v)
-    stateRows m n ((← name k,ty,v)::rev) rest
+    stateRows m n ((← localName m k,ty,v)::rev) rest
   | _+1, rev, ts => some (rev.reverse,ts)
 
 def conditions (m : Table) (tag : Token) (rev : List Term) : Seq → Option (List Term × Seq)
@@ -174,6 +175,7 @@ def function (m : Table) (id : Nat) (xs : Seq) : Option (Function × Seq) := do
   let .par args :: arrow :: ys := xs | none
   guard (same (sym "->") arrow)
   let params ← typed m args
+  guard (params.all fun p => (m.consts.lookup p.1).isNone)
   let (out,tail) ← typeOf m 8 ys
   let readCap := fun (ts : Seq) => do
     if let k :: n :: u :: rest := ts then
@@ -185,7 +187,35 @@ def function (m : Table) (id : Nat) (xs : Seq) : Option (Function × Seq) := do
   let (pre,rs) ← conditions m (kw "requires") [] ts
   let (post,.body items::rest) ← conditions m (kw "ensures") [] rs | none
   let (cells,actions) ← stateRows m (items.length+1) [] items
-  return (⟨id,params,out,cap,pre,post,cells,← body m 17 actions⟩,rest)
+  return (⟨id,params,out,cap,pre,post,cells,← body m 17 actions,none⟩,rest)
+
+namespace Family
+
+def member (m : Table) (id k : Nat) (items : Seq) (n : Nat) : Option (Function × Seq) := do
+  let localTable := {m with consts := (k,.one (lit n))::m.consts}
+  let (f,tail) ← function localTable (memberKey id n) items
+  return ({f with dimension := some (k,n)},tail)
+
+/-- Parse the signature, contracts, initializers and code at every
+    declared size. Preserve declaration order in the resulting module,
+    whose lookup list has the most recent function at the front. -/
+def expand (doc : Module) (id : Nat) (spec items : Seq) : Option (Module × Seq) := do
+  let [param,sep,a,dots,b] := spec | none
+  let k ← name param
+  guard (!doc.names.contains k && same (kw "in") sep && same (sym "..=") dots)
+  let m := doc.table
+  let lo ← uint m a
+  let hi ← uint m b
+  guard (1 ≤ lo && lo ≤ hi && hi ≤ 128 && hi - lo < 32)
+  let ns := sizes lo hi
+  guard (ns.length + doc.functions.length ≤ 128)
+  let rows ← ns.mapM (member m id k items)
+  let (_,tail) :: _ := rows | none
+  guard (rows.all fun p => p.2.length == tail.length)
+  let table := {m with families := (id,lo,hi) :: m.families}
+  return ({doc with table, functions := (rows.map Prod.fst).reverse ++ doc.functions},tail)
+
+end Family
 
 def duration (m : Table) : Seq → Option (Nat × Seq)
   | k :: unit :: tail => do
@@ -216,6 +246,9 @@ def moduleItem (doc : Module) (tag : Tree) (id : Nat) (xs : Seq) : Option (Modul
   let next := {doc with names := id::doc.names}
   let m := doc.table
   if same (kw "fn") tag then
+    if let .arr spec :: items := xs then
+      return ← Family.expand next id spec items
+    guard (doc.functions.length < 128)
     let (f,tail) ← function m id xs
     return ({next with functions := f :: doc.functions},tail)
   if same (kw "type") tag then
@@ -249,7 +282,12 @@ def declarations : Nat → Module → Seq → Option (Module × Option (Header �
   | n+1, doc, t :: k :: xs => do
     let id ← name k
     if same (kw "entry") t then
-      let (header,fallback) ← activation doc.table id xs
+      let (target,rest) ← match xs with
+        | .arr [n] :: rest => do pure (← Family.target doc.table id n,rest)
+        | _ => do
+          guard (doc.table.families.lookup id).isNone
+          pure (id,xs)
+      let (header,fallback) ← activation doc.table target rest
       return (doc,some (header,fallback))
     let (next,tail) ← moduleItem doc t id xs
     declarations n next tail

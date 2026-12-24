@@ -40,7 +40,7 @@ Research preprint \enspace$\cdot$\enspace Version 0.8.0 \enspace$\cdot$\enspace 
 \maketitle
 
 \begin{abstract}
-We present Clockwing, a small programming language for computations with hard deadlines. Programmers write functions over bounded values, combine stateful instances and specify results independently of release policy. We investigate three questions. Does the implementation satisfy its contract? Does that contract determine the result a caller observes? Can every invocation hand its result or fallback to the host by the deadline? A Rust compiler emits a fixed-memory WebAssembly module. A separate Lean reader reconstructs the program from source bytes. We check functional obligations, characterize the freedom left by the specification and validate the particular module against the reconstructed program. For periodic reservations and sporadic handlers on one processor, proofs compose the file guarantees with bounds on processor service, dispatch and publication. A fault-path example gives a machine-checked deadline violation after a one-nanosecond increase in a single cost. In a separate study of 28 contracts with optional data, 24 determine the returned value but only three determine every stored result field. Across fourteen programs, 700,000 executions agree with independent functional oracles. These experiments test the implementation. A hard deadline on physical equipment additionally requires justified bounds for its host, processor and communication path.
+We present Clockwing, a small programming language for computations with hard deadlines. Programmers write functions over bounded values, combine stateful instances and specify results independently of release policy. We investigate three questions. Does the implementation satisfy its contract? Does that contract determine the result a caller observes? Can every invocation hand its result or fallback to the host by the deadline? A Rust compiler emits a fixed-memory WebAssembly module. A separate Lean reader reconstructs the program from source bytes. We check functional obligations, characterize the freedom left by the specification and validate the particular module against the reconstructed program. For periodic reservations and sporadic handlers on one processor, proofs compose the file guarantees with bounds on processor service, dispatch and publication. A fault-path example gives a machine-checked deadline violation after a one-nanosecond increase in a single cost. In a separate study of 28 contracts with optional data, 24 determine the returned value but only three determine every stored result field. Across fifteen programs, 750,000 executions agree with independent functional oracles. These experiments test the implementation. A hard deadline on physical equipment additionally requires justified bounds for its host, processor and communication path.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -223,6 +223,55 @@ entry prefix deadline 200us fallback [0; 4];
 \end{source}
 
 With increments $[3,-2,7,9]$ and count three, the result is $[3,1,8,0]$. At count zero the first clause is vacuous and the second specifies every element. At count four their roles reverse. An empty conjunction gives true, an empty disjunction false and an empty sum zero. The timing calculation charges the same 67 operations in all three cases. Section~\ref{sec:iteration} gives the rule that makes a data-dependent range compatible with a fixed expansion.
+
+\subsection{One definition for several sizes}
+\label{sec:families}
+
+A programmer may instead know the buffer length at the call site. Copying an algorithm for each length duplicates its specification and introduces opportunities for the copies to diverge. Clockwing accepts a finite interval of sizes. Both the parameter and the result of a function can depend on the chosen size.
+
+\begin{source}
+\begin{verbatim}
+type Residual = int[-65535..=65535];
+
+fn mean[N in 1..=4](xs: [i16; N]) -> i16
+    ensures {
+        result == (sum x in xs { x }) / N
+    }
+{
+    var total = 0;
+    for x in xs { total += x; }
+    return total / N;
+}
+
+fn center[N in 1..=4](xs: [i16; N])
+    -> [Residual; N]
+    ensures {
+        all i in 0..N {
+            result[i] - result[0]
+                == xs[i] - xs[0]
+        }
+    }
+    ensures {
+        sum x in result { x }
+            == (sum x in xs { x }) % N
+    }
+{
+    let bias = mean[N](xs);
+    var out = [0; N];
+    for i in 0..N {
+        out[i] = xs[i] - bias;
+    }
+    return out;
+}
+
+entry center[4] every 1ms deadline 200us
+    fallback [0; 4];
+\end{verbatim}
+\end{source}
+
+The call \code{center[3]([2,-7,0])} returns $[3,-6,1]$. The sum $-5$ divided by three gives a mean of $-1$ after truncation toward zero. Subtracting the same bias preserves all differences with the first sample. The returned samples sum to $-2$, the signed remainder. A contract requiring a zero sum would reject this answer. Each output can exceed the range of a single input, so the result type covers the difference of two signed 16-bit integers.
+
+The size is fixed before execution. The \code{inspect} command lists the four signatures of each function, their source locations and resource counts. Instantiations of \code{center} use 17, 35, 46 and 57 operations in order of increasing size. Only the last has a release policy. An ordinary call with a different size neither changes the entry nor inherits its time guarantee.
 
 \subsection{Private state and composition}
 
@@ -423,6 +472,20 @@ Expanding a bounded loop repeats a bounded statement transformation. For loops c
 
 A call creates a fresh environment for the callee. Recursion is unavailable. The checker uses the parameter declarations when checking callee bodies, so a narrow use cannot hide a failure on the rest of the declared domain. Each call site has to establish the callee's preconditions when active. At the outer boundary, a failed precondition triggers the error policy. These distinct roles are important when a helper written for a restricted domain is reused.
 
+\subsection{Coverage of a function family}
+
+The reader elaborates a declaration with parameter $N$ and range $[l,u]$ once for each integer $n$ in that range. The binder denotes a constant in the signature, initializers, contracts and body. A callee must already be declared. The reader retains the original tokens while changing the binding. A local may not hide the constant. This prevents a use such as \code{f[K](K)} from taking its size and its argument from different scopes. A range contains at most 32 sizes between 1 and 128. A module admits at most 128 concrete functions.
+
+\begin{lemma}[Coverage]
+\label{lem:family}
+Suppose the independent reader accepts source $s$ with a family $f$ over $[l,u]$ and the library theorem \code{Functions.Checked} holds for $s$. For every $l\leq n\leq u$ there is a sound expansion named $f[n]$. For every argument and prior state in its domain, its functional obligations hold.
+\end{lemma}
+\begin{IEEEproof}
+A successful expansion parses the same declaration for each member of the inclusive range. Induction over the remaining declarations preserves membership of the resulting functions. The encoded name appends brackets and the canonical decimal digits to the base identifier. Removing the closing bracket and reading back the digits recovers the size and base. The last character separates member names from ordinary identifiers. The library check supplies a sound image for every function in the document. Its safety predicate implies the required obligations on the declared domain. Lean checks the name properties, membership induction and \code{Family.every\_size} in \code{Families.lean}.
+\end{IEEEproof}
+
+A proof of one deployment has a different scope. For instance, a function returning the first sample can falsely require that it return the second when $n=2$. In our negative control, the three-sample entry passes the deployment check. Verification of the library produces a counterexample at $n=2$ with unequal samples. The profile of the successful deployment says nothing about the time needed at another size.
+
 \subsection{Selection by a nominal tag}
 
 Each statement arm starts with the same incoming bindings. The subject is evaluated once. For each writable binding the first arm supplies an initial candidate. A later arm replaces the candidate precisely when its label equals the subject. Branch-local declarations cannot escape. Assertions and calls retain the surrounding path predicate conjoined with label equality.
@@ -605,6 +668,14 @@ A caller may need a stronger claim than the programmer wrote. The Lean predicate
 Domain agreement prevents an implementation from excluding a difficult case. Suppose a programmer adds a precondition excluding key 7. The search remains correct on the smaller domain. The original interface required an answer for an all-zero array with key 7. Lean proves that the edited program violates the original claim on this argument.
 
 For the unmodified search the specification uses Lean's \code{List.idxOf?}. A list induction characterizes the first match. A separate proof identifies the four-element specialization with the writes of the 97-operation program. It specifies even the unused payload on a miss. For \code{channel} the external relation fixes every write for a selected input and signed scale. It requires the truncated mathematical quotient where defined and absence for an invalid index, zero divisor or signed overflow. The outer source clauses alone would allow an always-absent result.
+
+The centering specification in Section~\ref{sec:families} has a useful characterization for \emph{any} positive length $n$. Write $x_i$ for the input, $y_i$ for a candidate result, $S=\sum_i x_i$, $q=\operatorname{trunc}(S/n)$ and $r=S-nq$. Preservation of differences gives
+\[
+  y_i=x_i-b,\qquad b=x_0-y_0 .
+\]
+Summing yields $S-nb$. The second condition requires $S-nb=r$, hence $nb=nq$. Since $n>0$, $b=q$. This determines every component. Without the sum, a uniform shift could preserve the differences. Without the differences, a compensating change in two positions could preserve the sum.
+
+Two Lean theorems connect the equations to the program. The first, \code{Center.determined}, proves the characterization over mathematical integers for every positive length. The second, \code{Center.exact\_source}, checks the actual domain and ordered writes against $y_i=x_i-q$ for each declared size $1\le n\le 4$. For each $i<n$ the write is at byte offset $4i$, and the list of state writes is empty. The proof uses the checked source expansion at each size and the correspondence of integer division with truncation. Lemma~\ref{lem:family} alone would establish the written obligations, leaving their intended meaning to the reader.
 
 Stateful functions also admit specifications over histories. The relation \code{Completed} composes successful mathematical invocations, applying each list of state writes before the next call. The library proves determinism and an existence rule by induction under a preserved state invariant. For \code{motion}, let $p_0=(0,0)$ and let $p_1,\ldots,p_n$ be any finite sequence of valid points. Each coordinate stays within its declared range. Lean checks that a successful history exists from initialization and that its returned differences satisfy
 \[
@@ -1010,7 +1081,7 @@ The harness uses Rust 1.90.0, Lean 4.19.0, Z3 4.15.3 and WebAssembly execution i
 
 \subsection{Structured programs and their cost}
 
-Table~\ref{tab:programs} reports all fourteen deployed function examples. Each uses the same local profile. We also check a library of point operations with no entry and a multi-file bounded mailbox in alternative deployments. The latter exercises persistent array updates, compaction, empty and full behavior, and recovery after a rejected invocation. The test compares queue behavior against a separate deque for all $4^7=16{,}384$ sequences of seven actions.
+Table~\ref{tab:programs} reports all fifteen deployed function examples. Each uses the same local profile. We also check a library of point operations with no entry and a multi-file bounded mailbox in alternative deployments. The latter exercises persistent array updates, compaction, empty and full behavior, and recovery after a rejected invocation. The test compares queue behavior against a separate deque for all $4^7=16{,}384$ sequences of seven actions.
 
 \begin{table}[t]
 \centering\footnotesize
@@ -1031,11 +1102,17 @@ A separate test compares two formulations of a four-term filter. With $J=18$\us{
 
 \subsection{Independent reading and execution}
 
-The Rust and Lean front ends agree on 230 labeled cases, including 98 accepted and 132 required rejections. Accepted cases must also agree on the operation counts of the definitions. Rejections include bad paths, partial matches, invalid loop transfers and out-of-range intermediates. Equal counts cannot establish equal semantics. For a particular shipped guest the independent source and file proof supplies the stronger check in Section~\ref{sec:checks}.
+The Rust and Lean front ends agree on 281 labeled cases, including 114 accepted and 167 required rejections. Accepted cases must also agree on the operation counts of the definitions. Rejections include bad paths, partial matches, invalid loop transfers and out-of-range intermediates. Equal counts cannot establish equal semantics. For a particular shipped guest the independent source and file proof supplies the stronger check in Section~\ref{sec:checks}.
 
-For each of the fourteen entries we generated 10,000 calls using deterministic boundary cases and a pseudorandom sequence reset to seed 12,032,026 per program. Starting after the first 97 calls, a repeating 97-call pattern inserts malformed data, sequence mismatches, bad timing, expired samples, equality cases at the deadline and freshness boundary, and a precondition failure where applicable. An independent Python function computes the expected response, including the state reset on faults. A row contains six 32-bit metadata fields and a 128-byte input. The answer consists of a status and 128 bytes, including padding.
+For each of the fifteen entries we generated 10,000 calls using deterministic boundary cases and a pseudorandom sequence reset to seed 12,032,026 per program. Starting after the first 97 calls, a repeating 97-call pattern inserts malformed data, sequence mismatches, bad timing, expired samples, equality cases at the deadline and freshness boundary, and a precondition failure where applicable. An independent Python function computes the expected response, including the state reset on faults. A row contains six 32-bit metadata fields and a 128-byte input. The answer consists of a status and 128 bytes, including padding.
 
-We compared each answer against five execution paths. These were native compiled code, a direct guest and a Rust-generated guest in V8, and both guests in Wasmtime. Of 140,000 row positions, 129,804 produced a normal status and 10,196 a fault. All 700,000 evaluations agreed byte for byte. They share inputs and portions of the implementation, so the five paths are correlated checks. This experiment supplies neither a statistical failure rate nor a timing bound.
+We compared each answer against five execution paths. These were native compiled code, a direct guest and a Rust-generated guest in V8, and both guests in Wasmtime. Of 150,000 row positions, 139,083 produced a normal status and 10,917 a fault. All 750,000 evaluations agreed byte for byte. They share inputs and portions of the implementation, so the five paths are correlated checks. This experiment supplies neither a statistical failure rate nor a timing bound.
+
+\subsection{Does specialization add runtime work?}
+
+We generated two versions of five algorithms for each length from one to eight. One version declares a family, the other uses concrete sizes throughout. The algorithms compute a dot product, center a buffer using a helper, find a first match, sum a variable prefix and compare changes across two private histories. The variants in this comparison use signed 8-bit samples. They are separate from the examples in Table~\ref{tab:programs}. Each program receives 256 calls, including four invalid frames and four late gates followed by recovery. A separate JavaScript implementation provides the expected input, status and complete output bytes.
+
+All 40 pairs produced identical direct WebAssembly modules within each pair. The two forms agreed on register counts, storage, response bounds and all 20,480 simulated calls, including 640 injected faults. The stateful algorithm uses two cells at length one and sixteen at length eight. Its modeled response grows from 50 to 190\us{}. At each size both spellings are admitted at the computed bound and refused one microsecond below it. Byte identity excludes extra guest instructions for size selection in these pairs. The experiment neither bounds compilation cost nor proves an optimization for arbitrary programs.
 
 \subsection{Transfers, faults and retained state}
 
@@ -1175,6 +1252,8 @@ Lustre supplies a synchronous dataflow account of streams and retained values~\c
 
 Persistent instances and named pins are familiar to programmers of industrial function blocks~\cite{fb}. Clockwing's restrictions on aliasing, invocation count and conditional execution simplify ownership and cost arguments. A reusable block may not start a communication transaction, wait for a resource or decide at runtime how many instances to create. Timed C~\cite{timedc} provides explicit timing primitives in a C extension and retargets the source to execution platforms. We instead choose a restricted language in which bounded control flow and storage permit complete expansion for a small guest. The principal cost of this choice is code size.
 
+Size parameters draw on generic instantiation and compile-time constants. In SPARK, legality can depend on the instance~\cite{sparkunits}. Rust supports constant parameters in generic items~\cite{rustparams}. We restrict the size domain at the declaration site and make the finite list of instantiations part of the library claim. This choice limits reusable algorithms to a bounded range while allowing the checker to report costs and counterexamples for a specific member.
+
 \subsection{Specification quality}
 
 Kind~2 separates properties of a concrete component from realizability of a contract~\cite{kind2check,realizable}. IronSpec tests specifications and analyzes mutations to find weaknesses in formal requirements~\cite{ironspec}. The \code{specdet} tool asks whether contracts in Verus permit only observationally equivalent outputs at the same inputs~\cite{specdet}. Our question is closely related. We keep the concrete program expressions and free every final output and successor writer for one invocation. We can ask separately about source values, their packed fields and the entire state transition. The reusable projection theorem checks a particular observation against the source elaboration. Feasibility and conformance support the single-alternative test. None of these tests decides whether an arbitrary temporal contract has a realizing strategy.
@@ -1217,6 +1296,7 @@ First run the signed maximum and its tests, then trace a search. Check all defin
 \begin{verbatim}
 p=programs/maximum.cw
 h=profiles/local.host
+./clockwing inspect programs/center.cw
 ./clockwing eval "$p" 'maximum([8,-3,5,2])'
 ./clockwing test "$p" programs/maximum.cwt
 ./clockwing trace programs/search.cw \
@@ -1272,7 +1352,7 @@ python tools/review_system.py --events \
 \end{verbatim}
 \end{source}
 
-The following scripts reproduce the finite experiments. To replay the 33 associated proofs, add \code{--verify} to the contracts script. The first command checks the three application specifications and both negative theorems. Replace \code{--proof} with \code{--full} to include all function examples and the proofs about their emitted files.
+The following scripts reproduce the finite experiments. To replay the 33 associated proofs, add \code{--verify} to the contracts script. The first command checks the four application specifications and both negative theorems. Replace \code{--proof} with \code{--full} to include all function examples and the proofs about their emitted files.
 \begin{source}
 \begin{verbatim}
 python tools/programs.py --kit --proof
@@ -1281,6 +1361,7 @@ python research/programs.py --kit --check
 python research/contracts.py --kit --check
 node research/values.mjs --kit --check
 node research/control.mjs --kit --check
+node research/families.mjs --kit --check
 node research/events.mjs --kit --check
 python research/language.py --kit --check
 python research/origins.py --kit --check

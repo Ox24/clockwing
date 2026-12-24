@@ -56,7 +56,7 @@ entry start deadline 200us fallback false;
     let call = failure.split_once("with ").unwrap().1;
     assert_eq!(
         call,
-        "start(Data { tag: Choice.A, flags: [false, false], count: none(int[0..=255]) })"
+        "start(Data { tag: Choice.A, flags: [false, false], count: none(u8) })"
     );
     assert!(evaluate(source, &[call.into()])
         .unwrap_err()

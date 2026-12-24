@@ -1,0 +1,17 @@
+test every_length {
+    expect mean[1]([-32768]) == -32768;
+    expect mean[2]([1, -4]) == -1;
+    expect mean[3]([32767; 3]) == 32767;
+    expect mean[4]([1, 4, 10, 12]) == 6;
+    expect center[1]([-32768]) == [0];
+    expect center[2]([0, 7]) == [-3, 4];
+    expect center[3]([2, -7, 0]) == [3, -6, 1];
+    expect center[4]([1, 4, 10, 12]) == [-5, -2, 4, 6];
+}
+
+test extremes {
+    expect center[4]([-32768; 4]) == [0; 4];
+    expect center[4]([32767; 4]) == [0; 4];
+    expect center[4]([-32768, 32767, 32767, 32767]) == [-49151, 16384, 16384, 16384];
+    expect center[4]([-32768, 32767, -32768, 32767]) == [-32768, 32767, -32768, 32767];
+}

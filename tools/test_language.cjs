@@ -77,6 +77,15 @@ async function main(){
     assert.match(trial,/Matches the implementation/);
     assert.equal(trial,text("contract",file,"--call",x.calls[0],"--candidate",x.results[0]));
   }
+  const center=read("programs/center.cw");
+  const listing=success(evaluate(47,center)).split("\n");
+  assert.equal(listing.length,8);
+  assert.match(listing[7],/center\[4\].*\t57\t0\t16\t16\t0\t2\tevery 1000us .* 200us\tcenter\[4\]\(\[0; 4\]\)$/);
+  fail(evaluate(47,center.replace("center[4]","center[5]")));
+  fail(evaluate(47,center.replace("xs[0]","xs[1]")));
+  assert.equal(success(evaluate(31,center,"center[03]([2,-7,0])")),"[3, -6, 1]");
+  assert.ok(success(evaluate(45,center,"center[2]([-3,4])")).includes("\tsize\tN = 2"));
+  assert.equal(success(evaluate(39,center,"mean[1]")),text("explore","programs/center.cw","mean[1]"));
   const incomplete=max.replace(/^.*any x.*\n/m,"");
   assert.match(success(evaluate(40,incomplete,"8,-3,5,2","9")),/\npermitted\t9\n/);
   assert.equal(guest.play(engine,max.replace("xs[0]","0"),read(host),examples.maximum.calls[1]).statuses[0],10);
@@ -89,6 +98,20 @@ async function main(){
     const base="programs/"+name;
     const source=read(base+".cw");
     const checks=read(base+".cwt");
+    const metadata=success(evaluate(47,source));
+    assert.equal(metadata,text("inspect",base+".cw","--rows"));
+    const members=metadata.split("\n").map(row=>row.split("\t"));
+    assert.equal(members.filter(parts=>parts[9]).length,example.library?0:1);
+    for(const entry of members){
+      const [row,id,signature,ops,cells,inputs,outputs,pre,post,,call]=entry;
+      assert.equal(entry.length,11,name);
+      assert.match(source.split("\n")[+row-1],/^\s*fn\b/);
+      assert.ok(signature.startsWith(id+"("));
+      for(const field of [ops,cells,inputs,outputs,pre,post])assert.match(field,/^\d+$/);
+      assert.ok(call.startsWith(id+"("));
+      const got=evaluate(31,source,call);
+      assert.ok(got.ok || /Precondition|Assertion/.test(got.text),call+" "+got.text);
+    }
     const formatted=success(evaluate(46,source));
     const suite=success(evaluate(46,checks));
     assert.equal(formatted,run("fmt",base+".cw").toString());

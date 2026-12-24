@@ -1,6 +1,6 @@
 {
-  "rejected": 132,
-  "accepted": 98,
+  "rejected": 167,
+  "accepted": 114,
   "cases": [
     {
       "case": "batch",
@@ -9,6 +9,10 @@
     {
       "case": "blend",
       "result": "accept 13 49"
+    },
+    {
+      "case": "center",
+      "result": "accept 9 12 15 18 17 35 46 57"
     },
     {
       "case": "channel",
@@ -61,6 +65,206 @@
     {
       "case": "varint",
       "result": "accept 80"
+    },
+    {
+      "case": "every length independent",
+      "result": "accept 2 3 4 5"
+    },
+    {
+      "case": "select concrete size",
+      "result": "accept 2 3 4 5"
+    },
+    {
+      "case": "size through another family",
+      "result": "accept 2 3 4 5 2 3 4"
+    },
+    {
+      "case": "named lower upper and call",
+      "result": "accept 2 3 4 5"
+    },
+    {
+      "case": "size in return type",
+      "result": "accept 3 4 5"
+    },
+    {
+      "case": "nested array size",
+      "result": "accept 3 5 7 9"
+    },
+    {
+      "case": "size as interval endpoint",
+      "result": "accept 2 2 2"
+    },
+    {
+      "case": "size in contract and loop",
+      "result": "accept 5 6 6 6"
+    },
+    {
+      "case": "size in state initializer",
+      "result": "accept 3 3 3"
+    },
+    {
+      "case": "step specialized twice",
+      "result": "accept 4 4 7"
+    },
+    {
+      "case": "size across first decimal boundary",
+      "result": "accept 2 2 2"
+    },
+    {
+      "case": "maximum size and family",
+      "result": "accept 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2"
+    },
+    {
+      "case": "binder reused after declaration",
+      "result": "accept 2 3 4 5 4"
+    },
+    {
+      "case": "size not needed for array indexing",
+      "result": "accept 2 3 4 5 15"
+    },
+    {
+      "case": "minimum size zero",
+      "result": "reject"
+    },
+    {
+      "case": "size too high",
+      "result": "reject"
+    },
+    {
+      "case": "too many sizes",
+      "result": "reject"
+    },
+    {
+      "case": "reversed size bounds",
+      "result": "reject"
+    },
+    {
+      "case": "open size range",
+      "result": "reject"
+    },
+    {
+      "case": "missing size binder",
+      "result": "reject"
+    },
+    {
+      "case": "size shadows constant",
+      "result": "reject"
+    },
+    {
+      "case": "size shadows function",
+      "result": "reject"
+    },
+    {
+      "case": "field may reuse constant",
+      "result": "accept 2"
+    },
+    {
+      "case": "local hides array size",
+      "result": "reject"
+    },
+    {
+      "case": "argument hides static argument",
+      "result": "reject"
+    },
+    {
+      "case": "state hides constant",
+      "result": "reject"
+    },
+    {
+      "case": "loop hides constant",
+      "result": "reject"
+    },
+    {
+      "case": "reduction hides constant",
+      "result": "reject"
+    },
+    {
+      "case": "value arm hides constant",
+      "result": "reject"
+    },
+    {
+      "case": "block arm hides constant",
+      "result": "reject"
+    },
+    {
+      "case": "argument shadows size",
+      "result": "reject"
+    },
+    {
+      "case": "local shadows size",
+      "result": "reject"
+    },
+    {
+      "case": "write to static size",
+      "result": "reject"
+    },
+    {
+      "case": "binder escapes",
+      "result": "reject"
+    },
+    {
+      "case": "another family of same name",
+      "result": "reject"
+    },
+    {
+      "case": "family and plain function",
+      "result": "reject"
+    },
+    {
+      "case": "plain and family",
+      "result": "reject"
+    },
+    {
+      "case": "specialization needs literal or constant",
+      "result": "reject"
+    },
+    {
+      "case": "expression as size",
+      "result": "reject"
+    },
+    {
+      "case": "too many dimensions",
+      "result": "reject"
+    },
+    {
+      "case": "self family call",
+      "result": "reject"
+    },
+    {
+      "case": "later family call",
+      "result": "reject"
+    },
+    {
+      "case": "wrong size argument",
+      "result": "reject"
+    },
+    {
+      "case": "incomplete specialization",
+      "result": "reject"
+    },
+    {
+      "case": "missing entry size",
+      "result": "reject"
+    },
+    {
+      "case": "entry size out of bounds",
+      "result": "reject"
+    },
+    {
+      "case": "ordinary function indexed",
+      "result": "reject"
+    },
+    {
+      "case": "dead member out of range",
+      "result": "reject"
+    },
+    {
+      "case": "dead member over budget",
+      "result": "reject"
+    },
+    {
+      "case": "instance capacity",
+      "result": "reject"
     },
     {
       "case": "enum all return",

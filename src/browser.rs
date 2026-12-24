@@ -116,6 +116,9 @@ fn execute(mode: u32, source: &[u8], metrics: &mut Vec<i64>) -> Check<String> {
     }
     let mut parts = s.splitn(4, '\0');
     let source = parts.next().unwrap();
+    if mode == 47 {
+        return crate::inspect(source, true);
+    }
     if mode == 46 {
         return crate::format_source(source);
     }

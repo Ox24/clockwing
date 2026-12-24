@@ -142,3 +142,10 @@
 .studio #stepLine{display:block;background:transparent;color:var(--ink);font:14px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;max-height:92px;margin:0;padding:0;overflow:auto}
 .studio #stepper:not([hidden])+#out{padding:9px 10px;background:#ffffffa8;border-left:3px solid #08786d;max-height:112px}
 .studio .report[data-kind=bad] #stepper:not([hidden])+#out{border-color:var(--orange)}
+
+.studio #outline{margin-top:9px}
+.studio .member-row{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap}
+.studio .member-row button{min-height:32px;overflow-wrap:anywhere}
+.studio #function{font:14px/1.45 var(--mono);max-width:100%;min-width:0;padding:5px 8px}
+.studio #signature{font:14px/1.54 var(--mono);overflow-wrap:anywhere;white-space:pre-wrap;margin:10px 0 8px;padding:8px 10px;background:#ffffffa8;border-left:3px solid #08786d}
+.studio #memberInfo{font-size:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:6px}

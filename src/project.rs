@@ -142,6 +142,10 @@ impl Project {
         crate::compiler::trace_source(self.source(), calls, frames, self.lines())
             .map_err(|why| self.locate(why))
     }
+    pub fn inspect(&self, rows: bool) -> Check<String> {
+        crate::compiler::inspect_source(self.source(), rows, self.lines())
+            .map_err(|why| self.locate(why))
+    }
     pub fn load(manifest: String, mut file: impl FnMut(&str) -> Check<String>) -> Check<Self> {
         let mut files = vec![];
         let mut linked = String::new();

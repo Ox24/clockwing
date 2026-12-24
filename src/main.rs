@@ -18,6 +18,7 @@ const HELP: &str = concat!(
   clockwing eval FILE 'function(args)' [...]
   clockwing trace FILE [--frames] 'function(args)' [...]
   clockwing simulate FILE HOST FILE.cwr [--frames]
+  clockwing inspect FILE [--rows]
   clockwing explore FILE [FUNCTION]
   clockwing test FILE TESTS.cwt
   clockwing check FILE [HOST]
@@ -188,6 +189,19 @@ fn run(a: &[String]) -> Check<String> {
         } else {
             simulation.summary
         });
+    }
+    if a[0] == "inspect" {
+        if a.len() > 3 || a.get(2).is_some_and(|s| s != "--rows") {
+            return Err(HELP.into());
+        }
+        let rows = a.len() == 3;
+        let src = units::read(&a[1])?;
+        return match &src {
+            units::Unit::Multiple(_, project) => project.inspect(rows),
+            units::Unit::Single(_, source) => {
+                clockwing_lang::inspect(source, rows).map_err(|why| src.locate(why))
+            }
+        };
     }
     if a[0] == "trace" {
         let frames = a.get(2).is_some_and(|s| s == "--frames");

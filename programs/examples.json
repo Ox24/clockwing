@@ -23,6 +23,16 @@
     "calls": ["pending([80, 255, 7, 0])", "pending([13, 0, 0, 255])", "pending([254; 4])"],
     "results": ["87", "13", "1016"]
   },
+  "center": {
+    "name": "Buffer lengths",
+    "about": "Two functions work for one to four samples. The entry uses four. Change the length in a call and use Run calls, or check every size in the tests.",
+    "calls": [
+      "center[4]([1, 4, 10, 12])",
+      "center[4]([-2, 1, 4, 8])",
+      "center[4]([-32768, 32767, -32768, 32767])"
+    ],
+    "results": ["[-5, -2, 4, 6]", "[-4, -1, 2, 6]", "[-32768, 32767, -32768, 32767]"]
+  },
   "slots": {
     "name": "Resource ownership",
     "about": "Reserve, inspect and release either of two slots. Only the current owner can release a slot. Follow the nested cases in the trace and compare some(0) with none.",

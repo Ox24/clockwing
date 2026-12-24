@@ -6,12 +6,15 @@ use std::collections::{BTreeMap, BTreeSet};
 
 mod execute;
 mod flow;
+mod inspect;
 mod interpret;
 mod lower;
 mod parse;
 mod value;
 pub use execute::{compare_return, evaluate, simulate, test_program, trace_calls, Simulation};
 pub(crate) use execute::{failing_call, trace_source};
+pub use inspect::inspect;
+pub(crate) use inspect::inspect_source;
 pub use lower::compile;
 pub use parse::format_source;
 use value::{Atom, Data, Enumeration, Source, Type};
@@ -44,6 +47,9 @@ pub struct FunctionCost {
 struct Module {
     types: BTreeMap<String, Type>,
     constants: BTreeMap<String, Data>,
+    // Completed families only. A member may call an earlier family but
+    // cannot refer to its own declaration, even at another size.
+    families: BTreeMap<String, (u32, u32)>,
     functions: Vec<Function>,
     entry: Option<Entry>,
 }
@@ -60,6 +66,7 @@ struct Entry {
 
 struct Function {
     name: String,
+    size: Option<(String, u32)>,
     params: Vec<(String, Type)>,
     output: Type,
     budget: Option<usize>,
@@ -190,7 +197,10 @@ impl Expr {
 /// A non-deployed function uses a private analysis image. The zero timing
 /// fields cannot satisfy host admission. No deadline is inferred from them.
 pub(crate) fn definitions(src: &str) -> Check<Vec<Program>> {
-    let m = parse::program(src)?;
+    expanded(&parse::program(src)?)
+}
+
+fn expanded(m: &Module) -> Check<Vec<Program>> {
     if let Some(e) = &m.entry {
         if !m.functions.iter().any(|f| f.name == e.name) {
             return Err(format!("line {} — unknown entry '{}'", e.line, e.name));
@@ -213,7 +223,7 @@ pub(crate) fn definitions(src: &str) -> Check<Vec<Program>> {
                 .as_ref()
                 .filter(|e| e.name == f.name)
                 .unwrap_or(&local);
-            lower::expand(&m, entry).map_err(|why| format!("{} · {why}", f.name))
+            lower::expand(m, entry).map_err(|why| format!("{} · {why}", f.name))
         })
         .collect()
 }
@@ -235,6 +245,11 @@ pub fn check_definitions(src: &str) -> Check<String> {
         .unwrap();
     }
     report.push_str("Types, ranges, bounded control flow and storage checked for every definition. No contract or timing proof.");
+    if programs.iter().any(|p| p.name.contains('[')) {
+        report.push_str(
+            "\nIncludes every declared size. Use 'clockwing verify FILE' to check all contracts.",
+        );
+    }
     Ok(report)
 }
 

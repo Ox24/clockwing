@@ -141,9 +141,12 @@ def applyFunction (m : Table) (h : Header) (applyEarlier : Apply) (f : Function)
   guard (before.invoked < 128 && (path.isSome || f.cells.isEmpty))
   set {before with invoked := before.invoked + 1, literals := []}
   guard (args.length == f.args.length)
+  let fixed ← match f.dimension with
+    | none => pure []
+    | some (k,n) => insert [] k (.one (lit n)) false none
   let frame ← (f.args.zip args).foldlM (fun acc ((k,ty),v) => do
     guard (conforms ty v)
-    insert acc k (← zipData parameter 8 ty v) false (some ty)) []
+    insert acc k (← zipData parameter 8 ty v) false (some ty)) fixed
   let scope ← initCells h (path.getD []) f frame
   let call : Invoke := fun id xs on => applyEarlier id xs on none
   let step : Option Step := path.map fun here => fun name id xs =>

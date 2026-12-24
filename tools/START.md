@@ -23,6 +23,8 @@ Extract the archive. Open [Clockwing](workbench/index.html) for a first example 
 In a Windows kit replace `./clockwing` with `.\clockwing.exe` in PowerShell. Use these commands at the root of an extracted native kit.
 
 ```sh
+./clockwing inspect programs/center.cw
+./clockwing eval programs/center.cw 'center[3]([2,-7,0])'
 ./clockwing fmt programs/maximum.cw --check
 ./clockwing eval programs/maximum.cw 'maximum([-8, -3, -5, -2])'
 ./clockwing test programs/search.cw programs/search.cwt

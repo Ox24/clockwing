@@ -132,6 +132,7 @@ fn calls<'a>(m: &Module, text: &'a str) -> Check<Reader<'a>> {
         index: 0,
         module: Module {
             constants: m.constants.clone(),
+            families: m.families.clone(),
             types: m.types.clone(),
             ..Module::default()
         },
@@ -171,7 +172,8 @@ pub(super) fn suite(m: &Module, text: &str) -> Check<Vec<(String, Vec<Expectatio
 
 impl<'a> Reader<'a> {
     fn call(&mut self) -> Check<(String, Vec<Data>)> {
-        let name = self.name()?;
+        let n = self.name()?;
+        let name = self.target(n)?;
         self.want("(")?;
         let args = self.list(")", 0)?;
         Ok((
@@ -328,11 +330,27 @@ impl<'a> Reader<'a> {
         }
         Ok(self.take()?.to_owned())
     }
+    // A name in a size argument always denotes a compile-time constant.
+    // Reject a local spelling that would have two meanings in f[K](K).
+    fn local_name(&mut self) -> Check<String> {
+        let at = self.focus();
+        let name = self.name()?;
+        if self.module.constants.contains_key(&name) {
+            return Err(at.annotate(
+                1,
+                format!(
+                    "'{name}' is already a constant or size parameter — use a different local name"
+                ),
+            ));
+        }
+        Ok(name)
+    }
     fn decl(&mut self) -> Check<String> {
         let at = self.focus();
         let name = self.name()?;
         if self.module.types.contains_key(&name)
             || self.module.constants.contains_key(&name)
+            || self.module.families.contains_key(&name)
             || self.module.functions.iter().any(|f| f.name == name)
         {
             return Err(at.annotate(1, format!("duplicate declaration '{name}'")));
@@ -415,7 +433,11 @@ impl<'a> Reader<'a> {
         let mut size = 0;
         while !self.eat(end) {
             let at = self.focus();
-            let name = self.name()?;
+            let name = if end == ")" {
+                self.local_name()?
+            } else {
+                self.name()?
+            };
             if !names.insert(name.clone()) {
                 return Err(at.annotate(1, format!("duplicate parameter or field '{name}'")));
             }
@@ -501,11 +523,11 @@ impl<'a> Reader<'a> {
                     self.module.types.insert(n, ty);
                 }
                 "fn" => {
-                    let f = self.function(line)?;
-                    self.module.functions.push(f);
+                    self.definition(line)?;
                 }
                 "entry" => {
-                    let name = self.name()?;
+                    let base = self.name()?;
+                    let name = self.target(base)?;
                     let (release, period) = if self.eat("every") {
                         (Release::Every, Some(self.duration()?))
                     } else if self.eat("sporadic") {
@@ -553,8 +575,87 @@ impl<'a> Reader<'a> {
         }
         Ok(())
     }
-    fn function(&mut self, line: usize) -> Check<Function> {
-        let name = self.decl()?;
+    // Resolve only the static qualifier of a function call. Ordinary
+    // indexing is parsed by member() and can have a dynamic operand.
+    fn target(&mut self, base: String) -> Check<String> {
+        let bounds = self.module.families.get(&base).copied();
+        if !self.eat("[") {
+            if let Some((lo, hi)) = bounds {
+                return Err(format!(
+                    "'{base}' needs a size from {lo} to {hi} — use {base}[{lo}](...)"
+                ));
+            }
+            return Ok(base);
+        }
+        let (lo, hi) = bounds.ok_or_else(|| format!("'{base}' is not an earlier size family"))?;
+        let size = self
+            .nat()
+            .map_err(|_| format!("size of '{base}' must be a nonnegative integer constant"))?;
+        self.want("]")?;
+        if !(lo..=hi).contains(&size) {
+            return Err(format!(
+                "{base}[{size}] is outside the declared sizes {lo}..={hi}"
+            ));
+        }
+        Ok(format!("{base}[{size}]"))
+    }
+    fn definition(&mut self, line: usize) -> Check<()> {
+        let base = self.decl()?;
+        if !self.eat("[") {
+            self.capacity(1)?;
+            let f = self.function(line, base, None)?;
+            self.module.functions.push(f);
+            return Ok(());
+        }
+        let key = self.decl()?;
+        if key == base {
+            return Err("a size parameter cannot have the name of its function".into());
+        }
+        self.want("in")?;
+        let lo = self.nat()?;
+        self.want("..=")?;
+        let hi = self.nat()?;
+        self.want("]")?;
+        if lo == 0 || lo > hi || hi > 128 || hi - lo >= 32 {
+            return Err("declare 1 to 32 consecutive sizes between 1 and 128".into());
+        }
+        self.capacity((hi - lo + 1) as usize)?;
+        // Re-read the same token span under a temporary constant. No
+        // text is substituted. Keep the binder as an immutable local in
+        // guards, postconditions and the body of this member alone.
+        let start = self.index;
+        let mut end = None;
+        for n in lo..=hi {
+            self.index = start;
+            self.module
+                .constants
+                .insert(key.clone(), Data::int(n as i32));
+            let name = format!("{base}[{n}]");
+            let f = self
+                .function(line, name, Some((key.clone(), n)))
+                .map_err(|why| self.locate(format!("{base}[{n}] — {why}")))?;
+            self.module.constants.remove(&key);
+            if end.is_some_and(|at| at != self.index) {
+                return Err("function boundary depends on its size".into());
+            }
+            end = Some(self.index);
+            self.module.functions.push(f);
+        }
+        self.module.families.insert(base, (lo, hi));
+        Ok(())
+    }
+    fn capacity(&self, n: usize) -> Check<()> {
+        if self.module.functions.len() + n > 128 {
+            return Err("more than 128 functions after size expansion".into());
+        }
+        Ok(())
+    }
+    fn function(
+        &mut self,
+        line: usize,
+        name: String,
+        size: Option<(String, u32)>,
+    ) -> Check<Function> {
         self.want("(")?;
         let params = self.typed_names(")")?;
         self.want("->")?;
@@ -578,7 +679,7 @@ impl<'a> Reader<'a> {
         while self.peek() == "state" {
             let at = self.line();
             self.take()?;
-            let n = self.name()?;
+            let n = self.local_name()?;
             self.want(":")?;
             let t = self.ty(0)?;
             self.want("=")?;
@@ -592,6 +693,7 @@ impl<'a> Reader<'a> {
         let code = self.statements(0)?;
         Ok(Function {
             name,
+            size,
             params,
             output,
             budget,
@@ -625,7 +727,7 @@ impl<'a> Reader<'a> {
             let action = match self.peek() {
                 "let" | "var" => {
                     let writable = self.take()? == "var";
-                    let n = self.name()?;
+                    let n = self.local_name()?;
                     let t = if self.eat(":") {
                         Some(self.ty(0)?)
                     } else {
@@ -660,7 +762,7 @@ impl<'a> Reader<'a> {
                 }
                 "for" => {
                     self.take()?;
-                    let n = self.name()?;
+                    let n = self.local_name()?;
                     self.want("in")?;
                     let from = self.expr(0, 0)?;
                     let end = if self.eat("..") {
@@ -819,7 +921,7 @@ impl<'a> Reader<'a> {
                 match self.take()? {
                     "some" if value.is_none() => {
                         self.want("(")?;
-                        let name = self.name()?;
+                        let name = self.local_name()?;
                         self.want(")")?;
                         self.want("=>")?;
                         value = Some((name, read(self)?));
@@ -911,7 +1013,7 @@ impl<'a> Reader<'a> {
                     "any" => Bin::Or,
                     _ => Bin::Add,
                 };
-                let n = self.name()?;
+                let n = self.local_name()?;
                 self.want("in")?;
                 let x = self.expr(0, d + 1)?;
                 let end = if self.eat("..") {
@@ -1008,7 +1110,18 @@ impl<'a> Reader<'a> {
                 } else {
                     self.name()?
                 };
-                if self.eat("(") {
+                let sized = self.peek() == "["
+                    && self
+                        .words
+                        .get(self.index + 2)
+                        .is_some_and(|t| t.word == "]")
+                    && self
+                        .words
+                        .get(self.index + 3)
+                        .is_some_and(|t| t.word == "(");
+                if sized || self.peek() == "(" {
+                    let name = self.target(name)?;
+                    self.want("(")?;
                     Node::Call(name, self.list(")", d)?)
                 } else if matches!(self.module.types.get(&name), Some(Type::Enum(_)))
                     && self.peek() == "."

@@ -42,6 +42,7 @@ entry maximum deadline 120us fallback 0;
 Open [the editor](https://ox24.github.io/clockwing/editor.html?example=maximum) or run these commands from a checkout or extracted kit with `clockwing` on the path.
 
 ```sh
+clockwing inspect programs/maximum.cw
 clockwing fmt programs/maximum.cw --check
 clockwing eval programs/maximum.cw 'maximum([8, -3, 5, 2])' 'maximum([-8, -3, -5, -2])'
 clockwing test programs/maximum.cw programs/maximum.cwt
@@ -106,6 +107,7 @@ The search returns `some(1)` and `none`. [Step through the first call](https://o
 
 | Example | What to look for |
 |---|---|
+| [Buffer centering](programs/center.cw) | `fn center[N in 1..=4]` works at four lengths. [Inspect the signatures](https://ox24.github.io/clockwing/editor.html?example=center&panel=functions), call `center[3]([2,-7,0])` or [check the entire family](docs/functions.md#reuse-a-function-across-buffer-sizes). |
 | [Running totals](programs/prefix.cw) | Input-dependent loop bounds, indexed writes, a nested sum and a [proof of the iteration rule](proofs/Iterations.lean) |
 | [Resource ownership](programs/slots.cw) | Nested `match` blocks, independent state updates, an early return and a contract protecting the untouched slot. [Follow the decisions](https://ox24.github.io/clockwing/editor.html?example=slots&panel=trace) |
 | [Integer encoder](programs/varint.cw) | A data-dependent `while` with a proved limit and writes to a fixed buffer |
@@ -115,7 +117,7 @@ The search returns `some(1)` and `none`. [Step through the first call](https://o
 | [Motion](programs/motion.cw) and [mailbox project](projects/mailbox/) | Independent instances with `step` and reusable multi-file libraries |
 | [Priority selection](programs/dispatch.cw) and [batch processing](programs/batch.cw) | Tie-breaking, `break` and `continue` with assertions over the result |
 
-For a stronger claim, compare the code against an independent definition. The [Lean examples](docs/specifications.md) prove equivalence to a standard first-index search and show that the differences returned by `motion` reconstruct the last point over an arbitrary finite history. Two deliberately edited programs still satisfy their own contracts. Lean proves concrete counterexamples to their external specifications.
+For a stronger claim, compare the code against an independent definition. The [Lean examples](docs/specifications.md) prove a centering formula at all four declared sizes, establish equivalence to a standard first-index search and show that the differences returned by `motion` reconstruct the last point over an arbitrary finite history. Two deliberately edited programs still satisfy their own contracts. Lean proves concrete counterexamples to their external specifications.
 
 ## Choose how the program runs
 
@@ -176,7 +178,7 @@ Install Python 3.11+, Node 20+, Lean, Z3 and the [validation dependencies](valid
 
 For a distributable compiler, use `python tools/toolchain.py --windows` with the Windows MSVC toolchain, or `python tools/toolchain.py --linux` with the x86-64 musl target and Rust's `rust-lld` linker. The build [remaps source paths](https://doc.rust-lang.org/rustc/remap-source-paths.html) for every local crate. The browser build checks the raw module before encoding and the offline package verifies the embedded copy. Run `python tools/test_toolchain.py` for the path and stale-file controls.
 
-The [experiment record](research/README.md) separates language conformance, program behavior, verification and timing analysis. It includes independent checks of [compiler agreement](research/results/frontends.json), [program executions](research/results/programs.json), [shared service](research/results/events.json) and [specification changes](research/results/contracts.json). See also the [paper sources](paper/README.md) and [brand files](brand).
+The [experiment record](research/README.md) separates language conformance, program behavior, verification and timing analysis. It includes independent checks of [compiler agreement](research/results/frontends.json), [size specialization](research/results/families.json), [program executions](research/results/programs.json), [shared service](research/results/events.json) and [specification changes](research/results/contracts.json). See also the [paper sources](paper/README.md) and [brand files](brand).
 
 ![A swallow reaches a timing edge over a factory riverbank.](brand/swallow.png)
 
