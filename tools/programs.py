@@ -26,6 +26,9 @@ def asset():
     for name, item in programs.items():
         item["source"] = (ROOT / "programs" / f"{name}.cw").read_text(encoding="utf-8")
         item["tests"] = (ROOT / "programs" / f"{name}.cwt").read_text(encoding="utf-8")
+        script = ROOT / "programs" / f"{name}.cwr"
+        if script.is_file():
+            item["script"] = script.read_bytes().decode("utf-8")
     demo = ROOT / "projects/mailbox"
     mailbox = {
         "name": "Message queue",

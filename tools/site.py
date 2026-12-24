@@ -7,9 +7,11 @@ import shutil
 if __package__:
     from .toolchain import embedded, portable
     from .projects import asset
+    from .programs import asset as program_data
 else:
     from toolchain import embedded, portable
     from projects import asset
+    from programs import asset as program_data
 
 ROOT=Path(__file__).resolve().parents[1]
 ASSETS=["icon.svg","swallow.png","clockwing.svg","banner.svg","banner-dark.svg"]
@@ -22,7 +24,8 @@ def assemble(dest, offline=False, preview=False):
         shutil.copyfile(ROOT/"brand"/name,dest/"brand"/name)
     src=ROOT/"site"
     (dest/"project-data.js").write_bytes(asset())
-    for name in ["index.html","guide.js","project.html","project.css","project.js","project-ui.js","studies.html","lab.html","evidence.js","timing.js","guard.js","engine.js","lab.js","inspector.js","meter.css","meter.js","paths.js","style.css","route.html","route.css","route.js","timer.html","timer.js","timer.css","domain.html","domain.css","register.js","domain.js"]:
+    (dest/"program-data.js").write_bytes(program_data())
+    for name in ["index.html","editor.html","editor.css","editor.js","syntax.js","run.js","guide.js","project.html","project.css","project.js","project-ui.js","studies.html","lab.html","evidence.js","timing.js","guard.js","engine.js","lab.js","inspector.js","meter.css","meter.js","paths.js","style.css","route.html","route.css","route.js","timer.html","timer.js","timer.css","domain.html","domain.css","register.js","domain.js"]:
         shutil.copyfile(src/name,dest/name)
     shutil.copyfile(ROOT/"dist/devices/rank/Tracking.lean",dest/"Tracking.lean")
     net=ROOT/"dist/networks"

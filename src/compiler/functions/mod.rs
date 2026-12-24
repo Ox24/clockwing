@@ -185,7 +185,7 @@ pub fn check_definitions(src: &str) -> Check<String> {
     for p in &programs {
         writeln!(
             report,
-            "{} · {} operations · {} parameters after expansion · {} results · {} persistent cells",
+            "{} · operations {} · input scalars {} · result scalars {} · persistent cells {}",
             p.name,
             p.code.len(),
             p.inputs.len(),

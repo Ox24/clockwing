@@ -187,7 +187,7 @@ def main():
     for entry in ("System.lean","schedule.txt","task-0.wasm","task-1.wasm","timeline.txt"):
         common[f"events/generated/streams/{entry}"]=(DIST/"events/streams"/entry).read_bytes()
     site = DIST / "offline"
-    for asset in ("project.html", "project.css", "project.js", "project-ui.js", "project-data.js",
+    for asset in ("editor.html", "editor.css", "editor.js", "syntax.js", "run.js", "program-data.js", "project.html", "project.css", "project.js", "project-ui.js", "project-data.js",
                   "clockwing-language.pdf", "language-citation.bib", "index.html", "guide.js", "studies.html", "lab.html", "evidence.js", "route.html", "route.js", "route.css", "route-data.js",
                   "timer.js", "timer.css", "timer.html", "domain.html", "domain.css", "domain.js", "register.js",
                   "Tracking.lean", "clockwing-latches.pdf", "latch-citation.bib",

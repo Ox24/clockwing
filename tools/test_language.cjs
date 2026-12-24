@@ -18,9 +18,46 @@ const success=r=>{assert(r.ok,r.text.slice(0,250));return r.text};
 const fail=r=>assert(!r.ok,r.text.slice(0,150));
 
 async function main(){
-  const {evaluate,units}=await loadEngine(config);
+  const engine=await loadEngine(config);
+  const {evaluate,units}=engine;
   const examples=JSON.parse(read("programs/examples.json"));
   const host="profiles/local.host";
+  const guest = require("../site/run.js");
+  const writer = require("../site/evidence.js");
+  const script=read("programs/motion.cwr"), motion=read("programs/motion.cw");
+  const replay=guest.play(engine,motion,read(host),script);
+  assert.equal(replay.frames,text("simulate","programs/motion.cw",host,"programs/motion.cwr","--frames"));
+  assert.equal(replay.summary,text("simulate","programs/motion.cw",host,"programs/motion.cwr"));
+  assert.deepEqual(replay.statuses,[0,0,0,7,0]);
+  assert.match(replay.summary,/Late \(fallback, state reset\)/);
+  assert.match(replay.summary,/5 · Ok · Motion \{ dx: 5, dy: 6 \}/);
+  const pts=examples.motion.calls[0];
+  const stamps=["1 2 0 0 10 50","1 2 1 0 10 50","1 1 1 0 10 9","1 1 1 0 10 4294967295","1 1 1 4294967295 10 20"];
+  assert.deepEqual(guest.play(engine,motion,read(host),stamps.map(x=>x+" | "+pts).join("\n")).statuses,[1,2,6,7,8]);
+  const wrong=(index,value)=>({evaluate(...args){
+    const result=evaluate(...args);
+    if(args[0]!==41)return result;
+    const row=result.text.split("\t");
+    row[index]=value;
+    return {...result,text:row.join("\t")};
+  }});
+  assert.throws(()=>guest.play(wrong(6,7),motion,read(host),pts),/fault status/);
+  assert.throws(()=>guest.play(wrong(8,"00".repeat(128)),motion,read(host),pts),/output byte/);
+  assert.throws(()=>guest.play(engine,motion,read(host),"difference(3)"),/entry/);
+  const max=read("programs/maximum.cw");
+  for(const n of ["8","9","6"]) {
+    assert.equal(success(evaluate(40,max,"8,-3,5,2",n)).trimEnd(),
+      text("contract","programs/maximum.cw","--case","8,-3,5,2","--candidate",n));
+  }
+  fail(evaluate(40,max,"8,-3,5,2","32768"));
+  const incomplete=max.replace(/^.*any x.*\n/m,"");
+  assert.match(success(evaluate(40,incomplete,"8,-3,5,2","9")),/\npermitted\t9\n/);
+  assert.equal(guest.play(engine,max.replace("xs[0]","0"),read(host),examples.maximum.calls[1]).statuses[0],10);
+  const snapshot={source:max,calls:examples.maximum.calls.join("\n"),host:read(host),tests:read("programs/maximum.cwt")};
+  const zip=()=>guest.bundle(engine,snapshot,true,writer);
+  assert.deepEqual(zip(),zip());
+  assert.throws(()=>guest.bundle(engine,{...snapshot,source:max.replace("120us","93us")},true,writer),/deadline/);
+  assert.throws(()=>guest.bundle(engine,{...snapshot,manifest:"source ../bad.cw",files:{}},true,writer));
   for(const [name,example] of Object.entries(examples)){
     const base="programs/"+name;
     const source=read(base+".cw");
@@ -29,6 +66,11 @@ async function main(){
     assert.equal(success(evaluate(31,source,example.calls.join("\n"))),example.results.join("\n"));
     assert.equal(success(evaluate(36,source,checks)),text("test",base+".cw",base+".cwt"));
     fail(evaluate(36,source,checks+"\ntest wrong { refuse undefined(1); }"));
+    if (!example.library) {
+      const row=guest.play(engine,source,read(host),example.calls.join("\n"));
+      assert.deepEqual(row.statuses,example.calls.map(()=>0));
+      assert.deepEqual(row.summary.split("\n").map(x=>x.split(" · ")[2]),example.results,name);
+    }
   }
   for (const program of ["varint","stream"]){
     const file="programs/"+program+".cw";
@@ -73,6 +115,6 @@ async function main(){
     fs.unlinkSync(guest);
   }
   fs.rmdirSync(work);
-  console.log("The CLI and browser agree on calls, tests, project files, guest bytes and proof text.");
+  console.log("The CLI and browser agree on calls, fault recovery, tests, contract candidates, project files, guest bytes and proof text.");
 }
 main().catch(e=>{ console.error(String(e).slice(0,500)); process.exitCode=1; });

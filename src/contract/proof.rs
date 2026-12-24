@@ -189,7 +189,7 @@ end Definition{i}"
         names.push(format!("Definition{i}.expected"));
         writeln!(
             summary,
-            "{} · {} operations · {} persistent cells",
+            "{} · operations {} · persistent cells {}",
             p.name,
             p.code.len(),
             p.states.len()

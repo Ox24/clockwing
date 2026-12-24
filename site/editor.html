@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fbf8ef">
+  <meta name="description" content="Write and test Clockwing functions in the browser. Inspect types and deadlines, run WebAssembly and export verification inputs for Lean.">
+  <link rel="canonical" href="https://ox24.github.io/clockwing/editor.html">
+  <link rel="icon" href="brand/icon.svg">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="editor.css">
+  <title>Program editor · Clockwing</title>
+  <script defer src="engine.js"></script>
+  <script defer src="program-data.js"></script>
+  <script defer src="evidence.js"></script>
+  <script defer src="run.js"></script>
+  <script defer src="syntax.js"></script>
+  <script defer src="editor.js"></script>
+</head>
+<body class="studio">
+<a class="skip" href="#main">Skip to editor</a>
+<header><nav class="wrap">
+  <a href="index.html" class="brand"><img src="brand/clockwing.svg" alt="Clockwing" width="172" height="34"></a>
+  <div><a href="index.html#language">Language</a><a href="#verify">Verification</a><a href="project.html">Systems</a><a href="clockwing-language.pdf">Paper ↗</a><a href="https://github.com/Ox24/clockwing">GitHub ↗</a></div>
+</nav></header>
+<main id="main" class="wrap">
+  <div class="row heading">
+    <h1>Program editor</h1>
+    <div class="options">
+      <label for="example">Example</label>
+      <select id="example" disabled><option>First function</option></select>
+      <button id="open" class="secondary" disabled>Open files</button>
+      <input id="import" type="file" accept=".cw,.cwp,.cwt,.cwr,.host" multiple hidden>
+    </div>
+  </div>
+  <aside class="preview-strip" aria-label="Research preview"><strong>Research preview.</strong> Use simulated I/O only. Run code at your own risk. <a href="index.html#caution">Warranty and liability</a></aside>
+  <noscript><p>Enable JavaScript and WebAssembly for the editor. The <a class="under" href="index.html">language guide</a> and the <a class="under" href="clockwing-language.pdf">paper</a> also work without them.</p></noscript>
+  <div id="work" inert>
+    <div class="workspace">
+      <section class="source" aria-label="Clockwing source">
+        <div class="source-head">
+          <div class="files">
+            <label id="fileName" for="code">program.cw</label>
+            <select id="binding" aria-label="Entry configuration" hidden></select>
+            <select id="file" aria-label="Source file" hidden></select>
+            <span id="dirty" title="Changed since opening this example" hidden>Edited</span>
+          </div>
+          <div class="source-buttons">
+            <button id="save">Save file ↓</button><button id="reset">Reset</button>
+          </div>
+        </div>
+        <div class="writing">
+          <pre id="numbers" aria-hidden="true"></pre>
+          <div class="layers">
+            <pre id="ink" class="tokens" aria-hidden="true"></pre>
+            <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-label="Program source" aria-describedby="keys" translate="no"></textarea>
+          </div>
+        </div>
+        <div class="tools">
+          <button id="check">Check code</button><select id="function" aria-label="Function to explore" hidden></select><button id="explore">Explore inputs</button><button id="ir">View IR</button>
+          <span id="cursor">Ln 1, Col 1</span>
+        </div>
+      </section>
+      <section class="runner" aria-label="Run and check">
+        <div class="modes" role="group" aria-label="Action">
+          <button data-panel="calls" aria-pressed="true" aria-controls="callsPane">Calls</button>
+          <button data-panel="tests" aria-pressed="false" aria-controls="testsPane">Tests</button>
+          <button data-panel="timing" aria-pressed="false" aria-controls="timingPane">Timing</button>
+          <button data-panel="contract" aria-pressed="false" aria-controls="contractPane">Contract</button>
+        </div>
+        <div class="pane" id="callsPane">
+          <label for="calls">One call per line</label>
+          <textarea id="calls" class="edit" rows="3" spellcheck="false" autocapitalize="off" autocorrect="off" placeholder="Enter a call to a function"></textarea>
+          <div class="commands">
+            <button id="run" class="button"><svg aria-hidden="true" width="12" height="14" viewBox="0 0 12 14" fill="currentColor"><path d="M1 1L11 7L1 13Z"/></svg>Run calls</button>
+            <button id="guest" class="secondary">Run WebAssembly</button>
+            <button id="faults" class="under" hidden>Try a late call</button>
+          </div>
+          <p class="hint" id="callHint">Each run starts with fresh state. WebAssembly runs the timed entry only.</p>
+        </div>
+        <div class="pane" id="testsPane" hidden>
+          <label for="tests">Unit tests · cases.cwt</label>
+          <textarea id="tests" class="edit" rows="8" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>
+          <button id="test" class="button">Run tests</button>
+          <p class="hint">Each test gets fresh state. Calls inside one test share the same history.</p>
+        </div>
+        <div class="pane" id="timingPane" hidden>
+          <label for="host">Host assumptions · profile.host</label>
+          <textarea id="host" class="edit" rows="8" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>
+          <div class="commands"><button id="time" class="button">Check deadline</button><button id="wasm" class="secondary">Save Wasm ↓</button></div>
+          <p class="hint">Times are worst-case assumptions in µs. Memory is in bytes. Use an entry to set a deadline.</p>
+        </div>
+        <div class="pane" id="contractPane" hidden>
+          <label for="case">Input scalars, then old state</label><input id="case" class="edit" autocomplete="off" spellcheck="false">
+          <label for="candidate">Proposed result, then next state</label><input id="candidate" class="edit" autocomplete="off" spellcheck="false">
+          <div class="commands"><button id="compare" class="button">Check candidate</button><button id="finite" class="secondary">Check uniqueness</button></div>
+          <p class="hint">Separate values with commas. Use 0 and 1 for booleans. The finite uniqueness check covers small domains. Use the CLI for symbolic proof.</p>
+        </div>
+        <div class="report" id="report" role="status" aria-live="polite">
+          <div class="row"><h2 id="verdict">Loading compiler…</h2><button class="under" id="locate" hidden>Show line</button></div>
+          <pre id="out" tabindex="0"></pre>
+          <p id="detail"></p>
+        </div>
+      </section>
+    </div>
+    <div class="row instructions">
+      <p id="context"></p>
+      <div class="options"><button id="sourceZip" class="secondary">Save project ↓</button><button class="button" id="proof">Export proof inputs ↓</button></div>
+    </div>
+    <p id="keys">Ctrl or ⌘ + Enter runs the selected action. Edits stay in this tab until you close or reload it.</p>
+    <details class="help">
+      <summary>Working with files and test cases</summary>
+      <div class="help-text">
+        <p>Open a <code>.cw</code> source file or select a <code>.cwp</code> manifest and all its source files together. Include a <code>.host</code> profile, <code>.cwt</code> tests or a <code>.cwr</code> call script if you have them. The editor uses UTF-8 and LF line endings. No files are uploaded.</p>
+        <p><strong>Run calls</strong> evaluates functions without a clock. <strong>Run WebAssembly</strong> compiles a fresh guest, supplies the calls and compares the fault code and every output byte with the reference implementation. The simulated times come from the host profile.</p>
+        <p>To inject a fault, open Motion estimation and choose <strong>Try a late call</strong>. A stamped call starts with the expected sequence, received sequence, validity (0 or 1), input age, start and completion check followed by <code>|</code>. Start and completion are offsets from the release. Age and both offsets use microseconds.</p>
+        <p><strong>Check code</strong> checks all function definitions. <strong>Explore inputs</strong> tries the declared input and state ranges up to 500,000 combinations, including unreachable states. <strong>View IR</strong> shows the instructions for the timed entry. The compiler runs locally. No proof checker runs in this page.</p>
+      </div>
+    </details>
+  </div>
+  <section class="review" id="verify">
+    <div><p class="eyebrow">Independent verification</p>
+      <h2>Check the exported program</h2>
+      <p>For a library, save the project and run <code>clockwing verify program.cw</code>. For an entry, export proof inputs. The ZIP includes the source, host assumptions, WebAssembly and a proposed Lean proof. Its README lists the commands for that project.</p>
+      <p>The CLI regenerates the proof before checking it. The separate reader uses a fixed proof and rechecks the supplied files. A checked deadline depends on the stated worst-case costs and host guarantees.</p>
+      <div class="actions"><a class="under" href="https://github.com/Ox24/clockwing/releases/latest">Compiler and VS Code extension ↗</a><a class="under" href="index.html#proof">Proof guide →</a></div>
+    </div>
+    <div class="codebox"><div>After extracting the ZIP <span>CLI</span></div>
+<pre id="instructions">clockwing test program.cw cases.cwt
+clockwing verify program.cw
+clockwing attest program.cw profile.host program.wasm --check Origin.lean</pre></div>
+  </section>
+</main>
+<footer><div class="wrap row"><a href="index.html">← Language guide</a><a href="project.html">System workbench →</a><span>Clockwing 0.8.0</span></div></footer>
+</body></html>
