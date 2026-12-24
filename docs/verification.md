@@ -2,21 +2,27 @@
 
 | Tool | Question | Success | Main limit |
 |---|---|---|---|
-| `check` | Does this program meet its static limits? | Type and interval checks, memory, response and selected phase bounds | Assertions still execute and can fail |
-| `verify` | Do admission, Z3 and both Lean checks succeed together? | All four checks pass | Requires external checkers on PATH |
+| `eval FILE CALL…`, `test FILE CASES` | Do individual calls and sequences behave as expected? | Values, state within a sequence and expected precondition refusals | Only the supplied cases, no clock |
+| `simulate FILE HOST RUN` | What happens when delivery metadata changes? | Typed results, detected faults and reset across the replay | The caller supplies stamps, including any violations of the model |
+| `check FILE` | Is every function well formed? | Types, ranges, bounded expansion and local storage | No proof of assertions or elapsed time |
+| `check FILE HOST` | Can the selected entry meet these costs? | Arithmetic admission, workspace, response and relevant freshness or phase constraints | Assumed prices, no shared workload |
+| `explore FILE [FUNCTION]` | Is there a bad argument or previous state in the declared ranges? | Complete finite check when the product has at most 500,000 cases | Previous state may be unreachable |
+| [`verify FILE`](functions.md) | Does every definition meet its functional obligations? | Lean checks the original source, including unused helpers, and initialization witnesses | A library has no deployment or time claim |
+| [`verify FILE HOST --emit DIR`](origin.md) | Does the delivered guest meet the specified entry and host model? | Admission, solver checks and a source-to-binary proof for the selected entry | Requires Z3 and Lean, time and execution model are conditional |
 | `prove` | Can a valid input sequence violate an assertion or postcondition? | Exhaustion of the finite reachable graph | Budget exhaustion is inconclusive |
 | [`contract --verify`](contracts.md) | Can the same inputs and old state permit another result? | Lean proves agreement or validates a pair of legal results | Use `--state` to observe memory and `--require-unique` to reject alternatives in a build |
 | [`review_contract.py`](contracts.md#review-a-claim-without-the-compiler) | Can I check agreement or a particular alternative directly? | Fixed Lean script checks the source, conformance, admissible initialization and requested claim | One successful reaction over declared ranges |
-| `smt` + Z3 | Is there an in-range state and input that violates the scan contract? | `sat` then `unsat` | Over-approximates reachable states |
-| `vc` + Lean | Can Lean prove the emitted scan proposition? | Kernel accepts the proof | Conditional on preconditions and translation |
+| `smt` + Z3 | Is there an in-range state and input that violates the functional contract? | `sat` then `unsat` | Over-approximates reachable states |
+| `vc` + Lean | Can Lean prove the emitted functional proposition? | Kernel accepts the proof | Conditional on preconditions and translation |
 | `lean` + Lean | Do these numeric assumptions imply the timing bounds? | Checked instance and general lemmas | No machine timing measurement |
 | `wasm` + [module inspector](wasm.md) | Are the direct module bytes in the restricted subset? | Lean checks the serialization and path bound | Erases values and engine cost |
 | [`refine`](refinement.md) | Does this exact direct file implement the checked register program? | Byte identity in both directions, state invariants, call histories, output semantics and measured paths in a closed model | Source translation, model fidelity, engine and deployment remain external |
 | [`expand`](origin.md) | Does Lean recover the task from the source and profile? | Independent reader, layout, private state, profile arithmetic | No functional or binary proof at this step |
 | [`attest`](origin.md) | Does the actual module implement these source bytes? | `Origin.from_source` binds source, host and guest, including error paths and byte transfers | Formal source semantics, engine behavior and real costs need separate review |
 | [`review.py`](origin.md) | Can I check these three files without compiler output or Z3? | Fixed Lean script proves the file theorem and exhibits a successful initial call | Requires a trusted checker and a feasible initial example |
+| [`events --verify`](events.md) | Are queue capacity, start and handoff bounded for all legal arrivals? | Separate guests, private state and FIFO prefix induction under minimum gaps | Requires bounded dispatch, service, correct FIFO behavior and one processor |
 | [`system --verify`](systems.md) | Does every release reach handoff by its absolute deadline? | Charge every path, prove service, honor each deadline and separate all reservations | Single processor, bounded wake, correct dispatch and declared upper costs |
-| [`review_system.py`](systems.md) | Can I reconstruct the system theorem from data alone? | Checks the manifest, program and profile files, numbered guests and feasible starts | Trusted manifest paths and project library |
+| [`review_system.py`](systems.md) | Can I reconstruct the system theorem from data alone? | Checks the manifest, program and profile files, numbered guests and feasible starts. Use `--events` for FIFO | Trusted manifest paths and project library |
 | [`price --verify`](refinement.md#price-a-transfer) | What opcode price would fit a specified transfer? | Checks the artifact, both budgets and their integer threshold | Target pricing, host costs and truthful clock readings are assumptions |
 | [Translation validation](../validation/README.md) | Does one direct module implement its CWV1 transaction? | Symbolic agreement for values, traps, state and fault outputs | Python models and solver trusted, separate from Lean |
 | [`route`](routes.md) | Does a multi-rate line preserve sample identity and age? | All job residues fit every prefix, including any requested finite input history | One input and output per node, uninterrupted successful scans for history |
@@ -31,11 +37,19 @@
 
 `build` requires admission. It does not silently invoke Lean or Z3. All runtime guards stay in the target. For a release, run the proof checks separately against the exact task, profile and compiler revision. An edited theorem proves only the edited statement.
 
+## File and proof scope
+
+- A [structured file](functions.md) contains ordinary functions and an optional entry. [The library theorem](../proofs/Library.lean) quantifies over each definition recovered by the source reader. Entry verification instead follows the selected function and everything it calls. Run both before publishing a reusable library and its deployment.
+- With functions, `verify FILE HOST` checks the same entry as the `--emit` form without saving its files. In the [original notation](language.md), `verify TASK HOST` runs admission, the two solver queries and the functional and timing Lean proposals. Add `--emit DIR` to include the direct guest or use `attest` for a supplied file.
+- A [project](functions.md#multiple-files) adds ordered source boundaries. The checker reads the project manifest and each source. A standalone linked file only supports a claim about its own bytes.
+- The [independent reader](../proofs/Functions.lean) gives meaning to structured source by expansion. It uses its own token trees, resolution, guarded flow and range rules. The reader and its definitions are part of what one must review. No theorem presently derives that expansion from a second statement-by-statement semantics.
+- Every release of an admitted deployment is covered in the specified model. An entry with only a deadline describes one isolated invocation. For recurring work, choose a release model and justify its service and arrival assumptions.
+
 ## Functional contracts
 
 The compiler resolves identifiers to earlier slots, checks the interval of each expression and rejects any possible signed overflow, zero divisor, overlapping port or incomplete assignment. The declared state ranges are inductive candidates. They contain the initial state and each next value must fit its declared interval. This analysis can be conservative. `x - x` can receive a wide range even though its mathematical value is zero.
 
-The explorer starts at initialization, enumerates every tuple in the input box and inserts previously unseen states into a breadth-first queue. A precondition refusal resets the state, which is already included. Every reachable state must have at least one permitted input. A failing trace is shortest in scan count for these transition semantics. This exploration isolates the program from transport and elapsed-time faults by using a valid zero-time stamp. The default CLI limit is 100,000 transitions. The browser uses 50,000.
+The `prove` explorer starts at initialization, enumerates every tuple in the input box and inserts previously unseen states into a breadth-first queue. A precondition refusal resets the state, which is already included. Every reachable state must have at least one permitted input. A failing trace is shortest in scan count for these transition semantics. This exploration isolates the program from transport and elapsed-time faults by using a valid zero-time stamp. The default CLI limit is 100,000 transitions. The browser uses 50,000.
 
 The SMT and functional Lean generators separately translate the instruction list into mathematical integer constraints. Comparisons produce 0 or 1. Boolean conjunction and disjunction are minimum and maximum on that domain. Division uses sign and magnitude to model truncation toward zero. Obligations include assertions, postconditions, destination ranges and intermediate bounds. Z3 first checks for a permitted input at the actual initial state. It then removes the initial-state restriction and seeks a counterexample. An `unsat` first response means the task can never leave initialization via an accepted scan. For later dead ends use `prove`. A second `sat` may describe an unreachable old state. On a second `sat` the CLI requests a model with named inputs, old state, staged values and failing line numbers. `unknown`, solver errors and timeouts provide no proof.
 

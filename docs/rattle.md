@@ -1,6 +1,8 @@
 # What carries over from Rattle?
 
-**Keep the contracts near the program and check the compiler's claims independently.** Clockwing borrows that idea from Rattle. A Clockwing task has explicit private state, named I/O, a fallback policy and a deadline for every release. An engineer needs to know what a file computes, whether the host will complete the handoff on time even after a fault, and what the receiver will actually observe.
+**Keep contracts beside functions and make the claims independently checkable.** Clockwing borrows this idea from Rattle. A function can be verified before an engineer selects a timing policy. An entry adds an obligation to return a result or fallback by a deadline under explicit host assumptions. A deployment explains how multiple entries share a processor.
+
+Compare [Rattle's language guide](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/GUIDE.md) with [Clockwing's guide](functions.md) and [design criteria](models.md). The syntax, semantics and compilers are independent. In Clockwing, an [author's Lean proof](../programs/Channel.lean.inc) can also state a property of the exact source expansion outside the language.
 
 This comparison refers to [Rattle revision 3237c14](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/README.md), including the [compiler](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/README.md), [AnTT](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/antt/README.md), the [backend refinement statement](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/compiler/backend/refinement/README.md) and the [threat model](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/THREAT_MODEL.md). It is a reading of that implementation and its stated guarantees. Clockwing has its own source, compiler, proofs and experiments.
 
@@ -12,8 +14,8 @@ Rattle's [threat model](https://github.com/anthropics/rattle/blob/3237c1496bb756
 
 | Question | Rattle approach | Clockwing approach |
 |---|---|---|
-| What does the program promise? | AnTT contracts on functions | Input and state ranges, executable `requires` and `ensures`, period, deadline, age and fallback |
-| Where is the contract interpreted? | Formal MIR semantics | A separate Lean reader for source and profile, typed block expansion, register semantics and a restricted WebAssembly decoder |
+| What does the program promise? | AnTT contracts on functions | Typed signatures, executable `requires` and `ensures`, separate activation, deadline, optional age and fallback |
+| Where is the contract interpreted? | Formal MIR semantics | A separate Lean reader for source and profile, typed function and block expansion, register semantics and a restricted WebAssembly decoder |
 | How is it checked? | AnTT checks generated or handwritten proofs | A small checker for bounded arithmetic and layout, a finite state explorer, Z3 queries and Lean proofs |
 | What happens on a violated assumption? | The guarantee depends on the specified preconditions and environment | The host supplies metadata. A rejected transaction resets state and requests a complete fallback image. An optional [output guard](guard.md) can model a task that stops before handoff |
 | How far does the proof reach? | Backend refinement under an x86/Linux model, subject to the stated exclusions | [A file-specific proof](origin.md) from source and profile to particular Wasm bytes in a closed model, plus [a conditional deployment proof](systems.md). A [separate symbolic validator](../validation/README.md) checks data semantics per direct module |
@@ -33,9 +35,9 @@ The timing theory consists largely of integer intervals, endpoint witnesses, mon
 | A dedicated checker | Good diagnostics, a small browser build, and exact finite search where the state space fits | It adds trusted code. Compare its outputs with independent proofs and enumerations |
 | A new proof assistant | A specialized logic could be useful if existing provers cannot express the contracts | The current claims already fit Lean. Building and validating another proof kernel would add a large independent research problem |
 
-A successful `verify` checks all three source-side obligations together after admission. The [structural inspector](wasm.md) checks the syntax and paths of a direct Wasm file. A successful [`refine`](refinement.md) also checks the actual bytes, arithmetic, input updates, output values, fault precedence, transaction histories and joint path bounds. [The trust boundary](verification.md#trust-boundary) lists the remaining assumptions.
+A successful `verify FILE` checks every function, including unused helpers. For function programs, `verify FILE HOST` checks the deployed entry, including the direct guest. The [structural inspector](wasm.md) checks the syntax and paths of a direct Wasm file. A successful [`refine`](refinement.md) also checks the actual bytes, arithmetic, input updates, output values, fault precedence, transaction histories and joint path bounds. [The trust boundary](verification.md#trust-boundary) lists the remaining assumptions.
 
-A successful [`attest`](origin.md) goes further and connects the exact source and profile bytes to the checked guest. A separate reviewer uses the same formal definitions and a fixed proof instead of the compiler's proposal. A successful [`system --verify`](systems.md) adds service, per-stage completion and reservation checks on all tasks in a deployment. These checks cover one closed WebAssembly model and a specified processor contract. A native executable, operating system and physical device still require their own evidence.
+A successful [`attest`](origin.md) checks those claims against a supplied guest file. A separate reviewer uses the same formal definitions and a fixed proof instead of the compiler's proposal. A successful [`system --verify`](systems.md) adds service, per-stage completion and reservation checks on all tasks in a deployment. For sporadic arrivals, [`events --verify`](events.md) checks FIFO waiting, service and completion across arbitrary legal prefixes. These checks cover one closed WebAssembly model and a specified processor contract. A native executable, operating system and physical device still require their own evidence.
 
 ## Where the analogy stops
 

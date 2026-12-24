@@ -2,7 +2,22 @@
 
 A deployable guest consists of the exact source, the host profile and a direct WebAssembly file. Clockwing can check the relationship among all three. The most useful final result is the statement [`ClockwingFront.Delivered`](../proofs/Clockwing/Origin.lean). It is about a particular program and binary. The compiler as a whole remains ordinary, fallible software.
 
-[Open the task editor](https://ox24.github.io/clockwing/lab.html?task=merge) · [Check a multi-task project](systems.md) · [Read the paper](../output/pdf/clockwing-language.pdf)
+[Open the function editor](https://ox24.github.io/clockwing/editor.html) · [Open the task editor](https://ox24.github.io/clockwing/lab.html?task=merge) · [Check a multi-task project](systems.md) · [Read the paper](../output/pdf/clockwing-language.pdf)
+
+## Check a function or project
+
+From a native kit or checkout, run the following with the CLI on the path. Use a new destination directory.
+
+```sh
+clockwing verify programs/search.cw
+clockwing verify programs/search.cw profiles/local.host --emit checked-search
+clockwing attest programs/search.cw profiles/local.host checked-search/program.wasm --check checked-search/Origin.lean
+python tools/review.py programs/search.cw profiles/local.host checked-search/program.wasm
+```
+
+The first command checks the definitions as a library. The second selects the timed entry, derives its register plan and checks the corresponding binary. The third compares the saved proof with a fresh proposal and checks the fresh text. The reviewer takes the original files and actual binary as data. It requires no generated Lean source.
+
+For a [multi-file program](functions.md#multiple-files), pass the `.cwp` path in place of the source. The [project reader](../proofs/Project.lean) binds the manifest, exact ordered file bytes and the combined source. The export includes `units/`. A separate proof about the linked file alone omits those boundaries. A library may also have no timed entry, in which case only the first command applies.
 
 ## Check the files
 

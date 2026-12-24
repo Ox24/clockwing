@@ -8,11 +8,48 @@ Review the tools, examples and generated code before running them. You run them 
 
 ## Getting started
 
-Extract this directory first. Open **workbench/index.html** to write and verify a periodic task, or open **workbench/lab.html** to edit and run a program. The compiler runs locally. No server, network connection or special kernel is needed. The links to GitHub require a connection.
+Extract the archive. Open [Clockwing](workbench/index.html) for a first example or [the editor](workbench/editor.html?example=maximum) to write a program. The editor compiles locally, executes a fixed-memory WebAssembly guest and compares the output with the reference implementation. The examples work offline without a real-time kernel. Links to GitHub need a connection.
 
-[Read the language paper](workbench/clockwing-language.pdf) · [Project workbench](workbench/project.html) · [Source and binary verification](docs/origin.md) · [Hard deadline proof](docs/systems.md)
+[Language guide](docs/functions.md) · [Grammar](docs/syntax.md) · [Paper](workbench/clockwing-language.pdf) · [Verification](docs/verification.md) · [VS Code support](editors/README.md)
 
-Select **Thermal** to start with a complete example. Use **Explore states** to check the output property across 332 reachable transitions. Replace `temp < 65` with `temp < 64` in the last line to produce a counterexample. Reset the program. Change `deadline 200` to `deadline 57` and click **Check bounds**. The host profile gives a response bound of 58 µs, so this deadline cannot be guaranteed. A hard deadline must hold on every release under all permitted operating conditions. The supplied host costs are hypothetical.
+### Try a change
+
+1. Run `maximum([8, -3, 5, 2])` and the all-negative call. Then change `var best = xs[0];` to `var best = 0;`. The test on the negative array fails. Restore the original code.
+2. Delete the `ensures` clause containing `any`. Check the alternative result `9` for the first call. Both `8` and `9` meet the remaining clause. Restore the clause to require a result that occurs in the array.
+3. Keep the implementation and both clauses. Set the deadline to `94us`, then `93us`. The first is accepted. The second fails admission. The bound assumes the hypothetical prices in `profiles/local.host`. It is not a measurement of this computer.
+
+### Run the compiler
+
+In a Windows kit replace `./clockwing` with `.\clockwing.exe` in PowerShell. Use these commands at the root of an extracted native kit.
+
+```sh
+./clockwing eval programs/maximum.cw 'maximum([-8, -3, -5, -2])'
+./clockwing test programs/search.cw programs/search.cwt
+./clockwing explore programs/search.cw
+./clockwing simulate programs/motion.cw profiles/local.host programs/motion.cwr
+./clockwing test projects/mailbox/library.cwp projects/mailbox/cases.cwt
+./clockwing check projects/mailbox/arrival.cwp profiles/local.host
+./clockwing events events/streams.cws --simulate events/arrivals.txt
+```
+
+The search checks 32,768 inputs. The fourth motion call is late and resets both child instances. The mailbox project shows how several files can form one program. [The FIFO workbench](workbench/events.html) lets two independent sources release jobs at the same instant.
+
+### Verify the delivered program
+
+The browser exports proposed proofs. To check a program, install Lean 4.19.0 and Z3 4.15.3 and use a native kit. Choose a new output directory. With Python 3.11+ and Lake, the final command also works from a trusted source-only kit using the guest in `programs/generated/maximum/direct.wasm`.
+
+```sh
+./clockwing verify programs/maximum.cw
+./clockwing contract programs/maximum.cw --require-unique
+./clockwing verify programs/maximum.cw profiles/local.host --emit checked-maximum
+python tools/review.py programs/maximum.cw profiles/local.host checked-maximum/program.wasm
+```
+
+These checks establish different facts. The first covers all functions, the second checks whether the written contract fixes the result, and the third binds one timed entry to a particular binary. The final command runs the independent reviewer on data files. Use the fixed reviewer from a trusted source. Never execute Lean files received from an untrusted build. For a shared processor use the [event](docs/events.md) or [periodic](docs/systems.md) verification procedure.
+
+## Periodic I/O and supporting tools
+
+Open the [task workbench](workbench/lab.html) for programs using explicit port layouts. Select **Thermal** to start with a complete example. Use **Explore states** to check the output property across 332 reachable transitions. Replace `temp < 65` with `temp < 64` in the last line to produce a counterexample. Reset the program. Change `deadline 200` to `deadline 57` and click **Check bounds**. The host profile gives a response bound of 58 µs, so this deadline cannot be guaranteed. A hard deadline must hold on every release under all permitted operating conditions. The supplied host costs are hypothetical.
 
 For an example with several inputs, select **Diverter**, run its trace, then explore its states. The output changes only after two good scans. Cycle 2 has a repeated sequence number. It resets the state and requests the fallback. Replace the last assertion with `assert !open` and explore again to see the shortest failing trace.
 
@@ -28,7 +65,7 @@ Open **workbench/domain.html** and deliver the missing write on job 3. Continue 
 
 ## Check the specification
 
-Use [the interactive comparison](workbench/index.html#contracts) to see all four combinations of command and next state at 60. In a native kit, the first two commands below need no other software. Proof commands need Z3 and Lean. The last two use a fixed source reviewer with Python, Lake and Lean.
+Use [the interactive comparison](workbench/core.html#contracts) to see all four combinations of command and next state at 60. In a native kit, the first two commands below need no other software. Proof commands need Z3 and Lean. The last two use a fixed source reviewer with Python, Lake and Lean.
 
 ```sh
 ./clockwing contract examples/thermal.cw --case 60,0

@@ -1,5 +1,34 @@
 # Reproducing the Clockwing experiments
 
+## Functions, deployment and independent review in version 0.8.0
+
+[Paper](../output/pdf/clockwing-language.pdf) · [Language guide](../docs/functions.md) · [Proof scope](../docs/verification.md) · [Arrival model](../docs/events.md)
+
+The studies separate four questions. Do the two source readers agree on selected programs? Do generated executables return the expected values through faults and resets? Do the written specifications determine the returned values? Can the declared processor service guarantee completion for a shared workload?
+
+| Study | Unit and method | Recorded result | Limit |
+|---|---|---|---|
+| [Source readers](results/frontends.json) | Hand-labelled source variants, passed independently as bytes to Rust and Lean | Both accept 74 and reject 104 | Agreement on finite examples cannot establish language equivalence |
+| [Executables](results/programs.json) | 12 entry programs × 10,000 calls × 5 execution paths | All 600,000 statuses and 128-byte result images match the Python oracle | The paths share source and compiler logic. Calls include histories and deliberate faults. They are not independent statistical samples. |
+| [Specification changes](results/contracts.json) | 16 sets of clauses, each observed at two scopes | Two determine the output, one also determines state | This mutation study uses one transition system |
+| [Event admission](results/events.json) | 7 service losses × 24 start budgets × 33 dispatch prices | 5,544 individually admissible cases, 1,778 accepted together | Grid coverage is neither an acceptance probability nor a measured timing distribution |
+
+Use the [build instructions](../README.md#build-and-reproduce) and [validation environment](../validation/README.md) to prepare a release build, Wasmtime and the browser compiler. Run from the repository root.
+
+```sh
+python tools/programs.py --full
+python research/frontends.py --check
+python research/programs.py --check
+python research/contracts.py --check --verify
+node research/events.mjs --check
+python tools/test_projects.py --full
+python tools/test_events_review.py
+```
+
+The first five commands also support `--kit` in a native archive. Retain the Rust compiler for the native comparison. For the source-reader study, [the driver](frontends.py) labels acceptance of the checked source structure. A false user assertion can be well formed. Functional validity is a separate check. [The execution driver](programs.py) builds inputs and reference responses independently with integer formulas, state transitions and fixed byte packing. It calls generated Rust natively and runs direct and Rust-compiled WebAssembly on both V8 and Wasmtime. The cases include malformed values, invalid input, sequence errors, time reversal, late and stale responses, an exact deadline and recovery after a fault. Digests bind the stimuli, expected output, source and direct guest.
+
+For [FIFO arrivals](events.mjs), compare admission with independent arithmetic and replay 65,536 arrivals with both tie orders. A start at the 35,000 ns limit is admitted. Raising entry cost by 1 ns in that case makes the worst start too late. [The fixed review](results/events-review.json) checks the source, profiles, manifest, initialization and two actual modules. Its theorem quantifies over permitted arrival sequences. The test trace supplies regression evidence only.
+
 ## Contract determinacy
 
 Run `python research/contracts.py --check --verify` after building the release compiler and browser module. In an extracted native kit add `--kit`. The study needs Python 3.11+, Node 20+, Z3 4.15.3 and Lean 4.19.0. Omit `--verify` to replay the experiment without the Lean batch. Use `python tools/test_contract_review.py` in the source checkout for independent review tests.
