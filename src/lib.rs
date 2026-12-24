@@ -2,6 +2,7 @@
 pub use clockwing_core as core;
 mod audit;
 mod bus;
+pub mod domain;
 pub use bus::bus;
 #[cfg(target_arch = "wasm32")]
 mod browser;

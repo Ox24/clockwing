@@ -1,0 +1,468 @@
+{
+  "cpu": "Cortex-M4",
+  "optimizer": "s, fat LTO",
+  "programs": {
+    "diverter": {
+      "load_bytes": 10230,
+      "load_sha256": "3c4eda3e7b99dd9fb18abc5a35dd3a591e304604f5134efe50aa75a69f9f158e",
+      "runs": {
+        "diverter": {
+          "batch_instructions": 12435,
+          "batch_peak_bytes": 3100,
+          "controller_bytes": 1472,
+          "rows": [
+            {
+              "detail": "-",
+              "instructions": 2250,
+              "job": 1,
+              "offer": "Ok",
+              "scan_peak_bytes": 2336
+            },
+            {
+              "detail": "-",
+              "instructions": 2250,
+              "job": 2,
+              "offer": "Ok",
+              "scan_peak_bytes": 2336
+            },
+            {
+              "detail": "-",
+              "instructions": 2250,
+              "job": 3,
+              "offer": "Ok",
+              "scan_peak_bytes": 2336
+            },
+            {
+              "detail": "-",
+              "instructions": 2242,
+              "job": 4,
+              "offer": "Ok",
+              "scan_peak_bytes": 2336
+            }
+          ],
+          "scan_peak_bytes": 2336,
+          "vm_bytes": 1280
+        },
+        "loss": {
+          "batch_instructions": 38511,
+          "batch_peak_bytes": 3100,
+          "controller_bytes": 1472,
+          "rows": [
+            {
+              "detail": "-",
+              "instructions": 2250,
+              "job": 1,
+              "offer": "Ok",
+              "scan_peak_bytes": 2336
+            },
+            {
+              "detail": "-",
+              "instructions": 2250,
+              "job": 2,
+              "offer": "Ok",
+              "scan_peak_bytes": 2336
+            },
+            {
+              "detail": "WorkingCounter",
+              "instructions": 1691,
+              "job": 3,
+              "offer": "Invalid",
+              "scan_peak_bytes": 2372
+            },
+            {
+              "detail": "-",
+              "instructions": 2250,
+              "job": 4,
+              "offer": "Ok",
+              "scan_peak_bytes": 2336
+            },
+            {
+              "detail": "SourceGeneration(1)",
+              "instructions": 1903,
+              "job": 5,
+              "offer": "Invalid",
+              "scan_peak_bytes": 2372
+            },
+            {
+              "detail": "-",
+              "instructions": 2250,
+              "job": 6,
+              "offer": "Ok",
+              "scan_peak_bytes": 2336
+            },
+            {
+              "detail": "Generation",
+              "instructions": 1705,
+              "job": 7,
+              "offer": "Invalid",
+              "scan_peak_bytes": 2372
+            },
+            {
+              "detail": "-",
+              "instructions": 2250,
+              "job": 8,
+              "offer": "Ok",
+              "scan_peak_bytes": 2336
+            },
+            {
+              "detail": "-",
+              "instructions": 2250,
+              "job": 9,
+              "offer": "Ok",
+              "scan_peak_bytes": 2336
+            },
+            {
+              "detail": "-",
+              "instructions": 2250,
+              "job": 10,
+              "offer": "Ok",
+              "scan_peak_bytes": 2336
+            },
+            {
+              "detail": "Work",
+              "instructions": 1948,
+              "job": 11,
+              "offer": "Stop",
+              "scan_peak_bytes": 2336
+            },
+            {
+              "detail": "Locked",
+              "instructions": 244,
+              "job": 12,
+              "offer": "Stop",
+              "scan_peak_bytes": 2256
+            },
+            {
+              "detail": "-",
+              "instructions": 2250,
+              "job": 13,
+              "offer": "Ok",
+              "scan_peak_bytes": 2336
+            },
+            {
+              "detail": "-",
+              "instructions": 2244,
+              "job": 14,
+              "offer": "Ok",
+              "scan_peak_bytes": 2336
+            },
+            {
+              "detail": "-",
+              "instructions": 2250,
+              "job": 15,
+              "offer": "Ok",
+              "scan_peak_bytes": 2336
+            },
+            {
+              "detail": "Link",
+              "instructions": 1680,
+              "job": 16,
+              "offer": "Invalid",
+              "scan_peak_bytes": 2372
+            }
+          ],
+          "scan_peak_bytes": 2372,
+          "vm_bytes": 1280
+        }
+      },
+      "section_bytes": {
+        ".rodata": 758,
+        ".text": 9472
+      }
+    },
+    "limit": {
+      "load_bytes": 10048,
+      "load_sha256": "6275e5601d4112bebaa6f6639890b766753441b104e44068191462a474d8ac4f",
+      "runs": {
+        "limit": {
+          "batch_instructions": 11217,
+          "batch_peak_bytes": 3084,
+          "controller_bytes": 1472,
+          "rows": [
+            {
+              "detail": "-",
+              "instructions": 2068,
+              "job": 1,
+              "offer": "Ok",
+              "scan_peak_bytes": 2348
+            },
+            {
+              "detail": "-",
+              "instructions": 2068,
+              "job": 2,
+              "offer": "Ok",
+              "scan_peak_bytes": 2348
+            },
+            {
+              "detail": "-",
+              "instructions": 2067,
+              "job": 3,
+              "offer": "Ok",
+              "scan_peak_bytes": 2348
+            },
+            {
+              "detail": "-",
+              "instructions": 2068,
+              "job": 4,
+              "offer": "Ok",
+              "scan_peak_bytes": 2348
+            }
+          ],
+          "scan_peak_bytes": 2348,
+          "vm_bytes": 1280
+        }
+      },
+      "section_bytes": {
+        ".rodata": 760,
+        ".text": 9284
+      }
+    },
+    "rank": {
+      "load_bytes": 10896,
+      "load_sha256": "becf08cb2464309c376ae80c76894b81daedf881c165c4a2eb96b4f03dbcec17",
+      "runs": {
+        "rank": {
+          "batch_instructions": 55132,
+          "batch_peak_bytes": 3092,
+          "controller_bytes": 1472,
+          "rows": [
+            {
+              "detail": "-",
+              "instructions": 3720,
+              "job": 1,
+              "offer": "Ok",
+              "scan_peak_bytes": 2328
+            },
+            {
+              "detail": "-",
+              "instructions": 3720,
+              "job": 2,
+              "offer": "Ok",
+              "scan_peak_bytes": 2328
+            },
+            {
+              "detail": "-",
+              "instructions": 3715,
+              "job": 3,
+              "offer": "Ok",
+              "scan_peak_bytes": 2328
+            },
+            {
+              "detail": "-",
+              "instructions": 3715,
+              "job": 4,
+              "offer": "Ok",
+              "scan_peak_bytes": 2328
+            },
+            {
+              "detail": "-",
+              "instructions": 3715,
+              "job": 5,
+              "offer": "Ok",
+              "scan_peak_bytes": 2328
+            },
+            {
+              "detail": "-",
+              "instructions": 3720,
+              "job": 6,
+              "offer": "Ok",
+              "scan_peak_bytes": 2328
+            },
+            {
+              "detail": "-",
+              "instructions": 3720,
+              "job": 7,
+              "offer": "Ok",
+              "scan_peak_bytes": 2328
+            },
+            {
+              "detail": "-",
+              "instructions": 3719,
+              "job": 8,
+              "offer": "Ok",
+              "scan_peak_bytes": 2328
+            },
+            {
+              "detail": "-",
+              "instructions": 3715,
+              "job": 9,
+              "offer": "Ok",
+              "scan_peak_bytes": 2328
+            },
+            {
+              "detail": "-",
+              "instructions": 3714,
+              "job": 10,
+              "offer": "Ok",
+              "scan_peak_bytes": 2328
+            },
+            {
+              "detail": "-",
+              "instructions": 3713,
+              "job": 11,
+              "offer": "Ok",
+              "scan_peak_bytes": 2328
+            },
+            {
+              "detail": "-",
+              "instructions": 3718,
+              "job": 12,
+              "offer": "Ok",
+              "scan_peak_bytes": 2328
+            },
+            {
+              "detail": "-",
+              "instructions": 3717,
+              "job": 13,
+              "offer": "Ok",
+              "scan_peak_bytes": 2328
+            }
+          ],
+          "scan_peak_bytes": 2328,
+          "vm_bytes": 1280
+        }
+      },
+      "section_bytes": {
+        ".rodata": 1560,
+        ".text": 9336
+      }
+    },
+    "settle": {
+      "load_bytes": 10488,
+      "load_sha256": "56925a7bac9c22a9bdb3682e9bae4a43c53f2403e12e6e77ee898b4603d76af3",
+      "runs": {
+        "settle": {
+          "batch_instructions": 17920,
+          "batch_peak_bytes": 3076,
+          "controller_bytes": 1472,
+          "rows": [
+            {
+              "detail": "-",
+              "instructions": 2677,
+              "job": 0,
+              "offer": "Ok",
+              "scan_peak_bytes": 2312
+            },
+            {
+              "detail": "-",
+              "instructions": 2688,
+              "job": 1,
+              "offer": "Ok",
+              "scan_peak_bytes": 2312
+            },
+            {
+              "detail": "-",
+              "instructions": 2687,
+              "job": 2,
+              "offer": "Ok",
+              "scan_peak_bytes": 2312
+            },
+            {
+              "detail": "-",
+              "instructions": 2722,
+              "job": 3,
+              "offer": "Ok",
+              "scan_peak_bytes": 2312
+            },
+            {
+              "detail": "-",
+              "instructions": 2667,
+              "job": 4,
+              "offer": "Ok",
+              "scan_peak_bytes": 2312
+            }
+          ],
+          "scan_peak_bytes": 2312,
+          "vm_bytes": 1280
+        },
+        "ticks": {
+          "batch_instructions": 32162,
+          "batch_peak_bytes": 3076,
+          "controller_bytes": 1472,
+          "rows": [
+            {
+              "detail": "-",
+              "instructions": 2675,
+              "job": 0,
+              "offer": "Ok",
+              "scan_peak_bytes": 2312
+            },
+            {
+              "detail": "-",
+              "instructions": 2688,
+              "job": 1,
+              "offer": "Ok",
+              "scan_peak_bytes": 2312
+            },
+            {
+              "detail": "Resolution(0)",
+              "instructions": 2980,
+              "job": 2,
+              "offer": "Clock",
+              "scan_peak_bytes": 2348
+            },
+            {
+              "detail": "-",
+              "instructions": 2675,
+              "job": 3,
+              "offer": "Ok",
+              "scan_peak_bytes": 2312
+            },
+            {
+              "detail": "-",
+              "instructions": 2688,
+              "job": 4,
+              "offer": "Ok",
+              "scan_peak_bytes": 2312
+            },
+            {
+              "detail": "-",
+              "instructions": 2687,
+              "job": 5,
+              "offer": "Ok",
+              "scan_peak_bytes": 2312
+            },
+            {
+              "detail": "Response(0)",
+              "instructions": 3032,
+              "job": 6,
+              "offer": "Late",
+              "scan_peak_bytes": 2348
+            },
+            {
+              "detail": "-",
+              "instructions": 2675,
+              "job": 7,
+              "offer": "Ok",
+              "scan_peak_bytes": 2312
+            },
+            {
+              "detail": "-",
+              "instructions": 2688,
+              "job": 8,
+              "offer": "Ok",
+              "scan_peak_bytes": 2312
+            },
+            {
+              "detail": "-",
+              "instructions": 2720,
+              "job": 9,
+              "offer": "Ok",
+              "scan_peak_bytes": 2312
+            }
+          ],
+          "scan_peak_bytes": 2348,
+          "vm_bytes": 1280
+        }
+      },
+      "section_bytes": {
+        ".rodata": 1176,
+        ".text": 9312
+      }
+    }
+  },
+  "pyelftools": "0.32",
+  "stack_page_bytes": 4096,
+  "target": "thumbv7em-none-eabihf",
+  "unicorn": "2.1.4"
+}

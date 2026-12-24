@@ -133,9 +133,9 @@ def concrete(file, limits):
     return dict(cases=cases, reaches=reaches, full=full, priming=[records["pass"][0][k] for k in ("begin", "finish")])
 
 
-def study(kit):
+def study(kit, devices=False):
     tasks = {}
-    for group in ("examples", "networks", "timed"):
+    for group in (("devices",) if devices else ("examples", "networks", "timed")):
         directory = Path() if group == "examples" else Path(group)
         base = ROOT / directory / "generated" if kit else ROOT / "dist" / directory
         for src in sorted((ROOT / group).glob("*.cw")):
@@ -156,7 +156,7 @@ def study(kit):
                 item["outside_range"] = bad
             tasks[src.stem] = item
             print(src.stem, *claims["structural"], "->", claims["paired"], *witness["reaches"], flush=True)
-    require(len(tasks) == 10, "unexpected tasks")
+    require(len(tasks) == (1 if devices else 10), "unexpected tasks")
     return dict(tasks=tasks, units="executed opcodes excluding else and end",
                 z3=version("z3-solver"), wasmtime=version("wasmtime"),
                 guest_scans=len(tasks)*len(EXPECTED)*2*2*2,
@@ -168,9 +168,11 @@ if __name__ == "__main__":
     parser = ArgumentParser()
     parser.add_argument("--kit", action="store_true")
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--devices", action="store_true", help="check the extra diagnostic controller")
     args = parser.parse_args()
-    data = (json.dumps(study(args.kit), indent=2, sort_keys=True) + "\n").encode()
+    archive = RESULT.with_name("rank-paths.json") if args.devices else RESULT
+    data = (json.dumps(study(args.kit,args.devices), indent=2, sort_keys=True) + "\n").encode()
     if args.check:
-        require(RESULT.read_bytes() == data, "archived path results differ")
+        require(archive.read_bytes() == data, "archived path results differ")
     else:
-        RESULT.write_bytes(data)
+        archive.write_bytes(data)

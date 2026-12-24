@@ -26,11 +26,8 @@ pub struct Field {
 }
 
 impl Field {
-    fn read(self, frames: &[Frame<'_>], bit: bool) -> Option<i32> {
-        let buf = frames
-            .get(self.source as usize)?
-            .bytes
-            .get(self.offset as usize..)?;
+    fn read(self, bytes: &[u8], bit: bool) -> Option<i32> {
+        let buf = bytes.get(self.offset as usize..)?;
         match (self.wire, bit) {
             (Wire::Bit(b), true) if b < 8 => Some(((buf.first()? >> b) & 1) as i32),
             (Wire::I16, false) => Some(i16::from_le_bytes(buf.get(..2)?.try_into().ok()?) as i32),
@@ -55,10 +52,9 @@ pub fn snapshot(
         start,
         ..Stamp::default()
     };
-    let mut image = [0; 128];
     if frames.len() > 32 {
         stamp.invalid = true;
-        return (image, stamp);
+        return ([0; 128], stamp);
     }
     for frame in frames {
         stamp.invalid |= !frame.valid;
@@ -67,10 +63,27 @@ pub fn snapshot(
             stamp.sequence = frame.sequence;
         }
     }
+    gather(task, stamp, fields, |source| {
+        Some(frames.get(source as usize)?.bytes)
+    })
+}
+
+/// Each logical source can have a separate frame, or share one stable
+/// process image after the host has checked its delivery metadata.
+pub(super) fn gather<'b>(
+    task: &Task<'_>,
+    mut stamp: Stamp,
+    fields: &[Field],
+    bytes: impl Fn(u8) -> Option<&'b [u8]>,
+) -> (Image, Stamp) {
+    let mut image = [0; 128];
     let mut fields = fields.iter();
     for op in task.code {
         if let Op::Input(port) = op {
-            match fields.next().and_then(|f| f.read(frames, port.bit)) {
+            match fields
+                .next()
+                .and_then(|f| f.read(bytes(f.source)?, port.bit))
+            {
                 Some(value) => port.write(&mut image, value),
                 None => stamp.invalid = true,
             }

@@ -1,4 +1,4 @@
-# Clockwing 0.5.0
+# Clockwing 0.6.0
 
 Extract this directory first. Open **workbench/index.html** to explore the timing model, or open **workbench/lab.html** to edit and run a controller. The compiler runs locally. No server, network connection or special kernel is needed. The links to GitHub require a connection.
 
@@ -12,12 +12,18 @@ Open **workbench/timer.html** for the sampled-time experiment. Select **Latest h
 
 Choose **Wasm** on the home page to run the Level filter. Change the sample age from 89 to 90 µs. The second output changes from 350 to 0 and the count rises from 167 to 168. The [WebAssembly note](workbench/clockwing-refinement.pdf) and [proof guide](docs/refinement.md) explain the acceptance rule and the timing assumptions.
 
+Open **workbench/domain.html** and deliver the missing write on job 3. Continue to **Lost writes** to change the input or drop any of twelve messages. The two counters can produce identical command bits while revealing different losses. The [device study](workbench/clockwing-latches.pdf) and [host integration guide](docs/domain.md) describe the timing and error model.
+
 ## Command-line kits
 
 The Windows and Linux kits include an executable. In PowerShell, use `.\clockwing.exe` where the following commands show `./clockwing`. Run from the extracted directory.
 
 ```sh
 ./clockwing --version
+./clockwing domain examples/diverter.cw profiles/pac.host devices/diverter.domain
+./clockwing domain examples/diverter.cw profiles/pac.host devices/diverter.domain --replay devices/loss.csv
+./clockwing domain devices/rank.cw devices/rank.host devices/rank.domain --audit devices/rank.csv
+./clockwing prove devices/rank.cw
 ./clockwing price examples/diverter.cw profiles/pac.host 3 2 8000 3300 100
 ./clockwing check timed/settle.cw profiles/local.host
 ./clockwing prove timed/settle.cw
@@ -35,7 +41,7 @@ The Windows and Linux kits include an executable. In PowerShell, use `.\clockwin
 ./clockwing place examples/diverter.cw profiles/pac.host examples/thermal.cw profiles/thermal-slot.host examples/level.cw profiles/level-slot.host
 ```
 
-Settle has 44 reachable application states and 968 transitions. The network receiver rejects the missing generation at job 7. The diverter commands show a 74 µs response bound, 16 transitions, a replay with several rejected scans, a capture with hexadecimal command bytes and a 41-instruction ceiling with two fixed neighbours. The following audit is expected to **fail**. It finds observations that contradict the sample profile.
+Settle has 44 reachable application states and 968 transitions. The network receiver rejects the missing generation at job 7. The diverter commands show a 74 µs response bound, 16 transitions, a replay with several rejected scans, a capture with hexadecimal command bytes and a 41-instruction ceiling with two fixed neighbours. The device log holds job 2 through job 3 and reports a 1,420 µs age bound. Rank explores 98 states and 784 transitions. The following audit is expected to **fail**. It finds observations that contradict the sample profile.
 
 ```sh
 ./clockwing audit examples/diverter.cw profiles/pac.host research/results/desktop/run3.csv
@@ -62,7 +68,20 @@ node tools/inspect_wasm.mjs generated/diverter/direct.wasm --check generated/div
 ./clockwing price examples/diverter.cw profiles/pac.host 3 2 8000 3300 --check generated/diverter/Quote.lean
 ```
 
-Expect Lean to list the theorems and their logical dependencies. Z3 should report `sat` then `unsat`. See `docs/verification.md` and `docs/object.md`. The source revision is recorded in `SOURCE.txt`. The source, scripts, research tables and figure generators are included. The [first paper](workbench/clockwing.pdf) covers the single-consumer timing study. All five manuscripts have BibTeX entries in `workbench/`.
+Expect Lean to list the theorems and their logical dependencies. Z3 should report `sat` then `unsat`. See `docs/verification.md` and `docs/object.md`. The source revision is recorded in `SOURCE.txt`. The source, scripts, research tables and figure generators are included. The [first paper](workbench/clockwing.pdf) covers the single-consumer timing study. All six manuscripts have BibTeX entries in `workbench/`.
+
+## Device certificates
+
+The four adapters live in `devices/generated/`. The first command checks the three-bit diagnostic controller, the embedded WebAssembly bytes, all five output bit positions and the maximal number of attainable register histories in the timing model. The second checks the diverter mapping and latch contract. Both work in all kits. The remaining commands need a CLI kit. The last one regenerates the first certificate.
+
+```sh
+lean --tstack=65536 devices/generated/rank/Tracking.lean
+lean devices/generated/diverter/Device.lean
+./clockwing domain examples/diverter.cw profiles/pac.host devices/diverter.domain --verify
+python tools/tracking.py --kit
+```
+
+With Rust, a C11 compiler and Python installed, run `python tools/devices.py --kit` and `python research/latches.py --kit --check` in a CLI kit. The [ARM instructions](docs/domain.md#arm-experiment) describe the emulator and cross target. All clocks and all device observations in these examples are synthetic.
 
 ## Rebuild without a connection
 
@@ -79,7 +98,7 @@ See [README.md](README.md) for the full build, which also needs the Rust Wasm ta
 
 With Python 3.10+ and the pinned dependencies in `validation/README.md`, run `python validation/check.py --compare research/results/validation.json` to check the five individual direct modules. Run `python validation/check.py --network --compare research/results/route-validation.json` for the three connected ones. Use a fresh reference from a trusted source build for independent review. The two clocked tasks use `python validation/check.py --timed --compare research/results/timed-validation.json`. From an executable kit, use `python research/timers.py --kit --check` to check their traces. The mutation tests require a release build. With no `dist/` directory, the kit checks the bundled references. After a full build it uses `dist/`. The `--kit` comparison always requires separate local build outputs.
 
-Run `python research/paths.py --kit --check` in the same validation environment with Node installed. It independently checks the ten direct binaries, runs the stock and instrumented versions on both engines and compares the results with the archived values.
+Run `python research/paths.py --kit --check` in the same validation environment with Node installed. It independently checks the ten direct binaries, runs the stock and instrumented versions on both engines and compares the results with the archived values. Add `--devices` to run the corresponding check on Rank. Use `python validation/check.py devices/generated/rank/direct.wasm devices/generated/rank/Timing.lean --compare research/results/rank-validation.json` for the symbolic transaction check.
 
 ## Optional circuit check
 

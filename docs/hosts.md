@@ -55,9 +55,13 @@ The [independent output guard](guard.md) is a clocked reference design with a Ru
 
 There are three distinct events to observe during validation. A task may finish successfully, a guard may accept the submitted result and a field device may then apply it. Record all three times against a common reference and include uncertainty, mapping and device latching in the requirement. Reinitialize task state under supervision after a guard trip. Prevent prior sessions from reappearing after reset.
 
+### Synchronized device register
+
+The [device interface](domain.md) adds a generated Rust controller, a C ABI, an explicit receipt and a model of the latch. A time-stamped shadow image can miss its intended event. Try [a lost fallback](https://ox24.github.io/clockwing/domain.html) and compare the offered image with the selected command. To reproduce the CPU and ABI tests without a fieldbus, use [the host harness](../tools/devices.py). The [Cortex-M4 experiment](domain.md#arm-experiment) runs the actual freestanding code on synthetic inputs.
+
 ### EtherCAT integration plan
 
-The prototype reads host-provided process images offline. There is no live EtherCAT master. For an isolated future test stand, use the [IgH application interface](https://docs.etherlab.org/ethercat/1.7/doxygen/group__ApplicationInterface.html) as the driver boundary.
+[The IgH status adapter](../hosts/etherlab.h) maps the 1.7.0 header types to the offline controller. It relies on separate source generations, clock evidence, continuity and snapshot ownership. The prototype reads host-provided process images offline. There is no live EtherCAT master. For an isolated future test stand, use the [IgH application interface](https://docs.etherlab.org/ethercat/1.7/doxygen/group__ApplicationInterface.html) as the driver boundary.
 
 - During initialization configure devices and process data, register PDO entries, validate offsets and expected widths, configure clock synchronization and activate the master. Keep device configuration outside the scan.
 - At each cycle receive and process the domain. Check working-counter completeness, expected devices, operational state, link health and synchronization. Snapshot the mapped bytes coherently. A complete working counter alone cannot establish sample age or application-level generation.

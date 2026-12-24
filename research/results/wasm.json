@@ -168,5 +168,39 @@
     },
     "scan_path_bound": 140,
     "full_transfer_path_bound": 2444
+  },
+  "rank": {
+    "bytes": 3107,
+    "pages": 1,
+    "slots": 66,
+    "functions": {
+      "put": {
+        "locals": 0,
+        "opcodes": 16,
+        "path_bound": 12
+      },
+      "get": {
+        "locals": 0,
+        "opcodes": 8,
+        "path_bound": 6
+      },
+      "begin": {
+        "locals": 67,
+        "opcodes": 482,
+        "path_bound": 394
+      },
+      "finish": {
+        "locals": 1,
+        "opcodes": 110,
+        "path_bound": 78
+      },
+      "word": {
+        "locals": 0,
+        "opcodes": 11,
+        "path_bound": 9
+      }
+    },
+    "scan_path_bound": 472,
+    "full_transfer_path_bound": 2776
   }
 }

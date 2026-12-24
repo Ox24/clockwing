@@ -43,3 +43,7 @@ For direct modules the [translation validator](../validation/README.md) goes bey
 ## Remaining trust
 
 The CWV1 comparison alone checks a data representation. The executable kernel, Rust constant evaluation, frontend, proof generators, optimizer, linker and the actual target are outside the equivalence claim. A malicious program could present one table for inspection while executing another. Independently build from reviewed source and bind the release to the intended host configuration. The expander is for compiler-produced constants. Never treat it as a validator or a dynamic loader for arbitrary words.
+
+## Process image ownership
+
+A CWV1 port address refers to the logical image. A separate [domain](domain.md) declares the physical address, bit position and source. `Device.listing` uses the same words as the timing proof. `Device.mapping` and `Device.exclusive` establish layout coverage and pairwise separation. [Rank](../devices/Ports.lean.inc) also fixes the expected physical positions independently, so a coherent but incorrect reassignment is detectable.

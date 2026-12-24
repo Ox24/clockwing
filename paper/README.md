@@ -46,6 +46,16 @@ Timur Tasci · Independent technical note · 24 December 2026 · Version 0.5.0
 
 The filter executes one extra instruction when it rejects a stale sample. This note connects the program to specific module bytes, explains how a state invariant removes infeasible paths and derives exact guest counts and conditional host budgets. A one-byte change to the deadline alters behavior while preserving the original instruction counts.
 
+## Which Command Reaches the Device?
+
+**Timing and Lost Writes in Periodic Control**
+
+Timur Tasci · Independent technical note · 24 December 2026 · Version 0.6.0
+
+[Read the note](../output/pdf/clockwing-latches.pdf) · [BibTeX](latch-citation.bib) · [Drop a write](https://ox24.github.io/clockwing/domain.html) · [Model](../proofs/Observation.lean) · [Data](../research/results/latches.json)
+
+A working-counter error triggers a timely fallback. The write disappears and the register retains the previous command. This study bounds the latch offset, counts the losses that a device log cannot distinguish and proves how to use a fixed diagnostic alphabet. A checked application connects the direct WebAssembly file to five independently specified bit positions.
+
 ## Checking the evidence
 
 Start in the repository root with the tools in the [build guide](../README.md#build-and-reproduce).
@@ -63,6 +73,8 @@ Run `python research/timers.py --check` and `node tools/test_timer.cjs` after bu
 
 For the WebAssembly note run `lake build`, `python tools/check_delivery.py --full` and `python research/paths.py --check` after the full build. Use the Python packages in [the validator instructions](../validation/README.md#reproduce-the-checks). Run `python paper/refinement_figures.py` to regenerate the two plots and `path_counts.tex`. The script checks the hashes against validation, the counts against the closed-form fees and the price plot against the numerical example.
 
+For the device study, follow the [device reproduction guide](../research/README.md#device-latches-and-lost-writes-in-version-060). The command `python paper/latch_figures.py` checks the calendar, every mask histogram, the two-loss example, ARM trace totals and Rank hashes before regenerating three figures and `latch_counts.tex`.
+
 ## Typesetting
 
 With an IEEEtran installation, newtx fonts and the packages listed at the top of [clockwing.tex](clockwing.tex), run these commands from a disposable copy of the paper directory.
@@ -74,7 +86,7 @@ pdflatex -no-shell-escape -halt-on-error clockwing.tex
 pdflatex -no-shell-escape -halt-on-error clockwing.tex
 ```
 
-This builds `clockwing.pdf`. To build a technical note, replace `clockwing` with `routes`, `guard`, `timer` or `refinement` in the four commands. Keep the BibTeX files and the figures directory together. The release copies live in `output/pdf` at the repository root, where the technical notes are named `clockwing-routes.pdf`, `clockwing-guard.pdf`, `clockwing-timer.pdf` and `clockwing-refinement.pdf`. Font, TeX and PDF metadata differences can change the bytes across systems.
+This builds `clockwing.pdf`. To build a technical note, replace `clockwing` with `routes`, `guard`, `timer`, `refinement` or `latches` in the four commands. Keep the BibTeX files and the figures directory together. The release copies live in `output/pdf` at the repository root, where the technical notes are named `clockwing-routes.pdf`, `clockwing-guard.pdf`, `clockwing-timer.pdf`, `clockwing-refinement.pdf` and `clockwing-latches.pdf`. Font, TeX and PDF metadata differences can change the bytes across systems.
 
 ## How to read the result
 

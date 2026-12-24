@@ -3,15 +3,16 @@ const byId=id=>document.getElementById(id);
 function chooseClaim(source,never){
   return never?source.replace("assert !open || (ready && !blocked)","assert !open"):source;
 }
-async function loadEngine(){
-  const local=window.clockwingOffline;
+async function loadEngine(local=window.clockwingOffline){
   const [wasm, examples]=local ? [Uint8Array.from(atob(local.wasm),c=>c.charCodeAt(0)),local.examples] :
     await Promise.all([fetch("compiler.wasm").then(r=>r.arrayBuffer()),fetch("examples.json").then(r=>r.json())]);
   const {instance}=await WebAssembly.instantiate(wasm,{});
   const api=instance.exports, enc=new TextEncoder(),dec=new TextDecoder();
-  function evaluate(mode,source,profile="",trace=""){
-    if([source,profile,trace].some(s=>s.includes("\0")))return {ok:false,text:"Embedded zero byte",metrics:[]};
-    const bytes=enc.encode([source,profile,trace].join("\0"));
+  function evaluate(mode,source,profile="",trace="",observations){
+    const inputs=[source,profile,trace];
+    if(observations!==undefined)inputs.push(observations);
+    if(inputs.some(s=>s.includes("\0")))return {ok:false,text:"Embedded zero byte",metrics:[]};
+    const bytes=enc.encode(inputs.join("\0"));
     const ptr=api.reserve(bytes.length);
     if(!ptr)return {ok:false,text:"Editor limit is 256 KiB",metrics:[]};
     new Uint8Array(api.memory.buffer,ptr,bytes.length).set(bytes);
@@ -28,3 +29,5 @@ function retime(profile,values){
   }
   return profile;
 }
+
+if(typeof module!=="undefined") module.exports={loadEngine};

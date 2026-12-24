@@ -9,7 +9,7 @@
 
 Clockwing is a small synchronous language with a Rust compiler, a fixed-memory scan kernel and executable contracts. Use it for signal processing, periodic control or a group of controllers that exchange process images. Compile to a standalone Rust module or download an import-free WebAssembly controller directly from the browser. Check functional obligations with a finite explorer, Lean or Z3.
 
-[Try it in your browser](https://ox24.github.io/clockwing/) · [Time a delay](https://ox24.github.io/clockwing/timer.html) · [Follow a sample across controllers](https://ox24.github.io/clockwing/route.html) · [Get the release](https://github.com/Ox24/clockwing/releases/latest) · [Read the preprint](https://ox24.github.io/clockwing/clockwing.pdf) · [Language guide](docs/language.md) · [Verification](docs/verification.md) · [PAC integration](docs/hosts.md)
+[Try it in your browser](https://ox24.github.io/clockwing/) · [Drop a device write](https://ox24.github.io/clockwing/domain.html) · [Time a delay](https://ox24.github.io/clockwing/timer.html) · [Follow a sample across controllers](https://ox24.github.io/clockwing/route.html) · [Get the release](https://github.com/Ox24/clockwing/releases/latest) · [Read the preprint](https://ox24.github.io/clockwing/clockwing.pdf) · [Language guide](docs/language.md) · [Verification](docs/verification.md) · [PAC integration](docs/hosts.md)
 
 > Research preview for offline experiments. The example profiles use hypothetical costs. A successful check depends on the specified target and environment bounds. Keep this prototype off live machinery.
 
@@ -40,6 +40,20 @@ cargo test --workspace --locked
 ```
 
 The four rows produce −200, 100, 150 and a precondition fault with output 0. Try changing `min` to `max` in the outer expression and inspect the range diagnostic. [Five examples](examples) cover a peak detector, fixed-point filter, limiter, hysteresis controller and two-source diverter.
+
+## Which command reaches the device?
+
+[Drop a write](https://ox24.github.io/clockwing/domain.html) after the CPU offers fallback on time. On job 3 the gate still sees job 2 and its input may be 1,420 µs old. A stricter transport audit rejects this record. To try the clean and faulty logs locally, run
+
+```sh
+cargo run -q -- domain examples/diverter.cw profiles/pac.host devices/diverter.domain --audit devices/diverter.csv
+cargo run -q -- domain examples/diverter.cw profiles/pac.host devices/diverter.domain --replay devices/loss.csv
+cargo run -q -- prove devices/rank.cw
+```
+
+[Change the detector and losses](https://ox24.github.io/clockwing/domain.html?signal=111100111100&mask=12#observe). In this twelve-write example 256 patterns can produce the same command record. A co-latched bit leaves two possibilities. [Rank](devices/rank.cw) uses three bits to identify every loss in this example. [Seven consecutive losses on a constant command](https://ox24.github.io/clockwing/domain.html?signal=000000000000&mask=127#observe) show the limit. The [seven-page study](output/pdf/clockwing-latches.pdf) connects physical selection, counts and the checked WebAssembly file.
+
+The [device guide](docs/domain.md) covers Rust, the C ABI, an IgH EtherCAT status adapter and an emulated Cortex-M4. All examples use synthetic data. There is no live master or certified runtime.
 
 ## A two-millisecond delay
 
@@ -82,7 +96,7 @@ See [how to run the module](docs/wasm.md). The structural inspector checks the s
 
 ### Does the binary compute the right values?
 
-The [translation validator](validation/README.md) checks a direct Wasm file against the controller words in a separately generated and checked `Timing.lean`. It compares all 128 output bytes, retained state, fault priority and possible traps over symbolic inputs. The [five scan examples](research/results/validation.json), [three route controllers](research/results/route-validation.json) and [two clocked tasks](research/results/timed-validation.json) passed. The validator also caught 20 single-byte changes that left the path counts unchanged. One lowered the diverter deadline by just 1 µs.
+The [translation validator](validation/README.md) checks a direct Wasm file against the controller words in a separately generated and checked `Timing.lean`. It compares all 128 output bytes, retained state, fault priority and possible traps over symbolic inputs. The [five scan examples](research/results/validation.json), [three route controllers](research/results/route-validation.json), [two clocked tasks](research/results/timed-validation.json) and [Rank](research/results/rank-validation.json) passed. The validator also caught 20 single-byte changes that left the path counts unchanged. One lowered the diverter deadline by just 1 µs.
 
 ## Why deadlines alone miss errors
 
@@ -161,16 +175,18 @@ rustup target add wasm32-unknown-unknown
 lake build
 python tools/build.py --verify
 python tools/check_delivery.py --full
+python tools/check_tracking.py
 python tools/adversarial.py
 python research/study.py
 python research/audit.py
 python research/routes.py --check
 node tools/test_route.cjs
 node tools/test_timer.cjs
+node tools/test_latches.cjs
 python tools/site.py
 ```
 
-The full build uses Python 3.10+, Node 20+, Lean and Z3. It emits native and Wasm targets, replays 50,000 scans against an independent oracle and checks generated proofs. To reproduce the [count experiment](research/results/paths.json), install the [validation dependencies](validation/README.md) and run `python research/paths.py --check`. Both Wasm backends also passed the [same corpus under Wasmtime](research/README.md#second-engine-check). Open `dist/offline/index.html` to try the workbench without a server. For a compile-only bare-metal ARM check, install `rustup target add thumbv7em-none-eabihf` and add `--arm` to the build command.
+The full build uses Python 3.10+, Node 20+, Lean and Z3. It emits native and Wasm targets, replays 60,000 scans against an independent oracle and checks generated proofs. To reproduce the [count experiment](research/results/paths.json), install the [validation dependencies](validation/README.md) and run `python research/paths.py --check`. Both Wasm backends also passed the [same corpus under Wasmtime](research/README.md#second-engine-check). Open `dist/offline/index.html` to try the workbench without a server. For a compile-only bare-metal ARM check, install `rustup target add thumbv7em-none-eabihf` and add `--arm` to the build command. Follow the [C, EtherCAT and ARM checks](docs/domain.md#c-and-ethercat-experiments) to run the compiled adapters. The [research log](research/README.md#device-latches-and-lost-writes-in-version-060) covers the 16,777,216 detector and loss pairs.
 
 The timing study independently checks 7,680 synthetic configurations by enumerating 4.8 million phases. Moving the phase admits 1,401 additional configurations on this grid. [Reproduction and limitations](research/README.md) · [Paper and figures](paper/README.md) · [Design decisions](docs/design.md) · [Rattle, AnTT and Lean](docs/rattle.md) · [Brand files](brand)
 

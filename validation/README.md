@@ -122,3 +122,16 @@ python validation/guard_sim.py --timed --compare research/results/timed-guard-si
 The symbolic decoder reads the unsigned work budget, the profile jitter and the source jitter from slot zero. It checks that all three fit their declared timing domains. It reserves both private job cells, compares successors at 33 bits and checks rollback, including a failure between staging and handoff. Seven clocked executable mutations leave the CWV1 table and operation counts unchanged. They change the jitter or work limit, wrap detection, the continuity flag, its reset, the duration comparison or the saved first offset. The jitter counterexample is replayed with Wasmtime.
 
 An unpacked kit can use `python validation/check.py --timed --compare research/results/timed-validation.json` with the bundled references. To validate a downloaded ZIP against a separate checkout, use `--timed --kit PATH.zip` in that checkout. To validate its RTL from an unpacked kit, use `python validation/guard.py --timed --kit --compare research/results/timed-guards.json`.
+
+## A diagnostic output at the device
+
+Build the examples with `python tools/build.py --verify`. Use the [ordinary validation environment](#reproduce-the-checks) for the first two commands and the [separate logic environment](#checking-the-output-guard) for the last two.
+
+```sh
+python validation/check.py dist/devices/rank/direct.wasm dist/devices/rank/Timing.lean --compare research/results/rank-validation.json
+python research/paths.py --devices --check
+python validation/guard.py dist/devices/rank/guard.v dist/devices/rank/Timing.lean --compare research/results/rank-guard.json
+python validation/guard_sim.py --devices --compare research/results/rank-guard-sim.json
+```
+
+The 66-instruction Rank program has an accepting initial case and ten unsatisfiable transaction counterexample queries. The [independent guard trace](../research/results/rank-guard-sim.json) includes a further 26,917 simulated edges and 26 publications. The [application proof](../docs/domain.md#from-a-guest-file-to-five-physical-bits) additionally checks the intended logical and physical decoder. These are distinct checks. A swapped but structurally valid mapping demonstrates why a separate specification is useful.

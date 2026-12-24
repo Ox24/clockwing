@@ -16,6 +16,8 @@
 | `schedule` | Can any two independent reservation windows intersect? | All pairs separated for all releases | Single common clock, one lane, fixed phases |
 | `place` | Where can the first task run around fixed peers? | Earliest possible phase and update ceiling | No rearrangement of existing tasks |
 | `run` | What happens on a given trace? | One result per well-formed row | Samples only |
+| [`domain`](domain.md) | Does the handoff reach a particular sampling event? | Disjoint bit layout, exact target interval, trace replay and loss bounds | Single register with specified setup, hold, timing, metadata and source bounds |
+| [`tracking.py`](domain.md#from-a-guest-file-to-five-physical-bits) | Does Rank use the intended pins and are the possible histories complete? | Checked direct guest, pin mapping and maximal catalog under fixed seven-label encodings | Valid uninterrupted calls and independently observed register with a known initial write |
 | `bus` | Do the process images refer to the intended samples? | Session, sequence, timestamp, health and mapping checks on a capture | Supplied driver data and timing |
 | [`guard`](guard.md) | When can a separate publisher expose a result or fallback? | Lean checks the classified event contract and timing. Separate circuit checks cover register transitions | Independent clock, coherent snapshots, correct metadata and safe restart required |
 | `audit` | Do observations contradict the stage budgets? | No counterexample in the file | Cannot infer upper bounds |

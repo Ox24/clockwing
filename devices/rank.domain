@@ -1,0 +1,14 @@
+# Synthetic instrument. Use three co-latched, non-actuating bits.
+domain 8 3 6
+transport 32 86
+latch 360 5
+aperture 12 4
+limits 220 420
+read detected eye  0 bit3
+read ready    axis 2 bit0
+read blocked  axis 2 bit4
+write divert       5 bit2
+write inhibit      5 bit3
+write bit0         6 bit0
+write bit1         6 bit1
+write bit2         6 bit2

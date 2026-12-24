@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fbf8ef">
+  <meta name="description" content="Try a real-time controller from CPU handoff to device latch. Drop writes, recover the delivery history and check a timing window with Clockwing.">
+  <link rel="canonical" href="https://ox24.github.io/clockwing/domain.html">
+  <link rel="icon" href="brand/icon.svg">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="domain.css">
+  <script defer src="engine.js"></script><script defer src="register.js"></script><script defer src="domain.js"></script>
+  <title>At the device · Clockwing</title>
+</head>
+<body>
+<a class="skip" href="#main">Skip to experiment</a>
+<header><nav class="wrap"><a class="brand" href="index.html"><img src="brand/clockwing.svg" alt="Clockwing" width="193" height="38"></a>
+<div><a href="#observe">Lost writes</a><a href="#slot">Timing</a><a href="domain.html" aria-current="page">Device</a><a href="lab.html">Workbench</a><a href="clockwing-latches.pdf">Note</a><a href="https://github.com/Ox24/clockwing">GitHub ↗</a></div></nav></header>
+<main id="main">
+<section class="wrap device-head">
+  <p class="eyebrow"><span class="dot"></span> Clockwing &nbsp; / &nbsp; The output register</p>
+  <h1>Which command reaches the device?</h1>
+  <p class="deck">Once a millisecond, a controller decides whether to open a diverter. On job 3 it sends a fallback command to inhibit opening. The handoff finishes on time. What if the write disappears?</p>
+  <noscript>This experiment needs JavaScript and WebAssembly. <a class="under" href="clockwing-latches.pdf">Read the paper instead.</a></noscript>
+  <p role="status" id="startStatus">Loading the local compiler…</p>
+</section>
+<section class="wrap monitor" aria-label="Device event replay">
+  <div class="strip">
+    <div class="selects">
+      <label for="fixture">Event log</label>
+      <select id="fixture" disabled>
+        <option value="loss">Diverter · missing writes</option>
+        <option value="diverter">Diverter · clean run</option>
+        <option value="rank">Rank · three tag bits</option>
+        <option value="ticks">Settle · 1 ns short</option>
+        <option value="settle">Settle · clean run</option>
+        <option value="limit">Limit · signed words</option>
+      </select>
+    </div>
+    <div id="pickJob"><label for="job">Job</label><select id="job" disabled></select></div>
+    <div id="jump" role="group" aria-label="Job number"></div>
+  </div>
+  <div class="spread">
+    <figure class="register">
+      <figcaption class="eyebrow" id="address">Byte 5 &nbsp; / &nbsp; Bits 7 → 0</figcaption>
+      <div class="pair"><span>Offered by controller</span><strong id="sentWord">—</strong></div>
+      <div class="digits" id="offerBits"></div>
+      <div class="wire"><span id="flight">—</span></div>
+      <div class="digits" id="seenBits"></div>
+      <div class="pair"><span>Selected at latch</span><strong id="seenWord">—</strong></div>
+      <p class="legend" id="decode"></p>
+    </figure>
+    <div class="selection">
+      <div aria-live="polite">
+        <p id="verdict" class="eyebrow">01 &nbsp; / &nbsp; Replay</p>
+        <h2 id="chosen">Reading log…</h2>
+        <p id="why"></p>
+        <dl class="facts">
+          <div><dt>CPU handoff</dt><dd id="sentAt">—</dd></div>
+          <div><dt>Latch time</dt><dd id="usedAt">—</dd></div>
+          <div><dt>Sample age ≤</dt><dd id="age">—</dd></div>
+          <div><dt id="diagnostic">Marker bit</dt><dd id="marked">—</dd></div>
+        </dl>
+      </div>
+      <div class="actions">
+        <button id="wire" class="button" disabled>Deliver this write</button>
+        <button id="restore" class="link" disabled>Reset log</button>
+        <a id="selectionLink" class="under" href="domain.html">Link to this job</a>
+      </div>
+    </div>
+  </div>
+  <div class="footline"><span id="clockNote"></span><span id="summary"></span></div>
+  <details id="capture">
+    <summary>Inspect the event log or try your own</summary>
+    <div class="editLog">
+      <p>These are constructed observations using one clock in nanoseconds. Each row describes a snapshot, local handoff, arrival and latch. Put a dash in <code>arrival_ns</code> to lose a write. The delivery button simulates arrival after the longest configured transport delay. Use the selected program and layout. <a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/domain.md">Log format ↗</a></p>
+      <label for="csv">Input CSV</label>
+      <textarea id="csv" spellcheck="false" wrap="off" rows="6" maxlength="261000"></textarea>
+      <div class="actions"><button id="runLog" class="button" disabled>Replay edits</button><button class="link" id="getInput" disabled>Save input ↓</button><button class="link" id="getLog" disabled>Save last replay ↓</button><a class="under" id="program" href="lab.html?task=diverter">Open program →</a></div>
+      <pre id="audit" role="status"></pre>
+      <label for="detail">Last successful replay</label>
+      <textarea id="detail" rows="6" readonly wrap="off"></textarea>
+      <p class="note">Edits stay in this tab. The browser limit is 256 KiB for the program, profile, layout and log combined. Changing the event log replaces edits. The timing experiment below uses a separate copy of the layout.</p>
+    </div>
+  </details>
+</section>
+<section class="wrap section" id="observe">
+  <p class="eyebrow">02 &nbsp; / &nbsp; An observer at the register</p>
+  <h2>Can you tell which writes went missing?</h2>
+  <p class="deck">The first command inhibits opening. Watch the next twelve jobs. Change a sensor reading or drop a write. The device holds its last command until a new one arrives. Two consecutive high readings request an open diverter.</p>
+  <div class="actions presets">
+    <button id="plain" class="secondary" disabled>All delivered</button>
+    <button id="double" class="secondary" disabled>Two silent losses</button>
+    <button id="blocked" class="secondary" disabled>Lose a change</button>
+    <button id="constant" class="secondary" disabled>Always closed</button>
+    <a class="under" id="lossLink" href="domain.html#observe">Link to this pattern</a>
+  </div>
+  <div class="score" id="score" aria-label="Twelve command slots"></div>
+  <p class="note key">Select <strong>Sensor</strong> or <strong>Drop</strong> to change a slot. Open and Shut stand for the two commands. The register cannot tell us whether the machine moved. The last two show the diagnostic value sampled with that command. Outlined cells differ from the issued value.</p>
+  <div class="countsBox">
+    <div class="explain" aria-live="polite">
+      <h3 id="lossTitle">Counting delivery patterns…</h3>
+      <p id="lossNote"></p>
+    </div>
+    <div class="possible">
+      <p class="eyebrow">Compatible delivery patterns</p>
+      <dl>
+        <div><dt>Command alone</dt><dd id="nPlain">—</dd></div>
+        <div><dt>+ alternating bit</dt><dd id="nParity">—</dd></div>
+        <div><dt>+ three counter bits</dt><dd id="nRank">—</dd></div>
+      </dl>
+    </div>
+  </div>
+  <div class="split remarks">
+    <div><h3>Detect the first loss</h3>
+      <p>With the original sensor pattern, eight command values repeat. The receiver can see the entire expected command sequence under 256 delivery patterns. A separate bit that flips every job exposes the first loss to a receiver that checks each slot. Two missed writes can fool a single later reading.</p>
+      <p class="note">This assumes a known initial value, a common slot index, ordered writes, at most one arrival per slot, and no other writer. A diagnostic bit cannot authorize motion or replace an independent watchdog.</p>
+    </div>
+    <div><h3>Recover the whole history</h3>
+      <p>Rank counts uses of Open and Closed separately. Each count starts at zero and wraps after six. The eighth code, 7, signals fallback. For a fixed command sequence, this rule distinguishes as many loss histories as any seven-label scheme without feedback. If a pair repeats, some losses become ambiguous again.</p>
+      <div class="actions"><a class="under" href="lab.html?task=rank">Edit Rank →</a><a class="under" id="tracking" href="Tracking.lean" download="Tracking.lean">Get the full Lean proof ↓</a></div>
+    </div>
+  </div>
+</section>
+<section class="wrap section" id="slot">
+  <p class="eyebrow">03 &nbsp; / &nbsp; Timing at the latch</p>
+  <h2>How much room is left on the wire?</h2>
+  <p class="deck">The latest write must settle before the earliest latch. Waiting longer can make the sample too old. Move the latch, change the uncertainty, or try the added cost of the three diagnostic bits.</p>
+  <div class="time-lab">
+    <div class="controls">
+      <label for="unit">Controller and host</label>
+      <select id="unit" disabled>
+        <option value="diverter">Diverter · PAC</option><option value="stock">Rank · same PAC</option>
+        <option value="rank">Rank · faster profile</option><option value="settle">Settle · local</option><option value="limit">Limit · local</option>
+      </select>
+      <label for="offset">Latch offset <output for="offset" id="offsetNow"></output></label>
+      <input id="offset" type="range" min="280" max="460" value="360" disabled>
+      <label for="uncertain">Uncertainty <output for="uncertain" id="uncertainNow"></output></label>
+      <input id="uncertain" type="range" min="0" max="20" value="5" disabled>
+      <label for="delay">Maximum transport <output for="delay" id="delayNow"></output></label>
+      <input id="delay" type="range" min="32" max="130" value="86" disabled>
+      <div class="small-actions"><button class="link" id="best" disabled>Center the latch</button><button class="link" id="resetTiming" disabled>Reset</button></div>
+    </div>
+    <div class="plot">
+      <div aria-live="polite">
+        <p id="admission" class="eyebrow">Checking profile…</p>
+        <h3 id="tolerance"></h3>
+        <p id="budget"></p>
+      </div>
+      <div id="windowPlot" aria-hidden="true">
+        <div class="lane"><div id="possible"></div><div id="needle"></div></div>
+        <div class="axis"><span id="minOffset"></span><span>Latch offset (µs)</span><span id="maxOffset"></span></div>
+      </div>
+      <div class="colorKey"><span>Feasible offsets</span><span>Selected offset</span></div>
+      <dl class="rails">
+        <div><dt>After setup</dt><dd id="after"></dd></div>
+        <div><dt>Before next write</dt><dd id="hold"></dd></div>
+        <div><dt>Release deadline</dt><dd id="due"></dd></div>
+        <div><dt>Age limit</dt><dd id="fresh"></dd></div>
+      </dl>
+      <div class="actions downloads"><button class="link" id="getLayout" disabled>Layout ↓</button><button class="link" id="getDevice" disabled>Lean proof ↓</button><button class="link" id="getDriver" disabled>Rust adapter ↓</button><a class="under" id="timingLink" href="domain.html#slot">Link to settings</a></div>
+    </div>
+  </div>
+  <p class="note">Offsets and bounds are integer microseconds. The assumed processor, transport and clock limits are hypothetical. The adapter stages owned bits. A host must still supply a coherent image, clock, handoff and independent protection.</p>
+</section>
+<section class="section wrap" id="evidence">
+  <p class="eyebrow">04 &nbsp; / &nbsp; Evidence and limits</p>
+  <div class="split">
+    <div>
+      <h2>What did the receiver see?</h2>
+      <p>The experiment compares all 4,096 sensor patterns with all 4,096 delivery patterns. Both counters have room for three bits. A cycle counter uses all eight codes. Rank reserves one for fallback. Which one helps depends on the sequence.</p>
+      <p>The general Lean proof compares encodings with the same number of available labels. The test uses simulated clocks. No device or live bus is connected.</p>
+    </div>
+    <figure class="census">
+      <figcaption>Sensor sequences with a unique history for every loss pattern</figcaption>
+      <dl>
+        <div><dt>Cycle counter · 7 codes</dt><dd>32</dd></div>
+        <div><dt>Per command · 7 codes</dt><dd>277</dd></div>
+        <div><dt>Cycle counter · 8 codes</dt><dd>64</dd></div>
+        <div><dt>Per command · 8 codes</dt><dd>671</dd></div>
+      </dl>
+      <p class="note">Each row counts sequences out of 4,096. Real operating frequencies are unknown.</p>
+    </figure>
+  </div>
+  <div class="actions"><a href="clockwing-latches.pdf" class="button">Read the note ↗</a><a href="latch-citation.bib" download class="under">Download BibTeX</a><a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/domain.md">Integrate a host ↗</a><a class="under" href="https://github.com/Ox24/clockwing/blob/main/research/latches.py">Reproduce the experiment ↗</a></div>
+</section>
+</main>
+<footer><div class="wrap row"><a href="index.html">← Clockwing</a><span>Research preview · Simulated register</span></div></footer>
+</body></html>

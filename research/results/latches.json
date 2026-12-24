@@ -1,0 +1,391 @@
+{
+  "finite": [
+    {
+      "alphabet": 2,
+      "beats_slot": 98,
+      "candidates": 16384,
+      "labels": 2,
+      "paths": 2097152,
+      "sequences": 128,
+      "winners": 380,
+      "writes": 7
+    },
+    {
+      "alphabet": 2,
+      "beats_slot": 21,
+      "candidates": 7776,
+      "labels": 3,
+      "paths": 248832,
+      "sequences": 32,
+      "winners": 436,
+      "writes": 5
+    },
+    {
+      "alphabet": 3,
+      "beats_slot": 38,
+      "candidates": 6561,
+      "labels": 3,
+      "paths": 104976,
+      "sequences": 81,
+      "winners": 1780,
+      "writes": 4
+    }
+  ],
+  "host": {
+    "clamped": 65235,
+    "early": 499500,
+    "late": 999,
+    "scans": 4005000,
+    "threshold_pairs": 1000000,
+    "within_runs": 1000,
+    "words": 65536
+  },
+  "inputs": {
+    "alphabet": {
+      "7": 277,
+      "8": 394,
+      "9": 601,
+      "10": 808,
+      "11": 895,
+      "12": 744,
+      "13": 377
+    },
+    "commands": 616,
+    "compared": {
+      "equal": 397,
+      "rank7_more": 2171,
+      "slot8_more": 1528
+    },
+    "digest": "6e6160cbe8be0b9d76af6c263f3cbd2dc19e1fb8016c67c8e08105e81d382f52",
+    "encodings": {
+      "command": {
+        "complete": 0,
+        "histories": 119303,
+        "maximum": 169,
+        "minimum": 1
+      },
+      "parity": {
+        "complete": 0,
+        "histories": 4196541,
+        "maximum": 2872,
+        "minimum": 377
+      },
+      "rank2": {
+        "complete": 0,
+        "histories": 4338193,
+        "maximum": 2872,
+        "minimum": 377
+      },
+      "rank4": {
+        "complete": 0,
+        "histories": 14205639,
+        "maximum": 4048,
+        "minimum": 2872
+      },
+      "rank7": {
+        "complete": 277,
+        "histories": 16626167,
+        "maximum": 4096,
+        "minimum": 3984
+      },
+      "rank8": {
+        "complete": 671,
+        "histories": 16720844,
+        "maximum": 4096,
+        "minimum": 4048
+      },
+      "slot4": {
+        "complete": 0,
+        "histories": 13372480,
+        "maximum": 4048,
+        "minimum": 2872
+      },
+      "slot7": {
+        "complete": 32,
+        "histories": 16465920,
+        "maximum": 4096,
+        "minimum": 3984
+      },
+      "slot8": {
+        "complete": 64,
+        "histories": 16642048,
+        "maximum": 4096,
+        "minimum": 4048
+      }
+    },
+    "inputs": 4096,
+    "signal_mask_pairs": 16777216
+  },
+  "phases": {
+    "admitted": 26236,
+    "calendar_sha256": "4512a7b4c2ea7cec55437b37aea6298752abfc2a93d0f94e7dc674c1a59800da",
+    "configurations": 2079,
+    "feasible": 1008,
+    "fixed": 363,
+    "histogram": [
+      {
+        "feasible": 68,
+        "fixed": 63,
+        "points": 2346,
+        "uncertainty": 0
+      },
+      {
+        "feasible": 66,
+        "fixed": 62,
+        "points": 2211,
+        "uncertainty": 1
+      },
+      {
+        "feasible": 64,
+        "fixed": 61,
+        "points": 2080,
+        "uncertainty": 2
+      },
+      {
+        "feasible": 62,
+        "fixed": 60,
+        "points": 1953,
+        "uncertainty": 3
+      },
+      {
+        "feasible": 60,
+        "fixed": 59,
+        "points": 1830,
+        "uncertainty": 4
+      },
+      {
+        "feasible": 58,
+        "fixed": 58,
+        "points": 1711,
+        "uncertainty": 5
+      },
+      {
+        "feasible": 56,
+        "fixed": 0,
+        "points": 1596,
+        "uncertainty": 6
+      },
+      {
+        "feasible": 54,
+        "fixed": 0,
+        "points": 1485,
+        "uncertainty": 7
+      },
+      {
+        "feasible": 52,
+        "fixed": 0,
+        "points": 1378,
+        "uncertainty": 8
+      },
+      {
+        "feasible": 50,
+        "fixed": 0,
+        "points": 1275,
+        "uncertainty": 9
+      },
+      {
+        "feasible": 48,
+        "fixed": 0,
+        "points": 1176,
+        "uncertainty": 10
+      },
+      {
+        "feasible": 46,
+        "fixed": 0,
+        "points": 1081,
+        "uncertainty": 11
+      },
+      {
+        "feasible": 44,
+        "fixed": 0,
+        "points": 990,
+        "uncertainty": 12
+      },
+      {
+        "feasible": 42,
+        "fixed": 0,
+        "points": 903,
+        "uncertainty": 13
+      },
+      {
+        "feasible": 40,
+        "fixed": 0,
+        "points": 820,
+        "uncertainty": 14
+      },
+      {
+        "feasible": 38,
+        "fixed": 0,
+        "points": 741,
+        "uncertainty": 15
+      },
+      {
+        "feasible": 36,
+        "fixed": 0,
+        "points": 666,
+        "uncertainty": 16
+      },
+      {
+        "feasible": 34,
+        "fixed": 0,
+        "points": 595,
+        "uncertainty": 17
+      },
+      {
+        "feasible": 32,
+        "fixed": 0,
+        "points": 528,
+        "uncertainty": 18
+      },
+      {
+        "feasible": 30,
+        "fixed": 0,
+        "points": 465,
+        "uncertainty": 19
+      },
+      {
+        "feasible": 28,
+        "fixed": 0,
+        "points": 406,
+        "uncertainty": 20
+      }
+    ],
+    "points": 2079000
+  },
+  "rank": {
+    "commands": "0011100011100",
+    "groups": {
+      "commands": {
+        "histogram": {
+          "2": 2,
+          "4": 7,
+          "8": 16,
+          "16": 26,
+          "32": 28,
+          "64": 21,
+          "128": 8,
+          "256": 1
+        },
+        "observations": 109,
+        "perfect": 256
+      },
+      "parity": {
+        "histogram": {
+          "1": 1114,
+          "2": 899,
+          "4": 244,
+          "8": 26
+        },
+        "observations": 2283,
+        "perfect": 1
+      },
+      "rank_mod_4": {
+        "histogram": {
+          "1": 3932,
+          "2": 82
+        },
+        "observations": 4014,
+        "perfect": 1
+      },
+      "rank_mod_7": {
+        "histogram": {
+          "1": 4096
+        },
+        "observations": 4096,
+        "perfect": 1
+      },
+      "rank_mod_8": {
+        "histogram": {
+          "1": 4096
+        },
+        "observations": 4096,
+        "perfect": 1
+      },
+      "slot_mod_16": {
+        "histogram": {
+          "1": 4096
+        },
+        "observations": 4096,
+        "perfect": 1
+      },
+      "slot_mod_4": {
+        "histogram": {
+          "1": 3326,
+          "2": 377,
+          "4": 4
+        },
+        "observations": 3707,
+        "perfect": 1
+      },
+      "slot_mod_7": {
+        "histogram": {
+          "1": 3936,
+          "2": 80
+        },
+        "observations": 4016,
+        "perfect": 1
+      },
+      "slot_mod_8": {
+        "histogram": {
+          "1": 4080,
+          "2": 8
+        },
+        "observations": 4088,
+        "perfect": 1
+      }
+    },
+    "recovered": 4096,
+    "stream_sha256": "0840301aa6061cee7edda9e8c74589c18a4d6cbfe2d9f329a4f18c953207e3a5",
+    "submitted": 49152,
+    "tags": [
+      0,
+      1,
+      0,
+      1,
+      2,
+      2,
+      3,
+      4,
+      3,
+      4,
+      5,
+      5,
+      6
+    ]
+  },
+  "register": {
+    "age_gap_histogram": [
+      24576,
+      13312,
+      6144,
+      2816,
+      1280,
+      576,
+      256,
+      112,
+      48,
+      20,
+      8,
+      3,
+      1
+    ],
+    "all_inhibiting": 64,
+    "closed_instead": 6776,
+    "delivered": 24576,
+    "digest": "24321118fcd30e7dfeb5ff76b43030e02aef1fc6483d7e5cdb345de7f08639dc",
+    "held": 24576,
+    "hidden_patterns": 255,
+    "initial": 4096,
+    "isolated_aliases": 2187,
+    "longest": 12,
+    "marked_hidden": 0,
+    "marker_mismatch": 16839,
+    "max_hidden_age_us": 2420,
+    "maximum_us": 12420,
+    "motif": "111100111100",
+    "open_instead": 5866,
+    "patterns": 4096,
+    "same": 11934,
+    "writes": 49152
+  }
+}

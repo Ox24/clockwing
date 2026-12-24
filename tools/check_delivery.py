@@ -52,7 +52,7 @@ def lean(source, errors=(), keys=()):
         for term in errors:
             number = source[:source.index(term)].count("\n") + 1
             require(re.search(rf":{number}:\d+: error:", log), (term, log[-1600:]))
-        return
+        return log
     require(result.returncode == 0, log[:1200] + log[-1200:])
     names = set()
     for line in log.splitlines():

@@ -1,0 +1,5 @@
+session,job,rx_session,rx_job,read_ns,gate_ns,handoff_ns,arrival_ns,latch_ns,stations,wc,link,complete,operational,synced,coherent,domain,sources
+1,1,1,1,260000,306000,316000,346000,364000,2,4,1,1,1,1,1,ef008038ffffff6400beefccccaf,-
+1,2,1,2,510000,556000,566000,596000,614000,2,4,1,1,1,1,1,efff7f9cffffff6400beefccccaf,-
+1,3,1,3,760000,806000,816000,846000,864000,2,4,1,1,1,1,1,ef9600f6ffffff9600beefccccaf,-
+1,4,1,4,1010000,1056000,1066000,1096000,1114000,2,4,1,1,1,1,1,effffff6ffffff0000beefccccaf,-

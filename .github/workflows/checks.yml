@@ -21,11 +21,12 @@ jobs:
           sudo apt-get install -y elan
           elan toolchain install "$(cat lean-toolchain)"
           python3 -m venv "$RUNNER_TEMP/solver"
-          "$RUNNER_TEMP/solver/bin/pip" install --only-binary=:all: z3-solver==4.15.3.0 wasmtime==51.0.0
+          "$RUNNER_TEMP/solver/bin/pip" install --only-binary=:all: z3-solver==4.15.3.0 wasmtime==51.0.0 unicorn==2.1.4 pyelftools==0.32
           echo "$RUNNER_TEMP/solver/bin" >> "$GITHUB_PATH"
       - name: Test compiler and fixed-memory kernel
         run: |
           cargo fmt --all -- --check
+          rustfmt --edition 2021 --check hosts/bridge.rs hosts/firmware.rs
           cargo clippy --workspace --all-targets --locked -- -D warnings
           cargo test --workspace --locked
           lean proofs/IR.lean
@@ -37,17 +38,33 @@ jobs:
           lean proofs/Cooling.lean
           lean proofs/Guard.lean
           lean proofs/Timer.lean
+          lean proofs/Latch.lean
+          lean proofs/Reading.lean
+          lean proofs/Register.lean
           lake build
       - name: Check Lean, Z3, native, WebAssembly and bare-metal ARM targets
         run: |
           python3 tools/build.py --verify --arm
           python3 tools/adversarial.py
-          "$RUNNER_TEMP/solver/bin/python" research/cross_engine.py --compare research/results/wasmtime-04.json
+          "$RUNNER_TEMP/solver/bin/python" research/cross_engine.py --compare research/results/wasmtime-06.json
           "$RUNNER_TEMP/solver/bin/python" research/timers.py --check
           node tools/test_timer.cjs
+      - name: Test device adapters, ARM instructions, loss detection and diagnostic tags
+        run: |
+          mkdir -p "$RUNNER_TEMP/igh"
+          curl --retry 3 --fail --silent --show-error --location \
+            https://gitlab.com/etherlab.org/ethercat/-/raw/16a51c3c3aa28641dcb6398f38a9337619cd26ab/include/ecrt.h \
+            -o "$RUNNER_TEMP/igh/ecrt.h"
+          python3 tools/devices.py --ecrt "$RUNNER_TEMP/igh" --arm
+          "$RUNNER_TEMP/solver/bin/python" research/arm.py --check
+          python3 research/latches.py --check
+          node tools/test_latches.cjs
+          "$RUNNER_TEMP/solver/bin/python" research/paths.py --devices --check
+          "$RUNNER_TEMP/solver/bin/python" validation/check.py dist/devices/rank/direct.wasm dist/devices/rank/Timing.lean --compare research/results/rank-validation.json
       - name: Check delivery proofs, full transfers and false cost claims
         run: |
           python3 tools/check_delivery.py --full
+          python3 tools/check_tracking.py
           "$RUNNER_TEMP/solver/bin/python" research/paths.py --check
       - name: Validate direct Wasm data semantics and reject changed binaries
         run: |
@@ -64,6 +81,8 @@ jobs:
           python -m pip install --only-binary=:all: z3-solver==4.15.3.0 yowasp-yosys==0.72.0.0.post1310 yowasp-runtime==1.96 wasmtime==47.0.1
           python validation/guard.py --compare research/results/guards.json
           python validation/guard.py --timed --compare research/results/timed-guards.json
+          python validation/guard.py dist/devices/rank/guard.v dist/devices/rank/Timing.lean --compare research/results/rank-guard.json
+          python validation/guard_sim.py --devices --compare research/results/rank-guard-sim.json
           python validation/test_guard.py
           python validation/guard_sim.py --compare research/results/guard-sim.json
           python validation/guard_sim.py --timed --compare research/results/timed-guard-sim.json
@@ -97,6 +116,15 @@ jobs:
           ./clockwing price examples/diverter.cw profiles/pac.host 3 2 8000 3300 100
           if ./clockwing price examples/diverter.cw profiles/pac.host 3 2 8000 3300 101; then exit 1; fi
           "$RUNNER_TEMP/solver/bin/python" research/paths.py --kit --check
+          ./clockwing domain examples/diverter.cw profiles/pac.host devices/diverter.domain --verify
+          ./clockwing domain examples/diverter.cw profiles/pac.host devices/diverter.domain --replay devices/loss.csv | diff -u devices/generated/diverter/faults.csv -
+          ./clockwing domain devices/rank.cw devices/rank.host devices/rank.domain --audit devices/rank.csv | diff -u devices/generated/rank/trace.csv -
+          python3 tools/devices.py --kit
+          python3 tools/tracking.py --kit
+          python3 research/latches.py --kit --check
+          "$RUNNER_TEMP/solver/bin/python" research/arm.py --kit --check
+          "$RUNNER_TEMP/solver/bin/python" research/paths.py --kit --devices --check
+          "$RUNNER_TEMP/solver/bin/python" validation/check.py devices/generated/rank/direct.wasm devices/generated/rank/Timing.lean --compare research/results/rank-validation.json
           ./clockwing guard examples/diverter.cw profiles/pac.host --verify
           ./clockwing guard examples/diverter.cw profiles/pac.host --limits 1073 1419
           if ./clockwing guard examples/diverter.cw profiles/pac.host --limits 1000 420; then exit 1; fi

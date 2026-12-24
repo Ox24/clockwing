@@ -1,0 +1,27 @@
+{
+  "cutoff": 96,
+  "max_age_at_release": 314,
+  "period": 1000,
+  "property_counterexamples": {
+    "health": "unsat",
+    "hold": "unsat",
+    "missing": "unsat",
+    "origin": "unsat",
+    "preservation": "unsat",
+    "publication": "unsat",
+    "rearm": "unsat",
+    "reset": "unsat",
+    "window": "unsat"
+  },
+  "publish": 106,
+  "register_bits": 2151,
+  "rtl_sha256": "3ef074b252f100008665933498757864733d999315f8d30d2f128bae07277528",
+  "transition_mismatch": "unsat",
+  "witnesses": {
+    "arm": "sat",
+    "last_offer": "sat",
+    "publish": "sat",
+    "reset": "sat",
+    "silence": "sat"
+  }
+}

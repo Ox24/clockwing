@@ -195,3 +195,13 @@ td.ok{color:var(--teal)}td.fault{color:var(--rust);background:#fff1e7}
 .path-trial .note code{display:inline;padding:0;border:0;font:inherit}
 .path-trial .choices button{flex-basis:95px}
 @media(min-width:1051px) and (max-width:1280px){nav>div{gap:20px}}
+
+.device-link{display:grid;grid-template-columns:1.55fr 1fr;align-items:center;gap:7%;padding:clamp(25px,3vw,40px);margin-top:42px;border-radius:6px;color:#fbf8ef;background:var(--ink)}
+.device-link h3{margin:0 0 10px;font:400 clamp(29px,2.7vw,39px)/1.1 Georgia,serif;letter-spacing:-.04em}
+.device-link p{font-size:16px;color:#d4e5e0}.device-link .actions{margin-top:16px;gap:8px 18px}.device-link a{color:#94dbca}.device-link a:hover{color:white}
+.device-link dl div{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:5px 12px;border-bottom:1px solid #45696b;padding:9px 0}
+.device-link dd{color:#ffcbab;font:600 16px var(--mono)}.device-link dt{font-size:14px}
+@media(min-width:761px) and (max-width:1070px){nav>div{gap:16px}nav{padding:14px 0;gap:12px;font-size:14px}}
+@media(max-width:760px){.device-link{grid-template-columns:1fr;gap:15px}.device-link dt,.device-link dd{font-size:14px}}
+@media(max-width:510px){nav>div>a[href="#wasm"]{display:none}}
+@media(max-width:370px){nav>div>a[href="#timing"],nav>div>a[href="index.html#timing"]{display:none}nav>div{gap:4px}}

@@ -20,6 +20,7 @@ const HELP: &str = concat!(
   clockwing prove TASK [maximum transitions, default 100000]
   clockwing run TASK HOST TRACE
   clockwing bus TASK HOST CAPTURE.bus
+  clockwing domain TASK HOST LAYOUT [--rust | --lean | --verify | --replay LOG | --audit LOG]
   clockwing ir TASK
   clockwing smt TASK > obligations.smt2
   clockwing vc TASK > Scan.lean
@@ -144,6 +145,30 @@ fn run(a: &[String]) -> Check<String> {
         ("verify", 3) => verify(&p, &host()?),
         ("refine", 4..=6) => delivery::run(&p, &host()?, &a[3..]),
         ("price", 7..=9) => delivery::price(&p, &host()?, &a[3..]),
+        ("domain", 4..=6) => {
+            let h = host()?;
+            let layout = clockwing_lang::domain::Domain::parse(&p, &h, &read(&a[3])?)?;
+            match &a[4..] {
+                [] => layout.describe(),
+                [mode, log] if matches!(mode.as_str(), "--replay" | "--audit") => {
+                    layout.replay(&read(log)?, mode == "--audit")
+                }
+                [mode] if mode == "--rust" => layout.rust(),
+                [mode] if mode == "--lean" => layout.lean(),
+                [mode] if mode == "--verify" => {
+                    layout.describe()?;
+                    verify(&p, &h)?;
+                    let certificate = checker("lean", &["--stdin"], layout.lean()?)?;
+                    for name in clockwing_lang::domain::OBLIGATIONS {
+                        if !certificate.contains(&format!("'Device.{name}' ")) {
+                            return Err(format!("missing device certificate declaration {name}"));
+                        }
+                    }
+                    Ok(format!("{}Z3 and Lean · scan, mapping, transfer and latch obligations checked\nDriver, time bounds and physical endpoint require external evidence.\n{}",layout.describe()?,certificate))
+                }
+                _ => Err(HELP.into()),
+            }
+        }
         ("guard", 3..=6) => {
             let h = host()?;
             let g = clockwing_lang::guard::Guard::new(&p, &h)?;

@@ -1,0 +1,10 @@
+# Unaligned little-endian signed words. Both i16 and i32 occur.
+domain 14 2 4
+transport 12 30
+latch 110 4
+aperture 8 2
+limits 120 120
+read request local 1 i16
+read low     local 3 i32
+read high    local 7 i16
+write command     11 i16

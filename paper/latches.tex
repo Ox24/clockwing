@@ -1,0 +1,334 @@
+\documentclass[conference,10pt,letterpaper]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb}
+\usepackage{newtxtext,newtxmath}
+\usepackage{graphicx,booktabs,array,microtype,url}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Which Command Reaches the Device? Timing and Lost Writes in Periodic Control},pdfauthor={Timur Tasci},pdfsubject={Clockwing technical note 0.6.0},pdfkeywords={real time, device synchronization, delivery loss, distinct subsequences, Lean, WebAssembly}}
+\urlstyle{same}
+\makeatletter
+\let\inputrows\@@input
+\makeatother
+\newcommand{\cw}{\textsc{Clockwing}}
+\newcommand{\us}{\ensuremath{\,\mu\mathrm{s}}}
+\newcommand{\ns}{\ensuremath{\,\mathrm{ns}}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\ind}[1]{\mathbf{1}\{#1\}}
+\newtheorem{theorem}{Theorem}
+\setlength{\emergencystretch}{1.2em}
+\setlength{\textfloatsep}{10pt plus 2pt minus 1pt}
+\setlength{\floatsep}{8pt plus 2pt minus 1pt}
+\pagestyle{plain}
+\raggedbottom
+\title{Which Command Reaches the Device?\\[3pt]
+\large Timing and Lost Writes in Periodic Control}
+\author{\IEEEauthorblockN{Timur Tasci}
+\IEEEauthorblockA{Independent Researcher\\
+Clockwing technical note 0.6.0 \enspace$\cdot$\enspace 24 December 2026}}
+\begin{document}
+\maketitle
+\thispagestyle{plain}
+
+\begin{abstract}
+A controller can compute a fallback on time while a device continues to issue the previous command. Even a complete log of device values can conceal lost writes. We analyze a periodic sender and one sampled register under bounded delay, clock error, setup and hold. An exact timing interval identifies when each successful write has a unique slot. We count the delivery patterns compatible with any observation in that interval. Given a fixed command stream and $q$ diagnostic labels, numbering occurrences of each command separately modulo $q$ maximizes the number of distinct observation histories. Lean checks the argument and connects one WebAssembly file to five specified bits in a model of the output image. In a twelve-write example, 255 nonempty loss patterns leave all commands unchanged. One alternating bit detects every such pattern. Three bits distinguish all 4,096 patterns for this trace. We also give cases where the same three bits are insufficient. Tests use synthetic traffic and emulated instructions.
+\end{abstract}
+
+\begin{IEEEkeywords}
+periodic control, networked control, data age, loss detection, sequence numbers, formal verification
+\end{IEEEkeywords}
+
+\section{A timely fallback that never arrives}
+
+A sorting gate opens on two consecutive good readings. On job 2 the command is open. On job 3 the input working counter is five where six were expected. The controller withdraws permission and hands an inhibiting image to its transport on time. That write disappears. At the next sampling event the register still contains the command from job 2. Its input can already be $1{,}420\us$ old against a $420\us$ requirement.
+
+Three instruments give different evidence here. The local receipt records a successful handoff. A transport trace records loss. A device trace records the value actually latched. If two successive commands are equal, even the third instrument may miss the loss. This note asks when timestamps associate a write with one event, what the device values reveal about losses and how best to spend a few spare bits under a precise counting objective. A model with an independent watchdog has different dynamics.
+
+Time-triggered programming gives communication and computation events a shared schedule~\cite{giotto}. Input age can depend on the entire distributed cause-effect chain~\cite{age}. A process running inside a container presents one particular boundary between an application and the system scheduling it~\cite{walker,tasci}. Here the controller could equally well be a bare-metal task. We take a local handoff bound and an oldest input time as premises~\cite{tasci2026clockwing}. The new event of interest is the sampling of a remote output register.
+
+This distinction has precedent in the study of synchronized EtherCAT systems. Sung et al.\ include controller execution, communication and device processing in the delay analysis~\cite{sung}. As one hardware example, the ET1200 can update digital outputs on SYNC0. The mode and watchdog configuration matter~\cite{et1200}. Domain and master status are useful inputs to a controller~\cite{igh}. They cannot by themselves identify a future update at an actuator. The register below is a stated model. Applying it to any installation requires evidence about that configuration.
+
+\section{From local handoff to device selection}
+
+\subsection{Timing contract}
+
+Let $P>0$ denote the common period. Times in this section are integer microseconds relative to cycle origin $iP$. The sender has nominal release $\phi$ and local response bound $R$. On a delivered write, handoff occurs in $[\phi,\phi+R]$ and register arrival follows by $[a,b]$, with $0\leq a\leq b$. The event that samples the register occurs in $[t-u,t+u]$. All intervals include both endpoints. Error $u\geq0$ covers the total uncertainty relative to the chosen time base. The box permits independent choices, including at successive events.
+
+A write must arrive at least $S$ before the current event and strictly more than $H$ after the previous one. Both margins are nonnegative. The response from nominal release to the event may be at most $\Delta$. The oldest contributing sample can be as early as $e$, possibly before the origin. Its maximum age at that event is $F$. This treats $e$ as an input bound. A filter carrying older state needs its own history analysis~\cite{tasci2026sample}.
+
+\begin{theorem}[Admissible latch times]\label{th:slot}
+Put
+\begin{align}
+ A &= \phi+R+b+S,\\
+ B &= \min\{\phi+P+a-H-1,\;\phi+\Delta,\;e+F\}.
+\end{align}
+The four requirements hold for every choice in the box exactly when
+\begin{equation}\label{eq:band}
+                 A+u\leq t\leq B-u.
+\end{equation}
+\end{theorem}
+\begin{IEEEproof}
+The latest arrival and earliest latch give the lower endpoint. For the other direction, the previous latch can occur at $t-P+u$. Its hold interval must end strictly before $\phi+a$. The strict inequality costs one tick on the integer lattice. The latest current latch also faces both absolute limits $\phi+\Delta$ and $e+F$. These choices are allowed. Conversely every earlier or later choice toward the interior respects the same inequalities by monotonicity.
+\end{IEEEproof}
+
+If $A\leq B$, the greatest integer uncertainty is $\lfloor(B-A)/2\rfloor$. The lower of two possible central offsets is $A+\lfloor(B-A)/2\rfloor$. For a movable target the largest local response allowed by the register is
+\begin{equation}\label{eq:inverse}
+               R_{\max}=B-\phi-b-S-2u.
+\end{equation}
+A negative ceiling admits no nonnegative response. A separate local deadline still applies. These formulas allow arbitrary integer event offsets. A host restricting $t$ to a cycle must also intersect~\eqref{eq:band} with its allowed offsets. Correlated errors can make the box conservative.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/aperture.pdf}
+\caption{End of one cycle, enlarged. The latest arrival needs 12 more microseconds of setup. The permitted target must fit its entire uncertainty band between 352 and 365. The four dots show all integer choices at $u=5$.}
+\label{fig:window}
+\end{figure}
+
+\subsection{Loss and selection}
+
+Number the writes and events from zero. At most one arrival is possible per write. A missing write never arrives later. There are no retransmissions, other writers, spontaneous register changes or torn observations. The device holds its last value. Assume an initial write 0 is known to have arrived before its sampling event with setup satisfied. The sender's subsequent commands are fixed independently of loss.
+
+\begin{theorem}[Selection]\label{th:select}
+For a valid stream under~\eqref{eq:band}, the most recent arrival meeting setup at event $i$ has index $j$ exactly when $j$ is the greatest delivered index at most $i$. The age of the selected sample is bounded by $F+(i-j)P$.
+\end{theorem}
+\begin{IEEEproof}
+Each delivered write meets setup at its own event. The hold inequality excludes every subsequent write through the end of that event's hold interval. Adjacent event windows are ordered, since $P-2u\geq R+(b-a)+S+H+1$. Consequently delivered arrivals are strictly ordered by index. The latest eligible index is therefore the last delivered one. The timestamp of its input is at least $jP+e$. Subtract that from $iP+t+u$ and use $t+u\leq e+F$.
+\end{IEEEproof}
+
+The proof of selection uses integer nanosecond instants within the declared microsecond limits. The one-tick strict bound in Theorem~\ref{th:slot} concerns the design grid. It does not impose a new microsecond quantization on arrivals. The age bound applies to a command with valid source timestamps. A fallback can lack such a sample. Unbounded loss gives no uniform finite age bound.
+
+\subsection{Two ways to miss the same window}
+
+The example has $P=1{,}000$, $\phi=180$, $R=74$, $[a,b]=[32,86]$, $(S,H)=(12,4)$, $\Delta=220$ and $F=420$. One source has nominal timestamp $-40$ and uncertainty 15, giving $e=-55$. Thus $A=352$ and $B=365$. At $u=5$, offset 360 uses the whole age budget while leaving 35 microseconds of device response slack. At 361, age can reach 421. At 356, the earliest event is one tick too early for setup. Moving to 358 tolerates $u=6$ (Fig.~\ref{fig:window}).
+
+The local task deadline is $180\us$. Its margin of 106 is misleading for adding code. Equation~\eqref{eq:inverse} gives $R_{\max}=77$, leaving three microseconds. The diagnostic program below takes 66 instructions on the intermediate machine. Under the original profile its bound is $20+10+66\cdot2+10=172$. It clears the local deadline but exceeds the device ceiling by 95. This is a rejected deployment. A separate hypothetical host uses $\phi=148$ and a one-microsecond instruction price. Its response is 106, its handoff limit is again 254 and its movable ceiling is 109. The latest latch is now 217 after nominal release. Neither instruction price has been measured on a target.
+
+\section{What can be inferred from register values?}
+
+Let $x_0,\ldots,x_n$ be the known symbols sent, including the initial one. A symbol can be the command alone or the pair of command and diagnostic label. The register produces $y_0=x_0$ and, for $i>0$,
+\begin{equation}\label{eq:hold}
+y_i =
+\begin{cases}
+x_i & \text{if write }i\text{ arrives},\\
+y_{i-1} & \text{otherwise}.
+\end{cases}
+\end{equation}
+Theorem~\ref{th:select} justifies this recurrence for every allowed stream. Conversely, if $e\leq\phi+R$, every delivery mask has a realization. Use sample time $e$, handoff $\phi+R$, delay $a$ and latch $t$ in each cycle. Remove exactly the erased writes. This is a witness in the timing box. It makes no claim that a particular network could independently drop every chosen subset.
+
+\subsection{Decoding an observation}
+
+When $y_0=x_0$, the number of delivery masks producing the entire observation is
+\begin{equation}\label{eq:masks}
+ M(x,y)=\prod_{i=1}^{n}
+ \left(\ind{y_i=x_i}+\ind{y_i=y_{i-1}}\right).
+\end{equation}
+A different initial value or length is impossible. At each position the known preceding observation fixes the hold value. Every permitted choice leaves the same value for the next step. This proves the product rule and gives a decoder. Factors of zero reject the trace. Factors of one force a unique decision. At a factor of two, both choices survive independently, even after considering all future samples.
+
+For a perfect-looking log $y=x$, this reduces to $2^r$, where $r$ counts adjacent equalities including the first comparison with $x_0$. An alternating bit stored and sampled with the command removes all such equalities, including across identical values. Hence a complete perfect-looking log implies every write arrived. This is a passive diagnostic. Classical alternating-bit protocols use acknowledgment and retransmission~\cite{alternating}. Here the sender never waits for a reply. One missed observation can hide a mismatch. A slot label modulo $q$ at an isolated event agrees with a held label whenever the number of slots since delivery is divisible by $q$.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/tag-history.pdf}
+\caption{A known initial value followed by twelve writes. Writes 3 and 4 are lost. The command alone never differs. The slot bit exposes the first loss but matches again at 4. Counting earlier uses of each command exposes both. The shaded first column is the initial register.}
+\label{fig:trace}
+\end{figure}
+
+\begin{theorem}[Recovering every mask]\label{th:threshold}
+All $2^n$ delivery patterns have distinct observation histories if and only if $x_0,\ldots,x_n$ are pairwise distinct. Given fixed commands $c_i$ with labels from a common alphabet of size $q$, full recovery is possible precisely when
+\begin{equation}
+ q\geq\max_c \#\{i:0\leq i\leq n,\; c_i=c\}.
+\end{equation}
+\end{theorem}
+\begin{IEEEproof}
+A repeat at positions $j<i$ permits loss of every intervening write after a delivery at $j$. Arrival and loss at $i$ then produce identical histories, and the continuations can be identical. Conversely, with distinct symbols each retained value differs from the next issued one. All factors in a possible trace equal one. This requires a different label at each occurrence of a given command. Numbering those occurrences from zero suffices.
+\end{IEEEproof}
+
+Figure~\ref{fig:trace} uses a detector word \code{111100111100} following a known low reading. With ready true and blocked false, two consecutive high readings open the gate. The commands after initialization are \code{011100011100}. There are eight adjacent equalities. Thus 256 patterns look perfect and 255 of them lose at least one write. Counting the known initial zero, there are seven zeros and six ones. Seven labels therefore suffice for complete recovery. If all twelve commands stay closed, thirteen labels are necessary. A marker never authenticates the signal or proves motion of a physical gate.
+
+\section{Choosing labels when some histories coincide}
+
+How should one label repeated commands when the alphabet is too small for Theorem~\ref{th:threshold}? We optimize the number of distinct complete histories available to an observer. The criterion gives equal weight to each distinct history. It assigns no distribution to the loss masks.
+
+\subsection{A counting recurrence}
+
+Let $D$ be the number of distinct observation prefixes so far. Let $E_s$ be the number ending in symbol $s$ and $d_s=D-E_s$. Initially $D=1$ and only $E_{x_0}=1$ is nonzero. On sending $s$, every prefix has one extension ending in $s$. Holding yields an additional extension precisely for the $d_s$ prefixes ending in another symbol. Histories that differ at an earlier position stay distinct. Consequently
+\begin{equation}\label{eq:rec}
+ D'=D+d_s,\qquad E'_s=D,\qquad E'_z=E_z\quad(z\ne s).
+\end{equation}
+Equivalently $d'_s=d_s$ and $d'_z=d_z+d_s$ for $z\ne s$. Counting takes one table update per write using $E$ and $D$. Integer size grows with the horizon.
+
+The same last-symbol recurrence occurs in counting distinct subsequences~\cite{subseq}. In this instance the counts coincide with the number of distinct subsequences of $x_1\cdots x_n$ including the empty word and excluding nonempty words starting with $x_0$. Assign the empty word to class $x_0$. On reading $s$, the class ending in $s$ is replaced by all eligible prefixes with $s$ appended. This includes earlier words ending in $s$ since their prefixes persist. When $s=x_0$ the forbidden one-letter word is replaced in the count by the empty word itself. Thus the class size becomes $D$ in both cases. This relates the counts, although observation histories all have fixed length. Flaxman et al.\ analyze cyclic strings maximizing distinct subsequences for a freely chosen alphabet~\cite{cyclic}. Here a fixed command at each position restricts which symbols can be issued.
+
+\subsection{A separate counter for each command}
+
+\begin{theorem}[Maximum number of histories]\label{th:maximum}
+Fix any command sequence $c_0,\ldots,c_n$ and $q>0$. At each position set
+\begin{equation}
+ x_i=\left(c_i,\;\#\{j<i:c_j=c_i\}\bmod q\right).
+\end{equation}
+This rule maximizes $D$ among all fixed assignments of $q$ labels to that same sequence, including assignments chosen with knowledge of the entire command sequence.
+\end{theorem}
+\begin{IEEEproof}
+First, the rule always uses a label of maximum $d$ among symbols of the requested command. Initially all unused symbols tie, and the initial pair has $d=0$. Within a command, keep the labels in circular order beginning at the next counter value. Their $d$ values are nonincreasing. Issuing the first adds its $d$ to every other entry and leaves its own unchanged, so it can move to the back. Other commands gain a common amount. This proves the order invariant.
+
+For optimality let $G$ follow this rule and $C$ be any competitor. Inductively maintain $D_G\geq D_C$ and a matching $f$ of competitor symbols to greedy symbols preserving commands with $d_G(f(z))\geq d_C(z)$ for each $z$. A permutation aligning the initial pairs suffices at the start.
+
+Suppose $C$ issues $c$ with $h=f(c)$ and $G$ issues $g$. Then $d_G(g)\geq d_G(h)\geq d_C(c)$, proving the new total bound. If $h=g$, keep the matching. Otherwise swap $g$ and $h$ in its image. The chosen symbols are now matched, each keeping its previous $d$. For the displaced symbol $z$ with $f(z)=g$, the new inequality follows from
+\[
+ d_G(h)+d_G(g)\ \geq\ d_C(c)+d_C(z).
+\]
+All unaffected pairs gain at least as much on the greedy side. Induction completes the proof.
+\end{IEEEproof}
+
+The theorem does not require the controller to know future commands. It compares with fixed sequences, excluding schemes that adapt to acknowledgments. Full recovery is sometimes possible using the same number of bits for a longer horizon than a global slot counter allows. This depends on the multiplicities of commands.
+
+\subsection{A different objective gives a different answer}
+
+Suppose the command is constant, the known initial bit is 0 and three subsequent labels are available for assignment using one bit. The alternating sequence 101 yields five distinct histories. Sequence 111 yields four. Assume independent loss probability $p$. Count how many decisions remain undetermined after observing all three events, equivalently $\log_2 M$ for the realized history. At a given event this happens exactly when the preceding register equals the new symbol. For 101 the probabilities are $0,p,p(1-p)$. For 111 they are $0,1-p,1-p^2$. At $p=0.9$ the expected counts are 0.99 and 0.29 respectively. The second assignment leaves fewer unknown decisions. Lean checks the two history counts and weighted sums over all eight masks using integer weights. The value of $p$ is an illustrative counterexample, with no empirical interpretation.
+
+\section{A controller and a checked instance}
+
+\subsection{Language and host}
+
+A \cw{} task reads an immutable input image, stages updates to local state and outputs, and commits them together after a final time reading. On rejection it resets state and selects the declared fallback. Expressions have bounded integer ranges or Boolean values. There is no recursion, unbounded loop, allocation, I/O call or blocking primitive in the scan language. Timers use sampled observations~\cite{tasci2026timer}. A separate host profile supplies scheduling and link bounds. A third file relates the ports to a device. For the original task with a diagnostic marker, part of the configuration reads
+\begin{verbatim}
+domain 8 3 6
+transport 32 86
+latch 360 5
+aperture 12 4
+limits 220 420
+read detected eye 0 bit3
+write divert      5 bit2
+write inhibit     5 bit3
+marker 6 bit0
+\end{verbatim}
+The first line declares the byte width, station count and working counter. The full example adds two inputs from a second source. Each physical bit has a single owner. The emitter verifies that input and output ranges are separate and inside the image. A model of the patch operation preserves the input bits. Data outside declared outputs pass through unchanged.
+
+The Rust host uses separate input and shadow buffers. Before admission, it checks generation, source labels, station and working-counter status, link, synchronization and timestamp constraints. The controller handles a stale or invalid input with the declared fallback if the host can still offer an image. An incoherent snapshot, exhausted clock, missed work bound or absent prior receipt instead inhibits transfer and locks the host. A fresh session is required for restart. The two outcomes matter because a locked sender cannot force any new value onto the wire.
+
+The function supplying the closing timestamp runs after preparation. The reserved tail covers the remaining decision, packing and local handoff. A late receipt locks subsequent offers and gives no means to undo any transfer already made. A host that stalls entirely needs independent supervision~\cite{tasci2026guard}. Neither the fallback value nor the hold policy is asserted safe for a particular plant. Even for a fixed performance criterion, the effect of replacing a lost command by zero or retaining it depends on the system~\cite{schenato}. Loss estimation using plant state observations~\cite{estimation} addresses a different information source.
+
+\subsection{From bytes to command labels}
+
+The \code{Rank} example stores the preceding good reading and two bounded counters, initially zero. Its core expressions are
+{\footnotesize
+\begin{verbatim}
+let good = detected && ready && !blocked
+let open = seen && good
+let rank = select(open, nopen, nshut)
+let half = rank / 2
+let top = half / 2
+let inc = select(rank == 6, 0, min(6, rank + 1))
+\end{verbatim}
+}
+The command chooses which counter to read and then advance. The counter range is 0 through 6. The unused three-bit value 7 accompanies the fallback. The three diagnostics occupy byte 6, bits 0 through 2, separately from the two command bits in byte 5. They must be co-latched and have no actuating function.
+
+Our verification strategy follows a per-program approach. Rattle pairs programs with proof obligations using AnTT~\cite{rattle}. Here a compiler produces propositions in Lean over a bounded controller listing, a restricted WebAssembly decoder and the exact binary~\cite{tasci2026refinement}. General lemmas establish language and timing rules. A generated instance supplies concrete instructions and bounds. An additional application specification fixes the intended meaning of the pins independently of their names. Lean checks the following chain.
+
+\begin{enumerate}
+\item The listed plan and the byte sequence of the direct WebAssembly file agree under the restricted interpreter. Range invariants hold across calls. Conversion checks the concrete state transition against a separate formula for the counters and five output bytes. A rejected completed transaction has reset state and the logical fallback $(0,1,1,1,1)$.
+\item A fresh instance accepts any finite nonempty series of Boolean input triples under a particular admitted calling convention. The host writes bytes 0, 1 and 2, starts with matching job and sequence, valid input, age 223 and start offset 20, finishes at offset 96 and reads outputs 0 through 4. The starting 32-bit job number is arbitrary. All five returned bytes are proved equal to the intended command, its complement and three separate tag digits. The first command is inhibiting.
+\item The modeled output patch takes arbitrary background bits at every slot. Reading physical bit positions 42, 43, 48, 49 and 50 returns precisely those five digits. This projection is injective on the fourteen normal command-label pairs. A second check covers the fallback at these positions.
+\item At the configured latch, Theorem~\ref{th:select} connects physical selection to~\eqref{eq:hold}. A constructive timing witness realizes every mask. Thus the generated list of histories has no duplicates and contains exactly the projected observations attainable with a known first delivery. Its length dominates every other fixed seven-label assignment on the same commands.
+\end{enumerate}
+
+The combined theorem is \code{Tracking.device}. The first command and the tag counters start afresh at initialization. The optimality claim applies within an uninterrupted run of accepted scans. An observer must reestablish the initial value after a reset. Feedback from the actuator may change the next command stream, so the comparison fixes the sensor word.
+
+Two mutation tests check the independent specification. First exchange the logical addresses of the two least significant label bits. Regenerate the module, listing and proof. Its named postconditions still hold. Executing two jobs in V8 changes the second tag from 1 to 2 when read at the required logical addresses. The conversion proof fails. Next keep the original binary and exchange the physical addresses of just these two bits. The generic layout remains disjoint and the timing audit passes. The second tag in the process image again changes from 1 to 2. This time the physical specification fails.
+
+\section{Experimental evaluation}
+
+The release includes source files, generated examples, an executable checker and scripts for repeating the experiments~\cite{devicekit}. We use explicit enumeration where the horizon is small. The larger results compare independent implementations. Counts over constructed grids below describe those grids alone.
+
+\subsection{Admission and boundary cases}
+
+We sweep the upper delay $b=32,\ldots,130$, uncertainty $u=0,\ldots,20$ and offset $t=0,\ldots,999$. The original controller and all other parameters are fixed. A Python event calendar enumerates all 2,079,000 points. It places the latest arrival before the earliest sampling event and the earliest next arrival after the latest hold boundary, then checks response and age at the latest event. A browser build of the compiler supplies the admissible intervals independently. We compare endpoints and the complete accepted sets by digest.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/calendar.pdf}
+\caption{The free target admits $68-2u$ of 99 upper delay bounds at each uncertainty. The fixed target loses every remaining case when $u$ reaches 6 because $360+6+55>420$. Lines connect integer trials.}
+\label{fig:cal}
+\end{figure}
+
+Exactly 26,236 offsets pass across all pairs. There are 1,008 feasible pairs with movable target and 363 at offset 360 (Fig.~\ref{fig:cal}). The calculation has a closed check. Since $A=266+b$ and $B=365$, feasible upper delays satisfy $b\leq 99-2u$. The number of offsets at that uncertainty summed over all delays is the triangular number $(68-2u)(69-2u)/2$. For the fixed target the additional conditions are $b\leq94-u$ and $u\leq5$.
+
+A second test deliberately violates the delay premise. With latch at 365 and setup 12, an arrival at 353 meets setup exactly. It can still violate the transport limit if the handoff was at 254. Moving arrival one nanosecond later makes selection uncertain. The trace reader reports that uncertainty explicitly, instead of guessing which command was sampled.
+
+\subsection{Losses and observable histories}
+
+For the example in Fig.~\ref{fig:trace}, each of 4,096 loss masks follows a fresh known delivery. All local handoffs are on time. Of 49,152 subsequent attempts, 24,576 are lost. Among these the register shows the intended command 11,934 times, open instead of closed 5,866 times and closed instead of open 6,776 times. The worst age bound in this experiment reaches $12{,}420\us$. Restricting to complete traces whose command values agree everywhere still permits $2{,}420\us$. For 2,187 individual lost writes even the alternating bit and command both match at that slot. Every nonempty loss pattern is detected somewhere by the complete marked trace.
+
+The command projection yields 109 histories. Adding the slot bit gives 2,283. A slot number modulo eight gives 4,088. Three bits used for seven normal per-command labels give 4,096. A second replay runs the diagnostic controller and reconstructs every mask from the selected symbols. To test sensitivity to the input, we also vary the detector word.
+
+\begin{table}[t]
+\caption{Distinct histories over all twelve-reading words}\label{tab:counts}
+\centering
+\small
+\setlength{\tabcolsep}{4.6pt}
+\begin{tabular}{clrrr}
+\toprule
+$q$ & Label source & Minimum & Sum & Complete\\
+\midrule
+\inputrows latch_counts.tex
+\bottomrule
+\end{tabular}
+\end{table}
+
+We next enumerate all 4,096 detector words and all 4,096 masks for each, for 16,777,216 pairs. Each word starts after a known low reading. Ready and blocked stay fixed. A JavaScript experiment obtains each command and diagnostic word from the compiler's replay and enumerates the masks for nine encodings. An independent Python calculation uses~\eqref{eq:rec}. All counts agree. Table~\ref{tab:counts} gives the smallest number of histories on any word, the sum across all words and the number of words allowing complete mask recovery. A slot label uses the index modulo $q$. The eight-label per-command case spends all eight values on normal commands. It has no spare fallback code.
+
+The inputs yield 616 distinct command sequences. We retain the multiplicity of detector words, so the sum weights commands accordingly. Seven per-command labels give full recovery on 277 inputs, exactly the inputs whose most common command occurs seven times. Seven slot labels do so on 32. Comparing different alphabet sizes changes the result. Seven per-command labels yield more histories than eight slot labels on 2,171 detector words, fewer on 1,528 and the same number on 397. Their sum is 15,881 smaller despite more cases of full recovery.
+
+We also compare against \emph{every} labeling of short arbitrary words. Fix initial command and label zero by symmetry. Use two commands and two labels over seven writes, two and three over five writes, and three and three over four writes. These grids have 30,721 candidate assignments in total. The script constructs 2,450,960 complete observation paths, retaining duplicates until the last step. The per-command rule attains the largest number of distinct histories on each of the 241 command words.
+
+\subsection{Sub-microsecond failures}
+
+The host receives nanoseconds and the task accepts integer microseconds. Define $U(x)=\lceil x/1000\rceil$. Although $0\leq1000U(x)-x\leq999$, subtracting two rounded readings can certify a duration too early. If $U(b)-U(a)\geq d$ then $b-a\geq1000d-999$. With $a=1{,}000\ns$ and $b=2{,}000{,}001\ns$, a nominal $2{,}000\us$ duration passes the rounded test 999 nanoseconds early. The same issue affects a response budget anchored to the first high reading.
+
+The host therefore stores the actual first high time. At each qualifying decision it checks elapsed nanoseconds and on first qualification compares the latest allowed local handoff with the original budget. A contradiction forces fallback and reset. The rounding inequalities and the monitor condition on sampled high runs are proved in Lean. These results concern samples, leaving activity between two samples unobserved.
+
+In a C test, independently vary the first and third read offsets from 1 through 1,000 nanoseconds with a one-millisecond period. Both round to one microsecond. In 499,500 of a million pairs the third offset is smaller and the nominal two-millisecond threshold is premature. Every such attempt is rejected. In a second series the fourth offset is $10\us$ and the remaining work allowance is $106\us$. Of 1,000 first offsets, 999 exceed the $3{,}115\us$ response budget at the latest handoff. The boundary at 1,000 nanoseconds passes. Including intervening low readings, these tests execute 4,005,000 scans.
+
+\subsection{Portable execution checks}
+
+A C host and a Rust adapter exercise ten synthetic exchanges both with plain metadata and with the public IgH 1.7.0 header. The two versions agree. The adapter reads domain and master state fields and relies on separate health checks. No master library or network device is opened. A separate mixed-width test covers all 65,536 signed 16-bit values and clamps 65,235 of them to the interval $[-200,100]$.
+
+We compile four Rust controller images for the Cortex-M4 target with Rust 1.90.0, size optimization and fat link-time optimization. Unicorn 2.1.4 executes six recorded synthetic traces containing 52 jobs. Shadow images, statuses, input ages and handoff limits agree with the host model. The deepest observed stack pointer displacement is 3,100 bytes during a batch and 2,372 bytes within scans, measured from the same initial stack top. The latter already includes the 1,472-byte controller object containing the 1,280-byte virtual machine. These are sample maxima on a mapped 4,096-byte stack. They exclude interrupts and separately mapped input, output and program storage. Instruction emulation supplies neither a worst-case stack proof nor cycle timing.
+
+For the direct WebAssembly file of \code{Rank}, the checked joint maximum is 465 counted guest operations. Three input writes and five output reads bring this to 531. Transferring both entire 128-byte images instead would cost 2,769. These counts use the conventions of~\cite{tasci2026refinement}. They have different units from the 66 intermediate instructions in the local timing profile. The experiments establish no physical execution price for either representation.
+
+\section{Limits and reproduction}
+
+The register assumption is crucial. A queue, partial update, watchdog action, out-of-order arrival, unsampled event or forged tag changes the observation problem. A safe installation must bound the tolerated loss interval and specify what enforces its response when the sender cannot execute. The appropriate behavior depends on the plant. A tag on a live output without a verified spare bit could itself command an actuator.
+
+The application proof begins with the generated instruction plan, concrete guest bytes and a model of wiring. The source translator, Lean kernel, adequacy of the restricted interpreter, actual engines, native code, transport, coherent sampling and clock evidence require separate trust or validation. The physical inputs in the examples are constructed. We make no claim of measured hard real-time performance, actuator safety or deployment certification.
+
+The controller mutation tests reject two legal rewrites under the external pin contract. This is a useful distinction for deployment review. Changing both sides of a generated mapping can leave every internal check true. Maintaining a separate specification at the device boundary gives a reviewer something to compare with the wiring diagram.
+
+\medskip\noindent\begin{minipage}{\columnwidth}
+From the release source, use the tool versions in the build guide and run
+{\small
+\begin{verbatim}
+lake build
+python tools/build.py --verify --arm
+python tools/tracking.py
+python tools/check_tracking.py
+python research/latches.py --check
+node tools/test_latches.cjs
+python research/arm.py --check
+python paper/latch_figures.py
+\end{verbatim}
+}
+\end{minipage}\par\medskip
+Use \code{tools/devices.py} with the pinned header path for the IgH comparison. The interactive page at \url{https://ox24.github.io/clockwing/domain.html} also runs in the offline kit. Choose two missing writes to reproduce Fig.~\ref{fig:trace}. Change the detector word to all zeros and lose the first seven writes to expose a collision on the seventh label. The page exports a standalone certificate for checking with Lean 4.19.0.
+
+\section{Conclusion}
+
+A device selection guarantee needs both an interval of allowable arrival times and a rule for what happens on loss. Under a hold rule, a known sender sequence and full observations allow exact inference about missing writes. A bit can expose any departure from perfect delivery. Recovering every loss requires enough distinct labels for the most frequent command. When the alphabet is smaller, separate use counts maximize the number of observable histories. The example also shows the cost of adding that diagnostic to a time-constrained sender.
+
+\medskip
+This independent technical note has not undergone peer review. OpenAI Codex assisted with research, formulation, implementation, proofs, experiments, figures and text. The study involved no real-time kernel, active fieldbus or physical plant.
+
+\bibliographystyle{IEEEtran}
+\bibliography{citation,route-citation,timer-citation,guard-citation,refinement-citation,references,latches}
+\end{document}

@@ -1,0 +1,10 @@
+# Bit 6 is input. The output shadow changes only bits 1, 2 and 3.
+domain 2 1 3
+transport 4 16
+latch 145 5
+aperture 8 2
+limits 150 150
+read present local 0 bit6
+write qualified    0 bit1
+write entered      0 bit2
+write left         0 bit3

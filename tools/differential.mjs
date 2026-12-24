@@ -13,6 +13,14 @@ function random(n){
   return Math.floor(bits*n/4294967296);
 }
 const tasks={
+  rank:{deadline:180, fresh:420, fallback:[0,1,1,1,1], bit:true,
+    sample:()=>[random(2),random(2),random(2)],
+    normal:([d,r,b],old)=>{
+      const [was,n0,n1]=old||[0,0,0];
+      const good=Number(d&&r&&!b),open=Number(was&&good),tag=open?n1:n0;
+      return [[open,1-open,tag&1,(tag>>1)&1,tag>>2],
+        [good,(n0+1-open)%7,(n1+open)%7]];
+    }, valid:a=>a.every(n=>n<2), bad:2},
   diverter:{deadline:180, fresh:420, fallback:[0,1], bit:true,
     sample:()=>[random(2),random(2),random(2)],
     normal:([d,r,b],prev)=>{
@@ -51,7 +59,7 @@ const results={rows_per_task:rows,seed,counts:{}};
 const structure={};
 for(const example of examples){
   const {name,source,profile,trace}=example;
-  const dir="dist/"+(example.clocked?"timed/":"")+name+"/";
+  const dir="dist/"+(example.clocked?"timed/":example.driver?"devices/":"")+name+"/";
   const request=Buffer.from([source,profile,trace].join("\0"));
   const at=compiler.reserve(request.length);
   new Uint8Array(compiler.memory.buffer,at,request.length).set(request);

@@ -46,3 +46,9 @@ The [supplementary validator](../validation/README.md) compares each direct Wasm
 ## A concrete timed contract
 
 In [Settle](../timed/settle.cw), `delay stable = present for 2000 within 3115` puts a lower observation threshold beside an upper handoff budget. The compiler emits 20 ordinary slots for this block. An independently written Lean template is checked against those slots. Its evaluated decision and updates are related to an abstract sampled timer, while the actual direct Wasm is checked separately against the controller words. A clocked runtime rejects observed violations of the admitted start or work budget. See the [derivation and assumptions](clock.md).
+
+## A specification outside the compiler
+
+A per-file proof can faithfully establish that a compiler implemented a mistaken mapping. The [Rank controller](../devices/rank.cw) therefore has an additional, independently written application contract. [The first part](../devices/Tracking.lean.inc) fixes the program's state update and its five logical bytes. [The second part](../devices/Ports.lean.inc) fixes their physical positions in a modeled register. Both refer to the same checked delivery file. A correct generic proof for a version with two addresses swapped fails this external contract.
+
+The resulting `Tracking.device` theorem characterizes possible histories over finite accepted runs under explicit host, clock and register assumptions. We can change the hardware assumptions independently of the controller program. This separation is a practical reason to reuse Lean for the small mathematical checker while implementing the compiler and bounded kernel in Rust. See [the workflow and limits](domain.md#from-a-guest-file-to-five-physical-bits).

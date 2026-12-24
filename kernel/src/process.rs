@@ -87,6 +87,60 @@ pub enum MapFault {
     Value,
 }
 
+/// Half-open bit intervals match the definition in proofs/Domain.lean.
+/// A u16 byte offset is widened before scaling, including at the boundary.
+pub(super) struct Span {
+    start: u32,
+    stop: u32,
+}
+impl Span {
+    fn new(offset: u16, wire: Wire) -> Result<Self, MapFault> {
+        let (shift, bits) = match wire {
+            Wire::Bit(i) if i < 8 => (u32::from(i), 1),
+            Wire::Bit(_) => return Err(MapFault::Type),
+            Wire::I16 => (0, 16),
+            Wire::I32 => (0, 32),
+        };
+        let start = 8 * u32::from(offset) + shift;
+        Ok(Self {
+            start,
+            stop: start + bits,
+        })
+    }
+    pub(super) fn checked(
+        q: super::Port,
+        offset: u16,
+        wire: Wire,
+        width: usize,
+    ) -> Result<Self, MapFault> {
+        if q.bit != matches!(wire, Wire::Bit(_))
+            || matches!(wire, Wire::I16) && (q.low < i16::MIN as i32 || q.high > i16::MAX as i32)
+        {
+            return Err(MapFault::Type);
+        }
+        let result = Self::new(offset, wire)?;
+        if result.stop > 8 * width as u32 {
+            return Err(MapFault::Offset);
+        }
+        Ok(result)
+    }
+    pub(super) fn marker(offset: u16, bit: u8, width: usize) -> Result<Self, MapFault> {
+        let span = Self::new(offset, Wire::Bit(bit))?;
+        if span.stop > 8 * width as u32 {
+            return Err(MapFault::Offset);
+        }
+        Ok(span)
+    }
+    pub(super) fn separate(&self, offset: u16, wire: Wire) -> Result<(), MapFault> {
+        let b = Self::new(offset, wire)?;
+        if self.stop <= b.start || b.stop <= self.start {
+            Ok(())
+        } else {
+            Err(MapFault::Overlap)
+        }
+    }
+}
+
 pub struct OutputPlan<'a> {
     width: usize,
     bindings: &'a [Destination],
@@ -103,9 +157,8 @@ impl<'a> OutputPlan<'a> {
         if width == 0 || width > DOMAIN_MAX || bindings.len() > 128 {
             return Err(MapFault::Size);
         }
-        let mut used = [0u8; DOMAIN_MAX];
         let mut assigned = [false; 128];
-        for &dest in bindings {
+        for (i, &dest) in bindings.iter().enumerate() {
             let q = task
                 .code
                 .iter()
@@ -118,23 +171,9 @@ impl<'a> OutputPlan<'a> {
                 return Err(MapFault::Duplicate);
             }
             assigned[q.at as usize] = true;
-            let (n, mask) = match dest.wire {
-                Wire::Bit(bit) if q.bit && bit < 8 => (1, 1u8 << bit),
-                Wire::I16 if !q.bit && q.low >= i16::MIN as i32 && q.high <= i16::MAX as i32 => {
-                    (2, 255)
-                }
-                Wire::I32 if !q.bit => (4, 255),
-                _ => return Err(MapFault::Type),
-            };
-            let at = dest.offset as usize;
-            if at + n > width {
-                return Err(MapFault::Offset);
-            }
-            for byte in &mut used[at..at + n] {
-                if *byte & mask != 0 {
-                    return Err(MapFault::Overlap);
-                }
-                *byte |= mask;
+            let span = Span::checked(q, dest.offset, dest.wire, width)?;
+            for other in &bindings[..i] {
+                span.separate(other.offset, other.wire)?;
             }
         }
         for op in task.code {

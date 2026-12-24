@@ -23,7 +23,7 @@ pub extern "C" fn reserve(bytes: u32) -> *mut u8 {
 
 fn execute(mode: u32, source: &[u8], metrics: &mut Vec<i64>) -> Check<String> {
     let s = std::str::from_utf8(source).map_err(|_| "invalid UTF-8")?;
-    let mut parts = s.splitn(3, '\0');
+    let mut parts = s.splitn(4, '\0');
     let p = compile(parts.next().unwrap())?;
     if mode == 1 {
         let c = prove(&p, 50_000)?;
@@ -135,6 +135,36 @@ fn execute(mode: u32, source: &[u8], metrics: &mut Vec<i64>) -> Check<String> {
                 q.ceiling as i64,
             ]);
             refine::price(&p, &h, &words)
+        }
+        19..=23 => {
+            let d = domain::Domain::parse(&p, &h, parts.next().unwrap_or(""))?;
+            match mode {
+                19 => {
+                    let t = d.timing();
+                    metrics.extend([
+                        t.period,
+                        t.phase,
+                        t.response,
+                        t.oldest,
+                        t.early,
+                        t.late,
+                        t.setup,
+                        t.hold,
+                        t.target,
+                        t.uncertainty,
+                        t.due,
+                        t.age,
+                        t.first(),
+                        t.last(),
+                        t.center(),
+                        t.ceiling(),
+                    ]);
+                    d.describe()
+                }
+                20 | 21 => d.replay(parts.next().unwrap_or(""), mode == 21),
+                22 => d.lean(),
+                _ => d.rust(),
+            }
         }
         9 => {
             use std::fmt::Write;

@@ -7,7 +7,7 @@ use crate::{
 };
 use std::fmt::Write;
 
-fn wire(s: &str) -> Option<Wire> {
+pub(crate) fn wire(s: &str) -> Option<Wire> {
     match s {
         "i16" => Some(Wire::I16),
         "i32" => Some(Wire::I32),
@@ -19,7 +19,7 @@ fn wire(s: &str) -> Option<Wire> {
             .map(Wire::Bit),
     }
 }
-fn bytes(s: &str) -> Option<Vec<u8>> {
+pub(crate) fn bytes(s: &str) -> Option<Vec<u8>> {
     if s.is_empty()
         || s.len() > 2 * DOMAIN_MAX
         || !s.len().is_multiple_of(2)

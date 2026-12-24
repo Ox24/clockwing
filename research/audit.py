@@ -37,8 +37,10 @@ def main():
     require(Counter(row["status"] for row in read_csv("line.csv")) == summary["simulation"],
             "process-image simulation")
     trials = json.loads((DATA / "differential.json").read_bytes())
-    require(len(trials["counts"]) == 5 and all(sum(v.values()) == trials["rows_per_task"] == 10000
-                                               for v in trials["counts"].values()), "scan counts")
+    expected = {"diverter", "envelope", "level", "limit", "thermal", "rank"}
+    require(set(trials["counts"]) == expected, "complete differential suite")
+    require(all(sum(v.values()) == trials["rows_per_task"] == 10000
+                for v in trials["counts"].values()), "scan counts")
     modules = json.loads((DATA / "wasm.json").read_bytes())
     require(set(modules) == set(trials["counts"]), "direct module set")
     for task, result in modules.items():

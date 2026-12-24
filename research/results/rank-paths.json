@@ -1,0 +1,67 @@
+{
+  "controls": "begin without the old state range",
+  "guest_scans": 48,
+  "obligations_per_module": [
+    "no trap or protocol error",
+    "paired",
+    "finish",
+    "begin with range"
+  ],
+  "tasks": {
+    "rank": {
+      "begin": 390,
+      "bytes": 3107,
+      "cases": {
+        "clock": [
+          390,
+          49
+        ],
+        "invalid": [
+          24,
+          41
+        ],
+        "late": [
+          390,
+          58
+        ],
+        "pass": [
+          390,
+          75
+        ],
+        "sequence": [
+          28,
+          41
+        ],
+        "stale": [
+          390,
+          70
+        ]
+      },
+      "declared": {
+        "gets": 5,
+        "peak": 531,
+        "puts": 3
+      },
+      "finish": 75,
+      "full": 2769,
+      "paired": 465,
+      "priming": [
+        390,
+        75
+      ],
+      "reaches": [
+        "pass"
+      ],
+      "saving": 7,
+      "sha256": "81be9223ed47211302db26301642dda45f5d46fc0a7dcfcd3d45cb7ba4a537a5",
+      "structural": [
+        394,
+        78
+      ],
+      "targets": 8
+    }
+  },
+  "units": "executed opcodes excluding else and end",
+  "wasmtime": "51.0.0",
+  "z3": "4.15.3.0"
+}

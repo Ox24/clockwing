@@ -1,0 +1,18 @@
+{
+  "accepting_initial_scan": "sat",
+  "counterexample_queries": {
+    "get": "unsat",
+    "prepare": "unsat",
+    "published_image": "unsat",
+    "put": "unsat",
+    "range_preservation": "unsat",
+    "refuse_begin": "unsat",
+    "refuse_finish": "unsat",
+    "retained_state": "unsat",
+    "status": "unsat",
+    "word": "unsat"
+  },
+  "image_sha256": "3f1d7d99d11c72d14f8b1365b07c43e3ae2683da72aad7c3a0c31121fb5531b4",
+  "slots": 66,
+  "wasm_sha256": "81be9223ed47211302db26301642dda45f5d46fc0a7dcfcd3d45cb7ba4a537a5"
+}

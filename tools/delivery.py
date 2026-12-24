@@ -5,6 +5,7 @@ Only generated scripts go into this batch. The CLI's --check mode is the
 entry point for verifying an untrusted download.
 """
 import json
+from tracking import assemble, device_proof
 from pathlib import Path
 import re
 import subprocess
@@ -58,13 +59,20 @@ def check_batch(scripts):
         for theorem in ["Scan.correct", "Scan.layout", "Instance.image_matches", "Instance.deadline", "Instance.ceiling"]:
             if ns + "." + theorem not in names:
                 raise RuntimeError(f"Missing {theorem} for {name}")
+        if Path(name).stem == "rank":
+            for theorem in ["Tracking.labels","ClockwingLabels.optimal","ClockwingRegister.seven",
+                            "ClockwingRank.playback","ClockwingRank.tracks","Tracking.device",
+                            "Tracking.contract","Tracking.unchanged","Tracking.fallback",
+                            "ClockwingObservation.projected","ClockwingObservation.attainable"]:
+                if ns + "." + theorem not in names:
+                    raise RuntimeError(f"Missing diagnostic guarantee {theorem}")
         print(f"{name} · Lean checked the file, full transfer and simultaneous maxima")
     return len(checks)
 
 
 def generate(cli, out, verify):
     entries = []
-    for group in ("examples", "networks", "timed"):
+    for group in ("examples", "networks", "timed", "devices"):
         for src in sorted(Path(group).glob("*.cw")):
             folder = (out if group == "examples" else out / group) / src.stem
             host = src.with_suffix(".host")
@@ -82,6 +90,9 @@ def generate(cli, out, verify):
                     raise RuntimeError("The quote does not extend the delivery proof")
                 (folder / "Quote.lean").write_bytes(quote)
                 proof = quote
+            if src.stem == "rank":
+                proof = assemble(proof, device_proof(cli))
+                (folder / "Tracking.lean").write_bytes(proof)
             entries.append((str(src), proof, binary.read_bytes()))
     if verify:
         print(f"Checking {len(entries)} controller artifacts with Lean", flush=True)

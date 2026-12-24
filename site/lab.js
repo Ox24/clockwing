@@ -1,5 +1,6 @@
 "use strict";
 const labels={
+  rank:["Rank · tracking lost writes","Count the uses of each command separately, starting with zero. Inspect the three diagnostic bits. They repeat after seven uses of the same command."],
   settle:["Settle · delay and edges","Check a 2 ms delay with a 3,115 µs response budget. Run the trace, then lower within to 3114 and check timing again."],
   warm:["Warm · network receiver","Each local job checks the temperature selected from a faster sender. The trace uses local tickets after the upstream generation check."],
   diverter:["Diverter · distributed PAC","Receive two consecutive good samples before diverting. Run the trace to see a repeated generation, a stale sample and a late handoff."],

@@ -44,13 +44,16 @@ def check(source, profile, rtl):
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("--compare",type=Path)
-    parser.add_argument("--timed",action="store_true")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--timed",action="store_true")
+    group.add_argument("--devices",action="store_true")
     parser.add_argument("--output",type=Path)
     args = parser.parse_args()
     subprocess.run(["cargo","build","--locked","--release","--example","guard_vectors"],
                    cwd=ROOT,check=True)
     records={}
-    for folder in (("timed",) if args.timed else ("examples","networks")):
+    folders = ("timed",) if args.timed else ("examples","networks")
+    for folder in (("devices",) if args.devices else folders):
         for src in sorted((ROOT/folder).glob("*.cw")):
             dist=ROOT/"dist"
             if folder != "examples":

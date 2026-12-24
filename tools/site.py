@@ -13,8 +13,9 @@ def assemble(dest, offline=False, preview=False):
     for name in ASSETS:
         shutil.copyfile(ROOT/"brand"/name,dest/"brand"/name)
     src=ROOT/"site"
-    for name in ["index.html","lab.html","timing.js","guard.js","engine.js","lab.js","inspector.js","meter.css","meter.js","paths.js","style.css","route.html","route.css","route.js","timer.html","timer.js","timer.css"]:
+    for name in ["index.html","lab.html","timing.js","guard.js","engine.js","lab.js","inspector.js","meter.css","meter.js","paths.js","style.css","route.html","route.css","route.js","timer.html","timer.js","timer.css","domain.html","domain.css","register.js","domain.js"]:
         shutil.copyfile(src/name,dest/name)
+    shutil.copyfile(ROOT/"dist/devices/rank/Tracking.lean",dest/"Tracking.lean")
     net=ROOT/"dist/networks"
     shutil.copyfile(net/"Route.lean",dest/"Route.lean")
     modules=[b64encode((net/node/"direct.wasm").read_bytes()).decode() for node in ("sensor","filter","fan")]
@@ -25,6 +26,10 @@ def assemble(dest, offline=False, preview=False):
         data["proof"]=(net/"Route.lean").read_text(encoding="utf-8")
     (dest/"route-data.js").write_bytes(("window.Cooling="+json.dumps(data)+";\n").encode())
     if offline:
+        # file: origins cannot reliably download sibling files by link.
+        proof=(dest/"Tracking.lean").read_text(encoding="utf-8")
+        page=(src/"domain.js").read_text(encoding="utf-8")
+        (dest/"domain.js").write_bytes(("window.localTracking="+json.dumps(proof)+";\n"+page).encode())
         data=dict(wasm=b64encode((src/"compiler.wasm").read_bytes()).decode(),
                   examples=json.loads((src/"examples.json").read_text(encoding="utf-8")))
         code=(src/"engine.js").read_text(encoding="utf-8")
@@ -33,9 +38,9 @@ def assemble(dest, offline=False, preview=False):
         for name in ["compiler.wasm","examples.json"]:
             shutil.copyfile(src/name,dest/name)
     if not preview:
-        for paper in ["clockwing.pdf", "clockwing-routes.pdf", "clockwing-guard.pdf", "clockwing-timer.pdf", "clockwing-refinement.pdf"]:
+        for paper in ["clockwing.pdf", "clockwing-routes.pdf", "clockwing-guard.pdf", "clockwing-timer.pdf", "clockwing-refinement.pdf","clockwing-latches.pdf"]:
             shutil.copyfile(ROOT/"output/pdf"/paper, dest/paper)
-        for citation in ["citation.bib", "route-citation.bib", "guard-citation.bib", "timer-citation.bib", "refinement-citation.bib"]:
+        for citation in ["citation.bib", "route-citation.bib", "guard-citation.bib", "timer-citation.bib", "refinement-citation.bib","latch-citation.bib"]:
             shutil.copyfile(ROOT/"paper"/citation, dest/citation)
 
 

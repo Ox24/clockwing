@@ -28,6 +28,10 @@ The [Rattle comparison](rattle.md) follows the reference toolchain from contract
 
 [Tasci's dissertation](https://www.ub.uni-stuttgart.de/forschen-publizieren/stuttgarter-dissertationen/dissundhabil-listen/) separates hardware access (§6.3), timestamp and sequence supervision (§7.3.7–8), and global cyclic offsets with communication time (§8.1.4, p. 130). Section 9.2.2 reports hardware-dependent validation. Here one can change the delivery interval, relative clock error or task body separately and see which combinations lose a common phase. The experiments use invented profiles. No timing number is imported from the dissertation.
 
+## From a handoff to a register
+
+A local receipt records the host side of an exchange. The [device layer](domain.md) adds an arrival and a sampling instant, checks the complete interval between them and tracks which generation survives a loss. The compiler emits a separate Rust adapter and a device proof. The same layout drives the C ABI, browser experiments and a freestanding Cortex-M4 test. A [diagnostic controller](../devices/rank.cw) counts occurrences without waiting for acknowledgments. Its [application proof](../devices/Ports.lean.inc) checks the selected bits independently of the mapping. Changing real device policy, such as a timeout or output queue, requires a new model.
+
 ## Evidence still needed for a real deployment
 
 Bound the actual executable, driver and runtime on the selected processor, including cache and shared-bus effects, interrupts, scheduler interference, clock synchronization loss, stack, power states and fault paths. Pin versions and deployment settings. Supply a bounded atomic snapshot and publication mechanism and an independent output watchdog. Establish the fallback and restart policy by application hazard analysis. A stalled processor cannot execute a fallback instruction. Trace tests can falsify assumptions but cannot turn observations into universal bounds.

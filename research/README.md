@@ -55,7 +55,7 @@ The grid weights its factors uniformly by design. Counts describe the chosen lev
 
 ## Differential execution
 
-The [independent JavaScript oracle](../tools/differential.mjs) implements the intended equations for five tasks. Seed `0x4517f00d` drives a fixed linear congruential generator. Each task receives 10,000 sequential rows including generation wrap, stale reads, invalid status, out-of-range values and deadline boundary cases. Compare the fault number and every output byte with the standalone Rust target, the same Rust kernel compiled to Wasm and a separate direct Wasm backend. Later scans can expose divergent persistent state. Internal state is not compared byte for byte. All three targets share a front end.
+The [independent JavaScript oracle](../tools/differential.mjs) implements the intended equations for the five original tasks and Rank. The added task follows the originals so the five original streams stay identical. Seed `0x4517f00d` drives a fixed linear congruential generator. Each task receives 10,000 sequential rows including generation wrap, stale reads, invalid status, out-of-range values and deadline boundary cases. Compare the fault number and every output byte with the standalone Rust target, the same Rust kernel compiled to Wasm and a separate direct Wasm backend. Later scans can expose divergent persistent state. Internal state is not compared byte for byte. All three targets share a front end.
 
 The same test compares the native and WebAssembly development tools' reports, proof files, listings, replay and generated code for each example. [Result counts](results/differential.json) record only completed runs. The script aborts on a mismatch. The test corpus is a regression test rather than a proof of semantic equivalence.
 
@@ -63,19 +63,20 @@ The same test compares the native and WebAssembly development tools' reports, pr
 
 The browser and Node both exercise V8. As a supplementary test after publication, [the Wasmtime harness](cross_engine.py) ran the actual controller binaries from the [0.1.0 offline ZIP](https://github.com/Ox24/clockwing/releases/download/v0.1.0/clockwing-0.1.0-offline.zip) under [Wasmtime 51](https://pypi.org/project/wasmtime/51.0.0/). The [archived record](results/wasmtime.json) lists the ZIP, ten module hashes, inputs and expected outputs. Each of the two Wasm backends handled the same 50,000 rows. All 100,000 controller calls agreed in status and output image. These are repeated observations of the same corpus.
 
-Use the current repository and first complete the ordinary build above. Add Wasmtime in an isolated Python environment. Run the first replay on local builds. For the second, put the downloaded ZIP in the current directory.
+Use the current repository and complete the ordinary build above. Add Wasmtime in an isolated Python environment. The first replay checks all six current tasks. The next two select just the original five. For the last command, put the historical ZIP in the current directory.
 
 ```sh
 python -m pip install --only-binary=:all: wasmtime==51.0.0
-python research/cross_engine.py --compare research/results/wasmtime.json
-python research/cross_engine.py --kit clockwing-0.1.0-offline.zip --compare research/results/wasmtime.json
+python research/cross_engine.py --compare research/results/wasmtime-06.json
+python research/cross_engine.py --original --compare research/results/wasmtime.json
+python research/cross_engine.py --original --kit clockwing-0.1.0-offline.zip --compare research/results/wasmtime.json
 ```
 
-The local comparison checks the corpus, expected outputs and exact direct Wasm bytes. Rust-derived binaries can differ across build systems and are compared behaviorally. The ZIP comparison additionally requires the entire result record to match. The [test driver](driver.wat) is a separate Wasm module. Its loops and large data buffer belong to the batch harness. Its fuel limit catches accidental runaway work during the test. The result carries no timing claim. This supplement does not change the tagged programs, paper or released kits.
+The local comparison checks the corpus, expected outputs and exact direct Wasm bytes. Rust-derived binaries can differ across build systems and are compared behaviorally. With a ZIP, all module hashes and the complete corpus record must match. A record taken from a released ZIP also pins its outer digest. A pre-packaging record cannot include the hash of its own archive. The [test driver](driver.wat) is a separate Wasm module. Its loops and large data buffer belong to the batch harness. Its fuel limit catches accidental runaway work during the test. The result carries no timing claim. This supplement does not change the tagged programs, paper or released kits.
 
 ## Direct WebAssembly path bounds
 
-[Binary inspection results](results/wasm.json) describe the five direct modules. For each file, reconstruct its instruction tree using the [independent inspector](../site/inspector.js), compare its bytes and check the [Lean proof](../proofs/Wasm.lean). The diverter needs at most 116 counted operations for `begin` and 58 for `finish`. The [counting rule](../docs/wasm.md) ignores delimiters and host overhead. An additional [test](../tools/wasm_cases.mjs) covers 63 signed arithmetic cases, the 256-slot limit and negative controls that are valid Wasm outside the restricted subset. These tests are separate from the 50,000 rows.
+[Binary inspection results](results/wasm.json) describe the five original direct modules and Rank. For each file, reconstruct its instruction tree using the [independent inspector](../site/inspector.js), compare its bytes and check the [Lean proof](../proofs/Wasm.lean). The diverter needs at most 116 counted operations for `begin` and 58 for `finish`. The [counting rule](../docs/wasm.md) ignores delimiters and host overhead. An additional [test](../tools/wasm_cases.mjs) covers 63 signed arithmetic cases, the 256-slot limit and negative controls that are valid Wasm outside the restricted subset. These tests are separate from the 60,000 rows.
 
 ## Per-module translation validation
 
@@ -158,7 +159,7 @@ After the ordinary build, in the Wasmtime 51 and Z3 environment, run
 python research/timers.py --check
 node tools/test_timer.cjs
 python validation/check.py --timed --compare research/results/timed-validation.json
-python research/cross_engine.py --compare research/results/wasmtime-04.json
+python research/cross_engine.py --original --compare research/results/wasmtime-04.json
 ```
 
 The last command checks the five historical tasks using the rebuilt kernel. The [0.4.0 record](results/wasmtime-04.json) is separate from the [0.1.0 ZIP record](results/wasmtime.json). Building Rust-derived Wasm on another platform can change its hash. The direct-module and input/output hashes must still reproduce. The [two new circuit checks](results/timed-guards.json) and [43,946-edge comparison](results/timed-guard-sim.json) extend the output-guard experiments with both timed tasks in their own records. Use the independent [logic environment](../validation/README.md#checking-clocked-tasks).
@@ -187,3 +188,31 @@ python paper/refinement_figures.py
 - [The archive](results/paths.json) contains the file digests, exact counts, witness outcomes and transfer sizes. Seven controllers have a strictly higher stale charge than a successful publication. Diverter ties. The two clocked tasks have more destinations and cost more on success. Adding independent structural maxima overstates the actual joint peak by five to seven operations. These are unit-weight counts. A uniform nanosecond price, clock readings and fixed stage budgets require external evidence.
 
 The direct controllers are byte-identical to the files in the earlier data validation records. The new claim is the connection from a particular file to the scan, history and timing obligations in a restricted semantics. The [proof guide](../docs/refinement.md) names the statements and limitations. Running `python research/paths.py` without `--check` replaces the archived JSON. Use `--kit --check` to read the prepared files in an extracted kit.
+
+## Device latches and lost writes in version 0.6.0
+
+The [device note](../output/pdf/clockwing-latches.pdf) asks which command reaches an output register, how many loss patterns give the same log and how to assign a fixed number of diagnostic labels. It assumes one ordered arrival per slot at most, a known first delivery, a register that retains values on loss and complete observations. Input words and traffic are constructed. No inference about the frequency of faults on a network follows.
+
+After the ordinary build, use the [host and ARM instructions](../docs/domain.md#c-and-ethercat-experiments). The build uses C11 for the desktop probe and the pinned Rust compiler for generating firmware. Use the same environment as the [validation checks](../validation/README.md#reproduce-the-checks) for the path study.
+
+```sh
+lake build
+python tools/devices.py --verify --arm
+python tools/tracking.py
+python tools/check_tracking.py
+python research/arm.py --check
+python research/latches.py --check
+node tools/test_latches.cjs
+python research/paths.py --devices --check
+python research/cross_engine.py --compare research/results/wasmtime-06.json
+python paper/latch_figures.py
+```
+
+- [The event calendar](latches.py) evaluates every integer target 0–999 for 99 upper delay bounds and 21 error radii. It uses four independent inequalities at the adverse timestamps. The [browser experiment](../tools/test_latches.cjs) computes the same accepted sets from the compiled admission intervals. Of 2,079,000 points, 26,236 pass. Moving the latch admits 1,008 parameter pairs versus 363 for the fixed offset of 360.
+- A replay script compares all 4,096 delivery masks for an initial closed state and twelve detector readings. It verifies register selection, local status, age, deadlines, parity and command bits. It reconstructs the loss pattern for each Rank trial. The browser independently explores all 16,777,216 detector and loss pairs under nine encodings. It enumerates distinct histories as consecutive four-bit symbols. Python uses the recurrence for the number ending in each symbol. A digest covers all nine counts for every word in fixed order. The [record](results/latches.json) keeps totals, histograms and command multiplicities.
+- A smaller independent check enumerates every labeling on 241 command words (30,721 assignments and 2,450,960 complete paths). The [Lean proof](../proofs/Labels.lean) covers arbitrary fixed words and positive label counts. The [observation proof](../proofs/Observation.lean) establishes both directions of the timing correspondence. It also checks a three-write example where maximizing the number of histories leaves more decisions unresolved under a specified distribution.
+- A mixed byte and word [test](../hosts/words.c) covers all 65,536 signed words. In the [timer experiment](../hosts/ticks.c), read offsets run from 1 through 1,000 ns. All 499,500 early decisions and 999 excess response bounds are rejected in 4,005,000 scans. Optional compilation against the pinned IgH header repeats the ten status cases without a master library.
+- [Cortex-M4 traces](results/arm.json) contain load hashes, instruction counts and stack observations on six finite controller logs. The largest observed displacement drops inside the scan from the batch maximum of 3,100 bytes to 2,372. Both numbers include the controller. No task, interrupt or peripheral outside the harness is represented.
+- [Rank path data](results/rank-paths.json) and [symbolic transaction checks](results/rank-validation.json) refer to the same bytes. Their scope is separate from the C and ARM experiments. [The new Wasmtime record](results/wasmtime-06.json) covers both Wasm targets for six tasks, giving 120,000 scans on 60,000 input rows. The [historical ZIP check](#second-engine-check) remains available.
+
+Run `research/latches.py` without `--check` only to replace its data record. Use `--kit` on `research/latches.py`, `tools/devices.py`, `tools/tracking.py`, `research/paths.py` and `research/arm.py` to verify the generated artifacts in an extracted CLI release. The other scripts require the source build.

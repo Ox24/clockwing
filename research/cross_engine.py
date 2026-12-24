@@ -41,6 +41,8 @@ def test(engine, driver, data, inputs, expected):
 def main():
     parser = ArgumentParser()
     parser.add_argument("--kit", type=Path)
+    parser.add_argument("--original", action="store_true",
+                        help="use the five original examples for historical archives")
     parser.add_argument("--output", type=Path, default=ROOT/"tmp/wasmtime.json")
     parser.add_argument("--compare", type=Path,
                         help="Check corpus and direct-module identity against a saved result")
@@ -57,14 +59,20 @@ def main():
         with ZipFile(args.kit) as archive:
             for info in archive.infolist():
                 key = info.filename.split("/", 1)
-                if len(key) == 2 and key[1].startswith("generated/") and key[1].endswith(".wasm"):
-                    if info.file_size > 1024 * 1024 or key[1] in kit or len(kit) >= 10:
+                if len(key) == 2 and key[1].startswith(("generated/","devices/generated/")) and key[1].endswith(".wasm"):
+                    if info.file_size > 1024 * 1024 or key[1] in kit or len(kit) >= 12:
                         raise ValueError("invalid kit module")
                     kit[key[1]] = archive.read(info)
         report["offline_zip_sha256"] = sha256(args.kit.read_bytes()).hexdigest()
-    for task in sorted((ROOT / "examples").glob("*.cw")):
+    tasks = sorted((ROOT / "examples").glob("*.cw"))
+    if not args.original:
+        tasks.append(ROOT/"devices/rank.cw")
+    if args.kit and len(kit) != 2 * len(tasks):
+        raise ValueError("unexpected archive module set. Use --original for pre-0.6 releases")
+    for task in tasks:
         name = task.stem
-        folder = DIST / name
+        folder = (DIST/"devices" if name=="rank" else DIST) / name
+        prefix = "devices/generated" if name=="rank" else "generated"
         inputs = (folder/"inputs.bin").read_bytes()
         expected = (folder/"expected.bin").read_bytes()
         if len(inputs) != ROWS * 152 or len(expected) != ROWS * 129:
@@ -72,15 +80,22 @@ def main():
         report["distinct_rows"] += ROWS
         item = {"input_sha256": sha256(inputs).hexdigest(), "expected_sha256": sha256(expected).hexdigest()}
         for file in ("direct.wasm", "task.wasm"):
-            data = kit[f"generated/{name}/{file}"] if args.kit else (folder/file).read_bytes()
+            data = kit[f"{prefix}/{name}/{file}"] if args.kit else (folder/file).read_bytes()
             item[file] = test(engine, driver, data, inputs, expected)
             report["controller_scans"] += ROWS
             print(name, file, ROWS, "agree", flush=True)
         report["modules"][name] = item
     if args.compare:
         baseline = json.loads(args.compare.read_bytes())
-        if args.kit and baseline != report:
-            raise ValueError("the release kit or its full verification record has changed")
+        if args.kit:
+            # The original published record includes the ZIP digest. A
+            # build-time record can pin all modules before packaging, but
+            # cannot contain the digest of the archive containing it.
+            recorded = dict(report)
+            if "offline_zip_sha256" not in baseline:
+                recorded.pop("offline_zip_sha256")
+            if baseline != recorded:
+                raise ValueError("the release kit or its full verification record has changed")
         if set(baseline["modules"]) != set(report["modules"]):
             raise ValueError("task set changed")
         for task, entry in report["modules"].items():

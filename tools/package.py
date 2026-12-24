@@ -1,6 +1,6 @@
 """Make portable release archives from tested outputs, with an explicit file list.
 
-Pass --windows EXE and/or --linux BIN. Always produces the five manuscripts and the offline
+Pass --windows EXE and/or --linux BIN. Always produces the six manuscripts and the offline
 workbench. The executables are copied, never run by this script.
 """
 import argparse
@@ -22,7 +22,7 @@ NAME = "clockwing-" + VERSION
 FILES = ("task.rs", "task.wasm", "direct.wasm", "Module.lean", "Delivery.lean", "Timing.lean", "Scan.lean", "scan.smt2",
          "admission.txt", "listing.txt", "replay.txt", "guard.v", "Guard.lean")
 SOURCE_PATHS = ("Cargo.toml", "Cargo.lock", "lakefile.toml", "lake-manifest.json", "README.md", "CITATION.cff", "lean-toolchain",
-                "src", "tests", "kernel", "examples", "networks", "timed", "profiles", "traces", "proofs",
+                "src", "tests", "kernel", "devices", "hosts", "examples", "networks", "timed", "profiles", "traces", "proofs",
                 "research", "validation", "tools", "paper", "output/pdf", "brand", "docs", "site")
 
 
@@ -126,9 +126,18 @@ def main():
     for file in ("Route.lean", "replay.csv", "timing.txt"):
         common["networks/generated/"+file] = (DIST/"networks"/file).read_bytes()
         common["timed/generated/"+file] = (DIST/"timed"/file).read_bytes()
+    for n in ("diverter","limit","settle","rank"):
+        names = ["Device.lean","controller.rs","trace.csv","layout.txt"]
+        if n in ("diverter","settle"):
+            names.append("faults.csv")
+        if n == "rank":
+            names.extend([*FILES, "Tracking.lean"])
+        for file in names:
+            common[f"devices/generated/{n}/{file}"] = (DIST/"devices"/n/file).read_bytes()
     site = DIST / "offline"
     for asset in ("index.html", "lab.html", "route.html", "route.js", "route.css", "route-data.js",
-                  "timer.js", "timer.css", "timer.html",
+                  "timer.js", "timer.css", "timer.html", "domain.html", "domain.css", "domain.js", "register.js",
+                  "Tracking.lean", "clockwing-latches.pdf", "latch-citation.bib",
                   "engine.js", "inspector.js", "paths.js", "meter.js", "meter.css", "lab.js", "style.css", "timing.js", "guard.js", "Route.lean",
                   "brand/icon.svg", "brand/clockwing.svg", "brand/banner.svg", "brand/banner-dark.svg",
                   "brand/swallow.png", "clockwing.pdf", "clockwing-routes.pdf", "clockwing-guard.pdf", "clockwing-timer.pdf",
@@ -138,7 +147,7 @@ def main():
     if b"window.clockwingOffline=" not in common["workbench/engine.js"]:
         raise RuntimeError("Run python tools/site.py before packing")
     packages = []
-    for name in ("clockwing.pdf", "clockwing-routes.pdf", "clockwing-guard.pdf", "clockwing-timer.pdf", "clockwing-refinement.pdf"):
+    for name in ("clockwing.pdf", "clockwing-routes.pdf", "clockwing-guard.pdf", "clockwing-timer.pdf", "clockwing-refinement.pdf", "clockwing-latches.pdf"):
         paper = DEST / name
         paper.write_bytes((ROOT / "output/pdf" / name).read_bytes())
         if common["workbench/" + name] != paper.read_bytes():

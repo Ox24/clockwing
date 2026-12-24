@@ -1,6 +1,7 @@
 """Build the native CLI, portable targets, optional proofs and web compiler."""
 import argparse
 import delivery
+import devices
 import json
 import os
 from pathlib import Path
@@ -18,13 +19,13 @@ def run(*args, **kwargs):
     return subprocess.run(list(map(str, args)), check=True, **kwargs)
 
 
-def generate(name, verify, arm, timed=False):
-    src = Path("timed" if timed else "examples") / (name + ".cw")
+def generate(name, verify, arm, group="examples"):
+    src = Path(group) / (name + ".cw")
     profile = Path("profiles") / ("pac.host" if name == "diverter" else "local.host")
-    if timed and src.with_suffix(".host").is_file():
+    if src.with_suffix(".host").is_file():
         profile = src.with_suffix(".host")
-    trace = Path("timed" if timed else "traces") / (name + ".trace")
-    base = (OUT / "timed" if timed else OUT) / name
+    trace = Path("traces" if group=="examples" else group) / (name + ".trace")
+    base = (OUT if group=="examples" else OUT / group) / name
     base.mkdir(exist_ok=True, parents=True)
     for mode, file, args in [
         ("build", "task.rs", [profile]),
@@ -67,8 +68,10 @@ def generate(name, verify, arm, timed=False):
         "-o", base/("runner" + EXE))
     entry = dict(name=name, source=src.read_text(encoding="utf-8"),
                  profile=profile.read_text(encoding="utf-8"), trace=trace.read_text(encoding="utf-8"))
-    if timed:
+    if group == "timed":
         entry["clocked"] = True
+    if group == "devices":
+        entry["driver"] = True
     capture = trace.with_suffix(".bus")
     events = trace.with_suffix(".guard")
     if events.exists():
@@ -79,6 +82,8 @@ def generate(name, verify, arm, timed=False):
         entry["bus"] = capture.read_text(encoding="utf-8")
         out = run(CLI, "bus", src, profile, capture, stdout=subprocess.PIPE).stdout
         (base / "capture.txt").write_bytes(out.replace(b"\r\n", b"\n"))
+    if name in devices.PROGRAMS:
+        entry.update(devices.generate(CLI, OUT, name, verify, arm))
     return entry
 
 
@@ -138,8 +143,9 @@ def main():
     Path("site").mkdir(exist_ok=True)
     shutil.copyfile(f"target/{TRIPLE}/release/clockwing_lang.wasm", "site/compiler.wasm")
     examples = [generate(p.stem, args.verify, args.arm) for p in sorted(Path("examples").glob("*.cw"))]
-    examples.extend(generate(p.stem, args.verify, args.arm, True)
-                    for p in sorted(Path("timed").glob("*.cw")))
+    for group in ("timed", "devices"):
+        examples.extend(generate(p.stem, args.verify, args.arm, group)
+                        for p in sorted(Path(group).glob("*.cw")))
     Path("site/examples.json").write_bytes((json.dumps(examples, indent=2) + "\n").encode())
     network(args.verify)
     timed_network(args.verify)

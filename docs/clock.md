@@ -124,3 +124,7 @@ The [weighted graph](../src/lookback.rs) extends this window across expressions,
 ## Related designs
 
 [CODESYS TON](https://content.helpme-codesys.com/en/libs/Standard/3.5.15.0/Timer/TON.html) and Beckhoff's [rising](https://infosys.beckhoff.com/content/1033/tcplclib_tc2_standard/74391563.html) and [falling](https://infosys.beckhoff.com/content/1033/tcplclib_tc2_standard/74390027.html) blocks motivate the operator vocabulary. Clockwing defines its own sampled semantics and initial state. No IEC conformance is claimed. [Hu, Lawford and Wassyng](https://www.cas.mcmaster.ca/~lawford/papers/fmics08.pdf) study timing tolerances and implementability. [Pang and colleagues](https://arxiv.org/abs/1506.03557) verify real-time function blocks in PVS. [Fernández Adiego and colleagues](https://doi.org/10.3182/20140824-6-ZA-1003.01279) examine PLC timing abstractions and model checking. The experiment here specializes to a periodic task with integer snapshot offsets and an explicit budget for the handoff.
+
+## When the driver supplies nanoseconds
+
+The [device adapter](domain.md#nanosecond-timer-checks) retains the original timestamp of the first high observation. Rounding absolute read offsets upward to the next microsecond can make a sampled duration appear as much as 999 ns longer. The adapter checks both the qualification and its latest local handoff on the original nanosecond clock. [Reading.lean](../proofs/Reading.lean) gives sharp examples. The [recorded timer failures](../devices/ticks.csv) and [C experiment](../hosts/ticks.c) test the two edges.
