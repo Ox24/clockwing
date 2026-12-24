@@ -23,20 +23,20 @@
     },
     {
       "opcodes": {
-        "begin": 290,
+        "begin": 299,
         "finish": 55,
-        "joint": 345
+        "joint": 354
       },
       "profile": "events.host",
       "sha256": {
-        "binary": "86ec5f553954445e2b8cb93bef43856f41a0c7f6ef5c41ac6497f0589640d8e3",
+        "binary": "78caf107c8be9c1982187bc20017d2e9fc5a47c77ed0fc09c868d4ad35bc9253",
         "profile": "7d3ae579e1eeb5546f4433de6675b8adda2962c39b477871cc0095f5dc18ab3e",
-        "source": "f850549c43f65cdff1852cb94cf3a99735ebb5be9bb9c7d6c320492334eb65f1"
+        "source": "3174f29961dfca2f63a282fc9e71daf54a73c68039b4c34767b3f46f00788ee1"
       },
       "sizes": [
-        945,
+        935,
         129,
-        2659
+        2708
       ],
       "source": "../programs/stream.cw"
     }

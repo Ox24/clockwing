@@ -25,7 +25,7 @@ class EventReview(unittest.TestCase):
             (self.root/name).write_bytes((self.source/name).read_bytes())
         (self.root/"events.host").write_bytes(self.host)
         self.manifest = self.root/"events.cws"
-        self.manifest.write_bytes(self.config.replace(b"fifo 3000",b"fifo 5952"))
+        self.manifest.write_bytes(self.config.replace(b"fifo 3000",b"fifo 5934"))
         (self.root/"System.lean").write_text("#check missing\n")
         (self.root/"schedule.txt").write_text("Every task succeeds.\n")
         for i in range(2):
