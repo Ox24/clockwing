@@ -52,6 +52,7 @@ python tools/review.py programs/maximum.cw profiles/local.host maximum-build/pro
 | Operation | Question answered |
 | --- | --- |
 | `eval FILE CALL…` | What do these ordinary function calls return, starting with fresh state? |
+| `trace FILE CALL…` | Which statements run and which changes commit or reset on each call? |
 | `test FILE TESTS` | Do the calls in each test group produce the specified values and refusals? |
 | `check FILE` | Does every definition have valid types, bounded control flow and storage? |
 | `explore FILE [FUNCTION]` | Does a complete enumeration of the declared inputs and previous states find a failed assertion or contract? |
@@ -210,6 +211,24 @@ test axes {
 ```
 
 Save the preceding function pair and tests as `axes.cw` and `axes.cwt`. Run `clockwing test axes.cw axes.cwt`. These tests run with zero elapsed time and no I/O. To exercise stale data, overruns and malformed inputs, use [host replay](hosts.md) and [the target comparison](../research/programs.py).
+
+### Step through a call
+
+In the [editor](https://ox24.github.io/clockwing/editor.html?example=search&panel=trace), select **Trace calls**. Advance through the iterations in `find`. The body returns at the first matching position. Evaluation then moves to the postcondition, where the reduction checks that no earlier position matched. Change the key to one that is absent and compare the paths.
+
+```sh
+clockwing trace programs/search.cw 'find([5,1,2,1],1)' 'find([5,1,2,1],7)'
+clockwing trace programs/motion.cw 'motion(Point{x:5,y:-1})' 'motion(Point{x:2,y:7})'
+clockwing trace projects/mailbox/library.cwp 'mailbox(Action.Send,14)' 'mailbox(Action.Take,0)'
+```
+
+The motion trace shows `dx.previous` and `dy.previous`. Each child stages its new sample independently. Only the outer `commit` makes both changes persistent. To see the difference, add `assert p.y != 7;` just before the return in `motion` and run the two calls again, followed by `motion(Point{x:1,y:2})`. The second call now ends in `reset`. The third returns `Motion { dx: 1, dy: 2 }` because both histories returned to zero.
+
+`eval`, `test` and `trace` check every call in two ways. A [source interpreter](../src/compiler/functions/interpret/) follows just the selected branches before loop expansion and control-flow rewriting. A register machine runs the compiled instructions. Their functional results, faults and persistent values must agree, including restoration of initial state on a fault. They share the parser, static checks and call inputs. Agreement on examples can expose translation errors but cannot establish equivalence for all programs.
+
+The trace shows source execution. It does not show the number of instructions charged to a deployment. An early return can leave instructions in the static bound. To check a deadline, use the profile and proof commands below.
+
+`trace` accepts 1 to 4,096 calls per invocation and up to 1 MiB of trace text. A modeled fault is an event so you can inspect recovery in the next call. A bad call, inconsistent execution or a trace above the limit fails the command. Use `test` to require particular results. For machine input use `trace FILE --frames CALL…`. Each row has four tab-separated fields. They give a one-based linked source line, zero-based call depth, event kind and detail. The human view uses the original filename and local line in a project.
 
 ## Release and completion
 

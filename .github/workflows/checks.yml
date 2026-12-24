@@ -61,6 +61,7 @@ jobs:
           "$RUNNER_TEMP/solver/bin/python" research/programs.py --check
           node research/events.mjs --check
           node research/values.mjs --check
+          node research/control.mjs --check
           python3 tools/test_events_review.py
           python3 tools/review_system.py --events events/streams.cws dist/events/streams --example 0=0,0,1,0,0,0,0,0 --compare research/results/events-review.json
       - name: Verify reusable blocks and hard-deadline deployments
@@ -156,6 +157,7 @@ jobs:
           "$RUNNER_TEMP/solver/bin/python" research/programs.py --kit --check
           node research/events.mjs --kit --check
           node research/values.mjs --kit --check
+          node research/control.mjs --kit --check
           ./clockwing events events/streams.cws --check events/generated/streams
           ./clockwing verify programs/library.cw
           python3 research/origins.py --kit --check --only merge pair stereo

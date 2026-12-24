@@ -69,7 +69,46 @@ pub fn names(manifest: &str) -> Check<Vec<&str>> {
     Ok(list)
 }
 
+/// One linked line corresponds to one source file and local line. Include
+/// the empty last line when a unit has its own trailing line feed.
+#[derive(Default)]
+pub(crate) struct SourceMap(Vec<(String, usize)>);
+impl SourceMap {
+    pub(crate) fn get(&self, mut n: usize) -> Option<(&str, usize)> {
+        if n == 0 {
+            return None;
+        }
+        for (file, rows) in &self.0 {
+            if n <= *rows {
+                return Some((file, n));
+            }
+            n -= rows;
+        }
+        None
+    }
+}
+
 impl Project {
+    pub(crate) fn lines(&self) -> SourceMap {
+        SourceMap(
+            self.files
+                .iter()
+                .map(|(name, text)| {
+                    (
+                        name.clone(),
+                        text.bytes().filter(|c| *c == b'\n').count() + 1,
+                    )
+                })
+                .collect(),
+        )
+    }
+
+    /// Keep terminal output tied to the original files. The machine format
+    /// uses linked line numbers so that it agrees with a linked .cw input.
+    pub fn trace_calls(&self, calls: &[String], frames: bool) -> Check<String> {
+        crate::compiler::trace_source(self.source(), calls, frames, self.lines())
+            .map_err(|why| self.locate(why))
+    }
     pub fn load(manifest: String, mut file: impl FnMut(&str) -> Check<String>) -> Check<Self> {
         let mut files = vec![];
         let mut linked = String::new();
@@ -108,7 +147,7 @@ impl Project {
         let Some((_, tail)) = message.split_once("line ") else {
             return message;
         };
-        let Ok(mut n) = tail
+        let Ok(n) = tail
             .split(|c: char| !c.is_ascii_digit())
             .next()
             .unwrap_or("")
@@ -116,16 +155,10 @@ impl Project {
         else {
             return message;
         };
-        if n > 0 {
-            for (file, text) in &self.files {
-                let rows = text.bytes().filter(|c| *c == b'\n').count() + 1;
-                if n <= rows {
-                    return format!("{file}:{n} · {message}");
-                }
-                n -= rows;
-            }
+        match self.lines().get(n) {
+            Some((file, line)) => format!("{file}:{line} · {message}"),
+            None => message,
         }
-        message
     }
 
     pub fn certificate(&self, mut s: String, scope: Claim) -> String {

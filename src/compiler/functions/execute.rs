@@ -144,6 +144,7 @@ type Machines = BTreeMap<String, (Program, Machine)>;
 fn invoke<'a>(
     module: &'a Module,
     machines: &mut Machines,
+    source: &mut interpret::Session,
     name: String,
     args: Vec<Data>,
 ) -> Check<Reply<'a>> {
@@ -177,15 +178,17 @@ fn invoke<'a>(
     let image = p.image(&data)?;
     let task = p.task(0);
     let frame = m.prepare(&task, &image, Stamp::default()).finish(0);
-    let values = p
+    let fault = frame.fault;
+    let values: Vec<i32> = p
         .outputs
         .iter()
         .map(|(_, q)| q.read(frame.output))
         .collect();
+    source.compare(&name, &args, (p, m), fault, &values)?;
     Ok(Reply {
         output: &function.output,
         values,
-        fault: frame.fault,
+        fault,
     })
 }
 
@@ -230,7 +233,8 @@ pub(crate) fn failing_call(source: &str, p: &Program, context: &[i32]) -> Option
         .collect::<Vec<_>>();
     let example = format!("{}({})", p.name, args.join(", "));
     let (name, args) = parse::invocation(&m, &example).ok()?;
-    let reply = invoke(&m, &mut Machines::new(), name, args).ok()?;
+    let mut interpreter = interpret::Session::new(source, None).ok()?;
+    let reply = invoke(&m, &mut Machines::new(), &mut interpreter, name, args).ok()?;
     if matches!(reply.fault, Fault::Ok | Fault::Precondition) {
         None
     } else {
@@ -245,9 +249,10 @@ pub fn evaluate(src: &str, expressions: &[String]) -> Check<String> {
     let module = parse::program(src)?;
     let mut replies = vec![];
     let mut machines = Machines::new();
+    let mut interpreter = interpret::Session::new(src, None)?;
     for expr in expressions {
         let (name, args) = parse::invocation(&module, expr)?;
-        let reply = invoke(&module, &mut machines, name.clone(), args)?;
+        let reply = invoke(&module, &mut machines, &mut interpreter, name.clone(), args)?;
         if reply.fault != Fault::Ok {
             return Err(format!(
                 "call {} to {name} failed: {:?}",
@@ -260,6 +265,47 @@ pub fn evaluate(src: &str, expressions: &[String]) -> Check<String> {
     Ok(replies.join("\n"))
 }
 
+/// Inspect selected source paths and compare all calls with the compiled
+/// register machine. A modeled assertion or refusal is a trace event.
+/// Disagreement between the interpreters is an error.
+pub fn trace_calls(src: &str, expressions: &[String], frames: bool) -> Check<String> {
+    trace_source(
+        src,
+        expressions,
+        frames,
+        crate::project::SourceMap::default(),
+    )
+}
+
+pub(crate) fn trace_source(
+    src: &str,
+    expressions: &[String],
+    frames: bool,
+    files: crate::project::SourceMap,
+) -> Check<String> {
+    if expressions.is_empty() || expressions.len() > 4096 {
+        return Err("expected 1 to 4,096 calls".into());
+    }
+    let module = parse::program(src)?;
+    let mut machines = Machines::new();
+    let mut interpreter = interpret::Session::new(src, Some(frames))?;
+    interpreter.with_files(files);
+    for expr in expressions {
+        let (name, args) = parse::invocation(&module, expr)?;
+        invoke(&module, &mut machines, &mut interpreter, name, args)?;
+    }
+    let rows = interpreter.text();
+    if frames {
+        Ok(rows)
+    } else {
+        Ok(format!(
+            "{rows}\nSource and register machine agree on {} call{}. No timing claim.",
+            expressions.len(),
+            if expressions.len() == 1 { "" } else { "s" }
+        ))
+    }
+}
+
 /// Run a developer test file. Each group starts with fresh state. A
 /// refusal must reach the callee and fail its precondition specifically.
 pub fn test_program(source: &str, suite: &str) -> Check<String> {
@@ -270,10 +316,18 @@ pub fn test_program(source: &str, suite: &str) -> Check<String> {
     let plural = |n: usize| if n == 1 { "" } else { "s" };
     let mut out = String::new();
     let mut count = 0;
+    let mut interpreter = interpret::Session::new(source, None)?;
     for (name, steps) in &tests {
+        interpreter.reset();
         let mut machines = Machines::new();
         for step in steps {
-            let reply = invoke(&module, &mut machines, step.name.clone(), step.args.clone());
+            let reply = invoke(
+                &module,
+                &mut machines,
+                &mut interpreter,
+                step.name.clone(),
+                step.args.clone(),
+            );
             reply
                 .and_then(|r| r.check(step.expected.as_ref()))
                 .map_err(|why| {

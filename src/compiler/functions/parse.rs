@@ -92,6 +92,16 @@ fn infix(t: &str) -> Option<(u8, Bin)> {
 }
 
 pub(super) fn program(src: &str) -> Check<Module> {
+    let mut m = source(src)?;
+    for f in &mut m.functions {
+        f.code = flow::lower(std::mem::take(&mut f.code), &f.output, f.line)?;
+    }
+    Ok(m)
+}
+
+/// Preserve source transfers for the reference evaluator. Never execute
+/// this tree until the normal front end has checked the expanded call.
+pub(super) fn source(src: &str) -> Check<Module> {
     let mut r = Reader {
         words: lex(src)?,
         index: 0,
@@ -543,7 +553,7 @@ impl<'a> Reader<'a> {
             t.accepts(&init)?;
             cells.push((n, t, init, at));
         }
-        let code = flow::lower(self.statements(0)?, &output, line)?;
+        let code = self.statements(0)?;
         Ok(Function {
             name,
             params,

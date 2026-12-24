@@ -140,7 +140,7 @@ fn execute(mode: u32, source: &[u8], metrics: &mut Vec<i64>) -> Check<String> {
     if mode == 32 {
         return check_definitions(source);
     }
-    if mode == 31 {
+    if mode == 31 || mode == 45 {
         let calls = parts
             .next()
             .unwrap_or("")
@@ -149,7 +149,11 @@ fn execute(mode: u32, source: &[u8], metrics: &mut Vec<i64>) -> Check<String> {
             .filter(|s| !s.is_empty())
             .map(str::to_owned)
             .collect::<Vec<_>>();
-        return crate::evaluate(source, &calls);
+        return if mode == 45 {
+            crate::trace_calls(source, &calls, true)
+        } else {
+            crate::evaluate(source, &calls)
+        };
     }
     let p = compile(source)?;
     if mode == 1 {

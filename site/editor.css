@@ -130,3 +130,15 @@
 
 .studio .include-state{display:flex;align-items:flex-start;gap:8px;margin:12px 0 0;cursor:pointer}
 .studio .include-state input{margin:.16em 0 0;accent-color:#076a68;flex-shrink:0;width:16px;height:16px}
+
+.studio .tracing .hl{background:#165d5e;box-shadow:-3px 0 #7ee1cc}
+.studio #stepper{margin-top:8px}
+.studio #stepper .transport{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.studio #stepper button{min-height:32px}
+.studio #stepper button:disabled{opacity:.52;text-decoration:none;cursor:default}
+.studio #stepCount{font-variant-numeric:tabular-nums;font-weight:600}
+.studio #position{display:block;width:100%;margin:0;padding:0;min-height:25px;accent-color:#076a68}
+.studio #stepWhere{font-size:13px;font-weight:600;margin:6px 0 5px;color:var(--muted);overflow-wrap:anywhere}
+.studio #stepLine{display:block;background:transparent;color:var(--ink);font:14px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;max-height:92px;margin:0;padding:0;overflow:auto}
+.studio #stepper:not([hidden])+#out{padding:9px 10px;background:#ffffffa8;border-left:3px solid #08786d;max-height:112px}
+.studio .report[data-kind=bad] #stepper:not([hidden])+#out{border-color:var(--orange)}

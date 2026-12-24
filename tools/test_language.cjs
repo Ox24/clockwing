@@ -86,6 +86,10 @@ async function main(){
     const checks=read(base+".cwt");
     assert.equal(success(evaluate(32,source)),text("check",base+".cw"));
     assert.equal(success(evaluate(31,source,example.calls.join("\n"))),example.results.join("\n"));
+    const events=success(evaluate(45,source,example.calls.join("\n")));
+    assert.equal(events,text("trace",base+".cw","--frames",...example.calls));
+    const commits=events.split("\n").filter(x=>x.includes("\tcommit\t")).map(x=>x.split(" = ")[1]);
+    assert.deepEqual(commits,example.results);
     assert.equal(success(evaluate(36,source,checks)),text("test",base+".cw",base+".cwt"));
     fail(evaluate(36,source,checks+"\ntest wrong { refuse undefined(1); }"));
     if (!example.library) {

@@ -56,6 +56,15 @@ async function check(browser,base,width,offline) {
   assert.equal(await page.getAttribute(".preview-strip a","href"),"index.html#caution");
   assert.equal(await output(),"8\n-2");
   await shot("editor");
+  await click("trace");
+  assert.equal(await verdict(),"Source trace");
+  assert.match(await text("stepWhere"),/Call 1 · maximum\.cw · line 1/);
+  assert.match(await text("stepLine"),/fn maximum/);
+  await click("next");assert.match(await output(),/xs = \[8, -3/);
+  await page.locator("#position").press("End");
+  assert.match(await output(),/maximum = -2/);
+  await click("previous");assert.match(await output(),/ensures/);
+  assert.match(await page.locator("#ink .hl").textContent(),/any x/);
   await click("guest");
   assert.match(await output(),/2 · Ok · -2/);
   const original=await source();
@@ -105,11 +114,34 @@ async function check(browser,base,width,offline) {
   await input("code",(await source()).replace("limit 2","limit 1"));
   await click("explore");assert.match(await output(),/encode\(16384\)/);
   await shot("limit");
+  await click("trace");
+  assert.equal(await verdict(),"Loop limit exceeded");
+  assert.match(await text("stepWhere"),/Call 3 · varint\.cw · line 17/);
+  assert.match(await text("stepLine"),/while n >= 128 limit 1/);
+  await shot("trace-limit");
+  await page.locator("#position").press("End");
+  assert.match(await output(),/reset .*Assertion/);
+  await input("calls","encode(1)");
+  assert(await page.isHidden("#stepper"));
+  assert.equal(await page.locator("#ink .hl").count(),0);
   await select("library");await click("explore");
   await page.selectOption("#function","nearest");await click("explore");
   assert.equal(await verdict(),"Limit reached");
   await click("guest");assert.match(await output(),/entry/);
   await select("mailbox");
+  await click("trace");
+  assert.match(await text("stepWhere"),/mailbox\.cw · line 2/);
+  await page.evaluate(()=>{
+    const slider=document.getElementById("position");
+    for(let i=1;i<=+slider.max;++i){
+      slider.value=i;
+      slider.dispatchEvent(new Event("input"));
+      if(document.getElementById("stepWhere").textContent.includes("storage.cw"))return;
+    }
+  });
+  assert.equal(await page.inputValue("#file"),"storage.cw");
+  assert.match(await text("stepLine"),/fn drop_first/);
+  await shot("trace-helper");
   await click("guest");assert.match(await output(),/some\(95\)/);
   await page.selectOption("#binding","arrival");
   await page.selectOption("#file","arrival.cw");
@@ -158,6 +190,13 @@ async function check(browser,base,width,offline) {
   await mode("tests");await click("test");assert.equal(await verdict(),"Unit tests passed");
   await fit();
   if (offline || width===1440) {
+    await page.goto(url+"?example=search&panel=trace");
+    await page.waitForSelector("#example:enabled");
+    assert.equal(await verdict(),"Source trace");
+    await page.locator("#position").press("Home");
+    for(let i=0;i<7;i++)await page.locator("#position").press("ArrowRight");
+    assert.match(await output(),/return .*some\(1\)/);
+    await shot("trace");
     await page.goto(url+"?example=channel");
     await page.waitForSelector("#example:enabled");
     assert.equal(await output(),manifest.channel.results.join("\n"));

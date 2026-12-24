@@ -74,6 +74,7 @@
           <div class="commands">
             <button id="run" class="button"><svg aria-hidden="true" width="12" height="14" viewBox="0 0 12 14" fill="currentColor"><path d="M1 1L11 7L1 13Z"/></svg>Run calls</button>
             <button id="guest" class="secondary">Run WebAssembly</button>
+            <button class="under" id="trace" aria-expanded="false" aria-controls="stepper">Trace calls</button>
             <button id="faults" class="under" hidden>Try a late call</button>
           </div>
           <p class="hint" id="callHint">Each run starts with fresh state. WebAssembly runs the timed entry only.</p>
@@ -104,6 +105,16 @@
         </div>
         <div class="report" id="report" role="status" aria-live="polite">
           <div class="row"><h2 id="verdict">Loading compiler…</h2><button class="under" id="locate" hidden>Show line</button></div>
+          <div id="stepper" hidden>
+            <div class="transport">
+              <button id="previous" class="under" aria-label="Previous step">← Back</button>
+              <label id="stepCount" for="position">Step</label>
+              <button id="next" class="under" aria-label="Next step">Next →</button>
+            </div>
+            <input id="position" type="range" min="1" max="1" step="1" value="1">
+            <div id="stepWhere"></div>
+            <pre id="stepLine"></pre>
+          </div>
           <pre id="out" tabindex="0"></pre>
           <p id="detail"></p>
         </div>
@@ -119,6 +130,7 @@
       <div class="help-text">
         <p>Open a <code>.cw</code> source file or select a <code>.cwp</code> manifest and all its source files together. Include a <code>.host</code> profile, <code>.cwt</code> tests or a <code>.cwr</code> call script if you have them. The editor uses UTF-8 and LF line endings. No files are uploaded.</p>
         <p><strong>Run calls</strong> evaluates functions without a clock. <strong>Run WebAssembly</strong> compiles a fresh guest, supplies the calls and compares the fault code and every output byte with the reference implementation. The simulated times come from the host profile.</p>
+        <p><strong>Trace calls</strong> follows ordinary function calls one step at a time. Use the slider or arrow keys to inspect branches, assignments, checked conditions and state updates. An assertion failure opens at the failed step. The compiled guest pays for every expanded branch even when only one appears in the source trace.</p>
         <p>To inject a fault, open Motion estimation and choose <strong>Try a late call</strong>. A stamped call starts with the expected sequence, received sequence, validity (0 or 1), input age, start and completion check followed by <code>|</code>. Start and completion are offsets from the release. Age and both offsets use microseconds.</p>
         <p><strong>Check code</strong> checks all function definitions. <strong>Explore inputs</strong> tries the declared input and state ranges up to 500,000 combinations, including unreachable states. <strong>View IR</strong> shows the instructions for the timed entry. The compiler runs locally. No proof checker runs in this page.</p>
       </div>

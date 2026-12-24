@@ -93,12 +93,13 @@ entry find deadline 250us fallback none(Index);
 
 ```sh
 clockwing eval programs/search.cw 'find([5,1,2,1],1)' 'find([5,1,2,1],7)'
+clockwing trace programs/search.cw 'find([5,1,2,1],1)'
 clockwing explore programs/search.cw
 clockwing simulate programs/motion.cw profiles/local.host programs/motion.cwr
 clockwing test projects/mailbox/library.cwp projects/mailbox/cases.cwt
 ```
 
-The search returns `some(1)` and `none`. Exhaustive exploration covers all 32,768 inputs. The motion replay exercises independent histories, a handoff exactly on time and a late call that resets both histories. The mailbox tests exercise a queue across multiple calls.
+The search returns `some(1)` and `none`. [Step through the first call](https://ox24.github.io/clockwing/editor.html?example=search&panel=trace) to see why it never visits the second match. The [source interpreter](docs/functions.md#step-through-a-call) and compiled register machine check one another on every `eval`, `trace` and test call. Exhaustive exploration covers all 32,768 inputs. The motion replay exercises independent histories, a handoff exactly on time and a late call that resets both histories. The mailbox tests exercise a queue across multiple calls.
 
 | Example | What to look for |
 |---|---|

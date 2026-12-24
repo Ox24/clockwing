@@ -14,6 +14,7 @@ const HELP: &str = concat!(
     "   times in microseconds
   clockwing link PROJECT.cwp NEW_FILE.cw
   clockwing eval FILE 'function(args)' [...]
+  clockwing trace FILE [--frames] 'function(args)' [...]
   clockwing simulate FILE HOST FILE.cwr [--frames]
   clockwing explore FILE [FUNCTION]
   clockwing test FILE TESTS.cwt
@@ -161,6 +162,15 @@ fn run(a: &[String]) -> Check<String> {
         } else {
             simulation.summary
         });
+    }
+    if a[0] == "trace" {
+        let frames = a.get(2).is_some_and(|s| s == "--frames");
+        let src = units::read(&a[1])?;
+        let calls = &a[2 + usize::from(frames)..];
+        return match src {
+            units::Unit::Multiple(project) => project.trace_calls(calls, frames),
+            units::Unit::Single(source) => clockwing_lang::trace_calls(&source, calls, frames),
+        };
     }
     if a[0] == "eval" {
         return clockwing_lang::evaluate(&units::read(&a[1])?, &a[2..]);

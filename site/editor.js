@@ -6,7 +6,7 @@
   const code = ui("code");
   const demos = new Map(), drafts = new Map();
   let active, draft, currentPanel = "calls", engine;
-  let mark = null, importCount = 0;
+  let mark = null, importCount = 0, steps = [];
   const single = (key, example) => ({
     ...example, path:key+".cw", files:{[key+".cw"]:example.source}, host:data.host,
     calls:example.calls.join("\n"), case:example.calls[0]||"",
@@ -20,6 +20,10 @@
     option(ui("example"),name,example.name);
   }
   function status(title,text="",kind="ok",detail="") {
+    steps=[];
+    ui("trace").setAttribute("aria-expanded","false");
+    ui("stepper").hidden=true;
+    ui("ink").classList.remove("tracing");
     ui("verdict").textContent=title;
     ui("out").textContent=text;
     ui("out").scrollTop=0;
@@ -131,6 +135,7 @@
     status("Edited","Run a check on the current text.","waiting");
   }
   function panel(name) {
+    if (steps.length) status("Ready","Run a check on the current text.","waiting");
     currentPanel=panels.includes(name)?name:"calls";
     for (const button of document.querySelectorAll("[data-panel]")) {
       const shown=button.dataset.panel===currentPanel;
@@ -159,7 +164,8 @@
     files(); listing(); promptText(); format();
     panel(first?new URLSearchParams(location.search).get("panel"):"calls");
     status("Ready","Run a function or check the source.","waiting");
-    if (!draft.edited && !draft.imported && currentPanel==="calls" && draft.calls) action("run");
+    if (!draft.edited && !draft.imported && currentPanel==="calls" && draft.calls)
+      action(first && new URLSearchParams(location.search).get("panel")==="trace"?"trace":"run");
     if (!draft.edited && currentPanel==="contract" && draft.case) action("compare");
     if (currentPanel==="timing") action("time");
   }
@@ -207,6 +213,65 @@
     status(a[7]+" µs ≤ "+a[2]+" µs",r.text,"ok",
       "Conditional bound for this entry. Shared CPU time and hardware assumptions require separate evidence.");
   }
+  function traceLocation(row) {
+    if (!draft.manifests) return {path:draft.path,row};
+    // The linker appends one line feed after each source unit, even if
+    // the unit already ends with a line feed. Follow its manifest order.
+    for (const raw of draft.manifests[draft.binding].split("\n")) {
+      const line=raw.split("#")[0].trim();
+      if (!line) continue;
+      const path=line.split(/\s+/)[1];
+      const count=draft.files[path].split("\n").length;
+      if (row<=count) return {path,row};
+      row-=count;
+    }
+    throw Error("Source line outside linked project");
+  }
+  function showTrace(cursor) {
+    if (!steps.length) return;
+    const i=Math.max(0,Math.min(cursor,steps.length-1));
+    const s=steps[i];
+    const slider=ui("position");
+    slider.value=String(i+1);
+    const label="Step "+(i+1)+" of "+steps.length;
+    ui("stepCount").textContent=label;
+    slider.setAttribute("aria-valuetext",label+" · "+s.kind+" "+s.value);
+    ui("previous").disabled=i===0;
+    ui("next").disabled=i+1===steps.length;
+    const loc=traceLocation(s.row);
+    mark=loc;
+    if (draft.path!==loc.path) file(loc.path);
+    else paint();
+    code.scrollTop=Math.max(0,parseFloat(getComputedStyle(code).lineHeight)*(loc.row-4));
+    sync();
+    const actual=draft.files[loc.path].split("\n")[loc.row-1];
+    ui("stepLine").textContent=actual.trim();
+    ui("stepWhere").textContent="Call "+s.call+" · "+loc.path+" · line "+loc.row;
+    ui("out").textContent=s.kind+(s.value?"   "+s.value:"");
+    ui("report").dataset.kind=s.failed?"bad":"ok";
+    const failures={limit:"Loop limit exceeded",reset:"State reset",requires:"Precondition failed",ensures:"Postcondition failed",assert:"Assertion failed"};
+    ui("verdict").textContent=s.failed?failures[s.kind]:"Source trace";
+  }
+  function trace(text) {
+    let count=0;
+    const events=text.split("\n").map(line=>{
+      const [row,level,kind,value]=line.split("\t");
+      if (kind==="call" && level==="0") count++;
+      if (!count || !Number.isInteger(+row) || +row<1 || value===undefined)
+        throw Error("Invalid source trace");
+      const failed=kind==="limit" || kind==="reset" ||
+        (["requires","ensures","assert"].includes(kind) && value==="false");
+      return {row:+row,kind,value,call:count,failed};
+    });
+    status("Source trace","","ok","Source and compiled code agree on values, state and faults for these calls. Steps show the source path, with no timing claim.");
+    steps=events;
+    ui("stepper").hidden=false;
+    ui("position").max=String(steps.length);
+    ui("trace").setAttribute("aria-expanded","true");
+    ui("ink").classList.add("tracing");
+    const firstFault=steps.findIndex(s=>s.failed);
+    showTrace(firstFault<0 ? 0 : firstFault);
+  }
   function action(kind) {
     try {
       const edit=snapshot();
@@ -222,9 +287,11 @@
       const source=linked(engine,edit);
       const get=(mode,...args)=>checked(engine.evaluate(mode,source,...args));
       switch (kind) {
+        case "trace":
         case "run": {
           const calls=draft.calls.split("\n").map(s=>s.split("//")[0].trim()).filter(Boolean);
           if (calls.some(x=>x.includes("|"))) throw Error("Run WebAssembly accepts timing stamps. For ordinary calls, remove the prefix ending in |.");
+          if (kind==="trace") { trace(get(45,calls.join("\n"))); break; }
           const output=get(31,calls.join("\n"));
           status(calls.length===1?"Return value":"Return values",output,"ok","Functional evaluation · no timing assumption");
           break;
@@ -328,7 +395,13 @@
       format();
       status("Ready","Check the proposed result.","waiting");
     };
-    ui("file").onchange=e=>file(e.target.value);
+    ui("file").onchange=e=>{
+      if (steps.length) status("Ready","Run the trace again to follow the selected call.","waiting");
+      file(e.target.value);
+    };
+    ui("position").oninput=e=>showTrace(Number(e.target.value)-1);
+    ui("previous").onclick=()=>showTrace(Number(ui("position").value)-2);
+    ui("next").onclick=()=>showTrace(Number(ui("position").value));
     ui("binding").onchange=e=>{
       draft.binding=e.target.value;
       if (draft.path.endsWith(".cwp")) draft.path=draft.binding+".cwp";
@@ -360,7 +433,7 @@
     for (const button of document.querySelectorAll("[data-panel]")) {
       button.onclick=()=>panel(button.dataset.panel);
     }
-    for (const key of ["run","guest","check","test","explore","ir","time","compare","finite","wasm","sourceZip","proof"]) {
+    for (const key of ["run","trace","guest","check","test","explore","ir","time","compare","finite","wasm","sourceZip","proof"]) {
       ui(key).onclick=()=>action(key);
     }
     for (const id of fields) {
