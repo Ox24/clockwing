@@ -196,7 +196,13 @@ fn validate(
     script: String,
 ) -> Check<String> {
     let bounds = Bounds::new(p, h)?;
-    feasible(p)?;
+    super::feasible_at(p, texts.map(|(s, _)| &**s)).map_err(|why| {
+        if let Some((s, _)) = texts {
+            s.locate(why)
+        } else {
+            why
+        }
+    })?;
     let log = checker("lean", &["--tstack=65536", "--stdin"], script)?;
     check_declarations(&log, &bounds, p.clock().is_some(), false)?;
     if let Some((source, profile)) = texts {
@@ -232,7 +238,7 @@ pub(super) fn functions(source: &Unit, options: &[String]) -> Check<String> {
     let (script, summary) = clockwing_lang::contract::library(
         source,
         |q| checker("z3", &["-T:20", "-in"], q),
-        feasible,
+        |p| super::feasible_at(p, Some(source)).map_err(|why| source.locate(why)),
     )?;
     let script = source.proof(script, Claim::Library);
     match options {

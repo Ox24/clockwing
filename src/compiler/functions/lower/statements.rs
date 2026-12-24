@@ -167,7 +167,7 @@ impl Builder<'_> {
             }
             Action::Check(x) => {
                 let c = self.expr(x, env, guard)?.scalar()?.boolean()?;
-                self.obligation(c, guard, line, Op::Assert)?;
+                self.obligation(c, guard, line, Op::Assert, "assertion".into())?;
                 self.refine(env, x, true)?;
             }
             Action::For(k, x, end, body) => {
@@ -221,7 +221,16 @@ impl Builder<'_> {
                 }
                 let more = self.expr(test, env, guard)?.scalar()?.boolean()?;
                 let done = self.invert(more, line)?;
-                self.obligation(done, guard, line, Op::Assert)?;
+                self.obligation(
+                    done,
+                    guard,
+                    line,
+                    Op::Assert,
+                    format!(
+                        "loop still active after {limit} iteration{}",
+                        if *limit == 1 { "" } else { "s" }
+                    ),
+                )?;
                 self.refine(env, test, false)?;
             }
             Action::Return(x) => {

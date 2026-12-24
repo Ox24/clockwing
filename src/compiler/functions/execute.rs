@@ -3,10 +3,29 @@
 use super::*;
 
 fn show(t: &Type, values: &mut impl Iterator<Item = i32>) -> String {
+    render(t, values, false)
+}
+
+fn type_name(t: &Type) -> String {
+    match t {
+        Type::Scalar(ty) if ty.bit => "bool".into(),
+        Type::Scalar(ty) => format!("int[{}..={}]", ty.lo, ty.hi),
+        Type::Record(n, _) => n.clone(),
+        Type::Enum(e) => e.name.clone(),
+        Type::Array(n, x) => format!("[{}; {n}]", type_name(x)),
+        Type::Optional(x) => format!("{}?", type_name(x)),
+    }
+}
+
+fn render(t: &Type, values: &mut impl Iterator<Item = i32>, literal: bool) -> String {
     match t {
         Type::Enum(e) => {
             let code = values.next().expect("checked enum result") as usize;
-            format!("{}.{}", e.name, e.cases[code])
+            format!(
+                "{}.{}",
+                e.name,
+                e.cases.get(code).map_or("?", String::as_str)
+            )
         }
         Type::Scalar(ty) => {
             let v = values
@@ -20,9 +39,11 @@ fn show(t: &Type, values: &mut impl Iterator<Item = i32>) -> String {
         }
         Type::Optional(t) => {
             let present = values.next().expect("checked option tag") != 0;
-            let x = show(t, values);
+            let x = render(t, values, literal);
             if present {
                 format!("some({x})")
+            } else if literal {
+                format!("none({})", type_name(t))
             } else {
                 "none".into()
             }
@@ -30,7 +51,7 @@ fn show(t: &Type, values: &mut impl Iterator<Item = i32>) -> String {
         Type::Array(n, x) => format!(
             "[{}]",
             (0..*n)
-                .map(|_| show(x, values))
+                .map(|_| render(x, values, literal))
                 .collect::<Vec<_>>()
                 .join(", ")
         ),
@@ -38,7 +59,7 @@ fn show(t: &Type, values: &mut impl Iterator<Item = i32>) -> String {
             "{name} {{ {} }}",
             fields
                 .iter()
-                .map(|(k, t)| format!("{k}: {}", show(t, values)))
+                .map(|(k, t)| format!("{k}: {}", render(t, values, literal)))
                 .collect::<Vec<_>>()
                 .join(", ")
         ),
@@ -178,6 +199,37 @@ fn invoke<'a>(
         values,
         fault: frame.fault,
     })
+}
+
+/// Return a pasteable example only after checking that it fails in a
+/// fresh, ordinary invocation. A hidden payload beneath an absent option
+/// might be different at the ABI, so reparse the actual source literal.
+pub(crate) fn failing_call(source: &str, p: &Program, context: &[i32]) -> Option<String> {
+    let m = parse::program(source).ok()?;
+    let f = m.functions.iter().find(|f| f.name == p.name)?;
+    let inputs = p
+        .code
+        .iter()
+        .enumerate()
+        .filter_map(|(i, op)| matches!(op, Op::Input(_)).then_some(context[i]))
+        .collect::<Vec<_>>();
+    if f.params.iter().map(|(_, t)| t.size()).sum::<usize>() != inputs.len() {
+        return None;
+    }
+    let mut values = inputs.into_iter();
+    let args = f
+        .params
+        .iter()
+        .map(|(_, t)| render(t, &mut values, true))
+        .collect::<Vec<_>>();
+    let example = format!("{}({})", p.name, args.join(", "));
+    let (name, args) = parse::invocation(&m, &example).ok()?;
+    let reply = invoke(&m, &mut Machines::new(), name, args).ok()?;
+    if matches!(reply.fault, Fault::Ok | Fault::Precondition) {
+        None
+    } else {
+        Some(example)
+    }
 }
 
 pub fn evaluate(src: &str, expressions: &[String]) -> Check<String> {

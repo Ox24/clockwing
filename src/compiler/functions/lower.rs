@@ -289,6 +289,7 @@ impl Builder<'_> {
                 guard,
                 x.line,
                 if root { Op::Require } else { Op::Assert },
+                format!("precondition of {}", f.name),
             )?;
         }
         for x in &f.requires {
@@ -318,6 +319,7 @@ impl Builder<'_> {
                 guard,
                 x.line,
                 if root { Op::Ensure } else { Op::Assert },
+                format!("postcondition of {}", f.name),
             )?;
         }
         let end = self.p.code.len();
@@ -343,7 +345,14 @@ impl Builder<'_> {
         self.index = previous;
         Ok(result)
     }
-    fn obligation(&mut self, claim: Atom, guard: Atom, line: usize, op: fn(u8) -> Op) -> Check<()> {
+    fn obligation(
+        &mut self,
+        claim: Atom,
+        guard: Atom,
+        line: usize,
+        op: fn(u8) -> Op,
+        note: String,
+    ) -> Check<()> {
         let check = match guard.source {
             Source::Const(1) => claim,
             Source::Const(_) => truth(),
@@ -353,6 +362,7 @@ impl Builder<'_> {
             }
         };
         let reg = self.slot(check, line)?;
+        self.p.checks.insert(self.p.code.len(), note);
         self.emit(op(reg), BOOL, line)?;
         Ok(())
     }

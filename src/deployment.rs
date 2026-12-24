@@ -1,6 +1,6 @@
 //! Host-side system commands. A manifest and its paths must come from
 //! the project being built. Never execute proof text from a bundle.
-use super::{checker, delivery, feasible, HELP};
+use super::{checker, delivery, feasible_at, HELP};
 use clockwing_lang::{
     refine::MAX_BINARY,
     system::{Manifest, System},
@@ -91,7 +91,8 @@ pub(super) fn run(args: &[String], events: bool) -> Check<String> {
         _ => return Err(HELP.into()),
     }
     for job in &system.jobs {
-        feasible(&job.program).map_err(|e| format!("{}: {e}", job.program.name))?;
+        feasible_at(&job.program, Some(&job.source))
+            .map_err(|e| format!("{}: {e}", job.program.name))?;
     }
     let log = checker("lean", &["--tstack=65536", "--stdin"], proof)?;
     let names = delivery::declarations(&log)?;

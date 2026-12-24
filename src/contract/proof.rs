@@ -145,7 +145,13 @@ set_option Elab.async false
     let mut summary = String::new();
     let mut names = vec![];
     for (i, p) in programs.iter().enumerate() {
-        conformance(p).map_err(|why| format!("{} · {why}", p.name))?;
+        conformance(p).map_err(|why| {
+            if why.contains("counterexample ·") {
+                why
+            } else {
+                format!("{} · {why}", p.name)
+            }
+        })?;
         let initial = super::symbolic::initial_witness(p, &mut solve)?;
         writeln!(s, "namespace Definition{i}").unwrap();
         let body = crate::vc::build(p, false);

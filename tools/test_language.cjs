@@ -30,6 +30,17 @@ async function main(){
     assert.equal(success(evaluate(36,source,checks)),text("test",base+".cw",base+".cwt"));
     fail(evaluate(36,source,checks+"\ntest wrong { refuse undefined(1); }"));
   }
+  for (const program of ["varint","stream"]){
+    const file="programs/"+program+".cw";
+    assert.equal(success(evaluate(39,read(file))),text("explore",file));
+  }
+  const short=read("programs/varint.cw").replace("limit 2","limit 1");
+  const witness=evaluate(39,short);
+  fail(witness);
+  assert.match(witness.text,/line 17 · loop still active after 1 iteration/);
+  assert.match(witness.text,/encode\(16384\)/);
+  fail(evaluate(31,short,"encode(16384)"));
+  assert.match(evaluate(39,read("programs/frames.cw")).text,/INCONCLUSIVE/);
   const folder="projects/mailbox/";
   const files=Object.fromEntries(fs.readdirSync(folder).filter(n=>n.endsWith(".cw")).map(n=>[n,read(folder+n)]));
   const work=fs.mkdtempSync(path.join(os.tmpdir(),"cw-files-"));

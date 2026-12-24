@@ -59,6 +59,13 @@ pub(super) fn link(input: &str, output: &str) -> Check<String> {
 }
 
 impl Unit {
+    pub(super) fn locate(&self, why: String) -> String {
+        match self {
+            Self::Single(_) => why,
+            Self::Multiple(p) => p.locate(why),
+        }
+    }
+
     pub(super) fn proof(&self, script: String, scope: Claim) -> String {
         match self {
             Self::Single(_) => script,

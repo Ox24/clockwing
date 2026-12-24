@@ -20,7 +20,7 @@ fn step(axes: &[Axis], r: &mut [i32]) -> bool {
     false
 }
 
-pub fn explore(p: &Program, scope: Scope, limit: usize) -> Check<String> {
+fn axes(p: &Program) -> (Vec<Axis>, Vec<Axis>, Vec<i32>) {
     let mut contexts = vec![];
     let mut writes = vec![];
     let mut env = vec![0; p.code.len()];
@@ -51,6 +51,69 @@ pub fn explore(p: &Program, scope: Scope, limit: usize) -> Check<String> {
     // trying different private state updates.
     contexts.sort_by_key(|x| matches!(p.code[x.slot], Op::Old(_)));
     writes.sort_by_key(|x| matches!(p.code[x.slot], Op::Next(..)));
+    (contexts, writes, env)
+}
+
+/// Check every combination of arguments and old cells, without choosing
+/// alternative outputs. Unlike reachability this visits even unreachable
+/// old states. Exhausting the budget is an explicit inconclusive result.
+pub fn examine(source: &str, name: &str, limit: usize) -> Check<String> {
+    let definitions = crate::compiler::definitions(source)?;
+    let names = || {
+        definitions
+            .iter()
+            .map(|p| p.name.as_str())
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let p = if name.is_empty() {
+        if definitions.len() == 1 {
+            &definitions[0]
+        } else {
+            definitions
+                .iter()
+                .find(|p| p.deadline != 0)
+                .ok_or_else(|| format!("Choose a function from {}", names()))?
+        }
+    } else {
+        definitions
+            .iter()
+            .find(|p| p.name == name)
+            .ok_or_else(|| format!("No function '{name}'. Choose from {}", names()))?
+    };
+    let (observations, _, mut env) = axes(p);
+    let count = observations.iter().try_fold(1u128, |acc, a| {
+        acc.checked_mul((i64::from(a.high) - i64::from(a.low) + 1) as u128)
+    });
+    let mut result = vec![0; p.code.len()];
+    let (mut allowed, mut trials) = (0, 0);
+    let empty = "empty precondition domain at initialization";
+    loop {
+        if allowed == 0 && !seeded(p, &env) {
+            return Err(empty.into());
+        }
+        if trials >= limit {
+            let domain = count.map_or_else(|| "at least 2^128".into(), |n| n.to_string());
+            return Err(format!("INCONCLUSIVE · {} · examined {trials} of {domain} cases. Use 'clockwing verify' for a symbolic check and proof.",p.name));
+        }
+        trials += 1;
+        match evaluate(p, &env, None, &mut result) {
+            Err(pc) => return Err(failure(p, Some(source), &env, pc)),
+            Ok(true) => allowed += 1,
+            Ok(false) => (),
+        }
+        if !step(&observations, &mut env) {
+            break;
+        }
+    }
+    if allowed == 0 {
+        return Err(empty.into());
+    }
+    Ok(format!("{} · {trials} cases · {allowed} admitted · {} excluded by preconditions\nAll declared arguments and prior states checked. Functional enumeration only. No timing claim.",p.name,trials-allowed))
+}
+
+pub fn explore(p: &Program, scope: Scope, limit: usize) -> Check<String> {
+    let (contexts, mut writes, mut env) = axes(p);
     let mut actual = vec![0; p.code.len()];
     let mut candidate = actual.clone();
     let mut try_values = actual.clone();

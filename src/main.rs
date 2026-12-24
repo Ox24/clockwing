@@ -14,6 +14,7 @@ const HELP: &str = concat!(
     "   times in microseconds
   clockwing link PROJECT.cwp NEW_FILE.cw
   clockwing eval FILE 'function(args)' [...]
+  clockwing explore FILE [FUNCTION]
   clockwing test FILE TESTS.cwt
   clockwing check FILE [HOST]
   clockwing guard TASK HOST [--rtl | --lean | --verify | --replay TRACE]
@@ -81,14 +82,17 @@ fn checker(tool: &str, args: &[&str], input: String) -> Check<String> {
 }
 
 fn feasible(p: &clockwing_lang::Program) -> Check<()> {
+    feasible_at(p, None)
+}
+fn feasible_at(p: &clockwing_lang::Program, source: Option<&str>) -> Check<()> {
     let smt = checker("z3", &["-T:20", "-in"], clockwing_lang::smt(p))?;
     match smt.split_whitespace().collect::<Vec<_>>().as_slice() {
         ["sat", "unsat"] => (),
         ["unsat", _] => return Err("empty precondition domain at initialization".into()),
         ["sat", "sat"] => {
-            let model = checker("z3", &["-T:20", "-in"], clockwing_lang::witness(p))?;
-            let values = model.lines().skip(2).collect::<Vec<_>>().join("\n");
-            return Err(format!("counterexample in the declared input and state ranges\nAn old state can be unreachable. A check value of 0 means failure.\n{values}"));
+            return Err(clockwing_lang::contract::counterexample(p, source, |q| {
+                checker("z3", &["-T:20", "-in"], q)
+            })?);
         }
         _ => return Err(format!("inconclusive solver response — {smt}")),
     }
@@ -172,6 +176,14 @@ fn run(a: &[String]) -> Check<String> {
         return clockwing_lang::schedule(&pairs);
     }
     let source = units::read(&a[1])?;
+    if a[0] == "explore" && a.len() <= 3 {
+        return clockwing_lang::contract::examine(
+            &source,
+            a.get(2).map_or("", String::as_str),
+            clockwing_lang::contract::MAX_CASES,
+        )
+        .map_err(|why| source.locate(why));
+    }
     if a[0] == "check" && a.len() == 2 {
         return clockwing_lang::check_definitions(&source);
     }

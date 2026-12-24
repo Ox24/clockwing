@@ -2,9 +2,8 @@ use crate::{core::*, Check};
 use std::collections::{BTreeMap, BTreeSet};
 mod functions;
 mod instances;
-#[cfg(not(target_arch = "wasm32"))]
-pub(crate) use functions::definitions;
 pub use functions::{check_definitions, evaluate, test_program, FunctionCost, Release};
+pub(crate) use functions::{definitions, failing_call};
 mod temporal;
 pub use instances::Instance;
 use instances::{Definitions, Destination, Interface};
@@ -20,6 +19,8 @@ pub struct Program {
     pub fresh: u32,
     pub code: Vec<Op>,
     pub lines: Vec<usize>,
+    // Host-only notes on failed contracts. No guest or proof depends on them.
+    pub(crate) checks: BTreeMap<usize, String>,
     pub initial: State,
     pub fallback: Image,
     pub inputs: Vec<(String, Port)>,
@@ -572,6 +573,7 @@ fn empty<'s>() -> Parser<'s> {
             fresh: 0,
             code: vec![],
             lines: vec![],
+            checks: BTreeMap::new(),
             initial: [0; STATES],
             fallback: [0; 128],
             inputs: vec![],

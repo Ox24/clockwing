@@ -141,6 +141,59 @@ fn ask(
     }))
 }
 
+/// Keep the named solver values for inspection, and fetch the numeric
+/// observations from the *same* model for independent integer replay.
+/// Never suggest a source-level example solely because a solver said sat.
+pub fn counterexample(
+    p: &Program,
+    source: Option<&str>,
+    mut solve: impl FnMut(String) -> Check<String>,
+) -> Check<String> {
+    let ids: Vec<_> = p
+        .code
+        .iter()
+        .enumerate()
+        .filter(|&(_, &op)| observation(p, op).is_some())
+        .map(|(i, _)| i)
+        .collect();
+    let names: Vec<_> = ids.iter().map(|i| format!("v{i}")).collect();
+    let mut question = smt::witness(p);
+    writeln!(question, "(echo \"replay-model\")").unwrap();
+    if !names.is_empty() {
+        writeln!(question, "(get-value ({}))", names.join(" ")).unwrap()
+    }
+    let result = solve(question)?;
+    let (printed, numeric) = result
+        .split_once("replay-model")
+        .ok_or("missing replay data")?;
+    let mut lines = printed.lines();
+    if lines.next() != Some("sat") || lines.next() != Some("sat") {
+        return Err("unexpected solver response to counterexample request".into());
+    }
+    let mut context = vec![0; p.code.len()];
+    if !names.is_empty() {
+        for (i, v) in ids
+            .into_iter()
+            .zip(parse(&format!("sat {numeric}"), &names)?)
+        {
+            context[i] = v;
+        }
+    }
+    for (i, &op) in p.code.iter().enumerate() {
+        if observation(p, op).is_some_and(|(lo, hi)| !(lo..=hi).contains(&context[i])) {
+            return Err("solver observation out of range".into());
+        }
+    }
+    let pc = evaluate(p, &context, None, &mut vec![0; p.code.len()])
+        .err()
+        .ok_or("solver witness failed concrete replay")?;
+    let why = failure(p, source, &context, pc);
+    let values = lines.collect::<Vec<_>>().join("\n");
+    Ok(format!(
+        "{why}\nSolver values · a check value of 0 means failure.\n{values}"
+    ))
+}
+
 pub fn analyze(
     p: &Program,
     scope: Scope,

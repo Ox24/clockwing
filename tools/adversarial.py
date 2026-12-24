@@ -84,6 +84,11 @@ write lamp = armed
         bad.write_bytes(original.replace("limit 2","limit 1").encode())
         diagnostic=execute([exe,"verify",str(bad),host],False)
         assert all(w in diagnostic for w in ["counterexample","input_value","output_result.bytes[0]","check_line_"])
+        import re
+        assert "loop still active after 1 iteration" in diagnostic
+        expr=re.search(r"Reproduce from initialization with (encode\(\d+\))",diagnostic)
+        assert expr and "failed" in execute([exe,"eval",str(bad),expr.group(1)],False)
+        assert "encode(16384)" in execute([exe,"explore",str(bad)],False)
         bad.write_bytes(b"""fn fail(xs: [u8; 3]) -> u8 {
             for x in xs { assert x > 0; }
             return xs[0];
