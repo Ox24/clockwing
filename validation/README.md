@@ -71,3 +71,32 @@ The theorem assumes corresponding initial states, an immutable table, exact acce
 [Thirteen one-byte substitutions](test_validation.py) leave the full structural inspector report unchanged and all fail the semantic comparison. A separate local-index edit introduces a divide-by-zero trap in the filter. Other controls cover an unsupported loop, a changed table, a changed reference, an impossible initial scan, signed arithmetic, unaligned I/O, two retained cells and the 256-slot limit.
 
 This checks the direct backend only. Trust still includes the front end, intended reference, Python decoders, symbolic interpreters, solver, validator, engine, compiler and physical host. The models share the word format and arithmetic conventions. An error common to both can escape. An equivalent program can be rejected for leaving the restricted subset. An accepted module can still run late, read the wrong wire, or request an inappropriate fallback. Use the [target assumptions](../docs/verification.md) and [host checks](../docs/hosts.md) separately.
+
+## Checking the output guard
+
+The independent [output guard](../docs/guard.md) is a synchronous circuit distinct from the direct Wasm controller. These checks cover **generated Clockwing circuits only**. Build with `python tools/build.py --verify` first, or use `--kit` for a comparison in an unpacked release. Install the following into a **separate Python virtual environment**. The pinned YoWASP runtime needs an earlier Wasmtime than the direct Wasm checker.
+
+```sh
+python -m pip install --only-binary=:all: z3-solver==4.15.3.0 yowasp-yosys==0.72.0.0.post1310 yowasp-runtime==1.96 wasmtime==47.0.1
+lean proofs/Guard.lean
+python validation/guard.py dist/diverter/guard.v dist/diverter/Timing.lean
+python validation/guard.py --compare research/results/guards.json
+python validation/test_guard.py
+python validation/guard_sim.py --compare research/results/guard-sim.json
+python research/guards.py --check
+```
+
+Activate that environment so that `yowasp-yosys` is on PATH. The CI job sets `YOWASP_MOUNT=/=.` to expose the temporary work directory to the WebAssembly tool. The simulator also needs a C++17 compiler (default `g++`, set `CXX` to change it) and the release Rust toolchain. The negative tests require the built controllers and Lean. The final experiment needs the release CLI and the Python Z3 package.
+
+For a kit without a build, use `python validation/guard.py --kit --compare research/results/guards.json`. A Windows or Linux executable kit also supports `python research/guards.py --kit --check`. Verify the bundled checksums and generate a clean reference in a separate checkout if you need independence from the distributor.
+
+### Which evidence comes from where?
+
+- [Guard.lean](../proofs/Guard.lean) works over events classified as silence, fault or valid send. The compiler specializes it to the task. `guard --verify` checks the functional and timing proofs and this mathematical contract. It does not invoke Yosys.
+- [guard.py](guard.py) reads the [Yosys SMT transition relation](https://yosyshq.readthedocs.io/projects/yosys/en/stable/cmd/index_backends.html#write-smt2-write-design-to-smt-libv2-file) and checks the circuit structure. All sequential bits must use one rising edge. No other state or inferred RAM is allowed. A whitelist restricts combinational cells. The reference comes from separately checked CWV1 words and the response theorem in `Timing.lean`. The reference extends the release age before adding the response, while the implementation compares against a precomputed threshold.
+- The full transition query leaves all prior registers, inputs and simultaneous events free. A satisfying assignment identifies differing next registers. Require `unsat` for this query. The [archive](../research/results/guards.json) includes a hash of each Verilog file. Five additional queries must be `sat` to witness possible reset, arm, last legal offer, normal publication and missing result. A witness describes one edge in the invariant region. Reachability from reset is a separate question.
+- Nine more counterexample queries use the circuit directly. The first two check invariant establishment on reset and preservation on every non-reset edge. The region bounds the tick and diagnostic, requires typed visible data, an active session when armed, a fallback when disarmed, consistent pulses and a pending image only up to the handoff. The next seven check the origin of saved data, the abstract event window, publication, missing results, holding the prior command, rearm and health. All must return `unsat`. Unknown, unsupported structures and timeouts fail the check.
+- [test_guard.py](test_guard.py) changes 21 aspects of the diverter and one signed comparison in the limiter. Every modified circuit must produce a mismatched transition. Nine of those mutations are also tested with the full reference comparison disabled, one per circuit property. Separate controls change the clock polarity, pair a circuit with the wrong timing file or tighten four Lean claims beyond what the model permits.
+- [guard_sim.py](guard_sim.py) generates a [CXXRTL](https://yosyshq.readthedocs.io/projects/yosys/en/stable/cmd/index_backends.html#write-cxxrtl-convert-design-to-c-rtl-simulation) model, compiles [a C++ comparison driver](guard_runner.cc) and applies the [Rust vectors](../examples/guard_vectors.rs) as actual low-to-high transitions in the simulator. Every visible and internal register participates. The [record](../research/results/guard-sim.json) stores edge counts and hashes of the vectors.
+
+The solver sees the synchronous two-valued relation supplied by Yosys. It assumes well-defined binary inputs and a functioning clock. The Python and Lean models correspond by review. There is no proof import from the solver into Lean or proof of the hardware toolchain. Both circuit paths depend on Yosys. The tests make no claim about silicon, metastability, wiring or application safety.

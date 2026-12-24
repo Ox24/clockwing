@@ -1,0 +1,87 @@
+// Clockwing research model. Clock edges represent integer microseconds.
+// Synchronous ports only. A deployment needs independent supervision,
+// a coherent bridge, target timing evidence and a reviewed recovery policy.
+module cw_guard(
+  input wire clk, reset, health, arm, sample_valid, offer_valid,
+  input wire [31:0] arm_session, sample_age, offer_session, offer_job,
+  input wire [7:0] offer_status,
+  input wire [1023:0] offer_data,
+  output reg [31:0] tick, session, job,
+  output reg [3:0] cause,
+  output reg released, published, saved,
+  output reg [1023:0] visible
+);
+  localparam [31:0] FIRST = 32'd@FIRST@, LAST = 32'd@LAST@;
+  localparam [31:0] CUTOFF = 32'd@CUTOFF@, DUE = 32'd@DUE@, MAX_AGE = 32'd@MAXAGE@;
+  localparam [1023:0] FALLBACK = 1024'h@FALLBACK@;
+  localparam [1023:0] PAD = 1024'h@PAD@;
+  localparam [3:0] OK=0, BOOT=1, HEALTH=2, BAD_ARM=3, NO_SAMPLE=4,
+                   STALE=5, EXHAUSTED=6, WINDOW=7, DUPLICATE=8,
+                   TICKET=9, REJECTED=10, BAD_IMAGE=11, MISSING=12;
+  reg [1023:0] staged;
+  wire valid_image = ((offer_data & PAD) == 1024'd0)
+@RANGES@
+    ;
+  reg [3:0] verdict;
+  always @* begin
+    verdict = OK;
+    if (!health) verdict = HEALTH;
+    else if (arm && (cause == OK || tick != 0 || arm_session <= session || offer_valid))
+      verdict = BAD_ARM;
+    else if (!arm && cause != OK) verdict = cause;
+    else if (tick == 0 && !arm && job == 32'hffffffff) verdict = EXHAUSTED;
+    else if (tick == 0 && !sample_valid) verdict = NO_SAMPLE;
+    else if (tick == 0 && sample_age > MAX_AGE) verdict = STALE;
+    else if (offer_valid) begin
+      if (tick == 0 || tick > CUTOFF) verdict = WINDOW;
+      else if (saved) verdict = DUPLICATE;
+      else if (offer_session != session || offer_job != job) verdict = TICKET;
+      else if (offer_status != 0) verdict = REJECTED;
+      else if (!valid_image) verdict = BAD_IMAGE;
+    end
+    else if (tick == DUE && !saved) verdict = MISSING;
+  end
+
+  always @(posedge clk) begin
+    if (reset) begin
+      tick <= FIRST;
+      session <= 0;
+      job <= 0;
+      cause <= BOOT;
+      released <= 0;
+      published <= 0;
+      saved <= 0;
+      staged <= 0;
+      visible <= FALLBACK;
+    end else begin
+      tick <= (tick == LAST) ? 32'd0 : tick + 32'd1;
+      released <= 0;
+      published <= 0;
+      cause <= verdict;
+      if (verdict != OK) begin
+        saved <= 0;
+        staged <= 0;
+        visible <= FALLBACK;
+      end else if (tick == 0) begin
+        released <= 1;
+        saved <= 0;
+        staged <= 0;
+        if (arm) begin
+          session <= arm_session;
+          job <= 0;
+          visible <= FALLBACK;
+        end else job <= job + 32'd1;
+      end else if (tick == DUE) begin
+        published <= 1;
+        visible <= staged;
+        staged <= 0;
+        saved <= 0;
+      end else if (offer_valid) begin
+        staged <= offer_data;
+        saved <= 1;
+      end else if (!saved) begin
+        staged <= 0;
+      end
+    end
+  end
+endmodule

@@ -49,6 +49,12 @@ For the simulated diverter the eye sensor is bit 3 of byte 0 in frame 0. Axis re
 
 Invalid status and generation take priority, then the first instruction fault, then clock, deadline and age. On every fault the kernel resets all retained state and substitutes the full declared fallback. A repeated counter can pass if the host repeats its expected value. Advance the expected generation from an independent release counter, check wrap and restart identity, and reject old sessions. No anti-replay network protocol is implied.
 
+### When the task or host stops
+
+The [independent output guard](guard.md) is a clocked reference design with a Rust simulator and generated Verilog. The sampler qualifies the snapshot at nominal release and must pin those bytes for the controller. The controller finishes and transfers the full result to the guard by the cutoff. The guard owns the visible image and chooses it at a fixed handoff. A halted CPU cannot implement this role by calling the simulator itself.
+
+There are three distinct events to observe during validation. A task may finish successfully, a guard may accept the submitted result and a field device may then apply it. Record all three times against a common reference and include uncertainty, mapping and device latching in the requirement. Reinitialize task state under supervision after a guard trip. Prevent prior sessions from reappearing after reset.
+
 ### EtherCAT integration plan
 
 The prototype reads host-provided process images offline. There is no live EtherCAT master. For an isolated future test stand, use the [IgH application interface](https://docs.etherlab.org/ethercat/1.7/doxygen/group__ApplicationInterface.html) as the driver boundary.
@@ -56,6 +62,7 @@ The prototype reads host-provided process images offline. There is no live Ether
 - During initialization configure devices and process data, register PDO entries, validate offsets and expected widths, configure clock synchronization and activate the master. Keep device configuration outside the scan.
 - At each cycle receive and process the domain. Check working-counter completeness, expected devices, operational state, link health and synchronization. Snapshot the mapped bytes coherently. A complete working counter alone cannot establish sample age or application-level generation.
 - Map the input fields to the task. After the final check, stage all outputs in a shadow image, preserve unrelated bits and publish coherently. Queue and send the domain under a measured tail budget. Include field-device latching if the deadline refers to actuation.
+- Treat traffic monitoring as a separate layer. In [Beckhoff’s watchdog documentation](https://infosys.beckhoff.com/content/1033/el6695/1036979339.html) successful process data communication refreshes the SyncManager watchdog. A working transport could still resend an unchanged application result. Verify the computation ticket independently and consult the exact device documentation.
 - Validate missing devices, communication loss, clock steps, stale generations, bus overruns, loss of synchronization and return to service. Use an independent hardware watchdog and validate fallback polarity on a safe test fixture. Stop if device semantics or timing assumptions are unknown.
 
 ### Distributed services and containers

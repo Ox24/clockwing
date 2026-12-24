@@ -6,8 +6,8 @@ const labels={
   envelope:["Envelope · peak detector","Track the magnitude of signed samples with a fixed decay. The trace starts at the smallest signed 16-bit value."],
   limit:["Limit · contracts","Clip a command to a pair of limits. A reversed pair fails the precondition and selects the fallback."]
 };
-const files=["source","profile","trace","bus"];
-const values=()=>["source","profile",current==="bus"?"bus":"trace"].map(k=>byId(k).value);
+const files=["source","profile","trace","bus","guard"];
+const values=()=>["source","profile",["bus","guard"].includes(current)?current:"trace"].map(k=>byId(k).value);
 const options=new URLSearchParams(location.search);
 const example=byId("example");
 let current="source";
@@ -15,9 +15,10 @@ function selectFile(name){
   current=name;
   for(const k of files)byId(k).hidden=k!==name;
   document.querySelectorAll("[data-file]").forEach(b=>b.setAttribute("aria-pressed",String(name===b.dataset.file)));
-  byId("filename").textContent=example.value+"."+({source:"cw",profile:"host",trace:"trace",bus:"bus"}[name]);
-  byId("run").textContent=name==="bus"?"Run capture":"Run trace";
-  byId("context").textContent=name==="bus"?
+  byId("filename").textContent=example.value+"."+({source:"cw",profile:"host",trace:"trace",bus:"bus",guard:"guard"}[name]);
+  byId("run").textContent=name==="bus"?"Run capture":name==="guard"?"Run guard":"Run trace";
+  byId("context").textContent=name==="guard"?
+    "The guard sees no submission for job 2. At 2,254 µs it selects the fallback. Change 1244 to 1245 to miss the previous cutoff by one tick.":name==="bus"?
     "Replay a sensor and an axis controller. Change 0001 to 0011 on cycle 2 and run the capture. The blocked bit should change the command byte from 85 to 89.":labels[example.value][1];
 }
 function save(name,data){
@@ -34,17 +35,22 @@ function report(status,style,text,hint){
   byId("report").textContent=text.trimEnd();
   byId("hint").textContent=hint;
 }
-function showTrace(text){
+function showTrace(text,statusIndex=1){
   const rows=text.trimEnd().split("\n");
   if(rows.length>101)return;
   const table=document.createElement("table");
-  table.setAttribute("aria-label","Scan results");
+  const guard=statusIndex===4;
+  table.setAttribute("aria-label",guard?"Guard decisions and visible outputs":"Scan results");
   rows.forEach((row,i)=>{
     const tr=table.insertRow();
-    row.split(" ").forEach((value,k)=>{
+    const fields=row.split(" ");
+    const order=[...fields.keys()];
+    const columns=guard?[0,4,...order.slice(8),7,1,2,3,5,6]:order;
+    columns.forEach(k=>{
+      const value=fields[k];
       const cell=document.createElement(i===0?"th":"td");
       if(i===0)cell.scope="col";
-      if(i&&k===1)cell.className=value==="Ok"?"ok":"fault";
+      if(i&&k===statusIndex)cell.className=value==="Ok"?"ok":"fault";
       cell.textContent=value;
       tr.appendChild(cell);
     });
@@ -63,6 +69,13 @@ loadEngine().then(({examples,evaluate})=>{
         text.startsWith("INCONCLUSIVE")?"Use the solver queries for a larger domain.":"Inspect the source, host assumptions and trace format.");
     }else if(mode===0){
       report("Timing fits the profile","pass",text,"The bounds depend on this host model. Use Run trace to exercise the runtime guards.");
+    }else if(mode===12){
+      const records=text.trim().split("\n").slice(1).map(s=>s.split(" "));
+      const first=records.find(r=>r[4]!=="Ok");
+      const count=records.filter(r=>r[7]==="1").length;
+      report(first?"First stop at "+first[0]+" µs · "+first[4]:"Guard replay complete",first?"fail":"pass",text,
+        count+" scheduled publication"+(count===1?"":"s")+". Visible outputs follow the cause. Scroll across for the ticket and event flags. A fault disarms until a supervised restart.");
+      showTrace(text,4);
     }else if(mode===5||mode===8){
       const faults=text.trim().split("\n").slice(1).filter(row=>row.split(" ")[1]!=="Ok").length;
       report(faults?faults+" rejected scan"+(faults===1?"":"s"):"All scans accepted",faults?"fail":"pass",text,
@@ -89,7 +102,7 @@ loadEngine().then(({examples,evaluate})=>{
         report("Module validation failed","fail",err.message,"Review the program and profile.");
       }
     }else{
-      const names={2:"scan.smt2",3:"Scan.lean",4:"listing.txt",6:"Timing.lean",7:"task.rs"};
+      const names={2:"scan.smt2",3:"Scan.lean",4:"listing.txt",6:"Timing.lean",7:"task.rs",11:"guard.v",13:"Guard.lean"};
       save(names[mode],text);
       report("Generated "+names[mode],"pass",text,
         "Generation alone does not verify a file. See the checking instructions below.");
@@ -98,24 +111,41 @@ loadEngine().then(({examples,evaluate})=>{
   function load(preservePhase){
     const item=examples.find(e=>e.name===example.value);
     files.forEach(k=>byId(k).value=item[k]||"");
+    byId("limitForm").reset();clearLimits();
+    byId("limits").open=preservePhase&&options.get("limits")==="check";
     document.querySelector("[data-file=bus]").hidden=!item.bus;
+    document.querySelector("[data-file=guard]").hidden=!item.guard;
     if(preservePhase&&item.name==="diverter")byId("profile").value=retime(item.profile,Object.fromEntries(options));
     const capture=preservePhase&&item.bus&&options.get("file")==="bus";
-    const claim=!capture&&preservePhase&&item.name==="diverter"&&["never","ready"].includes(options.get("claim"));
+    const guard=preservePhase&&item.guard&&options.get("file")==="guard";
+    const claim=!capture&&!guard&&preservePhase&&item.name==="diverter"&&["never","ready"].includes(options.get("claim"));
     if(claim)byId("source").value=chooseClaim(item.source,options.get("claim")==="never");
-    selectFile(capture?"bus":"source");act(capture?8:claim?1:0);
+    selectFile(capture?"bus":guard?"guard":"source");act(capture?8:guard?12:claim?1:0);
+    if(byId("limits").open)checkLimits();
     if(claim)byId("context").textContent="The explorer has checked the assertion at the end of the program. Edit it and explore again, or reset the example.";
   }
-  for(const id of ["example","save","reset","check","prove","run","export"])byId(id).disabled=false;
+  function clearLimits(){byId("limitResult").textContent="";byId("limitResult").className=""}
+  function checkLimits(){
+    const [source,profile]=values();
+    const {ok,text}=evaluate(14,source,profile,byId("gap").value+" "+byId("held").value);
+    byId("limitResult").textContent=text.replace(/(\d+) us\b/g,"$1 µs");
+    byId("limitResult").className=ok?"pass":"fail";
+  }
+  byId("limitForm").onsubmit=e=>{e.preventDefault();checkLimits()};
+  byId("limitForm").oninput=clearLimits;
+  for(const id of ["example","save","reset","check","prove","run","export","checkLimits"])byId(id).disabled=false;
   document.querySelectorAll("[data-file]").forEach(b=>b.onclick=()=>selectFile(b.dataset.file));
   example.onchange=()=>load(false);
   byId("reset").onclick=()=>load(false);
   byId("save").onclick=()=>save(byId("filename").textContent,byId(current).value);
   byId("check").onclick=()=>act(0);
-  byId("run").onclick=()=>act(current==="bus"?8:5);
+  byId("run").onclick=()=>act(current==="bus"?8:current==="guard"?12:5);
   byId("prove").onclick=()=>act(1);
   byId("export").onclick=()=>act(Number(byId("artifact").value));
-  files.forEach(k=>byId(k).oninput=()=>report("Edited","", "Run a check to update this result.",""));
+  files.forEach(k=>byId(k).oninput=()=>{
+    if(["source","profile"].includes(k))clearLimits();
+    report("Edited","", "Run a check to update this result.","");
+  });
   load(true);
 }).catch(()=>{
   byId("context").textContent="The compiler could not load.";

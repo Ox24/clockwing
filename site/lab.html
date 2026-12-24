@@ -14,17 +14,18 @@
 <header><nav class="wrap"><a class="brand" href="index.html"><img src="brand/clockwing.svg" alt="Clockwing" width="193" height="38"></a>
 <div><a href="index.html#timing">Timing</a><a href="route.html">Routes</a><a href="lab.html" aria-current="page">Workbench</a><a href="clockwing.pdf">Paper</a><a href="https://github.com/Ox24/clockwing">GitHub ↗</a></div></nav></header>
 <main id="main" class="wrap lab">
-  <div class="row heading"><div><p class="eyebrow">Clockwing &nbsp; / &nbsp; 0.2.0</p><h1>Scan workbench</h1></div>
+  <div class="row heading"><div><p class="eyebrow">Clockwing &nbsp; / &nbsp; 0.3.0</p><h1>Scan workbench</h1></div>
     <div class="pick"><label for="example">Example</label><select id="example" disabled></select><button class="link" id="reset" disabled>Reset</button></div>
   </div>
   <p id="context" class="note">Loading the local compiler…</p>
   <section class="bench" aria-label="Interactive compiler">
     <div class="editor">
-      <div class="tabs" role="group" aria-label="Active file"><button data-file="source" aria-pressed="true">Program</button><button data-file="profile" aria-pressed="false">Host</button><button data-file="trace" aria-pressed="false">Trace</button><button data-file="bus" aria-pressed="false" hidden>Bus</button></div>
+      <div class="tabs" role="group" aria-label="Active file"><button data-file="source" aria-pressed="true">Program</button><button data-file="profile" aria-pressed="false">Host</button><button data-file="trace" aria-pressed="false">Trace</button><button data-file="bus" aria-pressed="false" hidden>Bus</button><button data-file="guard" aria-pressed="false" hidden>Guard</button></div>
       <textarea id="source" aria-label="Program source" wrap="off" spellcheck="false" autocapitalize="off" maxlength="65536"></textarea>
       <textarea id="profile" aria-label="Host assumptions" wrap="off" spellcheck="false" autocapitalize="off" maxlength="16384" hidden></textarea>
       <textarea id="trace" aria-label="Input trace" wrap="off" spellcheck="false" autocapitalize="off" maxlength="65536" hidden></textarea>
       <textarea id="bus" aria-label="Process image capture" wrap="off" spellcheck="false" autocapitalize="off" maxlength="65536" hidden></textarea>
+      <textarea id="guard" aria-label="Guard event trace" wrap="off" spellcheck="false" autocapitalize="off" maxlength="65536" hidden></textarea>
       <div class="file-meta"><span id="filename">Clockwing file</span><button class="link" id="save" disabled>Save this file ↓</button></div>
     </div>
     <div class="console">
@@ -35,6 +36,17 @@
         <div id="rows" tabindex="0" hidden></div>
         <p id="hint" class="note"></p>
       </div>
+      <details class="limits" id="limits">
+        <summary>Check how long an output can stay active</summary>
+        <p>Suppose the sender stops after one valid offer. The sampler and guard continue normally. Set limits for the delay from that offer to fallback and for the age of the current input while the command remains visible.</p>
+        <form id="limitForm">
+          <label>Offer to fallback (µs)<input id="gap" required inputmode="numeric" maxlength="20" pattern="[0-9]+" value="1000"></label>
+          <label>Held input age (µs)<input id="held" required inputmode="numeric" maxlength="20" pattern="[0-9]+" value="420"></label>
+          <button type="submit" class="secondary" id="checkLimits" disabled>Check limits</button>
+        </form>
+        <p id="limitResult" role="status"></p>
+        <p class="note">These two limits test the program and profile. They do not change the trace or the circuit. <a href="clockwing-guard.pdf" class="under">Read the analysis ↗</a></p>
+      </details>
       <div class="exports">
         <label for="artifact">Generate a file</label>
         <div><select id="artifact">
@@ -45,6 +57,8 @@
           <option value="2">Solver queries · SMT-LIB</option>
           <option value="4">Instructions · Text</option>
           <option value="7">Standalone task · Rust</option>
+          <option value="11">Output guard · Verilog</option>
+          <option value="13">Guard contract · Lean</option>
         </select><button id="export" class="secondary" disabled>Download ↓</button></div>
       </div>
     </div>
@@ -60,8 +74,10 @@
       <p>Check timing performs compilation and profile admission. Run trace simulates rows. Explore states searches for assertion failures through at most 50,000 transitions. An incomplete search cannot certify a program. Try the diverter first. For large integer domains, download the solver queries.</p></details>
     <details><summary>Can I test packed PLC inputs and outputs?</summary>
       <p>Choose Diverter, open Bus and click Run capture. Each row provides a prior output byte and two timestamped inputs. Change the axis bytes on cycle 2 from <code>0001</code> to <code>0011</code> to set the blocked bit. The output changes from <code>85</code> to <code>89</code> in hexadecimal. No packet leaves this page. See the <a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/captures.md">capture format ↗</a>.</p></details>
+    <details><summary>How does the independent output guard work?</summary>
+      <p>Choose Diverter, open Guard and run the events. Time is absolute. An independent snapshot arrives at release. The trace supplies the controller’s result separately. Change the second submission from 1244 to 1245 µs. It now misses the cutoff by one tick. Download the Verilog circuit and its separate Lean contract, or <a class="under" href="index.html#guard">try the stall experiment →</a>. See the <a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/guard.md">guard protocol ↗</a>.</p></details>
     <details><summary>How do I check a downloaded proof?</summary>
-      <p>Run <code>lean Timing.lean</code>, <code>lean Scan.lean</code> or <code>lean --tstack=65536 Module.lean</code> with Lean 4.19.0. Use <code>z3 scan.smt2</code> for the independent queries. Expect <code>sat</code> then <code>unsat</code>. The module proof checks the direct Wasm bytes and a control path bound. Read the <a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/wasm.md">Wasm guide ↗</a> for the counting rule and its limits.</p></details>
+      <p>Run <code>lean Timing.lean</code>, <code>lean Scan.lean</code>, <code>lean Guard.lean</code> or <code>lean --tstack=65536 Module.lean</code> with Lean 4.19.0. Use <code>z3 scan.smt2</code> for the independent queries. Expect <code>sat</code> then <code>unsat</code>. The module proof checks the direct Wasm bytes and a control path bound. Read the <a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/wasm.md">Wasm guide ↗</a> for the counting rule and its limits.</p></details>
     <div class="actions"><a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/language.md">Language reference ↗</a><a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/verification.md">Verification scope ↗</a></div>
   </section>
 </main>

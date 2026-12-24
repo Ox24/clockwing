@@ -1,0 +1,32 @@
+# Times are absolute microseconds on the independent guard clock.
+# time arm session oldest_age_at_release
+# time sample oldest_age_at_release
+# time submit session job status divert inhibit
+# time trip | observe
+180 arm 1 235
+228 submit 1 0 0 0 1
+254 observe
+1180 sample 235
+1244 submit 1 1 0 1 0
+1253 observe
+1254 observe
+# No controller result for job 2. A stale completion arrives after publication.
+2180 sample 235
+2254 observe
+2270 submit 1 2 0 1 0
+# A repeated arm ticket fails. The external supervisor reinitializes the
+# controller before arming in a fresh session on a later release.
+3180 arm 1 235
+4180 arm 2 235
+4228 submit 2 0 0 0 1
+4254 observe
+5180 sample 235
+5245 submit 2 1 0 1 0
+5254 observe
+# Too old by one tick, even though a command could have arrived on time.
+6180 arm 3 347
+6254 observe
+# The previous session's response is inadmissible after a restart.
+7180 arm 4 235
+7228 submit 2 0 0 1 0
+7254 observe

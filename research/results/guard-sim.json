@@ -1,0 +1,42 @@
+{
+  "diverter": {
+    "edges": 26949,
+    "publications": 26,
+    "vectors_sha256": "3587cae63406493a9d83c8e53cfd0e23ece76af0a0fecf5133fd7d075d4e423b"
+  },
+  "envelope": {
+    "edges": 6203,
+    "publications": 26,
+    "vectors_sha256": "b79b3ce1b3c02fc6aa5f7b5cd3b5a1bfac311691b518dcdf266610cb0b45bc99"
+  },
+  "fan": {
+    "edges": 46571,
+    "publications": 26,
+    "vectors_sha256": "f563c25c3a5e0706a59e1d68bb1246394a1152bdb791c65d1ff16003fa394ae9"
+  },
+  "filter": {
+    "edges": 25893,
+    "publications": 26,
+    "vectors_sha256": "7071ab287c866e14a876b2f7a75fdf90607253b8aab8a2399c8bf2120d4cbc1a"
+  },
+  "level": {
+    "edges": 6569,
+    "publications": 26,
+    "vectors_sha256": "d3cbe5b6dd3483034c595708b9139195d27f908c1ebe71873177a4a5c18e0ac1"
+  },
+  "limit": {
+    "edges": 7221,
+    "publications": 26,
+    "vectors_sha256": "f064e273d7486820905e99c982b7ea622577e80a09745152ff1b4c9f9dee557d"
+  },
+  "sensor": {
+    "edges": 8913,
+    "publications": 26,
+    "vectors_sha256": "dcd8432eea47093d6b657179859eb2603a90929ff46ce4ffc79777d0ed6be949"
+  },
+  "thermal": {
+    "edges": 25953,
+    "publications": 26,
+    "vectors_sha256": "ba9c3b1e32ebdac55a90444b7dfac283d6b3fdfeece5146d9d5c0c35d38654fa"
+  }
+}

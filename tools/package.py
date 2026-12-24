@@ -1,6 +1,6 @@
 """Make portable release archives from tested outputs, with an explicit file list.
 
-Pass --windows EXE and/or --linux BIN. Always produces both papers and the offline
+Pass --windows EXE and/or --linux BIN. Always produces the three manuscripts and the offline
 workbench. The executables are copied, never run by this script.
 """
 import argparse
@@ -20,7 +20,7 @@ DEST = DIST / "release"
 VERSION = re.search(r'^version = "([^"]+)"', (ROOT / "Cargo.toml").read_text(), re.M)[1]
 NAME = "clockwing-" + VERSION
 FILES = ("task.rs", "task.wasm", "direct.wasm", "Module.lean", "Timing.lean", "Scan.lean", "scan.smt2",
-         "admission.txt", "listing.txt", "replay.txt")
+         "admission.txt", "listing.txt", "replay.txt", "guard.v", "Guard.lean")
 SOURCE_PATHS = ("Cargo.toml", "Cargo.lock", "README.md", "CITATION.cff", "lean-toolchain",
                 "src", "tests", "kernel", "examples", "networks", "profiles", "traces", "proofs",
                 "research", "validation", "tools", "paper", "output/pdf", "brand", "docs", "site")
@@ -112,23 +112,26 @@ def main():
     for task in sorted(Path(p) for p in common if p.startswith("examples/") and p.endswith(".cw")):
         for name in FILES:
             common[f"generated/{task.stem}/{name}"] = (DIST / task.stem / name).read_bytes()
+        if f"traces/{task.stem}.guard" in common:
+            common[f"generated/{task.stem}/guard.txt"] = (DIST / task.stem / "guard.txt").read_bytes()
         if f"traces/{task.stem}.bus" in common:
             common[f"generated/{task.stem}/capture.txt"] = (DIST / task.stem / "capture.txt").read_bytes()
     for node in sorted(Path(p) for p in common if p.startswith("networks/") and p.endswith(".cw")):
-        for file in ("direct.wasm", "Timing.lean", "Scan.lean", "scan.smt2", "Module.lean"):
+        for file in ("direct.wasm", "Timing.lean", "Scan.lean", "scan.smt2", "Module.lean", "guard.v", "Guard.lean"):
             common[f"networks/generated/{node.stem}/{file}"] = (DIST/"networks"/node.stem/file).read_bytes()
     for file in ("Route.lean", "replay.csv", "timing.txt"):
         common["networks/generated/"+file] = (DIST/"networks"/file).read_bytes()
     site = DIST / "offline"
     for asset in ("index.html", "lab.html", "route.html", "route.js", "route.css", "route-data.js",
-                  "engine.js", "inspector.js", "lab.js", "style.css", "timing.js", "Route.lean",
+                  "engine.js", "inspector.js", "lab.js", "style.css", "timing.js", "guard.js", "Route.lean",
                   "brand/icon.svg", "brand/clockwing.svg", "brand/banner.svg", "brand/banner-dark.svg",
-                  "brand/swallow.png", "clockwing.pdf", "clockwing-routes.pdf", "citation.bib", "route-citation.bib"):
+                  "brand/swallow.png", "clockwing.pdf", "clockwing-routes.pdf", "clockwing-guard.pdf",
+                  "citation.bib", "route-citation.bib", "guard-citation.bib"):
         common["workbench/" + asset] = (site / asset).read_bytes()
     if b"window.clockwingOffline=" not in common["workbench/engine.js"]:
         raise RuntimeError("Run python tools/site.py before packing")
     packages = []
-    for name in ("clockwing.pdf", "clockwing-routes.pdf"):
+    for name in ("clockwing.pdf", "clockwing-routes.pdf", "clockwing-guard.pdf"):
         paper = DEST / name
         paper.write_bytes((ROOT / "output/pdf" / name).read_bytes())
         if common["workbench/" + name] != paper.read_bytes():

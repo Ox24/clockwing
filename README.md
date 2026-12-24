@@ -89,6 +89,19 @@ cargo run -- route networks/cooling.route --verify
 
 The last command checks the three tasks and a proof over all integer releases. [Move both phases and drop a packet](https://ox24.github.io/clockwing/route.html) in the browser or read [the model and limits](docs/routes.md). An independent event calendar agreed with the CLI on all 750,000 phase pairs under each of two history limits. The four-page [technical note](output/pdf/clockwing-routes.pdf) derives a formula for any history limit in this example. [Lean checks the exact counts](proofs/Cooling.lean) of 41,214 and 5,166.
 
+## If the controller stops
+
+Software fallback works only while the host can execute it. The [clocked output guard](docs/guard.md) has its own output register. Submit the diverter result at tick 64 and it waits until tick 74. At tick 65 the same result is late. If the task disappears after a valid offer and the next snapshot is healthy, fallback follows **1,010 to 1,073 µs** after that offer.
+
+```sh
+cargo run -- guard examples/diverter.cw profiles/pac.host
+cargo run -- guard examples/diverter.cw profiles/pac.host --replay traces/diverter.guard
+cargo run -- guard examples/diverter.cw profiles/pac.host --limits 1073 1419
+cargo run -- guard examples/diverter.cw profiles/pac.host --verify
+```
+
+[Move the delivery time](https://ox24.github.io/clockwing/#guard), [try tighter limits](https://ox24.github.io/clockwing/lab.html?task=diverter&limits=check) or [edit the trace](https://ox24.github.io/clockwing/lab.html?task=diverter&file=guard). The last command checks the scan and the abstract guard contract. The compiler also emits Verilog. Separate [circuit checks](validation/README.md#checking-the-output-guard) compared all stored bits at 154,272 simulated edges and found differences in all 22 altered designs. The [guard note](output/pdf/clockwing-guard.pdf) explains why freshness at handoff differs from age while a command remains visible. The guard needs its own working clock, sampler and output path.
+
 ## Can this desktop meet the example assumptions?
 
 The [Windows observations](research/results/desktop/observations.json) contradict them. The 20 µs wake-up allowance failed on 14,934 of 15,000 releases. Use the first command below to see a failing audit. It exits with a nonzero status. The second runs a new local experiment for about 15 seconds without changing thread priority.

@@ -1,0 +1,211 @@
+\documentclass[conference,10pt,letterpaper]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb}
+\usepackage{newtxtext,newtxmath}
+\usepackage{graphicx,booktabs,array,microtype,url}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={What Happens After the Last Result? A Clocked Output Guard for Periodic Controllers},pdfauthor={Timur Tasci},pdfsubject={Clockwing technical note 0.3.0},pdfkeywords={output supervision, logical execution time, data age, Lean, Verilog}}
+\urlstyle{same}
+\makeatletter
+\let\inputrows\@@input
+\makeatother
+\newcommand{\cw}{\textsc{Clockwing}}
+\newcommand{\us}{\ensuremath{\,\mu\mathrm{s}}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newtheorem{theorem}{Theorem}
+\setlength{\emergencystretch}{1.2em}
+\setlength{\textfloatsep}{10pt plus 2pt minus 1pt}
+\setlength{\floatsep}{8pt plus 2pt minus 1pt}
+\pagestyle{plain}
+\raggedbottom
+\title{What Happens After the Last Result?\\[3pt]
+\large A Clocked Output Guard for Periodic Controllers}
+\author{\IEEEauthorblockN{Timur Tasci}
+\IEEEauthorblockA{Independent Researcher\\
+Clockwing technical note 0.3.0 \enspace$\cdot$\enspace 24 December 2026}}
+\begin{document}
+\maketitle
+\thispagestyle{plain}
+
+\begin{abstract}
+A controller can finish on time and stop before its result becomes visible. A clocked receiver may still publish that result and hold it for a full period. We derive two exact bounds at the receiver interface. The first measures the time from the final accepted submission to fallback under subsequent silence. The second measures the age of the current input on the last tick of an uninterrupted hold. A diverter with a 1\,ms period and a 74\us{} handoff admits a gap of up to 1,073\us{}. An input admitted as fresh at handoff can reach 1,419\us{} while the command remains visible. We check the event contract in Lean, compare eight generated Verilog designs with a symbolic transition specification, and reproduce every legal offer time in 362 two-release experiments. All timing results use a discrete clock model. The experiments involve no physical output.
+\end{abstract}
+
+\begin{IEEEkeywords}
+periodic control, logical execution time, data age, fault detection, translation validation
+\end{IEEEkeywords}
+
+\section{The output after a stalled scan}
+
+At time 1,244\us{} a diverter controller submits a command to open. Suppose the task halts immediately. A receiver has already accepted the command. At 1,254\us{} the receiver opens the diverter as scheduled. At 2,180\us{} an independent sampler supplies the next valid snapshot. No new command follows. The receiver requests inhibition at 2,254\us{}. The task met its deadline. The final normal command took effect after its sender had stopped.
+
+The example separates three observations. The delay from submission to fallback is 1,010\us{}. The command occupies the output register for 1,000\us{}. The input that contributed to this command continues to age throughout that interval. None of these quantities is the task's 180\us{} relative deadline. The instant at which a processor stops may itself be unobservable.
+
+\begin{figure}[b]
+\centering\includegraphics[width=.98\columnwidth]{figures/guard-window.pdf}
+\caption{Two windows of the diverter trace. Their origins are one period apart. The receiver takes ownership at offset 64, publishes at 74 and selects fallback at 1,074. Times here are relative to the second scan's release at 1,180\us{}.}
+\label{fig:window}
+\end{figure}
+
+Logical execution time separates when a calculation runs from when its inputs and outputs become visible~\cite{giotto,let}. Research on time-triggered communication has also examined how independent guardians can restrict the effects of faulty nodes~\cite{guardian}. The supervised event matters. For example, the SyncManager watchdog described by Beckhoff~\cite{beckhoff} observes successful process data communication. A transport service could continue transferring an old command while its producer has stopped. Evidence of a new calculation needs an application-level identity.
+
+This note adds an output receiver to the \cw{} model of task admission~\cite{tasci2026clockwing} and sample history~\cite{tasci2026sample}. We ask which timing requirements follow from the receiver protocol alone, across all admissible senders. We then check a concrete implementation at the register boundary. The receiver knows the task layout and timing but does not execute the control law.
+
+\section{Clock and transaction model}
+
+One integer tick denotes one model microsecond. The guard has an independent clock and sole ownership of a visible register. Let $P$ denote the period, $D$ the relative deadline, $F$ the maximum age of the current snapshot at publication, and $\phi$ the phase. Nominal releases occur at $\phi+kP$. A synchronous reset sets the offset counter to $(P-\phi)\bmod P$. The first edge after reset is time zero. We use the offset before an edge to classify its inputs and examine the output after that edge.
+
+\subsection{Submission and publication}
+
+For $N$ instructions, let $J$ bound start jitter, $B$ cover fixed work, $K$ bound each visited instruction, and $H$ reserve time after receipt. Define
+\begin{equation}
+ L=J+B+NK,\qquad R=L+H.
+ \label{eq:offset}
+\end{equation}
+Require $0<L<R<P$ and $R\le\min(D,F)$. For this profile, $L$ must cover the entire transfer through the accepting edge. That includes checks, arbitration and any clock crossing before receipt. A bound on computation alone would leave the last part of the transfer uncharged. Selecting the register at $R$ does not bound any subsequent device latency.
+
+At release an independent sampler must qualify and pin a coherent snapshot for the job. Let $A$ bound its age at that edge, including clock uncertainty. The guard requires $A\le F-R$. This comparison avoids a possible overflow when adding an unchecked age to $R$. A task starting later still consumes the pinned image.
+
+A supervisor starts a session at a release with a strictly larger identifier than the previous successful arm. The first job number is zero. Each subsequent valid release increments the number. The guard refuses to wrap it. A result consists of a session, job number, scan status and a complete 128-byte image. All fields must be coherent at receipt. The guard accepts exactly one result per successful job, at an offset $a\in[1,L]$, with matching identity, zero status, values in their declared ranges and zero padding. Early results wait in a private register until $R$.
+
+A missing candidate at $R$, an invalid offer, a failed health check or an invalid snapshot selects the entire fallback image and disarms the receiver. An invalid offer is a fault on the receiving edge, even if a candidate was already waiting. A failed health check takes priority over publication. Disarmed operation requires supervised recovery. A reset loses the previous session identity. An external mechanism must prevent old traffic from being accepted afterwards.
+
+\subsection{Which event traces publish?}
+
+Consider the $R$ edges immediately after a valid release through the publication edge. The classifier produces silence, a fault, or a send with a payload. A send has passed identity, status and image checks. The receiver separately enforces the time and uniqueness restrictions. It starts empty. Silence leaves the stage unchanged, a fault stops it and a send while empty saves its value if timely. A duplicate or late send stops the stage. A stopped stage cannot recover inside the window.
+
+\begin{theorem}
+Let $q^n$ denote $n$ silent edges. The decision at $R$ is a normal publication of $v$ exactly when the event list has form
+\begin{equation}
+ q^{a-1}\,\mathrm{send}(v)\,q^{R-a},
+ \qquad 1\le a\le L.
+ \label{eq:language}
+\end{equation}
+\end{theorem}
+
+\begin{IEEEproof}
+A stopped stage remains stopped under any suffix. From a saved stage, ending saved requires a silent suffix and preserves the payload. Induct on the list from an empty stage. Silence consumes one tick, a fault prevents success and a send requires both a timely offset and the silent suffix. The converse follows by running the same three segments. The decision distinguishes a normal payload equal to the fallback from a fault.
+\end{IEEEproof}
+
+\section{Two bounds at the output register}
+
+Assume two consecutive valid releases, no reset, rearm or health failure, and a session with room for the second job. A single valid offer arrives at offset $a$ of the first job. No further offer arrives through the second handoff. Times below are relative to the first of these releases. Figure~\ref{fig:window} shows the case $a=L$.
+
+\begin{theorem}
+The first job publishes at $R$. Fallback follows at $P+R$. The set of possible delays $G$ from the final offer to fallback is the integer interval
+\begin{equation}
+ \{P+R-a:1\le a\le L\}=[P+H,P+R-1].
+ \label{eq:gap}
+\end{equation}
+The current snapshot can be at most $F+P-1$ ticks old at an integer edge while this command is held. This bound is attained in the independent age model.
+\end{theorem}
+
+\begin{IEEEproof}
+The first window satisfies~\eqref{eq:language}. The next is silent. The register keeps the first result until the second decision. Subtract $a$ from $P+R$ and substitute $R-L=H$. Every integer $g$ between the endpoints has witness $a=P+R-g$. The held edges are $R\le t<P+R$. Since $A+R\le F$,
+\begin{equation}
+ A+t\le (F-R)+(P+R-1)=F+P-1 .
+ \label{eq:age}
+\end{equation}
+Equality holds exactly for the latest held edge and the oldest admissible snapshot.
+\end{IEEEproof}
+
+A pair of requirements $G\le g$ and $A+t\le b$ holds over all such offsets, release ages and held edges if and only if
+\begin{equation}
+ P+R-1\le g,\qquad F+P-1\le b.
+ \label{eq:policy}
+\end{equation}
+Here $A$ can be any integer from zero through $F-R$. If the sampler can establish a tighter bound, that smaller age can be substituted in~\eqref{eq:age}. A bound on the oldest contributing reading must additionally account for retained state. The final discrete edge also differs from the continuous instant just before replacement.
+
+The interval in~\eqref{eq:gap} describes the interface. An execution-time \emph{lower} bound can sharpen its upper endpoint. For a sender unable to submit before tick $e\in[1,L]$, the upper endpoint becomes $P+R-e$. Delaying a submission merely to reduce this measured gap leaves the two handoff times unchanged. It cannot improve a guarantee measured from a separate failure event. An independent health trip or missing snapshot may select fallback earlier.
+
+\begin{figure}[t]
+\centering\includegraphics[width=.98\columnwidth]{figures/guard-gaps.pdf}
+\caption{All observed final-offer delays after subtracting one task period. The last permissible offer leaves the same 10\us{} reserve in all eight profiles. Each horizontal interval contains every integer between its two endpoints.}
+\label{fig:gap}
+\end{figure}
+
+\section{Implementation and checks}
+
+The compiler emits a Verilog module specialized to the task, its host profile and its port declarations. Its state has 2,151 bits. Two images occupy 2,048 bits. Three 32-bit counters track offset, session and job. Four bits encode the diagnostic and three track release, pending data and normal publication. These are logical state bits before technology mapping. A separate Rust implementation advances the receiver on the same synchronous interface.
+
+\subsection{Abstract proof}
+
+Lean~\cite{lean} checks the event argument by induction, including arbitrary payloads, and proves the offset formula for any release index. The generated certificate specializes the clock, admission arithmetic and handoff rules to each task. Theorems \code{final\_offer}, \code{gaps}, \code{held} and \code{policy} check the two-window decisions, integer witnesses, age inequality and condition~\eqref{eq:policy}. The CLI evaluates the two comparisons for user-supplied caps. The arithmetic proof assumes the stated clock and event model. It supplies no execution-time measurement.
+
+\subsection{Circuit translation validation}
+
+Following translation validation~\cite{validation}, we check individual output modules. An independent Python decoder reads the expected task words and prices in a separately checked timing file. It derives the register transition using prioritized predicates. One deliberate difference in formulation is a widening addition for the age test. The circuit uses subtraction of constants.
+
+Yosys~\cite{yosys} elaborates the Verilog and exports a netlist and an SMT transition relation. The validator checks the named state bits, common rising edge, absence of other storage, input widths and allowed combinational cells. Z3~\cite{z3} searches for any combination of prior bits and simultaneous inputs that gives a different next register. This comparison includes unreachable states. We require an unsatisfiable mismatch query and satisfiable one-edge controls for reset, arm, last legal submission, publication and silence.
+
+Nine additional queries use the circuit directly. Two establish an invariant by reset and preservation. Among its conditions, a disarmed receiver shows the complete fallback, a saved image has valid fields, and pending data are possible only when the next tick lies in $[2,R]$. The remaining queries check the origin of stored data, the abstract event classification, publication, missing results, holding the previous value, supervised rearm and health faults. We also seek mutations that these queries can detect without the full transition specification.
+
+This distinction helped during development. A proposed invariant initially allowed a pending candidate only through next tick $L+1$. The solver produced a state with tick 65 and a saved result. A quiet edge retained the result at tick 66, as required before publication at 74. Extending the invariant to $R$ repaired the claim. In a separate comparison the circuit retained unused candidate bits on an unreachable state with an empty stage. Clearing those bits made the register comparison exact.
+
+\subsection{Simulation and controls}
+
+Yosys also produces an executable CXXRTL model. A C++ driver applies the input signals, steps the clock low and high and compares every stored bit with Rust after each rising edge. Per controller, two jobs use the actual scan kernel. A further 96 scenarios cover alternative images, submission times, malformed fields, restarts and health failures. They exercise the guard in isolation. Some admissible test images could violate the control law.
+
+A separate experiment varies only the last offer time in each profile. The sampler uses the oldest admissible release age and stays healthy through the next release. For each offset the script supplies an in-range payload distinct from the fallback. It records release, acceptance, publication and the last edge before the expected fault. It checks the observed transition times, ticket, flags and visible bytes against the formula. Each replay advances the Rust guard one tick at a time. This sweep uses no physical time measurements.
+
+\begin{table}[t]
+\centering
+\caption{Two-release results and separate circuit simulation. All times are in model microseconds. $L$ also counts the tested offers. $M$ is the greatest held snapshot age.}
+\label{tab:result}
+\setlength{\tabcolsep}{3.0pt}
+\footnotesize
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Task & $P$ & $L$ & $R$ & $G$ & $M$ & Edges\\
+\midrule
+\inputrows figures/guard-summary.tex
+\midrule
+Total & & 362 & & & & 154,272\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Results}
+
+\subsection{How long does the receiver hold a command?}
+
+Table~\ref{tab:result} reports the complete offset sweep. All 362 submissions yielded the delay in~\eqref{eq:gap}. Every command occupied its register for exactly one period. The delay from submission to fallback exceeded one period in every run, since the latest accepted submission still precedes publication by $H>0$. Figure~\ref{fig:gap} removes the period so that the residual intervals are directly comparable. All profiles use the same reserve $H=10$. Their different interval widths follow from the number of admissible offsets.
+
+For the diverter, $P=1{,}000$, $D=180$, $F=420$ and $N=17$. With $J=20$, $B=10$, $K=2$ and $H=10$, \eqref{eq:offset} gives $L=64$ and $R=74$. A user asking for $g=1{,}000$ and $b=420$ obtains two counterexamples. A final submission at tick 1 reaches fallback at tick 1,074. A snapshot aged 346 at release reaches 1,419 at tick 1,073. Neither witness requires a deadline miss on the submitting job. The smallest universal caps for these assumptions are $g=1{,}073$ and $b=1{,}419$.
+
+The interactive demonstration uses a more constrained sender. A WebAssembly module finishes at tick 48 with a pinned snapshot aged 235 at release. The permissible delivery offsets are 48 through 64. Consequently the largest gap becomes 1,026 and the last held age becomes 1,308. Delivery at tick 65 instead triggers a window fault immediately. That trace violates the timely-offer premise of Theorem~2.
+
+\subsection{Can the independent checks detect errors?}
+
+For each of eight circuits the full mismatch query and nine property queries were unsatisfiable, and all five one-edge controls were satisfiable. Circuit simulation matched the Rust state on 154,272 rising edges, including 208 normal publications. Each of 22 modified designs gave a transition counterexample. These changes included a one-tick cutoff shift, comparing only part of a session, accepting an out-of-range signed value, a wrapping age sum, and retaining the last command after a fault.
+
+With the full reference comparison disabled, each of nine selected mutations also triggered its designated property. A reversed clock edge failed structural validation. Lean rejected four altered claims about the work budget, age admission, maximum gap and held age. These controls demonstrate sensitivity to specific defects. They do not measure defect coverage or establish the independence of all tool paths.
+
+\subsection{Can a shorter period meet both requirements?}
+
+The interface test allows $a=1$ and $A=F-R$. Suppose an independent analysis can narrow these ranges to $e\le a\le L$ and $0\le A\le M_0$, with $M_0+R\le F$. Holding the other parameters fixed, the same endpoint witnesses give the following constraints on the period.
+\begin{align}
+ P+R&\le g+e, \nonumber\\
+ P+R+M_0&\le b+1.
+ \label{eq:period}
+\end{align}
+Lean checks this equivalence in \code{period\_budget}. The result is exact for those two ranges. A physical implementation may further restrict which combinations are attainable.
+
+Use the demonstration values $e=48$, $M_0=235$ and $R=74$. A cap of $g=1{,}000$ requires $P\le974$. Requiring $b=420$ while the command remains visible imposes $P\le112$. The current language requires $D\le P$. Even with the narrower assumptions, no period can meet both requirements while preserving $D=180$. The example is checked in \code{diverter\_period}.
+
+This argument rules out a particular design change before reconsidering the network schedule. It does not show that the plant needs either limit. If these were real requirements, the designer would have to revisit input age, handoff, the deadline or the policy of holding every result until the next publication. Expiring a command independently of the next release would change the protocol, including its response to a healthy but slow sender.
+
+\section{Scope and reproducibility}
+
+A syntactically valid offer may still be wrong. The circuit trusts the executing application, ticket source, status, sampler and health signals. The output register must be the sole writer on the modeled path. The sender may already have advanced its state before losing a result. A recovery protocol must reconcile that state, flush pending traffic and establish a new session. The three controllers from the earlier route study are exercised here individually. We make no joint claim about route recovery or distributed guard clocks.
+
+The circuit checks use a two-valued synchronous model. Both the bit-level comparison and the executable simulator depend on Yosys. Lean checks the abstract contract separately. It does not import the solver verdicts. The correspondence between classified events and the symbolic hardware model remains subject to review. A real device requires timing analysis of its executable~\cite{wilhelm}, clock and power supervision, coherent crossings, physical timing closure, output mapping and an application-specific assessment of the fallback. Neither the absolute timing assumptions nor safe actuation have been demonstrated on machinery.
+
+The versioned distribution~\cite{guardfiles} contains the generator, checked examples, negative tests, 362 rows, vector hashes and figure code. The interactive experiment runs at \url{https://ox24.github.io/clockwing/\#guard}. The key design decision is to state who can still change an output when the producer can no longer run. The bounds depend on where that authority resides and which event starts the measurement.
+
+This independent technical note has not undergone peer review. OpenAI Codex assisted with the formulation, literature review, code, experiments, proofs, figures and text. There was no live fieldbus, real-time kernel, physical deployment or safety certification.
+
+\bibliographystyle{IEEEtran}
+\bibliography{citation,route-citation,references,routes,guard}
+\end{document}

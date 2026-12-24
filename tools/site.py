@@ -13,7 +13,7 @@ def assemble(dest, offline=False, preview=False):
     for name in ASSETS:
         shutil.copyfile(ROOT/"brand"/name,dest/"brand"/name)
     src=ROOT/"site"
-    for name in ["index.html","lab.html","timing.js","engine.js","lab.js","inspector.js","style.css","route.html","route.css","route.js"]:
+    for name in ["index.html","lab.html","timing.js","guard.js","engine.js","lab.js","inspector.js","style.css","route.html","route.css","route.js"]:
         shutil.copyfile(src/name,dest/name)
     net=ROOT/"dist/networks"
     shutil.copyfile(net/"Route.lean",dest/"Route.lean")
@@ -33,9 +33,9 @@ def assemble(dest, offline=False, preview=False):
         for name in ["compiler.wasm","examples.json"]:
             shutil.copyfile(src/name,dest/name)
     if not preview:
-        for paper in ["clockwing.pdf", "clockwing-routes.pdf"]:
+        for paper in ["clockwing.pdf", "clockwing-routes.pdf", "clockwing-guard.pdf"]:
             shutil.copyfile(ROOT/"output/pdf"/paper, dest/paper)
-        for citation in ["citation.bib", "route-citation.bib"]:
+        for citation in ["citation.bib", "route-citation.bib", "guard-citation.bib"]:
             shutil.copyfile(ROOT/"paper"/citation, dest/citation)
 
 

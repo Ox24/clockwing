@@ -62,6 +62,9 @@ loadEngine().then(({examples,evaluate})=>{
   ready.onclick=()=>checkClaim(false);
   never.onclick=()=>checkClaim(true);
   checkClaim(false);
+  try{startGuard(task,evaluate)}catch(e){
+    byId("guardResult").textContent="Guard unavailable. "+e.message;
+  }
 }).catch(()=>{
   byId("verdict").textContent="The compiler could not load. Use the offline kit or reload this page.";
   byId("claimResult").textContent="Explorer unavailable.";

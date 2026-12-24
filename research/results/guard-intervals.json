@@ -1,0 +1,74 @@
+{
+  "diverter": {
+    "cutoff_us": 64,
+    "due_us": 74,
+    "max_gap_us": 1073,
+    "max_snapshot_age_us": 1419,
+    "min_gap_us": 1010,
+    "offers": 64,
+    "period_us": 1000
+  },
+  "envelope": {
+    "cutoff_us": 48,
+    "due_us": 58,
+    "max_gap_us": 182,
+    "max_snapshot_age_us": 234,
+    "min_gap_us": 135,
+    "offers": 48,
+    "period_us": 125
+  },
+  "fan": {
+    "cutoff_us": 36,
+    "due_us": 46,
+    "max_gap_us": 1045,
+    "max_snapshot_age_us": 1939,
+    "min_gap_us": 1010,
+    "offers": 36,
+    "period_us": 1000
+  },
+  "filter": {
+    "cutoff_us": 38,
+    "due_us": 48,
+    "max_gap_us": 797,
+    "max_snapshot_age_us": 1249,
+    "min_gap_us": 760,
+    "offers": 38,
+    "period_us": 750
+  },
+  "level": {
+    "cutoff_us": 44,
+    "due_us": 54,
+    "max_gap_us": 553,
+    "max_snapshot_age_us": 599,
+    "min_gap_us": 510,
+    "offers": 44,
+    "period_us": 500
+  },
+  "limit": {
+    "cutoff_us": 56,
+    "due_us": 66,
+    "max_gap_us": 315,
+    "max_snapshot_age_us": 369,
+    "min_gap_us": 260,
+    "offers": 56,
+    "period_us": 250
+  },
+  "sensor": {
+    "cutoff_us": 28,
+    "due_us": 38,
+    "max_gap_us": 537,
+    "max_snapshot_age_us": 599,
+    "min_gap_us": 510,
+    "offers": 28,
+    "period_us": 500
+  },
+  "thermal": {
+    "cutoff_us": 48,
+    "due_us": 58,
+    "max_gap_us": 10057,
+    "max_snapshot_age_us": 10219,
+    "min_gap_us": 10010,
+    "offers": 48,
+    "period_us": 10000
+  }
+}

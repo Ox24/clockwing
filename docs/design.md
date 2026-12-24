@@ -9,6 +9,7 @@ A motor controller, a filter and an audio envelope tracker can all be expressed 
 3. **Make assumptions explicit.** Keep task source independent of the timing profile. Charge dispatch jitter, fixed work, an upper price per instruction and final handoff. Require a separate bound for communication. Compare requirements with deadlines and a workspace budget before loading.
 4. **Separate evidence.** Mechanize the scheduling and transaction rules in Lean. Emit arithmetic obligations for each checked instance. Exercise the implementation against independent enumeration, malformed programs, a simulated process image and compiled Wasm. Validate target assumptions separately.
 5. **Keep the host replaceable.** Provide a Rust/no_std target and an import-free Wasm example. The browser compiler may allocate. The bounded scan runs after compilation. A Linux container, PAC, bare-metal timer or preallocated audio callback can supply the same snapshot interface.
+6. **Let another clock own the outputs.** A halted task cannot change the image that a driver is holding. The [output guard](guard.md) records one tagged result and publishes at a fixed offset. The independent clock continues through a missing scan. A guard for a stopped computer must run elsewhere.
 
 ## Alternatives considered
 

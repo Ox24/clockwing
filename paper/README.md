@@ -16,16 +16,28 @@ Timur Tasci · Independent technical note · 24 December 2026 · Version 0.2.0
 
 A filter keeps one old reading. The newest sample may be 922 µs old at the fan handoff, while the other operand may be 1,922 µs old. The note derives a 73-term counting formula for the example and compares it to exhaustive phase maps, a separate event calendar and a proof in Lean. It also examines a lost packet and describes the symbolic comparison of the generated WebAssembly with the controller instructions.
 
+## What Happens After the Last Result?
+
+**A Clocked Output Guard for Periodic Controllers**
+
+Timur Tasci · Independent technical note · 24 December 2026 · Version 0.3.0
+
+[Read the note](../output/pdf/clockwing-guard.pdf) · [BibTeX](guard-citation.bib) · [Stall experiment](https://ox24.github.io/clockwing/#guard) · [Check two limits](https://ox24.github.io/clockwing/lab.html?task=diverter&limits=check) · [Lean model](../proofs/Guard.lean)
+
+A submitted command can take effect after the sender has stopped. The note derives exact bounds on the time from the final accepted offer to fallback and the age of the current input while the command remains visible. It reports checks of eight digital circuits, including symbolic counterexamples for 22 altered designs.
+
 ## Checking the evidence
 
 Start in the repository root with the tools in the [build guide](../README.md#build-and-reproduce).
 
-1. Run `python tools/build.py --verify` to replay all five controllers, compare native and both WebAssembly backends and check all three generated Lean files and both SMT queries per example. The direct Wasm result uses the [control-tree model](../docs/wasm.md). Run `python tools/adversarial.py` to test corrupted instructions, contracts and timing claims.
+1. Run `python tools/build.py --verify` to replay all five controllers, compare native and both WebAssembly backends and check the four generated Lean files and both SMT queries per example. The direct Wasm result uses the [control-tree model](../docs/wasm.md). Run `python tools/adversarial.py` to test corrupted instructions, contracts and timing claims.
 2. Run `python research/study.py` to regenerate the timing grid and its independent enumeration. Run `python research/audit.py` to recompute the claims about the released grid and the three archived desktop traces.
 3. Check `git diff --exit-code -- research/results`. The historical Windows traces are inputs. `python research/probe.py` takes new measurements in a separate directory. Variation is expected.
 4. To refresh the figures, use Python 3.10+ and ReportLab 4.4.9. Run `python paper/figures.py`. The generated plots are vector PDFs. The manuscript also imports `scans.tex` and `desktop.tex`. All generated inputs are included for readers who only need to typeset the paper.
 
-For the note, after the build run `lean proofs/Cooling.lean`, `python research/routes.py --check` and `node tools/test_route.cjs`. See the [experiment record](../research/README.md#multi-rate-routes-in-version-020) and [symbolic checks](../validation/README.md) for reproduction details. The script `python paper/route_figures.py` checks the derived coordinates and both age distributions against the archived map before writing the three figures.
+For the route note, after the build run `lean proofs/Cooling.lean`, `python research/routes.py --check` and `node tools/test_route.cjs`. See the [experiment record](../research/README.md#multi-rate-routes-in-version-020) and [symbolic checks](../validation/README.md) for reproduction details. The script `python paper/route_figures.py` checks the derived coordinates and both age distributions against the archived map before writing the three figures.
+
+For the output guard, follow the [circuit instructions](../validation/README.md#checking-the-output-guard) after building. Run `python paper/guard_figures.py` with ReportLab 4.4.9 to regenerate two vector figures and the numerical table. The script checks all 362 rows, circuit verdicts, reference extrema and simulation totals against the published records.
 
 ## Typesetting
 
@@ -38,7 +50,7 @@ pdflatex -no-shell-escape -halt-on-error clockwing.tex
 pdflatex -no-shell-escape -halt-on-error clockwing.tex
 ```
 
-This builds `clockwing.pdf`. To build the note, replace `clockwing` with `routes` in the four commands. Keep `citation.bib`, `references.bib`, `routes.bib` and the figures directory together. The release copies live in `output/pdf` at the repository root, where `routes.pdf` is named `clockwing-routes.pdf`. Font, TeX and PDF metadata differences can change the bytes across systems.
+This builds `clockwing.pdf`. To build a technical note, replace `clockwing` with `routes` or `guard` in the four commands. Keep the BibTeX files and the figures directory together. The release copies live in `output/pdf` at the repository root, where the technical notes are named `clockwing-routes.pdf` and `clockwing-guard.pdf`. Font, TeX and PDF metadata differences can change the bytes across systems.
 
 ## How to read the result
 

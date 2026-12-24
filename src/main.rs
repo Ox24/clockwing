@@ -9,6 +9,8 @@ const HELP: &str = concat!(
     env!("CARGO_PKG_VERSION"),
     "   times in microseconds
   clockwing check TASK HOST
+  clockwing guard TASK HOST [--rtl | --lean | --verify | --replay TRACE]
+  clockwing guard TASK HOST --limits MAX_OFFER_GAP MAX_HELD_AGE
   clockwing verify TASK HOST   (requires lean and z3 on PATH)
   clockwing audit TASK HOST OBSERVATIONS.csv
   clockwing schedule TASK HOST [TASK HOST ...]
@@ -129,6 +131,38 @@ fn run(a: &[String]) -> Check<String> {
     let host = || Profile::parse(&read(&a[2])?);
     match (a[0].as_str(), a.len()) {
         ("verify", 3) => verify(&p, &host()?),
+        ("guard", 3..=6) => {
+            let h = host()?;
+            let g = clockwing_lang::guard::Guard::new(&p, &h)?;
+            match &a[3..] {
+                [] => Ok(g.describe()),
+                [mode] if mode == "--rtl" => Ok(g.rtl()),
+                [mode] if mode == "--lean" => clockwing_lang::guard::lean(&p, &h),
+                [mode, gap, age] if mode == "--limits" => g.limits_from(gap, age),
+                [mode] if mode == "--verify" => {
+                    verify(&p, &h)?;
+                    let result =
+                        checker("lean", &["--stdin"], clockwing_lang::guard::lean(&p, &h)?)?;
+                    for theorem in [
+                        "GuardInstance.schedule",
+                        "GuardInstance.fits",
+                        "GuardInstance.handoff",
+                        "GuardInstance.absent",
+                        "GuardInstance.final_offer",
+                        "GuardInstance.gaps",
+                        "GuardInstance.held",
+                        "GuardInstance.policy",
+                    ] {
+                        if !result.contains(theorem) {
+                            return Err("missing guard certificate declaration".into());
+                        }
+                    }
+                    Ok(format!("{}\nZ3 and Lean · scan, clock, handoff and missing-result obligations checked\nCheck the actual RTL separately with validation/guard.py.\n{}",g.describe(),result))
+                }
+                [mode, path] if mode == "--replay" => g.replay(&read(path)?),
+                _ => Err(HELP.into()),
+            }
+        }
         ("check", 3) => {
             let h = host()?;
             let r = analyze(&p, &h);

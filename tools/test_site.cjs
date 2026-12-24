@@ -30,6 +30,27 @@ async function check(browser,base,width,offline){
   await fit();
   assert.equal(await page.locator("#window").textContent(),"115–291 µs");
   if(!offline)await page.screenshot({path:screens+"/home"+width+".png",fullPage:true});
+  await page.waitForSelector("#guardResult.fail");
+  assert.match(await page.innerText("#guardResult"),/Fallback at tick 74/);
+  assert.match(await page.innerText("#guardReason"),/1,010 µs after the previous offer/);
+  assert.equal(await page.innerText("#afterGuard"),"Inhibited");
+  await page.click("[data-guard=send]");
+  assert.equal(await page.innerText("#guardResult"),"Open at tick 74");
+  assert.match(await page.innerText("#guardReason"),/1,010 µs after this offer/);
+  await page.locator("#delay").press("ArrowRight");
+  assert.match(await page.innerText("#guardResult"),/Fallback at tick 65/);
+  await page.locator("#delay").press("ArrowLeft");
+  await page.click("[data-guard=old]");
+  assert.match(await page.innerText("#guardReason"),/earlier session/);
+  await page.click("[data-guard=send]");
+  await page.locator("#delay").press("Home");
+  assert.match(await page.innerText("#guardReason"),/1,026 µs after this offer/);
+  await page.locator("#delay").press("End");
+  assert.match(await page.innerText("#guardReason"),/cannot restore/);
+  await page.click("[data-guard=stall]");
+  assert.equal(await page.isDisabled("#delay"),true);
+  await fit();
+  if(!offline)await page.locator("#guard").screenshot({path:screens+"/guard"+width+".png"});
   await page.click("#neverClaim");
   assert.match(await page.innerText("#claimResult"),/after 2 scans/);
   assert.match(await page.innerText("#secondSample"),/fallback/);
@@ -73,11 +94,12 @@ async function check(browser,base,width,offline){
   for(const name of ["level","envelope","limit","thermal","diverter"]){
     await page.selectOption("#example",name);
     assert.equal(await page.isVisible("[data-file=bus]"),name==="diverter");
+    assert.equal(await page.isVisible("[data-file=guard]"),name==="diverter");
     await page.waitForSelector("#status.pass");
     await page.click("#run");
     assert.equal((await page.textContent("#report")).trim(),fs.readFileSync("dist/"+name+"/replay.txt","utf8").trim());
   }
-  for(const [mode,file] of [[6,"Timing.lean"],[3,"Scan.lean"],[2,"scan.smt2"],[4,"listing.txt"],[7,"task.rs"],[9,"direct.wasm"],[10,"Module.lean"]]){
+  for(const [mode,file] of [[6,"Timing.lean"],[3,"Scan.lean"],[2,"scan.smt2"],[4,"listing.txt"],[7,"task.rs"],[11,"guard.v"],[13,"Guard.lean"],[9,"direct.wasm"],[10,"Module.lean"]]){
     await page.selectOption("#artifact",String(mode));
     const [download]=await Promise.all([page.waitForEvent("download"),page.click("#export")]);
     assert.equal(download.suggestedFilename(),file);
@@ -89,6 +111,33 @@ async function check(browser,base,width,offline){
   assert.equal(await page.innerText("#run"),"Run capture");
   await fit();
   if(!offline)await page.screenshot({path:screens+"/bus"+width+".png",fullPage:true});
+  await page.goto(base+"lab.html?task=diverter&file=guard");
+  await page.waitForSelector("#guard");
+  assert.equal(await page.innerText("#run"),"Run guard");
+  assert.equal((await page.textContent("#report")).trim(),fs.readFileSync("dist/diverter/guard.txt","utf8").trim());
+  assert.match(await page.innerText("#status"),/2254 µs · Missing/);
+  assert.deepEqual((await page.locator("#rows th").allTextContents()).slice(0,5),["time","cause","divert","inhibit","publish"]);
+  await fit();
+  if(!offline)await page.screenshot({path:screens+"/guardtab"+width+".png",fullPage:true});
+  await page.fill("#guard",(await page.inputValue("#guard")).replace("1244 submit","1245 submit"));
+  await page.click("#run");
+  assert.match(await page.innerText("#status"),/1245 µs · Window/);
+  await page.goto(base+"lab.html?task=diverter&limits=check");
+  await page.waitForSelector("#limitResult.fail");
+  assert.match(await page.innerText("#limitResult"),/tick 1 followed by silence/);
+  assert.match(await page.innerText("#limitResult"),/1419 µs at tick 1073/);
+  await fit();
+  if(!offline)await page.locator("#limits").screenshot({path:screens+"/limits"+width+".png"});
+  await page.fill("#gap","1073");
+  assert.equal(await page.innerText("#limitResult"),"");
+  await page.fill("#held","1419");
+  await page.click("#checkLimits");
+  assert.match(await page.innerText("#limitResult.pass"),/Both limits fit/);
+  await page.fill("#source","task X");
+  assert.equal(await page.innerText("#limitResult"),"");
+  await page.goto(base+"index.html?guard=send#guard");
+  await page.waitForSelector("#guardResult.pass");
+  assert.match(await page.innerText("#guardReason"),/1,010 µs after this offer/);
   await page.goto(base+"lab.html?task=diverter&claim=never");
   await page.waitForSelector("#status.fail");
   assert.match(await page.innerText("#report"),/after 2 scans/);

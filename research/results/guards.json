@@ -1,0 +1,218 @@
+{
+  "diverter": {
+    "cutoff": 64,
+    "max_age_at_release": 346,
+    "period": 1000,
+    "property_counterexamples": {
+      "health": "unsat",
+      "hold": "unsat",
+      "missing": "unsat",
+      "origin": "unsat",
+      "preservation": "unsat",
+      "publication": "unsat",
+      "rearm": "unsat",
+      "reset": "unsat",
+      "window": "unsat"
+    },
+    "publish": 74,
+    "register_bits": 2151,
+    "rtl_sha256": "062a8776adc93ffda7f855b50d1c001bd42740bd6036e46b5432cd1e5391997c",
+    "transition_mismatch": "unsat",
+    "witnesses": {
+      "arm": "sat",
+      "last_offer": "sat",
+      "publish": "sat",
+      "reset": "sat",
+      "silence": "sat"
+    }
+  },
+  "envelope": {
+    "cutoff": 48,
+    "max_age_at_release": 52,
+    "period": 125,
+    "property_counterexamples": {
+      "health": "unsat",
+      "hold": "unsat",
+      "missing": "unsat",
+      "origin": "unsat",
+      "preservation": "unsat",
+      "publication": "unsat",
+      "rearm": "unsat",
+      "reset": "unsat",
+      "window": "unsat"
+    },
+    "publish": 58,
+    "register_bits": 2151,
+    "rtl_sha256": "f6bf5d2eaa814106498c0e43c00ed18fa1fcbc14db22adb59b6787548fb6a86c",
+    "transition_mismatch": "unsat",
+    "witnesses": {
+      "arm": "sat",
+      "last_offer": "sat",
+      "publish": "sat",
+      "reset": "sat",
+      "silence": "sat"
+    }
+  },
+  "fan": {
+    "cutoff": 36,
+    "max_age_at_release": 894,
+    "period": 1000,
+    "property_counterexamples": {
+      "health": "unsat",
+      "hold": "unsat",
+      "missing": "unsat",
+      "origin": "unsat",
+      "preservation": "unsat",
+      "publication": "unsat",
+      "rearm": "unsat",
+      "reset": "unsat",
+      "window": "unsat"
+    },
+    "publish": 46,
+    "register_bits": 2151,
+    "rtl_sha256": "0cbd948c4696d356325afb879f2e9c9048bd6f09c648100e3546b80657be8930",
+    "transition_mismatch": "unsat",
+    "witnesses": {
+      "arm": "sat",
+      "last_offer": "sat",
+      "publish": "sat",
+      "reset": "sat",
+      "silence": "sat"
+    }
+  },
+  "filter": {
+    "cutoff": 38,
+    "max_age_at_release": 452,
+    "period": 750,
+    "property_counterexamples": {
+      "health": "unsat",
+      "hold": "unsat",
+      "missing": "unsat",
+      "origin": "unsat",
+      "preservation": "unsat",
+      "publication": "unsat",
+      "rearm": "unsat",
+      "reset": "unsat",
+      "window": "unsat"
+    },
+    "publish": 48,
+    "register_bits": 2151,
+    "rtl_sha256": "4057fcd8db5fcbcf1cf57f69e25a17757775b8135b443598387e59e783e7fa58",
+    "transition_mismatch": "unsat",
+    "witnesses": {
+      "arm": "sat",
+      "last_offer": "sat",
+      "publish": "sat",
+      "reset": "sat",
+      "silence": "sat"
+    }
+  },
+  "level": {
+    "cutoff": 44,
+    "max_age_at_release": 46,
+    "period": 500,
+    "property_counterexamples": {
+      "health": "unsat",
+      "hold": "unsat",
+      "missing": "unsat",
+      "origin": "unsat",
+      "preservation": "unsat",
+      "publication": "unsat",
+      "rearm": "unsat",
+      "reset": "unsat",
+      "window": "unsat"
+    },
+    "publish": 54,
+    "register_bits": 2151,
+    "rtl_sha256": "a3d846e0984b9869148f9f1f6a4a6fcc031ff63b4eefe0344d00e521c7211704",
+    "transition_mismatch": "unsat",
+    "witnesses": {
+      "arm": "sat",
+      "last_offer": "sat",
+      "publish": "sat",
+      "reset": "sat",
+      "silence": "sat"
+    }
+  },
+  "limit": {
+    "cutoff": 56,
+    "max_age_at_release": 54,
+    "period": 250,
+    "property_counterexamples": {
+      "health": "unsat",
+      "hold": "unsat",
+      "missing": "unsat",
+      "origin": "unsat",
+      "preservation": "unsat",
+      "publication": "unsat",
+      "rearm": "unsat",
+      "reset": "unsat",
+      "window": "unsat"
+    },
+    "publish": 66,
+    "register_bits": 2151,
+    "rtl_sha256": "82662f20056ddc532f734fb0a46e974e2533e875793943682602a9df26a04abd",
+    "transition_mismatch": "unsat",
+    "witnesses": {
+      "arm": "sat",
+      "last_offer": "sat",
+      "publish": "sat",
+      "reset": "sat",
+      "silence": "sat"
+    }
+  },
+  "sensor": {
+    "cutoff": 28,
+    "max_age_at_release": 62,
+    "period": 500,
+    "property_counterexamples": {
+      "health": "unsat",
+      "hold": "unsat",
+      "missing": "unsat",
+      "origin": "unsat",
+      "preservation": "unsat",
+      "publication": "unsat",
+      "rearm": "unsat",
+      "reset": "unsat",
+      "window": "unsat"
+    },
+    "publish": 38,
+    "register_bits": 2151,
+    "rtl_sha256": "2ab3a1d50d400cb2f404ad8a2d2bee697ada3cf2dd4f9b0cf8b8317c0a9c7aaf",
+    "transition_mismatch": "unsat",
+    "witnesses": {
+      "arm": "sat",
+      "last_offer": "sat",
+      "publish": "sat",
+      "reset": "sat",
+      "silence": "sat"
+    }
+  },
+  "thermal": {
+    "cutoff": 48,
+    "max_age_at_release": 162,
+    "period": 10000,
+    "property_counterexamples": {
+      "health": "unsat",
+      "hold": "unsat",
+      "missing": "unsat",
+      "origin": "unsat",
+      "preservation": "unsat",
+      "publication": "unsat",
+      "rearm": "unsat",
+      "reset": "unsat",
+      "window": "unsat"
+    },
+    "publish": 58,
+    "register_bits": 2151,
+    "rtl_sha256": "3cce9d124e42fa914e0bc2d0039c07b7fc8629ff51b2a5aacb7f117bed679a38",
+    "transition_mismatch": "unsat",
+    "witnesses": {
+      "arm": "sat",
+      "last_offer": "sat",
+      "publish": "sat",
+      "reset": "sat",
+      "silence": "sat"
+    }
+  }
+}

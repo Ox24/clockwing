@@ -118,3 +118,26 @@ Run `python research/probe.py` for three new 5,000-cycle series in `tmp/probe`. 
 The example's 20 µs wake bound failed 14,934 times. Preparation exceeded its 44 µs allowance five times and the 10 µs tail was exceeded once. The gate rejected 9,373 candidates because it reserves the full tail. Measured completion passed the 180 µs deadline on 6,241 iterations, including some fallback computations. The longest observed wake delay was 15,599.4 µs. These are desktop observations, with no fieldbus or actuator. A scan that returns late may also deliver a fallback too late.
 
 Run `clockwing audit examples/diverter.cw profiles/pac.host research/results/desktop/run3.csv` to see the contradicted assumptions and first violating cycles. The expected exit status is 1. A file with no violation leaves the assumptions unproven.
+
+## A silent controller in version 0.3.0
+
+How long can the most recent normal command remain visible if the task stops sending? Hold the timing profiles and controller images fixed. Give the sampler the largest permitted release age. Vary the last accepted offer through every offset `1..L`. Use one admissible nonfallback image per controller to distinguish the transitions. The image is synthetic and need not be reachable by the app. Keep the next snapshot valid and the independent health input high. Make no further submissions.
+
+The [script](guards.py) reads each timing object, runs the Rust guard over both periods and checks publication, ticket, flags, visible values, last held edge and missing-result time. The CLI advances every tick. The experiment records events and requested observations. It uses no wall-clock readings. With `P` the period, `R` the handoff offset and `a` the last offer, all 362 runs gave `P+R−a` from that offer to fallback. The last visible command held for `P` ticks. Maximum age is the age of the **current snapshot** on the last discrete edge it contributed to. Retained state can carry older data.
+
+| Task | Period | Offset count | Publication | Offer to fallback | Maximum age |
+|---|---:|---:|---:|---:|---:|
+| Envelope | 125 | 48 | 58 | 135–182 | 234 |
+| Limit | 250 | 56 | 66 | 260–315 | 369 |
+| Level | 500 | 44 | 54 | 510–553 | 599 |
+| Sensor | 500 | 28 | 38 | 510–537 | 599 |
+| Filter | 750 | 38 | 48 | 760–797 | 1,249 |
+| Fan | 1,000 | 36 | 46 | 1,010–1,045 | 1,939 |
+| Diverter | 1,000 | 64 | 74 | 1,010–1,073 | 1,419 |
+| Thermal | 10,000 | 48 | 58 | 10,010–10,057 | 10,219 |
+
+The time columns are in model microseconds. The three route controllers are exercised individually with a valid local snapshot. This experiment does not compose all guards with the earlier route proof. An earlier health trip or missed snapshot changes the first fault. The offer interval at a real interface may start later than tick 1.
+
+Reproduce with `python research/guards.py --check` after the full build in the [circuit environment](../validation/README.md#checking-the-output-guard). Omit `--check` to write the two interval files. Compare the circuits separately. The CXXRTL run consists of two jobs using the kernel and 96 additional scenarios per task. The total is 154,272 simulated rising edges and 208 publications across eight controllers. The [technical note](../output/pdf/clockwing-guard.pdf) describes the model and limitations.
+
+[All offsets](results/guard-intervals.csv) · [Extrema](results/guard-intervals.json) · [Symbolic comparisons](results/guards.json) · [Circuit simulations](results/guard-sim.json) · [Guard interface](../docs/guard.md)

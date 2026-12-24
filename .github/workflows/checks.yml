@@ -35,6 +35,7 @@ jobs:
           lean proofs/History.lean
           lean proofs/Route.lean
           lean proofs/Cooling.lean
+          lean proofs/Guard.lean
       - name: Check Lean, Z3, native, WebAssembly and bare-metal ARM targets
         run: |
           python3 tools/build.py --verify --arm
@@ -45,6 +46,17 @@ jobs:
           "$RUNNER_TEMP/solver/bin/python" validation/check.py --compare research/results/validation.json
           "$RUNNER_TEMP/solver/bin/python" validation/check.py --network --compare research/results/route-validation.json
           "$RUNNER_TEMP/solver/bin/python" validation/test_validation.py
+      - name: Check output guard circuits and the final offer experiment
+        env:
+          YOWASP_MOUNT: "/=."
+        run: |
+          python3 -m venv "$RUNNER_TEMP/logic"
+          source "$RUNNER_TEMP/logic/bin/activate"
+          python -m pip install --only-binary=:all: z3-solver==4.15.3.0 yowasp-yosys==0.72.0.0.post1310 yowasp-runtime==1.96 wasmtime==47.0.1
+          python validation/guard.py --compare research/results/guards.json
+          python validation/test_guard.py
+          python validation/guard_sim.py --compare research/results/guard-sim.json
+          python research/guards.py --check
       - name: Reproduce the timing study
         run: |
           python3 research/study.py
@@ -69,6 +81,13 @@ jobs:
           sha256sum --quiet -c CONTENTS.sha256
           cargo +1.90.0 test --workspace --locked --offline -q
           ./clockwing bus examples/diverter.cw profiles/pac.host traces/diverter.bus | diff -u generated/diverter/capture.txt -
+          ./clockwing guard examples/diverter.cw profiles/pac.host --verify
+          ./clockwing guard examples/diverter.cw profiles/pac.host --limits 1073 1419
+          if ./clockwing guard examples/diverter.cw profiles/pac.host --limits 1000 420; then exit 1; fi
+          ./clockwing guard examples/diverter.cw profiles/pac.host --replay traces/diverter.guard | diff -u generated/diverter/guard.txt -
+          ./clockwing guard examples/diverter.cw profiles/pac.host --rtl | diff -u generated/diverter/guard.v -
+          "$RUNNER_TEMP/solver/bin/python" research/guards.py --kit --check
+          PATH="$RUNNER_TEMP/logic/bin:$PATH" YOWASP_MOUNT="/=." "$RUNNER_TEMP/logic/bin/python" validation/guard.py --kit --compare research/results/guards.json
           ./clockwing verify examples/limit.cw profiles/local.host
           ./clockwing route networks/cooling.route --verify
           ./clockwing route networks/cooling.route --replay networks/temperatures.trace | diff -u networks/generated/replay.csv -

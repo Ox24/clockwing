@@ -6,6 +6,7 @@ pub use bus::bus;
 #[cfg(target_arch = "wasm32")]
 mod browser;
 mod compiler;
+pub mod guard;
 pub use audit::audit;
 mod vc;
 pub use vc::vc;

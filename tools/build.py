@@ -30,6 +30,8 @@ def generate(name, verify, arm):
         ("smt", "scan.smt2", []),
         ("run", "replay.txt", [profile, trace]),
         ("ir", "listing.txt", []),
+        ("guard", "guard.v", [profile, "--rtl"]),
+        ("guard", "Guard.lean", [profile, "--lean"]),
         ("check", "admission.txt", [profile]),
     ]:
         data = run(CLI, mode, src, *args, stdout=subprocess.PIPE).stdout
@@ -39,7 +41,7 @@ def generate(name, verify, arm):
     (base / "Module.lean").write_bytes(proof.stdout.replace(b"\r\n", b"\n"))
     if verify:
         run("node", "tools/inspect_wasm.mjs", base / "direct.wasm", "--check", base / "Module.lean")
-        for path in ["Timing.lean", "Scan.lean"]:
+        for path in ["Timing.lean", "Scan.lean", "Guard.lean"]:
             report = run("lean", base / path, stdout=subprocess.PIPE).stdout.decode()
             if "sorry" in report or "warning:" in report or "error:" in report:
                 raise RuntimeError(report)
@@ -63,6 +65,11 @@ def generate(name, verify, arm):
     entry = dict(name=name, source=src.read_text(encoding="utf-8"),
                  profile=profile.read_text(encoding="utf-8"), trace=trace.read_text(encoding="utf-8"))
     capture = trace.with_suffix(".bus")
+    events = trace.with_suffix(".guard")
+    if events.exists():
+        entry["guard"] = events.read_text(encoding="utf-8")
+        out = run(CLI, "guard", src, profile, "--replay", events, stdout=subprocess.PIPE).stdout
+        (base / "guard.txt").write_bytes(out.replace(b"\r\n", b"\n"))
     if capture.exists():
         entry["bus"] = capture.read_text(encoding="utf-8")
         out = run(CLI, "bus", src, profile, capture, stdout=subprocess.PIPE).stdout
@@ -88,6 +95,14 @@ def network(verify):
             host = [task.with_suffix(".host")] if mode in ("lean", "wasm") else []
             data = run(CLI, mode, task, *host, stdout=subprocess.PIPE).stdout
             (d/file).write_bytes(data if mode == "wasm" else data.replace(b"\r\n", b"\n"))
+        rtl = run(CLI, "guard", task, task.with_suffix(".host"), "--rtl", stdout=subprocess.PIPE)
+        (d/"guard.v").write_bytes(rtl.stdout.replace(b"\r\n", b"\n"))
+        guard = run(CLI, "guard", task, task.with_suffix(".host"), "--lean", stdout=subprocess.PIPE)
+        (d/"Guard.lean").write_bytes(guard.stdout.replace(b"\r\n", b"\n"))
+        if verify:
+            result = run("lean", d/"Guard.lean", stdout=subprocess.PIPE).stdout
+            if b"sorry" in result or b"warning:" in result or b"GuardInstance.handoff" not in result:
+                raise RuntimeError(result)
         inspector = ["node", "tools/inspect_wasm.mjs", d/"direct.wasm"]
         proof = run(*inspector, "--lean", stdout=subprocess.PIPE)
         (d/"Module.lean").write_bytes(proof.stdout.replace(b"\r\n", b"\n"))

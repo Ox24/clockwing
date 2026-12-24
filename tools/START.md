@@ -1,10 +1,12 @@
-# Clockwing 0.2.0
+# Clockwing 0.3.0
 
 Extract this directory first. Open **workbench/index.html** to explore the timing model, or open **workbench/lab.html** to edit and run a controller. The compiler runs locally. No server, network connection or special kernel is needed. The links to GitHub require a connection.
 
 For the first experiment select the diverter, run its trace, then explore its states. The output changes only after two good scans. Cycle 2 has a repeated sequence number. It resets the state and requests the fallback. Replace the last assertion with `assert !open` and explore again to see the shortest failing trace.
 
 Open **workbench/route.html** for the three-controller experiment. Choose the tighter history limit, move both start times and try losing probe sample 12. The reference proof in `networks/generated/Route.lean` covers the unmodified schedule. The four-page [technical note](workbench/clockwing-routes.pdf) derives the exact count of phase pairs for any history budget.
+
+For a stalled task, choose **Guard** on the main page or in the Diverter workbench. A result at tick 64 publishes at tick 74. Changing the delivery to tick 65 trips the guard. The [guard note](workbench/clockwing-guard.pdf) follows the last valid result through a later silent job.
 
 ## Command-line kits
 
@@ -18,6 +20,9 @@ The Windows and Linux kits include an executable. In PowerShell, use `.\clockwin
 ./clockwing prove examples/diverter.cw
 ./clockwing run examples/diverter.cw profiles/pac.host traces/diverter.trace
 ./clockwing bus examples/diverter.cw profiles/pac.host traces/diverter.bus
+./clockwing guard examples/diverter.cw profiles/pac.host
+./clockwing guard examples/diverter.cw profiles/pac.host --replay traces/diverter.guard
+./clockwing guard examples/diverter.cw profiles/pac.host --limits 1073 1419
 ./clockwing place examples/diverter.cw profiles/pac.host examples/thermal.cw profiles/thermal-slot.host examples/level.cw profiles/level-slot.host
 ```
 
@@ -31,20 +36,22 @@ You should see a 74 µs response bound, 16 transitions, a replay with several re
 
 All three kits include sources, example host profiles, traces and generated targets. See `generated/diverter/` for the listing, Rust and WebAssembly controllers, expected results and proof files. The distributed case uses `pac.host`. The four local tasks use `local.host`.
 
-Install Lean 4.19.0 and Z3 4.15.3 separately to check the proofs. Use Node 20+ to compare the direct module with its certificate. No local solver is required to run the finite explorer. From any kit run the first six commands. The CLI kits also support the last two commands to regenerate and check scan and timing obligations from source.
+Install Lean 4.19.0 and Z3 4.15.3 separately to check the proofs. Use Node 20+ to compare the direct module with its certificate. No local solver is required to run the finite explorer. From any kit run the first seven commands. The CLI kits also support the last three commands to regenerate and check scan and timing obligations from source.
 
 ```sh
 lean generated/diverter/Scan.lean
 lean generated/diverter/Timing.lean
+lean generated/diverter/Guard.lean
 lean networks/generated/Route.lean
 lean proofs/Cooling.lean
 z3 generated/diverter/scan.smt2
 node tools/inspect_wasm.mjs generated/diverter/direct.wasm --check generated/diverter/Module.lean
 ./clockwing verify examples/diverter.cw profiles/pac.host
 ./clockwing route networks/cooling.route --verify
+./clockwing guard examples/diverter.cw profiles/pac.host --verify
 ```
 
-Expect Lean to list the theorems and their logical dependencies. Z3 should report `sat` then `unsat`. See `docs/verification.md` and `docs/object.md`. The source revision is recorded in `SOURCE.txt`. The source, scripts, research tables and figure generators are included. The [first paper](workbench/clockwing.pdf) covers the single-consumer timing study. Both papers have BibTeX entries in `workbench/`.
+Expect Lean to list the theorems and their logical dependencies. Z3 should report `sat` then `unsat`. See `docs/verification.md` and `docs/object.md`. The source revision is recorded in `SOURCE.txt`. The source, scripts, research tables and figure generators are included. The [first paper](workbench/clockwing.pdf) covers the single-consumer timing study. All three manuscripts have BibTeX entries in `workbench/`.
 
 ## Rebuild without a connection
 
@@ -60,6 +67,10 @@ See [README.md](README.md) for the full build, which also needs the Rust Wasm ta
 ## Optional data check
 
 With Python 3.10+ and the pinned dependencies in `validation/README.md`, run `python validation/check.py --compare research/results/validation.json` to check the five individual direct modules. Run `python validation/check.py --network --compare research/results/route-validation.json` for the three connected ones. Use a fresh reference from a trusted source build for independent review. The mutation tests require a release build. With no `dist/` directory, the kit checks the bundled references. After a full build it uses `dist/`. The `--kit` comparison always requires separate local build outputs.
+
+## Optional circuit check
+
+Use the separate environment in [the circuit instructions](validation/README.md#checking-the-output-guard). Run `python validation/guard.py --kit --compare research/results/guards.json` in any extracted kit. The two executable kits also support `python research/guards.py --kit --check` to replay all 362 final offers. Learn about the [protocol and assumptions](docs/guard.md) before interpreting the result.
 
 ## Limits
 
