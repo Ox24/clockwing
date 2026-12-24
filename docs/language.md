@@ -98,7 +98,7 @@ ensures !result(grant) || allowed
 - Programs allow at most 32 definitions, 32 inputs and 32 outputs per block, 64 instantiated blocks including nested uses, and depth 12. The 256-instruction and 16-cell budgets apply to the **expanded task**. A block that only passes through a register may cost no new slots or cells. The instance and depth limits still apply.
 - Timers inside blocks use the task's clock. In [Pair](../blocks/pair.cw) two instances have three private cells each and share one two-cell clock check. [Stereo](../blocks/stereo.cw) uses signed input intervals and a private peak history for each channel.
 
-[Try the interlock](https://ox24.github.io/clockwing/#blocks) · [Review the ownership proof](origin.md) · [Compose several tasks](systems.md)
+[Try the interlock](https://ox24.github.io/clockwing/core.html#blocks) · [Review the ownership proof](origin.md) · [Compose several tasks](systems.md)
 
 ## Clocked tasks
 

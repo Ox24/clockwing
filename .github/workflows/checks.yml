@@ -135,6 +135,7 @@ jobs:
           "$cli" prove examples/diverter.cw
           "$cli" run examples/limit.cw profiles/local.host traces/limit.trace | diff -u dist/limit/replay.txt -
           python3 tools/site.py
+          python3 tools/test_site_links.py
           python3 tools/package.py --linux "$cli"
           mkdir -p "$RUNNER_TEMP/kit"
           tar -xzf dist/release/clockwing-*-linux-x86_64.tar.gz -C "$RUNNER_TEMP/kit"

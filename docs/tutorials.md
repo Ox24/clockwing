@@ -47,7 +47,7 @@ The postcondition above still permits a fan that always runs. In the [full contr
 
 ## Check the specification itself
 
-[Inspect all four choices at 60 degrees](https://ox24.github.io/clockwing/#contracts). With the previous fan off, the one-clause contract permits any combination of command and new state. Three clauses determine the output. The fourth determines what the program remembers.
+[Inspect all four choices at 60 degrees](https://ox24.github.io/clockwing/core.html#contracts). With the previous fan off, the one-clause contract permits any combination of command and new state. Three clauses determine the output. The fourth determines what the program remembers.
 
 ```sh
 ./clockwing contract examples/thermal.cw --case 60,0
@@ -246,7 +246,7 @@ cargo run -- guard examples/diverter.cw profiles/pac.host --limits 1073 1419
 cargo run -- guard examples/diverter.cw profiles/pac.host --verify
 ```
 
-[Move the delivery time](https://ox24.github.io/clockwing/#guard), [try tighter limits](https://ox24.github.io/clockwing/lab.html?task=diverter&limits=check) or [edit the trace](https://ox24.github.io/clockwing/lab.html?task=diverter&file=guard). The last command checks the scan and the abstract guard contract. The compiler also emits Verilog. Separate [circuit checks](../validation/README.md#checking-the-output-guard) compared all stored bits at 154,272 simulated edges and found differences in all 22 altered designs. The [guard note](../output/pdf/clockwing-guard.pdf) explains why freshness at handoff differs from age while a command remains visible. The guard needs its own working clock, sampler and output path.
+[Move the delivery time](https://ox24.github.io/clockwing/studies.html#guard), [try tighter limits](https://ox24.github.io/clockwing/lab.html?task=diverter&limits=check) or [edit the trace](https://ox24.github.io/clockwing/lab.html?task=diverter&file=guard). The last command checks the scan and the abstract guard contract. The compiler also emits Verilog. Separate [circuit checks](../validation/README.md#checking-the-output-guard) compared all stored bits at 154,272 simulated edges and found differences in all 22 altered designs. The [guard note](../output/pdf/clockwing-guard.pdf) explains why freshness at handoff differs from age while a command remains visible. The guard needs its own working clock, sampler and output path.
 
 ## Can this desktop meet the example assumptions?
 

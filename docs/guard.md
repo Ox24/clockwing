@@ -2,7 +2,7 @@
 
 A controller that fails to run cannot execute a fallback. A separate component must have the last word over the outputs. Clockwing generates a **clocked output guard** specialized to the task, complete fallback image, host profile and port layout. This is an offline research model with a Verilog implementation. There is no physical controller or device interface in this experiment.
 
-[Try the stall experiment](https://ox24.github.io/clockwing/#guard) · [Edit the event trace](https://ox24.github.io/clockwing/lab.html?task=diverter&file=guard) · [Read the technical note](../output/pdf/clockwing-guard.pdf)
+[Try the stall experiment](https://ox24.github.io/clockwing/studies.html#guard) · [Edit the event trace](https://ox24.github.io/clockwing/lab.html?task=diverter&file=guard) · [Read the technical note](../output/pdf/clockwing-guard.pdf)
 
 ## A one-tick difference
 

@@ -4,9 +4,10 @@
 \usepackage{amsmath,amssymb}
 \usepackage{newtxtext,newtxmath}
 \usepackage{graphicx,booktabs,array,microtype,url}
+\DisableLigatures{encoding=T1,family=pcr}
 \usepackage[hidelinks]{hyperref}
 \hypersetup{pdftitle={Clockwing. A Programming Language for Real-Time Systems with Machine-Checked Deadline Contracts},
- pdfauthor={Timur Tasci},pdfsubject={Independent research preprint, Clockwing 0.7.0},
+ pdfauthor={Timur Tasci},pdfsubject={Independent research preprint, Clockwing 0.8.0},
  pdfkeywords={programming languages, hard real time, contracts, embedded systems, Lean, WebAssembly, temporal isolation}}
 \urlstyle{same}
 \makeatletter
@@ -21,7 +22,7 @@
 \newcommand{\ceil}[1]{\left\lceil #1\right\rceil}
 \newtheorem{theorem}{Theorem}
 \newtheorem{lemma}{Lemma}
-\newenvironment{source}{\par\vspace{2pt}\begingroup\footnotesize}{\endgroup\vspace{2pt}\par}
+\newenvironment{source}{\par\addvspace{5pt}\noindent\begin{minipage}{\columnwidth}\footnotesize}{\end{minipage}\par\addvspace{5pt}}
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 \setlength{\emergencystretch}{1.1em}
 \setlength{\textfloatsep}{10pt plus 2pt minus 1pt}
@@ -34,33 +35,33 @@
 with Machine-Checked Deadline Contracts}
 \author{\IEEEauthorblockN{Timur Tasci}
 \IEEEauthorblockA{Independent Researcher\\
-Research preprint \enspace$\cdot$\enspace Version 0.7.0 \enspace$\cdot$\enspace 24 December 2026}}
+Research preprint \enspace$\cdot$\enspace Version 0.8.0 \enspace$\cdot$\enspace 24 December 2026}}
 \begin{document}
 \maketitle
 
 \begin{abstract}
-A hard deadline applies even when an input is stale and the program must issue a fallback. An engineer needs to know which executable the proof concerns, which event counts as completion, and what the platform must guarantee. We present Clockwing, a small language in which a periodic task declares bounded data, private state, fault outputs, functional contracts and timing obligations. A Rust compiler emits an import-free WebAssembly module. A separate Lean reader interprets the source and target profile, checks state ownership and links a mathematical transition to the delivered module bytes. The deployment theorem combines bounded guest calls, interrupted processor service, an intermediate clock read and disjoint periodic reservations. Under explicit host and processor assumptions, every modeled job can complete and all such completions reach output handoff by the absolute deadline. An independent replay checks fourteen source, profile and guest triples. In a tight instance, a normal response takes 57,996~ns and a stale-input response takes 58,000~ns. Raising a single execution cost by 1~ns gives a machine-checked counterexample for the same module. All platform costs in these examples are hypotheses. Establishing them for a particular processor and I/O path remains a separate engineering obligation.
+We present Clockwing, a small programming language for computations with hard deadlines. Programmers write functions over bounded values, combine stateful instances and specify results independently of release policy. We investigate three questions. Does the implementation satisfy its contract? Does that contract determine the result a caller observes? Can every invocation hand its result or fallback to the host by the deadline? A Rust compiler emits a fixed-memory WebAssembly module. A separate Lean reader reconstructs the program from source bytes. We check functional obligations, characterize the freedom left by the specification and validate the particular module against the reconstructed program. For periodic reservations and sporadic handlers on one processor, proofs compose the file guarantees with bounds on processor service, dispatch and publication. A fault-path example gives a machine-checked deadline violation after a one-nanosecond increase in a single cost. In a separate study of 28 contracts with optional data, 24 determine the returned value but only three determine every stored result field. Across twelve programs, 600,000 executions agree with independent functional oracles. These experiments test the implementation. A hard deadline on physical equipment additionally requires justified bounds for its host, processor and communication path.
 \end{abstract}
 
 \begin{IEEEkeywords}
-Real-time programming, synchronous dataflow, contracts, translation validation, WebAssembly, Lean, schedulability.
+Real-time programming, contracts, determinacy, translation validation, WebAssembly, Lean, schedulability.
 \end{IEEEkeywords}
 
 \section{Introduction}
 
-A temperature controller reads a sensor and requests cooling. Its author writes an implication requiring cooling when the temperature is at least 65. Its operator needs a second property. For every release at time $r$, the host must receive a complete command by $r+D$, including when the sensor frame is invalid. The board designer may require a third property about when an output register will latch that command. A proof about any one of these events can leave the other two open.
+Consider a function that returns the position of a key in a buffer. A postcondition checks that the returned position holds the key. An implementation returns the last match. A client expects the first. Both can pass the check, and both can return too late for the client to use the result. If no match exists, the interface must also distinguish absence from a match at position zero.
 
-A common programming boundary obscures the problem. A task returns a value to a runtime. The runtime validates a sequence number, copies an image, reads a clock, arbitrates access to a device and handles failures. Some of these operations change the functional result. All consume time. A language design that hides them in an unpriced callback leaves the worst-case path unspecified.
+A useful language needs ways to express each of these requirements and to locate failures. A test can distinguish two implementations on a buffer with duplicate keys. A proof can show that one implementation meets the stated conditions for every buffer. A second proof can determine whether any two answers satisfying those conditions are equal. A timing claim needs further evidence. It depends on the executable path, when the job becomes eligible to run, how the processor supplies service and when the recipient can use the answer.
 
-This paper investigates a narrower interface. The author gives each task a finite state, a single input snapshot and a complete response policy. There are two guest entry points for the decision. One stages the work and one publishes it after a clock read. The host declares the time it reserves after the read. The proof must pay for that last stage even if it rejects the candidate. A developer can recover the interpretation of a particular program and the costs of these calls from a small set of files.
+The distinction matters in systems code. A function might be called in isolation, released periodically, or dispatched on arrival of a message. The same computation can be appropriate in each setting. Its deadline and interference assumptions belong to a particular use. Even when the function terminates quickly, the runtime may have to validate a generation number, recover from bad data, read a clock and publish a complete response.
 
 \subsection{Questions and contributions}
 
-We ask three questions. Can a language support useful stateful composition while keeping its memory and work explicit? Can a reviewer check what a particular binary computes from the actual source and profile? Can the same evidence establish hard response bounds for multiple tasks when processor service can be interrupted?
+We separate four artifacts. A \emph{module} defines computations, types and contracts. An optional \emph{entry} selects a function, release discipline, output on fault and relative deadline. A \emph{profile} supplies host assumptions. A \emph{manifest} specifies a joint scheduling problem. This separation lets a programmer test and verify a library before choosing a target, then revisit the deployment without rewriting the algorithm.
 
-We address the first question with a task language and reusable blocks with typed pins, private state and checked call obligations. The second leads to an independent front end in Lean and an instance-specific connection from source bytes to a restricted WebAssembly semantics. For the third, we combine a sliding service guarantee, a two-stage execution relation and a static reservation test. The proof constructs a completion, quantifies over all modeled completions and covers the rejection paths. We supply a concrete counterexample to an optimistic cost proposal.
+Our first contribution is a bounded imperative language with explicit state instances, checked control flow and a transaction boundary. We give a source-level method for checking both conformance and determinacy, including the distinction between an absent value and its unused representation. Second, an independent reader and a file-specific Lean proof connect the source, profile and exact guest bytes. Third, two scheduling arguments extend the guest evidence to a hard handoff bound, one for periodic reservations and one for sporadic arrivals. Both account for rejection paths. We exhibit a concrete instance where ignoring one such path changes the admission decision.
 
-The contribution is the connection among these parts in a runnable language. Interval analysis, synchronous state, translation validation, service curves and modular arithmetic for periodic schedules all have substantial prior work. Section~\ref{sec:related} identifies the relationships. The implementation and reproduction data accompany the paper~\cite{artifact07}.
+We use established methods including interval analysis, synchronous state updates, translation validation and response-time analysis. Section~\ref{sec:related} places the design in that context. The implementation and reproduction data accompany the paper~\cite{artifact08}.
 
 \subsection{Scope of the hard deadline}
 
@@ -71,14 +72,157 @@ We explicitly separate delivery to a host interface, visibility at a device and 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=.992\textwidth]{figures/language-paths.pdf}
-\caption{Two paths through the same artifacts. The top row constructs the executable. The middle row interprets the source, profile and file independently. The lower row identifies environmental claims supplied by the deployment engineer. A manifest also binds the task order, phases and memory budget.}
+\caption{Two paths through the same artifacts. The top row constructs an executable. The middle row interprets the source, profile and file independently. The lower row identifies environmental claims supplied by the deployment engineer. A joint manifest adds a scheduling discipline and a guest memory budget.}
 \label{fig:paths}
 \end{figure*}
 
-\section{Programming model}
+\section{Functions and timed entries}
+\label{sec:functions}
+
+\subsection{An algorithm and its specification}
+
+The following is a complete module. A function takes four signed 16-bit integers and returns one. The two clauses above its body specify the answer without referring to the loop or its accumulator.
+
+\begin{source}
+\begin{verbatim}
+fn maximum(xs: [i16; 4]) -> i16
+    ensures { all x in xs { x <= result } }
+    ensures { any x in xs { x == result } }
+{
+    var best = xs[0];
+    for x in xs {
+        if x > best { best = x; }
+    }
+    return best;
+}
+
+entry maximum deadline 120us fallback 0;
+\end{verbatim}
+\end{source}
+
+The clauses require an upper bound and membership. For the input $[8,-3,5,2]$, the first admits both 8 and 9. The second rules out 9. For any two acceptable answers $u,v$, membership of $u$ and the upper bound $v$ give $u\le v$. Interchanging them gives $v\le u$, so $u=v$. This short proof explains why both clauses matter. Section~\ref{sec:unique} gives the corresponding mechanized check.
+
+Changing the initialization to zero passes type checking. For the input $[-8,-3,-5,-2]$ the candidate zero fails membership. Keeping the original body and removing membership has a different effect. The program still returns the maximum and still satisfies the remaining clause. The contract now admits alternatives.
+
+Removing the last line yields a library. A client can call \code{maximum}, test it and check every function in that library without any host profile. The last line designates an entry with an isolated invocation, a relative deadline of 120\us{} and a fallback of zero. A separate status distinguishes an accepted zero from a failed call. This entry makes no promise about the separation of two invocations.
+
+A first development cycle can use just the compiler. The following test starts with fresh state. The signed case exposes the initialization error, while the duplicate tests a non-unique position with a unique value.
+\begin{source}
+\begin{verbatim}
+test signed {
+    expect maximum([-8, -3, -5, -2]) == -2;
+    expect maximum([8, 8, 5, 2]) == 8;
+}
+\end{verbatim}
+\end{source}
+
+\subsection{Values, search and absence}
+
+Functions pass values. An array has a fixed nonzero length. A record and an enumeration each introduce a distinct type. A type alias names an existing type. Integer intervals have inclusive endpoints, while iteration ranges exclude the right endpoint. A question mark adds an optional layer. The following second module specifies the \emph{first} match. Line breaks in the long predicate are for typesetting.
+
+\begin{source}
+\begin{verbatim}
+type Code = int[0..=7];
+type Index = int[0..=3];
+
+fn find(xs: [Code; 4], key: Code) -> Index?
+    ensures { match result {
+        some(i) => xs[i] == key &&
+            all j in 0..4 {
+                j >= i || xs[j] != key
+            },
+        none => all x in xs { x != key },
+    } }
+{
+    for i in 0..len(xs) {
+        if xs[i] == key { return some(i); }
+    }
+    return none(Index);
+}
+
+entry find deadline 250us fallback none(Index);
+\end{verbatim}
+\end{source}
+
+For the array $[5,1,2,1]$, keys 5, 1 and 7 yield \code{some(0)}, \code{some(1)} and \code{none}, respectively. Returning the index 3 for key 1 would violate the quantified clause at $j=1$. The type of $i$ alone guarantees a legal array access. A \code{match} must cover every possible form of its operand. A payload name is bound only in the present arm. Options can nest inside arrays and records or contain further options.
+
+Two common partial operations have total interfaces. The expression \code{get(xs,i)} returns absence for a bad index. The expression \code{checked\_div(x,y)} returns absence for a zero denominator and for division of $-2^{31}$ by $-1$. Successful integer division truncates toward zero. The programmer can recover locally by inspecting the value, propagate absence, or require a property of the result. A normal absence can be a valid answer. It leaves the transaction eligible for commitment.
+
+\subsection{Bounded iteration and early exits}
+
+A \code{let} binding is immutable. A \code{var} permits replacement, including an update of a nested field or element. A \code{for} loop takes a snapshot of its array or iterates over a constant range. A \code{while} loop takes a bound and creates an obligation. If control is still in the loop after the last allowed iteration, the guard must be false. Exceeding the bound cannot silently truncate a successful result.
+
+The encoder in \code{programs/varint.cw} takes an unsigned 16-bit argument. Each continuing byte carries seven bits of data. The count excludes unfilled bytes in the fixed-size result.
+\begin{source}
+\begin{verbatim}
+var n = value;
+var at = 0;
+var bytes = [0; 3];
+while n >= 128 limit 2 {
+    bytes[at] = 128 + n % 128;
+    n /= 128;
+    at += 1;
+}
+bytes[at] = n;
+return Encoded { bytes, used: at + 1 };
+\end{verbatim}
+\end{source}
+
+After two divisions $n\le\floor{65535/128^2}=3$. The terminal write therefore needs at most the third byte. The postconditions constrain the length and reconstruction of the input from the three positions. Reducing the limit to one preserves a finite work bound but violates the exit condition. In increasing order, the first failing input is 16,384. The proof obligation distinguishes a finite program from a correct one.
+
+A \code{break} exits the innermost loop, a \code{continue} skips its remaining statements for this iteration, and a \code{return} ends the function. Every function has a return on all syntactic paths, including the path after a loop. The reductions \code{all}, \code{any} and \code{sum} evaluate a bounded expression for each index or element. An early true value does not excuse an invalid later term.
+
+\subsection{Private state and composition}
+
+A pure call is an expression. A stateful call is an instance introduced by \code{step}. In the following complete program, \code{dx} and \code{dy} each have their own previous sample.
+
+\begin{source}
+\begin{verbatim}
+struct Point { x: i16, y: i16 }
+type Delta = int[-65535..=65535];
+struct Motion { dx: Delta, dy: Delta }
+
+fn difference(sample: i16) -> Delta
+    ensures { result == sample - previous }
+    ensures { after(previous) == sample }
+{
+    state previous: i16 = 0;
+    let delta = sample - previous;
+    previous = sample;
+    return delta;
+}
+
+fn motion(p: Point) -> Motion
+    ensures { result == Motion {
+        dx: result(dx), dy: result(dy)
+    } }
+{
+    let dx = step difference(p.x);
+    let dy = step difference(p.y);
+    return Motion { dx, dy };
+}
+
+entry motion every 1ms deadline 150us
+    fallback Motion { dx: 0, dy: 0 };
+\end{verbatim}
+\end{source}
+
+Within the body, assignments take effect in source order. In a postcondition an unqualified state name denotes the old value, and \code{after} denotes its candidate successor. A parent can name a direct child's result without naming that child's private storage. Both steps occur once per successful invocation. Each is a top-level binding before any potential early return. A fault resets the entire instance tree. Section~\ref{sec:semantics} specifies what becomes visible at the module boundary.
+
+Starting from zero, the points $(5,-3)$ and $(4,3)$ yield $(5,-3)$ and $(-1,6)$. A shared history would already give a wrong answer at the first point. A \code{.cwt} test groups calls that share history. Each group starts fresh. An \code{expect} compares a returned value structurally. A \code{refuse} requires a failed precondition. A parse error or arithmetic error cannot pass as an expected refusal.
+
+\subsection{Modules, budgets and release disciplines}
+
+A module orders declarations by dependency. A project can list up to sixteen named source units. Linking reads the files in order, appends one line feed after each unit and applies the same module rules. A project proof checks the manifest, original names and bytes as well as the linked text. The same library can be linked with different final units for different release policies.
+
+The optional \code{budget} on a function limits the number of expanded register operations, including checks. A time budget requires additional information about the target. An entry without an arrival clause bounds one call. The clause \code{every 1ms} specifies periodic releases. The clause \code{sporadic 1ms} requires adjacent releases of that handler to be at least one millisecond apart, with no upper bound on the gap. A \code{fresh} clause optionally restricts the age of the sampled arguments at handoff. Its default is the relative deadline. For periodic and sporadic entries the deadline cannot exceed the given interval.
+
+\section{Explicit I/O and reusable blocks}
 \label{sec:programs}
 
 \subsection{A complete task}
+
+Clockwing also has a lower-level notation for programs that name process-image offsets and state transfers explicitly. It shares the register representation, guest protocol and deployment checks with functions. The two source grammars are separate. We use this notation to examine fault handling, time-dependent state and periodic composition.
 
 The following is the body of \code{examples/thermal.cw}, with its leading comment omitted. Source time quantities are integers in microseconds.
 
@@ -128,9 +272,11 @@ Temperature & Old state & Fan & New state & Status\\
 
 \subsection{Data, expressions and control}
 
-There are two scalar kinds. Booleans have values zero and one on the wire. Integers carry inclusive bounds within the signed 32-bit range. Values use four little-endian bytes for an integer and one byte for a Boolean. Each direction has 128 bytes. A static layout check rejects a field crossing that boundary or overlapping a distinct field in the same direction. Each output must have an in-range fallback and exactly one writer. Each state cell needs an in-range initializer and a next value.
+At the register level there are two scalar kinds. Booleans have values zero and one on the wire. Integers carry inclusive bounds within the signed 32-bit range. Values use four little-endian bytes for an integer and one byte for a Boolean. Each direction has 128 bytes. A static layout check rejects a field crossing that boundary or overlapping a distinct field in the same direction. Each output must have an in-range fallback and exactly one writer. Each state cell needs an in-range initializer and a next value.
 
-Expressions include arithmetic, comparisons, Boolean operations, minimum, maximum, and a three-argument conditional \code{select}. The latter computes both arms. Similarly, logical operators consume two already computed values. Consider a coefficient $g\in[0,100]$. In
+Structured entries receive packed offsets in parameter and component order. An \code{i16} constrains the value range but still occupies a four-byte wire slot. An enumeration uses an integer discriminant. An optional value has a Boolean tag followed by space for its entire payload. These rules bound transfer length independently of data. Programs needing particular offsets can use the explicit task notation.
+
+In a task, expressions include arithmetic, comparisons, Boolean operations, minimum, maximum and a three-argument conditional \code{select}. The latter computes both arms. Similarly, logical operators consume two already computed values. Consider a coefficient $g\in[0,100]$. In
 \begin{source}
 \begin{verbatim}
 let x = select(g == 0, 0, raw / g)
@@ -142,7 +288,7 @@ the zero divisor can occur. The compiler rejects the statement. A programmer who
 let x = select(g == 0, 0, raw / max(1, g))
 \end{verbatim}
 \end{source}
-for the stated nonnegative domain. Eager evaluation makes the successful path explicit. It also rules out many idioms that rely on short-circuit evaluation. Division truncates toward zero.
+for the stated nonnegative domain. Eager evaluation makes the successful path explicit. Functions offer guarded range refinement and \code{checked\_div} for these cases. Both source forms ultimately require a total calculation on every admitted path.
 
 A \code{let} names an immutable value. An \code{assert} names a property the code must establish at that point. A task-level \code{requires} restricts the admitted input and state combinations. It runs before the writes. A trailing \code{ensures} expresses a condition of the proposed update. A failing check aborts the transaction. The postconditions are checked on candidates, so an application that needs a property on both outcomes must inspect the fallback separately.
 
@@ -211,11 +357,25 @@ A high signal starts a duration of zero at the first positive observation. Quali
 \section{Semantics and implementation}
 \label{sec:semantics}
 
+\subsection{From typed functions to a finite calculation}
+
+Write $\rho$ for a lexical environment that maps each live name to a typed tree of register references. Scalar leaves carry interval information. Records and arrays are ordered products, and an option is a tag paired with a payload. Elaboration of a statement extends the instruction list, updates $\rho$ and records pending control transfers. An assignment of an element creates a new value for that binding. A dynamic index can therefore require several comparisons and selections. A read of the previous tree retains its old meaning. There is no address-valued source expression with which to mutate an alias.
+
+At a branch with condition $b$, a changed scalar with references $u,v$ in the two environments obtains a join $\mathit{select}(b,u,v)$. The range of the join contains both ranges. This rule applies componentwise to composite values. A branch-local obligation $q$ under path condition $g$ becomes $g\Rightarrow q$. A short-circuit connective similarly guards obligations of its right operand. The underlying operations are still present and must use safe operands. A guard such as $0\le i<4$ permits a projection
+\[
+             \pi(i)=\min(3,\max(0,i)).
+\]
+On that path $\pi(i)=i$. Off that path it is a legal index. This transformation permits a guarded selection without introducing undefined access in an inactive arm. The implementation recognizes a limited set of comparisons on named integers. It cannot infer arbitrary relational invariants.
+
+Expanding a fixed loop repeats a bounded statement transformation. For loops containing transfers, a private control value distinguishes normal execution, advance, loop exit and function return. The iteration consumes advance, the surrounding loop consumes exit, and return propagates to the function boundary with its value. Guarded continuations suppress subsequent effects. Normalized expressions, joins and the final control check consume the same operation budget as handwritten expressions. An early return can remove work in the source semantics without improving the cost bound of the expanded guest.
+
+A call creates a fresh environment for the callee. Recursion is unavailable. The checker uses the parameter declarations when checking callee bodies, so a narrow use cannot hide a failure on the rest of the declared domain. Each call site has to establish the callee's preconditions when active. At the outer boundary, a failed precondition triggers the error policy. These distinct roles are important when a helper written for a restricted domain is reused.
+
 \subsection{Observable task semantics}
 
 Let $I$ and $O$ denote byte images and let $\sigma$ be a vector of retained values. A program specifies initial state $\sigma_0$ and fallback $O_0$. An invocation reads $(I,\sigma)$ and a stamp $s$. The stamp records expected and received generation, validity, a conservative upper bound on the current sample age at snapshot, and the snapshot offset from release. A second time observation $x$ is supplied after preparation.
 
-For a program $P$ let $\mathcal{D}_P$ denote the conjunction of declared ranges and task preconditions, and let $\mathcal{H}_P$ collect the metadata checks. In a clocked task those checks include the jitter bound and a consecutive job identifier after a successful predecessor. The host must manage sequence lifetimes and reinitialization. Let $\mathcal{W}_P(s,x)$ denote the timing guard below. A verified program has a mathematical candidate $U_P(I,\sigma,s)$ on its domain. It also has a predicate $\mathcal{G}_P$ on the calculation, including the block obligations and postconditions. With $\mathcal A=\mathcal H_P\land\mathcal D_P\land\mathcal W_P$ the success condition, the visible transition satisfies
+For a program $P$ let $\mathcal{D}_P$ denote the conjunction of declared ranges and task preconditions, and let $\mathcal{H}_P$ collect the metadata checks. In a clocked task those checks include the jitter bound and a consecutive job identifier after a successful predecessor. The host must manage sequence lifetimes and reinitialization. Let $\mathcal{W}_P(s,x)$ denote the timing guard below. A verified program has a mathematical candidate $U_P(I,\sigma,s)$ on its domain. It also has a predicate $\mathcal{G}_P$ on the calculation, including assertions, caller obligations and postconditions. With $\mathcal A=\mathcal H_P\land\mathcal D_P\land\mathcal W_P$ the success condition, the visible transition satisfies
 \begin{align}
   v=0 &\iff \mathcal A, \label{eq:success}\\
   v=0 &\implies \mathcal G_P\land
@@ -228,7 +388,7 @@ Under these premises an implementation that always resets would violate~\eqref{e
 
 \subsection{Meaning of the clock guard}
 
-Write $y$ for the start offset and $A$ for the sample age at that instant. Write $T,D,F,J,C,H$ for period, deadline, freshness, maximum wake offset, work allowance and reserved publication time, all in microseconds. The source supplies $T,D,F$. A host profile and the compiled instruction count determine the other bounds. The guest treats $x+H$ as the conservative handoff offset. Thus, for $x\ge y$,
+Write $y$ for the start offset and $A$ for the sample age at that instant. Write $T,D,F,J,C,H$ for the release interval, deadline, freshness, maximum wake offset, work allowance and reserved publication time, all in microseconds. The source supplies $T,D,F$. For an isolated entry the representation sets $T=D$ only to reuse the local inequality. That entry cannot be used as evidence of periodic or sporadic arrivals. A host profile and the compiled instruction count determine the other bounds. The guest treats $x+H$ as the conservative handoff offset. Thus, for $x\ge y$,
 \begin{align}
  \mathcal W_P(s,x) \iff{}& x+H\le D \ \land\ A+x-y+H\le F \nonumber\\
  &{}\land\bigl(\mathrm{clocked}(P)\Rightarrow x-y+H\le C\bigr).
@@ -238,16 +398,18 @@ A backward time reading $x<y$ fails immediately. The implementation uses widened
 
 \subsection{Compilation and lexical scope}
 
-Figure~\ref{fig:paths} shows the two interpretations of the input. The implementation is written in Rust. It tokenizes statements, builds a typed graph for each block, and expands the graph by mapping formal registers to actual arguments, relocating private state and renumbering operations. A small fixed-memory kernel is convenient for testing. A separate encoder emits a direct binary guest. It uses no external assembler and imports no host service. The generated Rust path permits native integration with existing code. We state the file theorem for the direct guest.
+Figure~\ref{fig:paths} shows the two interpretations of the input. The implementation is written in Rust. It tokenizes the source, parses typed declarations and lowers expressions and statements to a fixed register program. A small fixed-memory kernel is convenient for testing. A separate encoder emits a direct binary guest. It uses no external assembler and imports no host service. The generated Rust path permits native integration with existing code. We state the file theorem for the direct guest.
 
 For independent checking, the meaning of source bytes is given by the partial function
 \[
   \mathit{read} = \mathit{elaborate} \circ
   \mathit{parse} \circ \mathit{lex}
 \]
-with failure propagated at each step. The Lean reader implements expression precedence by selecting the rightmost weakest binary operator outside parentheses. The elaborator evaluates a block in a fresh lexical frame with actuals bound at entry. It records output register bindings on return. The definitions available inside a block precede its declaration, and resolution is lexical. The reader also checks definition bodies and enforces the finite expansion bounds.
+with failure propagated at each step. For functions the Lean reader first balances token trees and then resolves expressions using precedence and associativity. The reader for explicit tasks selects the rightmost weakest binary operator outside parentheses. Each elaborator resolves references in a lexical frame and makes earlier definitions available to later ones. Both enforce finite expansion bounds.
 
-The result $P$ contains an instruction list, port layouts, state initializers, block paths and timing metadata. A register index designates the result of an earlier instruction. Each physical input read, state read, operation, checked condition or writer occupies an instruction. An alias can designate an existing register. A block result exposed to its caller can therefore cost no extra register. The elaborator defines the source meaning by expansion. There is no separate equivalence theorem to a second high-level semantics of arbitrary block libraries.
+The result $P$ contains an instruction list, port layouts, state initializers, instance paths and timing metadata. A register index designates the result of an earlier instruction. An alias can designate an existing register. Repeated scalar constants can use a previous load in the same function frame. On a call the pool is saved, a fresh pool is used for the callee and the caller's pool is restored on return. Reuse changes the cost of the deployed artifact and the register numbers seen by clients of the instruction representation.
+
+The mechanized source semantics is defined by this expansion in Lean. File checking validates an individual translation against that semantics. The imperative explanation above is a guide to the definition. We have no separate small-step semantics and no general equivalence proof from such a semantics to the elaborator. Agreement of the front ends on a test corpus is a useful check on this design choice.
 
 \subsection{Private state and ownership}
 
@@ -270,6 +432,8 @@ The lemma permits dataflow across scopes through bindings. It gives no confident
 
 The native kernel uses a bounded machine workspace. A bank of 256 four-byte registers costs 1,024 bytes. Sixteen four-byte cells in each of two state banks cost 128 bytes. A staged output image costs 128 bytes. This gives a 1,280-byte workspace requirement. The input image, immutable program, host buffers, interrupt context and stack are separate. A clocked task reserves two of its sixteen cells for the common clock check.
 
+The structured reader accepts up to 64 KiB of linked text, 128 declarations, 128 scalar components per value and eight levels of type structure. One loop or reduction expands at most 128 iterations. A definition admits at most 128 expanded calls with nesting depth at most twelve. A program that meets these syntactic limits can still exhaust registers or the 128-byte argument or result layout. Even library evaluation currently uses that layout. These are implementation limits of the research version.
+
 The direct guest has a different layout. It uses one fixed 65,536-byte WebAssembly page per instance, with no memory growth. A deployment of three guests therefore requires 196,608 bytes of linear memory. The system manifest checks this total. Engine stacks, compiled code, runtime metadata, communication buffers and page residency need their own platform analysis. Counting a native machine as one guest, or using the 1,280-byte kernel number to size a WebAssembly runtime, would be incorrect.
 
 \subsection{Transactions at the module boundary}
@@ -285,19 +449,22 @@ The checks answer different questions. Their separation matters when a developer
 
 \begin{table}[t]
 \centering\footnotesize
-\caption{Main commands and the evidence they produce. A check that stops at an earlier row leaves the later claims open.}
+\caption{Questions supported by the command line. Evidence depends on the selected mode. A diagnostic simulation or an admission calculation alone does not check a theorem.}
 \label{tab:entry}
-\begin{tabular}{@{}L{.17\columnwidth}L{.76\columnwidth}@{}}
+\begin{tabular}{@{}L{.19\columnwidth}L{.75\columnwidth}@{}}
 \toprule
 Command & Evidence or diagnostic\\
 \midrule
-\code{check} & Static restrictions and profile arithmetic. No external theorem prover is invoked.\\
-\code{prove} & Reachable state exploration, shortest failing prefix or explicit resource limit.\\
-\code{verify} & Z3 feasibility and counterexample queries, Lean obligations over the instruction plan and profile.\\
-\code{expand} & Lean replay of source expansion, declarations, ownership and host admission.\\
-\code{attest} & Source, profile and direct guest checked together.\\
-\code{system} & Deployment proposal. Add \code{--verify} or \code{--check} to check the proof.\\
-\code{run} & A deterministic trace of selected inputs, times, states, outputs and statuses.\\
+\code{eval}, \code{test} & Values of calls or outcomes of named tests.\\
+\code{check} & Static restrictions and, with a profile, admission arithmetic.\\
+\code{explore} & Exhaustive search over a declared argument and old-state domain, subject to a limit.\\
+\code{prove} & Reachable state exploration or shortest failing prefix.\\
+\code{verify} & Without a host, checks all function definitions. With a host, checks the selected entry. Use \code{--emit} to retain the guest and proof.\\
+\code{contract} & Search for a second answer. Add \code{--verify} to check the conclusion in Lean.\\
+\code{expand} & Source expansion, declarations, ownership and host admission.\\
+\code{attest} & Source, profile and supplied direct guest checked together.\\
+\code{system}, \code{events} & Periodic or sporadic deployment. Use \code{--verify} or \code{--check} to check the proof.\\
+\code{simulate}, \code{run} & Timed calls or image-level traces with reported outcomes.\\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -306,9 +473,13 @@ Command & Evidence or diagnostic\\
 
 The compiler assigns each expression a kind and a conservative interval. For integer addition on $[a,b]$ and $[c,d]$, the interval is $[a+c,b+d]$. Multiplication takes the extrema over the four endpoint products. A divisor interval containing zero is rejected. Each intermediate must remain in the signed representation. A destination must contain the inferred range. The explicit Boolean kind prevents arbitrary integers from becoming implicit conditions.
 
-An interval abstraction loses correlations. For example, a variable $z\in[-100,100]$ gives a coarse range $[-200,200]$ for $z-z$. A destination with range $[0,0]$ would reject the expression even though equality is immediate mathematically. Such conservative failures occur before proof search. The programmer may rewrite the expression. Using a precondition to dismiss unsafe eager arithmetic would require a different evaluation discipline.
+An interval abstraction loses correlations. For example, a variable $z\in[-100,100]$ gives a coarse range $[-200,200]$ for $z-z$. A destination with range $[0,0]$ would reject the expression even though equality is immediate mathematically. Such conservative failures occur before proof search. Even after a guard $z\ne0$, one interval may be unable to represent both remaining components of the range. The checked arithmetic interface handles cases where the direct operator is unavailable.
 
-\subsection{Reachability and diagnostic traces}
+\subsection{Declared domains and reachability}
+
+The \code{explore} command enumerates the Cartesian product of the selected function's arguments and old cells, up to 500,000 combinations. It checks all admitted cases, including histories that may never arise from initialization. It also checks that the initial preconditions are feasible. The variable-length encoder takes 65,536 cases. On the defective bound the diagnostic reports the line, active loop and reproducing call \code{encode(16384)}. For a symbolic failure the report can instead contain a different input or an arbitrary prior state. The evaluator checks the witness before offering a replay from initialization.
+
+The \code{prove} command asks a different question.
 
 For small domains a breadth-first search starts at $\sigma_0$ and enumerates every input tuple for each newly discovered state. It includes offsets in the declared jitter range for clocked programs. External metadata is chosen healthy and no extra transport or execution delay is injected. A failed task precondition returns the system to initialization, which is already in the search. The search also checks that a reachable state does not reject every input. Successful exploration covers this transition system. It cannot answer timing questions about the host.
 
@@ -328,7 +499,9 @@ The input notation here includes the time offset for clocked tasks. Arithmetic i
 
 Z3~\cite{z3} is useful for two purposes. The first query asks for a permitted input at initialization. The second asks for a counterexample to~\eqref{eq:vc} with arbitrary declared old state. A satisfying assignment for the latter need not be reachable from the initial state. Conversely, an unsatisfiable initial query exposes vacuity even if the implication itself holds. Neither query establishes that every reachable state has a permitted successor. For that question the finite explorer is useful.
 
-Lean~\cite{lean} checks the functional obligation separately. Its tactics can fail on a true formula, especially with nonlinear arithmetic. The solver's response is never installed as an axiom. An incomplete search or a failed tactic leaves the obligation open. Running both checks gives useful counterexamples as well as a kernel-checked derivation where automation succeeds.
+Lean~\cite{lean} checks the functional obligation separately. Generic interval lemmas justify range reasoning. Integer tactics and finite case splits discharge individual predicates. The tactics can fail on a true formula, especially with nonlinear arithmetic. The solver's response is never installed as an axiom. An incomplete search or a failed tactic leaves the obligation open.
+
+A library proof checks a feasible initial case and the universal functional claims for each definition, including helpers unused by the selected entry. It makes no claim about scheduling. A timed entry proof follows the chosen expansion. The two checks can be used together. For a mathematical property beyond the built-in automation, the author can append an explicit proof. In \code{programs/Channel.lean.inc} the property concerns every legal array, index and signed scale. It checks the complete list of output writes against the selected element's mathematical quotient or a specified absent result. It also checks the addresses of the presence flag and payload. The short source postconditions alone would permit an always-absent result for the outer function.
 
 \subsection{A file-specific proof}
 
@@ -357,6 +530,84 @@ The checker prints theorem identities and axiom dependencies. The wrapper checks
 
 This route needs Python, the checked project definitions and Lean. The front-end compiler, its proof generator and the external solver can be absent. The two routes share the specification and theorem library, so a common modeling error can survive both. There is also a trust boundary at the loader. The reviewer must select the intended files and a trusted manifest, confirm that the recorded bytes are the ones to be deployed and protect the integrity of the checker itself.
 
+\section{Does the specification determine a result?}
+\label{sec:unique}
+
+\subsection{Which choices remain open?}
+
+A proof of~\eqref{eq:vc} can coexist with a weak contract. To measure this weakness we hold the input, prior state, helper definitions and pure expressions fixed. At each output write and each next-state write, we substitute a fresh candidate value. Later expressions use the substituted values. In particular a use of \code{result} or \code{after} in a postcondition observes the proposal. We retain all range requirements, preconditions, assertions, arithmetic checks and postconditions. This defines a relation for a single successful invocation.
+
+Let $c$ be the admitted context of input, old state and any required clock offset. Let $w$ be a vector of proposed writer values indexed by instruction position. Define $R(c,w)$ by interpreting the expanded code in order using
+\begin{equation}
+  r_i =
+  \begin{cases}
+    w_i & \text{if $i$ writes a result or next state},\\
+    f_i(c,r_{<i}) & \text{otherwise},
+  \end{cases}
+  \label{eq:candidates}
+\end{equation}
+and requiring every obligation at those values. Intermediate aliases are still definitions. A clause equating an output to a named expression can fix that output by construction. The relation therefore depends on the specified expressions as well as on the external interface. This is a more restricted question than interchangeability of arbitrary implementations.
+
+Write $w\sim_V w'$ for equality as seen through an observation $V$. We require
+\begin{equation}
+ \begin{aligned}
+ \forall c\in\mathcal D_P.\ \exists w.\ & R(c,w)\ \land\\
+   &\forall w'.\ R(c,w')\Rightarrow w\sim_V w'.
+ \end{aligned}
+ \label{eq:determines}
+\end{equation}
+The default observation is the returned value. A second mode includes the next state. In both cases \emph{all} writers can vary together. Fixing an unobserved cell in the search might hide a legal alternative result. Neither mode quantifies over future inputs.
+
+\begin{lemma}[One alternative is sufficient]
+\label{lem:alternative}
+Assume conformance of the actual calculation $a(c)$ and equivalence of $\sim_V$. Property~\eqref{eq:determines} holds if and only if no admitted $c$ and $w'$ satisfy $R(c,w')$ and $a(c)\not\sim_V w'$.
+\end{lemma}
+\begin{IEEEproof}
+By induction on the instruction list, choosing the actual value at each writer preserves the register sequence and all obligations, so $R(c,a(c))$. In the forward direction the witness $w$ in~\eqref{eq:determines} agrees with $a(c)$ and with any other permitted assignment. Symmetry and transitivity give the result. In the reverse direction choose $a(c)$ itself.
+\end{IEEEproof}
+
+Lean checks conformance, ownership, layout and the existence of an admitted initial input separately. These premises exclude vacuous success through an empty initial domain or contradictory requirements. To prove uniqueness it suffices to show agreement for two arbitrary permitted assignments. Some proofs drop redundant arithmetic hypotheses and prove agreement on a larger relation. The implication from permission to the relaxed constraints is itself proved. A counterexample must satisfy the full relation. The checker verifies a concrete program column and a different permitted column at the same context. The quantification includes declared states that may be unreachable.
+
+\subsection{Values and their representations}
+
+Consider a missing search key. The value \code{none(Index)} has an absent tag and no accessible index. Its encoding still reserves a slot in $[0,3]$. A requirement on the returned value permits all four stored payloads in that case. A recipient who compares raw fields may need a stronger contract. We therefore define both structural and packed observations.
+
+For each selected scalar writer $i$, let $A_i$ be the ordered list of enclosing presence tags, excluding the writer itself. For nested options, a tag may itself have ancestors. Define
+\begin{equation}
+ \widehat w_i =
+ \begin{cases}
+ w_i & \text{if } \forall j\in A_i,\ w_j=1,\\
+ 0 & \text{otherwise}.
+ \end{cases}
+ \label{eq:mask}
+\end{equation}
+The zero is an equality marker. It need not be a member of the hidden field's type. A visible tag remains part of the comparison. The packed observation uses empty ancestor lists.
+
+\begin{theorem}[Structural observation]
+\label{thm:projection}
+Let $V$ be a tree of scalar leaves, products and optional nodes. Suppose its ordered leaves and tags cover exactly the selected writer slots with the ancestor paths reconstructed from source. Equality of all selected projections in~\eqref{eq:mask} is equivalent to structural equality in $V$ for every pair of assignments.
+\end{theorem}
+\begin{IEEEproof}
+Proceed by structural induction under a common visibility condition for the ancestors of the current node. With a hidden ancestor all projected fields below it are zero. With visible ancestors a scalar compares directly and a product compares both subtrees. For an option first compare the tag. Different tags give different projections. Equal absent tags hide every descendant. Equal present tags establish the visibility condition for the payload and the induction hypothesis applies. The coverage hypothesis equates the resulting list comparison with the comparison over all selected writers.
+\end{IEEEproof}
+
+The implementation proposes a tree. The Lean checker reduces the coverage test on the independently read source and applies \code{View.faithful} and \code{View.corresponds}. Omitting a sibling or attaching a field to the wrong option can change the answer and fails coverage. Figure~\ref{fig:observation} illustrates why checking the enclosing tags matters.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/language-observation.pdf}
+\caption{Three comparisons for a nested optional Boolean. A gray field is hidden by a missing ancestor. A change to a visible tag is observable even if both payload bits are zero. Packed comparison examines every field.}
+\label{fig:observation}
+\end{figure}
+
+For \code{find}, each of the $8^5=32{,}768$ contexts gives one source answer. Of these, $8\cdot7^4=19{,}208$ have an absent result. Each such context admits three additional packed assignments. This predicts $32{,}768+3\cdot19{,}208=90{,}392$ permitted assignments out of $262{,}144$. Exhaustive checking gives those counts. The source result is determined. The packed representation is underdetermined. The actual implementation still emits a particular encoding.
+
+\subsection{How to read a result}
+
+The command \code{contract} searches for an alternative with Z3. With \code{--verify} it checks a Lean proof of the conclusion, which may be an explicit difference. The option \code{--require-unique} accepts only a proof of agreement. A fixed reviewer can check the same claim using just the source and, for a negative result, the proposed witness. A proposed alternative to one typed call is a smaller experiment. It holds the computed next state fixed. Neither a rejected proposal nor a timeout establishes uniqueness.
+
+Even a uniquely specified output can encode the wrong rule. A separate application requirement can expose that error. Section~\ref{sec:evaluation} includes a deliberately altered threshold whose contract still determines both the result and next state.
+
 \section{From operation counts to hard deadlines}
 \label{sec:cpu}
 
@@ -368,6 +619,8 @@ The host profile gives a first bound in microseconds. If $B_0$ is fixed preparat
  \label{eq:profile}
 \end{equation}
 For arbitrary prices bounded by $K$ and at most $N$ entries their sum is at most $NK$. This gives the local timing implication. With a local snapshot taken at wake, the profile also requires $C\le F$. With links the source epoch and arrival bounds matter as well. This first check is useful when authoring a program. It is only as good as the supplied elapsed-time bounds.
+
+For \code{maximum} the example profile charges $J=10$, $B_0=10$, $K=2$ and $H=10$ in microseconds. The 32 expanded instructions yield $J+C=94$\us{}. With no other change, deadlines of 120 and 94\us{} pass, and 93\us{} fails. This computation prices the two quantified postconditions as well as the loop.
 
 The system proof uses a finer model for a particular file. It charges processor demand in nanoseconds, accounts for service lost to other activity, and checks that both stages respect the allowances used in~\eqref{eq:guard}. We use $\bar q=1000q$ to convert an integer microsecond value to nanoseconds. Let $p>0$ be a worst-case processor cost per counted guest operation and $E,Z$ bound the remaining processor work before and after the gate. These quantities must include all applicable host work, crossings, instrumentation, marshaling and synchronization costs that are charged to the job.
 
@@ -470,7 +723,7 @@ The factorization above, progress of service and the actual gate word construct 
 
 The deadline conclusion has no premise requiring success. A stale input, generation mismatch or task precondition failure may produce a different status, command and cost. The host still owes a timely handoff. An absent invocation, a hung host or an interrupt stream outside~\eqref{eq:supply} violates the environmental hypotheses. A fail-safe design must address such events separately.
 
-\section{Several tasks on one processor}
+\section{Periodic reservations on one processor}
 \label{sec:system}
 
 The system manifest binds one processor contract, a total guest memory budget and an ordered list of source/profile pairs. The current reader accepts one through eight tasks. A repeated program creates another instance. For example, \code{systems/control.cws} contains
@@ -543,6 +796,53 @@ Pair&80,000&13,764&4,968&33,732&200,000\\
 
 The least separation is $80000-40000-32924=7076\ns$ between Merge and Pair. Figure~\ref{fig:slots} shows the first releases. Every pair has $g=1000000\ns$, so the comparison also covers the intervening releases of the two faster programs. Each program executes with its own image and state. Data dependencies between these three programs are absent. Sharing a processor does not itself specify communication.
 
+\section{Sporadic handlers on one processor}
+\label{sec:events}
+
+\subsection{Arrivals and dispatch}
+
+Periodic offsets do not describe an arrival-driven workload. We consider handlers with minimum gaps $g_i$ and arbitrary initial releases. Arrival times are nondecreasing. Distinct handlers can arrive together in any order. One processor serves jobs in first-in, first-out (FIFO) order. A handler cannot preempt another handler. The service curve still allows processor outages.
+
+Denote a job's release by $r$ and the preceding handoff by $h$. Its start is $\max(r,h)+\delta$, where $0\le\delta\le s$. The setup price $s$ is elapsed time, charged even after idle intervals. It must include any interruption of dispatch. The service price $e_i=L(d_{t,i})$ bounds the time from the end of dispatch to the handoff of handler $i$ by~\eqref{eq:inverse}. The stage and file checks of Theorem~\ref{thm:job} still apply. In nanoseconds define
+\begin{equation}
+  Q=\sum_i(s+e_i).
+  \label{eq:burst}
+\end{equation}
+Require for every handler
+\begin{equation}
+  Q\le g_i,\qquad Q\le\bar D_i,\qquad
+  Q-e_i\le\bar J_i .
+  \label{eq:queue}
+\end{equation}
+The last inequality accounts for the arriving job's dispatch and every other handler's full charge. It supplies the start assumption needed by the file-specific argument.
+
+\begin{theorem}[FIFO extension]
+\label{thm:fifo}
+Assume~\eqref{eq:queue}, a legal arrival sequence, the dispatch rule above and the file, host and processor conditions of Theorem~\ref{thm:job}. Starting with an empty queue, any finite prefix can be extended by a legal next release and a modeled completion. For each such extension, the handoff is no later than $r+Q$, all required deadline and successful freshness conclusions hold, and there is at most one unfinished job per handler, including any running job.
+\end{theorem}
+\begin{IEEEproof}
+At arrival $r$ remove from the accounting all jobs with handoff at or before $r$. By induction, a previous job of the arriving handler completed by its own release plus $Q$. The gap condition therefore excludes it from the unfinished set. By the same argument two unfinished jobs of any other handler would contradict their gap. The time from $r$ until the previous handoff, if positive, is bounded by the sum of the full setup and service charges of this distinct subset. This bound is conservative for a partially served head of the queue.
+
+Adding the new dispatch gives a start offset of at most $Q-e_i$. The new job occupies at most the one remaining place for its handler. Apply Theorem~\ref{thm:job} with the resulting start bound to obtain progress and the outcome properties for every completion. The actual elapsed service is bounded by $e_i$, so adding it gives a response of at most $Q$. The extended trace satisfies the induction hypothesis. The empty prefix has no unfinished jobs. Lean checks the queue induction in \code{ClockwingFifo.admission} and the extension for the delivered files in \code{ClockwingEvents.handles}.
+\end{IEEEproof}
+
+The theorem applies to each finite prefix with no fixed horizon. The assumption on $g_i$ excludes overlapping jobs of one handler, which is restrictive. A more general analysis might admit queued repeats or assign different priorities. Failure of~\eqref{eq:queue} alone establishes no missed deadline. The proof bounds the number of job records. Storage for the actual queue, dispatch data and runtime must be budgeted separately from guest linear memory.
+
+\subsection{Two handlers with simultaneous arrivals}
+
+The file \code{events/streams.cws} pairs a packet router with a receiver that checks sequence numbers and handles restart and timeout events. The gap, deadline and jitter triples are $(500,160,35)$ and $(750,210,35)$ in microseconds. The manifest charges 3,000\ns{} per dispatch. In every 5,000\ns{} interval at most 1,000\ns{} of service may be lost. Entry and exit cost 6,000 and 1,500\ns{} of processor work, with 4\ns{} per counted operation.
+
+The two joint operation caps are 308 and 324. Equation~\eqref{eq:joint} gives demands of 17,948 and 18,012\ns{} including byte transfers. The corresponding service bounds are 22,948 and 23,012\ns{}. Thus $Q=51{,}960$\ns{}, and the maximum start offsets are 29,012 and 28,948\ns{}. Even a failure during input handling must hand off by the bound. Figure~\ref{fig:arrivals} shows both simultaneous orders with full elapsed charges. A common processor trace need not realize both individual maxima in succession.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/language-arrivals.pdf}
+\caption{Envelope for two simultaneous releases. Each shaded setup interval costs 3,000 ns. The latest start of the second handler depends on the order. The sum of both envelopes is independent of order.}
+\label{fig:arrivals}
+\end{figure}
+
+A second experiment changes the dispatch allowance to 5,994\ns{}. With the receiver first, the latest router start is $2(5{,}994)+23{,}012=35{,}000$\ns{}, exactly its limit. Raising the entry price to 6,001\ns{} leaves both handlers locally admissible but requires a 35,001\ns{} start allowance under the joint rule. The checker refuses this proposal. This is a failure to establish the required start bound. The next section gives a stronger kind of evidence, an actual late completion in the execution model.
+
 \section{A one-nanosecond counterexample}
 \label{sec:edge}
 
@@ -594,11 +894,68 @@ The theorem \code{Boundary.overrun} checks both manifest byte lists. It derives 
 
 \subsection{Method and artifacts}
 
-The evaluation separates universal claims in Lean, symbolic cross-checks, finite functional tests and timed execution in a virtual processor. We selected small programs to exercise different semantic features. They include range restriction, signed arithmetic, feedback, hysteresis, task preconditions, interlocks, edge detection, private timers, stateful filtering, channel handoffs and a register interface. These are designed cases. Their frequency is unrelated to the prevalence of faults in industrial software.
+We distinguish universal claims in Lean, symbolic cross-checks, finite functional tests and replay in a virtual processor. We selected small programs to exercise different semantic features. This includes reductions, search, variable-length encoding, image arithmetic, guarded division, bounded scheduling decisions, history-dependent filtering and protocol state. A second collection uses explicit I/O to exercise interlocks, timers, channel handoffs and a register interface. These are designed cases. Their frequency is unrelated to the prevalence of faults in industrial software.
 
-The test harness uses the pinned Rust compiler, Lean 4.19.0, Z3 4.15.3 and WebAssembly execution in Node. Times in this section come from the specified costs and a discrete event calendar. No real-time operating system, live plant or hardware clock is needed. The replay scripts compare deterministic files and status sequences. A processor with a different wall-clock speed should produce the same results.
+The harness uses Rust 1.90.0, Lean 4.19.0, Z3 4.15.3 and WebAssembly execution in Node and Wasmtime 51.0.0. The elapsed times below come from stated costs and a discrete event calendar. No real-time operating system, live plant or hardware clock is needed. The replay scripts compare deterministic files and status sequences. A different wall-clock speed should produce the same results.
 
-\subsection{What composes, and what the tests detect}
+\subsection{Structured programs and their cost}
+
+Table~\ref{tab:programs} reports all twelve deployed function examples. Each uses the same local profile. We also check a library of point operations with no entry and a multi-file bounded mailbox in alternative deployments. The latter exercises persistent array updates, wraparound, empty and full behavior, and recovery after a rejected invocation. The test compares queue behavior against a separate deque for all $4^7=16{,}384$ sequences of seven actions.
+
+\begin{table}[t]
+\centering\footnotesize
+\caption{Structured programs. Columns give expanded operations $N$, literal uses served by a previous load $U$, direct module bytes, modeled response $J+C$ and relative deadline $D$. Times are in microseconds. The operation count includes contracts.}
+\label{tab:programs}
+\begin{tabular}{@{}llrrrrr@{}}
+\toprule
+Source & Computation & $N$ & $U$ & Bytes & $J+C$ & $D$\\
+\midrule
+\inputrows language_programs.tex
+\bottomrule
+\end{tabular}
+\end{table}
+
+Reusing constants has an observable consequence for the first-match program. Charging a separate load for each of the 35 reused occurrences would increase $N$ from 97 to 132. At 2\us{} per instruction the profile bound would rise from 224 to 294\us{}, crossing the 250\us{} deadline. This comparison concerns the register price model. The number of instructions generated by a particular optimizing engine can change differently.
+
+A separate test compares two formulations of a four-term filter. With $J=18$\us{}, the 42-operation version has a 122\us{} bound. The 44-operation version has a 126\us{} bound. Only the former passes a 125\us{} deadline even though the arithmetic answers agree. A transformation that preserves the output still requires a new resource check.
+
+\subsection{Independent reading and execution}
+
+The Rust and Lean front ends agree on 178 labeled cases, including 74 accepted and 104 required rejections. Accepted cases must also agree on the operation counts of the definitions. Rejections include bad paths, partial matches, invalid loop transfers and out-of-range intermediates. Equal counts cannot establish equal semantics. For a particular shipped guest the independent source and file proof supplies the stronger check in Section~\ref{sec:checks}.
+
+For each of the twelve entries we generated 10,000 calls using deterministic boundary cases and a pseudorandom sequence reset to seed 12,032,026 per program. Starting after the first 97 calls, a repeating 97-call pattern inserts malformed data, sequence mismatches, bad timing, expired samples, equality cases at the deadline and freshness boundary, and a precondition failure where applicable. An independent Python function computes the expected response, including the state reset on faults. A row contains six 32-bit metadata fields and a 128-byte input. The answer consists of a status and 128 bytes, including padding.
+
+We compared each answer against five execution paths. These were native compiled code, a direct guest and a Rust-generated guest in V8, and both guests in Wasmtime. Of 120,000 distinct row positions, 111,246 produced a normal status and 8,754 a fault. All 600,000 evaluations agreed byte for byte. They share inputs and portions of the implementation, so the five paths are correlated checks. This experiment supplies neither a statistical failure rate nor a timing bound.
+
+\subsection{Specification experiments}
+
+We evaluated every subset of four clauses in the full Thermal example. These clauses constrain the hot case, cold case, middle band and stored successor, respectively. For each of 16 subsets, 332 contexts and four Boolean writer assignments give 21,248 candidate rows in total. Separate enumeration, the CLI, browser and solver agree on the observed choices. We checked the two observations of each variant in Lean.
+
+With only the hot and cold clauses, exactly 18 contexts leave an output choice. They correspond to nine temperatures and two old states. Adding the middle-band rule fixes every output while leaving a next-state choice at all 332 contexts. The fourth clause fixes those choices. A negative control changes the switching threshold from 65 to 64 and equates both writers to the new calculation. The checker establishes determinacy. At 64 with the old state off, both writers equal one even though the intended policy gives zero. This falsifies the inference from a determined answer to the intended answer.
+
+A second experiment covers 28 small programs using optional Booleans, nested tags, products, arrays and history. Four weaker variants retain only an outer tag constraint and five omit a state update clause. A separate JavaScript decoder reconstructs source values from the raw fields. We compared the derived permissions with the compiler's candidate tables and checked uniqueness through finite search and the solver. Across 1,522 contexts, 43,852 of 242,500 assignments were permitted. All 112 classifications agreed. Table~\ref{tab:values} shows why a representation-level question can give a misleading answer about the language.
+
+\begin{table}[t]
+\centering\footnotesize
+\caption{Number of the 28 specifications determining each observation. The same candidate relation is used throughout.}
+\label{tab:values}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Observation & Returned value & With next state\\
+\midrule
+Structural equality & 24 & 19\\
+All packed scalars & 3 & 2\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Sporadic admission and replay}
+
+We swept seven processor loss allowances, 24 jitter limits and 33 setup prices for the two handlers in Section~\ref{sec:events}. All 5,544 choices admitted both handlers separately. The shared FIFO rule admitted 1,778 and rejected 3,766. With zero loss it admitted 404 of 792 combinations. At 1,800\ns{} loss in each 5,000\ns{} window the count fell to 100. This grid tests sensitivity to declared prices. It has no assumed probability distribution.
+
+The native and browser implementations also replayed 65,536 arrivals against a separate FIFO model. The largest observed number of unfinished jobs was two. The maximum response of 51,960\ns{} occurred 3,288 times. Tests include both orderings of simultaneous releases, premature repeats and changes to a certified guest. Replay checks selected prefixes. Theorem~\ref{thm:fifo} supplies the unbounded-horizon argument under its assumptions.
+
+\subsection{Explicit I/O and state exploration}
 
 Table~\ref{tab:explore} shows the effect of program state on explicit exploration. The 166 integer values and two old states of Thermal give 332 transitions. Merge has three Boolean inputs and three private Boolean cells. All eight states are reachable. Pair combines two Boolean inputs with eleven possible clock offsets. Its 1,516 reachable abstract states give $1516\cdot44=66704$ transitions. The CLI completes this check. The browser's default limit stops earlier.
 
@@ -624,11 +981,11 @@ We made four reproducible source edits. First, replacing \code{temp < 65} by \co
 
 \subsection{Independent file and behavioral checks}
 
-The fixed reviewer established the source, host, byte and initialization claims for all fourteen main triples. Table~\ref{tab:files} reports the counts. A second validator decodes the direct module, symbolically reasons over its data path and compares it with the register machine. It finds a satisfying initial case and no counterexample in its checks of byte access, refusal, status, candidate preparation, retained state, publication, range preservation and constant table access. The validator uses its own interpretation and Z3. It complements the Lean derivation.
+The fixed reviewer established the source, host, byte and initialization claims for all fourteen explicit-task triples. Table~\ref{tab:files} reports the counts. A second validator decodes the direct module, symbolically reasons over its data path and compares it with the register machine. It finds a satisfying initial case and no counterexample in its checks of byte access, refusal, status, candidate preparation, retained state, publication, range preservation and constant table access. The validator uses its own interpretation and Z3. It complements the Lean derivation.
 
 \begin{table}[t]
 \centering\footnotesize
-\caption{Reviewed files. $N$ is the expanded register count. Bytes are actual module sizes. Counts $c_a,c_z,c_t$ are guest operations before, after and jointly. Full adds 128 writes and 128 reads.}
+\caption{Reviewed explicit tasks. $N$ is the expanded register count. Bytes are actual module sizes. Counts $c_a,c_z,c_t$ are guest operations before, after and jointly. Full adds 128 writes and 128 reads.}
 \label{tab:files}
 \begin{tabular}{@{}lrrrrrr@{}}
 \toprule
@@ -700,13 +1057,17 @@ A reset inside a task cannot act if the task is never invoked. An independent ou
 
 Lustre supplies a synchronous dataflow account of streams and retained values~\cite{lustre}. Multi-periodic synchronous work adds explicit relationships between different rates~\cite{multiperiodic}. Giotto separates timing and communication from platform-specific scheduling~\cite{giotto}. Clockwing adopts a common snapshot and simultaneous update within a task. It permits handoff as soon as the job completes. This gives a bounded interval of physical completion times. A fixed logical output instant would need a separate buffer and publication policy. Logical execution time has its own tradeoffs between latency and determinism~\cite{optlet}.
 
-Persistent instances and named pins are familiar to programmers of industrial function blocks~\cite{fb}. Clockwing's restrictions on aliasing, invocation count and conditional execution simplify ownership and cost arguments. The consequence is a smaller language. A reusable block may not start a communication transaction, wait for a resource or decide at runtime how many instances to create. Kind~2 distinguishes properties of a concrete component from realizability of a contract~\cite{kind2check}. Checking a first successful call and proving~\eqref{eq:vc} for one implementation give no general procedure for synthesizing a component from an arbitrary contract.
+Persistent instances and named pins are familiar to programmers of industrial function blocks~\cite{fb}. Clockwing's restrictions on aliasing, invocation count and conditional execution simplify ownership and cost arguments. A reusable block may not start a communication transaction, wait for a resource or decide at runtime how many instances to create. Timed C~\cite{timedc} provides explicit timing primitives in a C extension and retargets the source to execution platforms. We instead choose a restricted language in which bounded control flow and storage permit complete expansion for a small guest. The principal cost of this choice is code size.
+
+\subsection{Specification quality}
+
+Kind~2 separates properties of a concrete component from realizability of a contract~\cite{kind2check,realizable}. IronSpec tests specifications and analyzes mutations to find weaknesses in formal requirements~\cite{ironspec}. The \code{specdet} tool asks whether contracts in Verus permit only observationally equivalent outputs at the same inputs~\cite{specdet}. Our question is closely related. We keep the concrete program expressions and free every final output and successor writer for one invocation. We can ask separately about source values, their packed fields and the entire state transition. The reusable projection theorem checks a particular observation against the source elaboration. Feasibility and conformance support the single-alternative test. None of these tests decides whether an arbitrary temporal contract has a realizing strategy.
 
 \subsection{Verified compilation and Rattle}
 
 V\'elus proves semantic preservation through a compiler for Lustre~\cite{velus}. Translation validation instead checks results of particular translations~\cite{translation}. Clockwing uses generic proofs for the integer guest lowering, execution and scheduling arguments, together with per-file checks of source elaboration, layout, byte identity and timing inputs. Acceptance of a triple says nothing about an unrelated program just because the same compiler produced it.
 
-Rattle~\cite{rattle} was an explicit design reference. It brings contracts and checked proofs into a general programming language. In the reviewed revision, AnTT implements a predicative Cartesian cubical type theory. Contracts refer to the program's intermediate representation and the backend has a behavioral refinement claim with explicit assumptions. The published threat model excludes time and memory consumption. A termination property alone cannot bound the delay until service is supplied or the cost of output publication.
+Rattle~\cite{rattle} was an explicit design reference. In the reviewed revision, contracts and proofs use AnTT, a predicative Cartesian cubical type theory. The programmer can refer to an intermediate representation and the backend has a behavioral refinement claim with explicit assumptions. The published threat model excludes time and memory consumption. A termination property alone cannot bound the delay until service is supplied or the cost of output publication. Clockwing places these resource obligations in a separate deployment judgment. The programmer can obtain automated arithmetic proofs for common cases and write additional Lean theorems when a stronger statement is required.
 
 Clockwing uses Rust for parsing, diagnostics and the bounded native kernel. Its programmer-facing syntax is deliberately independent of Rust's allocation, concurrency and general control mechanisms. Lean provides a kernel for checking integer, finite-word and inductive arguments across call histories. It also lets a reviewer inspect the definition of a job or add an application-specific theorem. Z3 is useful for model finding and symbolic tests. This division of labor is a design choice. A different proof assistant could establish comparable propositions with a suitable semantics and library. None can infer an unobserved processor supply guarantee from a source program.
 
@@ -714,7 +1075,7 @@ Clockwing uses Rust for parsing, diagnostics and the bounded native kernel. Its 
 
 Real-time calculus and compositional scheduling use service descriptions to reason about delays and component interfaces~\cite{rtc,shin}. The sliding contract in~\eqref{eq:supply} is a specific service assumption. It should not be substituted for an aligned periodic resource model without a proof. Periodic offset scheduling has been studied with applications including aircraft control~\cite{schedule}. We use a fixed placement and pairwise separation. We make no optimality claim about the number of processors or utilization.
 
-Prosa and POET demonstrate the value of independently checkable response-time analysis for workload descriptions~\cite{poet}. Our system model is more restrictive in its dispatch policy. The present emphasis is the link between the task text, guest bytes, outcome at an internal time read, and a response claim. Work on cause-effect chains also distinguishes response from data age in distributed systems~\cite{age}. A bound on one job's completion is only a component of such an analysis.
+Prosa, abstract response-time analysis and POET demonstrate the value of independently checkable response bounds for workload descriptions~\cite{arta,poet}. Our FIFO criterion uses a single charge per handler, justified by the minimum gap. This avoids a general busy-window search at the cost of rejecting workloads with more than one outstanding job from a handler. The emphasis here is the connection between source bytes, guest behavior at an internal clock read, queue occupancy and handoff. Work on cause-effect chains also distinguishes response from data age in distributed systems~\cite{age}. A bound on one job's completion is only a component of such an analysis.
 
 \section{Limitations and threats to validity}
 
@@ -725,7 +1086,7 @@ An omitted postcondition can leave a faulty implementation admissible. A misplac
 The Lean kernel, axioms, mathematical definitions, trusted review scripts, loading and execution environment remain critical. A proof about a restricted byte interpreter does not certify a production WebAssembly engine or every output of Rust or LLVM. Timeouts and conservative intervals can reject useful programs. Replaying a large proof consumes resources outside the real-time path.
 
 \paragraph{Execution model}
-The single-core policy is static. Mode changes, variable-rate release, service dependencies between jobs, late wake beyond the contract, suspension during the charged stages, migration, power loss and arbitrary device faults are outside Theorem~\ref{thm:job}. The age guarantee requires trustworthy metadata. The processor hypothesis and prices have not been established for a particular deployed target. The overrun construction demonstrates a possible trace in the stated model. It makes no prediction about how often physical hardware will realize that trace.
+There are two separate single-core policies. We have no theorem for their coexistence on one processor. Minimum gaps permit irregular arrival times, but bursts violating the gap, migration, suspension during the charged stages, unpriced blocking, power loss and arbitrary device faults are outside the respective assumptions. The age guarantee requires trustworthy metadata. The processor hypothesis and prices have not been established for a particular target. The overrun construction demonstrates a possible trace in the stated model. It makes no prediction about how often physical hardware will realize that trace.
 
 \paragraph{Evaluation}
 The examples are small and deliberately exercise particular design decisions. Their coverage does not measure productivity, usability for plant engineers, scalability to large deployments or safety integrity. Test oracles, compiler and proof library may reproduce the same conceptual mistake. The source-level counterexamples, different execution paths, fixed reviewer and independent event calendar reduce some of these risks without eliminating them.
@@ -733,8 +1094,28 @@ The examples are small and deliberately exercise particular design decisions. Th
 \section{Reproducing the results}
 \label{sec:artifact}
 
-The release includes source, test fixtures, compiler binaries, an offline browser workbench and the manuscript sources~\cite{artifact07}. Use a trusted copy of the kit with the prescribed Lean and solver versions. The following shell commands use the Linux executable from the kit root. The Windows kit provides \code{clockwing.exe}. Commands that emit files require new destinations.
+The release includes source, test fixtures, compiler binaries, an offline browser workbench and the manuscript sources~\cite{artifact08}. Use a trusted copy of the kit with the prescribed Lean and solver versions. The following shell commands use the Linux executable from the kit root. The Windows kit provides \code{clockwing.exe}. Commands that emit files require new destinations.
 
+First run the signed maximum, test it, check the definitions and require a unique result. Then validate an exact file. The last two commands explore all inputs of the encoder and count the permitted assignments for first-match search.
+\begin{source}
+\begin{verbatim}
+p=programs/maximum.cw
+h=profiles/local.host
+./clockwing eval "$p" 'maximum([8,-3,5,2])'
+./clockwing test "$p" programs/maximum.cwt
+./clockwing verify "$p"
+./clockwing contract "$p" --require-unique
+python tools/review_contract.py "$p"
+./clockwing verify "$p" "$h" --emit checked
+python tools/review.py "$p" "$h" \
+    checked/program.wasm
+./clockwing explore programs/varint.cw
+./clockwing contract programs/search.cw \
+    --finite
+\end{verbatim}
+\end{source}
+
+The following commands reproduce the image-level task and the independent review of its module.
 \begin{source}
 \begin{verbatim}
 s=examples/thermal.cw
@@ -760,9 +1141,27 @@ python tools/systems.py --kit --verify
 ./clockwing system systems/late.cws
 \end{verbatim}
 \end{source}
-The final command must fail. The preceding Python command regenerates the proof, compares the delivered files, checks the counterexample and tests rejection of modified artifacts. For the finite experiments use
+The final command must fail. The preceding Python command regenerates the proof, compares the delivered files, checks the counterexample and tests rejection of modified artifacts. For sporadic arrivals the last argument to the fixed reviewer gives an admissible first example for the router.
 \begin{source}
 \begin{verbatim}
+m=events/streams.cws
+d=events/generated/streams
+./clockwing events "$m" \
+    --simulate events/arrivals.txt
+./clockwing events "$m" --check "$d"
+python tools/review_system.py --events \
+    "$m" "$d" --example 0=0,0,1,0,0,0,0,0
+\end{verbatim}
+\end{source}
+
+The following scripts reproduce the finite experiments. To replay the 33 associated proofs, add \code{--verify} to the contracts script. Run \code{python tools/programs.py --kit --full} for the function examples and the additional quotient theorem.
+\begin{source}
+\begin{verbatim}
+python research/frontends.py --kit --check
+python research/programs.py --kit --check
+python research/contracts.py --kit --check
+node research/values.mjs --kit --check
+node research/events.mjs --kit --check
 python research/language.py --kit --check
 python research/origins.py --kit --check
 node research/blocks.mjs --kit --check
@@ -770,11 +1169,11 @@ node research/system.mjs --kit --check
 python paper/language_figures.py
 \end{verbatim}
 \end{source}
-The block comparison needs Rust for its native test driver. The figure builder uses ReportLab. The repository records results under \code{research/results}. The build instructions in \code{paper/README.md} describe the \LaTeX{} and BibTeX passes.
+The program and block comparisons need Rust for native drivers. The function experiment uses the Python Wasmtime package. The figure builder uses ReportLab. The repository records results under \code{research/results}. The build instructions in \code{paper/README.md} describe the \LaTeX{} and BibTeX passes.
 
 \section{Conclusion}
 
-A hard deadline is a property of all required responses. For Clockwing a complete claim identifies the source, typed state and error policy, the module that executes them, the calls and their costs, the service available during those calls, and the final handoff. The one-nanosecond counterexample shows why leaving a fault path out of that claim can change the answer. The most important unresolved obligation for a physical deployment is to justify the execution and service assumptions for its actual host and device path.
+A programmer can write and verify a Clockwing function before deciding how it will be released. Checking that a program meets its specification leaves open which other answers the specification permits. The distinction between an absent value and an unused payload makes the choice of observation material even in a four-element search. Deployment adds a different obligation. Every required response, including a fallback, must reach its stated endpoint on time. For two restricted scheduling disciplines we connect that claim to particular source and guest files under explicit execution and service assumptions. The one-nanosecond counterexample shows how a missing fault path can change the conclusion. Justifying these assumptions for an actual host and device path remains the central engineering task in a physical deployment.
 
 \section*{Availability and disclosure}
 The language guide and workbench are at \url{https://ox24.github.io/clockwing/}. The source and release archives are at \url{https://github.com/Ox24/clockwing}. This independent preprint has not been peer reviewed. OpenAI Codex assisted with research, design, implementation, proofs, experiments, figures and writing. No safety certification is claimed.

@@ -1,6 +1,6 @@
 # What does this WebAssembly file implement?
 
-Start with [the filter](https://ox24.github.io/clockwing/#wasm). One more microsecond of input age changes the second result from 350 to 0. The stale branch also costs one more WebAssembly instruction. The example runs the real controller alongside an instrumented copy. The proof checks the uninstrumented bytes.
+Start with [the filter](https://ox24.github.io/clockwing/studies.html#wasm). One more microsecond of input age changes the second result from 350 to 0. The stale branch also costs one more WebAssembly instruction. The example runs the real controller alongside an instrumented copy. The proof checks the uninstrumented bytes.
 
 [Inspect a controller](https://ox24.github.io/clockwing/lab.html?task=level#paths) · [Test a price](https://ox24.github.io/clockwing/lab.html?task=diverter&price=101#paths) · [Five-page note](../output/pdf/clockwing-refinement.pdf) · [Results and hashes](../research/results/paths.json)
 

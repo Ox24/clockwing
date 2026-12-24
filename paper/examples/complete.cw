@@ -1,4 +1,4 @@
-# Complete the hysteresis and state relation in Section II.
+# The hot, cold, hold and successor rules for Thermal.
 task Thermal period 10000 deadline 200 fresh 220
 input temp : int[-40, 125] at 0
 state on : bool = false

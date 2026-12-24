@@ -89,7 +89,7 @@ It requires cooling in the hot range. A controller that always runs the fan also
 
 ## Inspect one case
 
-Use a native kit in an isolated test environment with simulated I/O. Run the commands from the kit root. For a checkout, replace `./clockwing` with `cargo run --`. The [browser example](https://ox24.github.io/clockwing/#contracts) performs this calculation locally.
+Use a native kit in an isolated test environment with simulated I/O. Run the commands from the kit root. For a checkout, replace `./clockwing` with `cargo run --`. The [browser example](https://ox24.github.io/clockwing/core.html#contracts) performs this calculation locally.
 
 ```sh
 ./clockwing contract examples/thermal.cw --case 60,0

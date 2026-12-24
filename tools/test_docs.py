@@ -112,6 +112,45 @@ class Examples(unittest.TestCase):
         self.assertTrue(any("Thermal & 14 & 1,372 & 82 & 52 & 134 & 2,438" in row for row in counts))
         self.assertEqual((ROOT/"output/pdf/clockwing-language.pdf").read_bytes()[:5],b"%PDF-")
 
+    def test_paper_programs(self):
+        text = (ROOT/"paper/language.tex").read_text(encoding="utf-8")
+        parts = re.findall(r"\\begin\{verbatim\}\n(.*?)\n\\end\{verbatim\}", text, re.S)
+        # Compare tokens after line wrapping, and use the real reader as a
+        # second check. Replacing whitespace must not retokenize an example.
+        def tokens(s):
+            s = re.sub(r"//[^\n]*", "", s)
+            return re.findall(r"\w+|\.\.=|==|<=|>=|!=|->|=>|\|\||&&|\.\.|\S", s)
+        sources = [p for p in parts if re.search(r"^fn ", p, re.M)]
+        self.assertEqual(len(sources), 3)
+        with TemporaryDirectory() as work:
+            for name, cue in (("maximum","fn maximum("), ("motion","fn motion("), ("search","fn find(")):
+                with self.subTest(program=name):
+                    sample = next(p for p in sources if cue in p)
+                    master = ROOT/"programs"/(name+".cw")
+                    self.assertEqual(tokens(sample), tokens(master.read_text(encoding="utf-8")))
+                    path = Path(work)/(name+".cw")
+                    path.write_bytes((sample+"\n").encode())
+                    def execute(*args):
+                        return subprocess.run([CLI, *args], cwd=ROOT, timeout=60, check=True,
+                                              capture_output=True).stdout
+                    execute("wasm", path, WORK, Path(work)/(name+".wasm"))
+                    execute("wasm", master, WORK, Path(work)/(name+"-master.wasm"))
+                    self.assertEqual(path.with_suffix(".wasm").read_bytes(),
+                                     (Path(work)/(name+"-master.wasm")).read_bytes())
+                    execute("test", path, master.with_suffix(".cwt"))
+                    if name == "maximum":
+                        suite = Path(work)/"signed.cwt"
+                        suite.write_bytes(next(p for p in parts if p.startswith("test signed")).encode())
+                        self.assertIn(b"2 checks", execute("test",path,suite))
+                    if name == "search":
+                        self.assertIn(b"90392 permitted assignments", execute("contract",path,"--finite"))
+            fragment = next(p for p in parts if p.startswith("var n = value;"))
+            encoder = (ROOT/"programs/varint.cw").read_text(encoding="utf-8")
+            self.assertIn(fragment, "\n".join(line[4:] for line in encoder.splitlines()))
+            table = (ROOT/"paper/language_programs.tex").read_text(encoding="utf-8").splitlines()
+            self.assertEqual(len(table), 12)
+            self.assertTrue(any("search & First match & 97 & 35 & 3,455 & 224 & 250" in x for x in table))
+
     def test_internal_links(self):
         for file in DOCS:
             for path in re.findall(r"\]\(([^ )]+)\)",file.read_text(encoding="utf-8")):

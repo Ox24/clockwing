@@ -2,21 +2,24 @@
 
 **A Programming Language for Real-Time Systems with Machine-Checked Deadline Contracts**
 
-Timur Tasci · Independent research preprint · 24 December 2026 · Version 0.7.0
+Timur Tasci · Independent research preprint · 24 December 2026 · Version 0.8.0
 
-[Read the paper](../output/pdf/clockwing-language.pdf) · [BibTeX](language-citation.bib) · [Source](language.tex) · [Reproduction](../research/README.md) · [Project editor](https://ox24.github.io/clockwing/project.html)
+[Read the paper](../output/pdf/clockwing-language.pdf) · [BibTeX](language-citation.bib) · [Source](language.tex) · [Reproduction](../research/README.md) · [Run the examples](https://ox24.github.io/clockwing/editor.html)
 
-The main paper describes the language, lexical scope, composition, error policy, memory, typed semantics and a proof from the original files to output handoff. It derives the hard response bound for an interrupted processor and shows why a one-nanosecond price change can matter on a fault path even with the same executable.
+A function can meet its postconditions even when they leave more than one answer open. A verified algorithm can also miss a deadline if its deployment omits a fault path. The paper develops these questions separately, then connects the source, host assumptions and exact WebAssembly file to a deadline at the host interface.
 
-| Topic | Main sections | Evidence |
+| Topic | Sections | Evidence |
 |---|---|---|
-| Write a task, strengthen the contract, add blocks | II–III | [Thermal](../examples/thermal.cw), [stronger postconditions](examples/complete.cw), [Merge](../blocks/merge.cw) |
-| Verify the source and actual guest | IV | [Fixed proof](../tools/Review.lean), [14 triples](../research/results/origins.json) |
-| Prove the deadline and separate tasks | V–VI | [Service](../proofs/Supply.lean), [dispatch](../proofs/Clockwing/Dispatch.lean), [deployment](../proofs/Clockwing/System.lean) |
-| Find a genuine overrun | VII | [Execution witnesses](../systems/Boundary.lean.inc), [independent calendar](../research/system.mjs) |
-| Evaluate and reproduce | VIII–XII | [Programs and edits](../research/results/language.json), [100,504 job inputs](../research/results/blocks.json), [125,000 service replays](../research/results/deadlines.json) |
+| Write functions, search arrays, compose private histories | II | [Maximum](../programs/maximum.cw), [first match](../programs/search.cw), [motion](../programs/motion.cw), [encoder](../programs/varint.cw) |
+| Define explicit I/O and check state isolation | III–IV | [Thermal](../examples/thermal.cw), [Merge](../blocks/merge.cw), [ownership proof](../proofs/Isolation.lean) |
+| Verify the source and the actual guest | V | [Fixed proof](../tools/Review.lean), [additional application theorem](../programs/Channel.lean.inc) |
+| Check whether the contract determines an answer | VI | [Writer relation](../proofs/Contract.lean), [structural equality](../proofs/Projection.lean), [28 specifications](../research/results/values.json) |
+| Prove the deadline, then compose releases | VII–IX | [Supply](../proofs/Supply.lean), [periodic reservations](../proofs/Clockwing/System.lean), [sporadic handlers](../proofs/Clockwing/Events.lean) |
+| Construct a genuine overrun | X | [Execution witnesses](../systems/Boundary.lean.inc), [independent calendar](../research/system.mjs) |
+| Evaluate the compiler and assess deployment assumptions | XI–XIV | [Twelve function programs](../research/results/programs.json), [14 explicit tasks](../research/results/origins.json), [FIFO study](../research/results/events.json) |
+| Repeat the experiments from a release kit | XV | [Commands and dependencies](../research/README.md), [tested kits](https://github.com/Ox24/clockwing/releases/tag/v0.8.0) |
 
-Run `python paper/language_figures.py` from the repository root with ReportLab installed. It checks the source, host and guest records across the independent reviewers and validation experiments, then regenerates four vector figures and the operation table. The timing costs are hypothetical. The proof scope ends at host handoff. No machine timing or safety qualification is implied.
+Run `python paper/language_figures.py` from the repository root with ReportLab installed. It checks the source, profile, guest and experiment records, then regenerates six vector figures and two operation tables. The example costs are hypothetical. A conditional deadline at handoff leaves the physical device path to be justified separately.
 
 ## Supporting studies
 
@@ -46,7 +49,7 @@ A filter keeps one old reading. The newest sample may be 922 µs old at the fan 
 
 Timur Tasci · Independent technical note · 24 December 2026 · Version 0.3.0
 
-[Read the note](../output/pdf/clockwing-guard.pdf) · [BibTeX](guard-citation.bib) · [Stall experiment](https://ox24.github.io/clockwing/#guard) · [Check two limits](https://ox24.github.io/clockwing/lab.html?task=diverter&limits=check) · [Lean model](../proofs/Guard.lean)
+[Read the note](../output/pdf/clockwing-guard.pdf) · [BibTeX](guard-citation.bib) · [Stall experiment](https://ox24.github.io/clockwing/studies.html#guard) · [Check two limits](https://ox24.github.io/clockwing/lab.html?task=diverter&limits=check) · [Lean model](../proofs/Guard.lean)
 
 A submitted command can take effect after the sender has stopped. The note derives exact bounds on the time from the final accepted offer to fallback and the age of the current input while the command remains visible. It reports checks of eight digital circuits, including symbolic counterexamples for 22 altered designs.
 
@@ -66,7 +69,7 @@ For a 1 ms scan period and a hold time of 2 ms, even a single tick of jitter can
 
 Timur Tasci · Independent technical note · 24 December 2026 · Version 0.5.0
 
-[Read the note](../output/pdf/clockwing-refinement.pdf) · [BibTeX](refinement-citation.bib) · [Interactive experiment](https://ox24.github.io/clockwing/#wasm) · [Lean model](../proofs/Clockwing.lean) · [Reproduction record](../research/results/paths.json)
+[Read the note](../output/pdf/clockwing-refinement.pdf) · [BibTeX](refinement-citation.bib) · [Interactive experiment](https://ox24.github.io/clockwing/studies.html#wasm) · [Lean model](../proofs/Clockwing.lean) · [Reproduction record](../research/results/paths.json)
 
 The filter executes one extra instruction when it rejects a stale sample. This note connects the program to specific module bytes, explains how a state invariant removes infeasible paths and derives exact guest counts and conditional host budgets. A one-byte change to the deadline alters behavior while preserving the original instruction counts.
 

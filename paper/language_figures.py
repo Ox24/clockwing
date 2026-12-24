@@ -72,13 +72,129 @@ def arrow(a,b,x,y,color=muted):
         f.line(x+3*d,y+2,x,y,color,.85)
 
 
+def functions():
+    """Cross-check the function table and the experiments behind the text."""
+    runs, readers, values, relations = map(load, ["programs", "frontends", "values", "contracts"])
+    labels = {
+        "batch": "Count bytes", "blend": "Image blend", "channel": "Checked ratio",
+        "dispatch": "Job selection", "filter": "FIR filter", "frames": "Buffer statistics",
+        "maximum": "Maximum", "motion": "Two histories", "packets": "Route packet",
+        "search": "First match", "stream": "Sequence check", "varint": "Encode integer",
+    }
+    programs = runs["programs"]
+    assert set(programs) == set(labels)
+    assert (readers["accepted"], readers["rejected"]) == (74, 104)
+    counts = {r["case"]: r["result"] for r in readers["cases"]}
+    lines = []
+    for name, description in labels.items():
+        p = programs[name]
+        assert p["source_sha256"] == sha(ROOT/"programs"/(name+".cw"))
+        assert p["rows"] == sum(p["status"].values()) == 10_000
+        assert p["slots"] == int(counts[name].split()[-1])
+        assert 30 + 2*p["slots"] == p["response_us"] <= p["deadline_us"]
+        lines.append(f"{name} & {description} & {p['slots']} & {p['reused']} & "
+                     f"{p['guest_bytes']:,} & {p['response_us']} & {p['deadline_us']} " + r"\\")
+    assert sum(x["rows"] for x in programs.values()) == runs["rows"] == 120_000
+    assert sum(x["status"]["0"] for x in programs.values()) == 111_246
+    assert runs["rows"] * len(runs["paths"]) == runs["executions"] == 600_000
+    (f.HERE/"language_programs.tex").write_bytes(("\n".join(lines)+"\n").encode())
+    assert len(relations["variants"]) == 16 and relations["assignment_rows"] == 21_248
+    assert [relations["variants"][i]["contexts_with_output_choice"] for i in [3,7,15]] == [18,0,0]
+    assert [relations["variants"][i]["contexts_with_transition_choice"] for i in [7,15]] == [332,0]
+    assert relations["negative_control"]["intended"] != relations["negative_control"]["actual"]
+    assert values["cases"] == len(values["records"]) == 28
+    assert sum(v["rows"] for v in values["records"]) == values["rows"] == 242_500
+    assert sum(v["allowed"] for v in values["records"]) == values["permitted"] == 43_852
+    assert sum(v["contexts"] for v in values["records"]) == 1_522
+    for key, n in {"value":24,"transition":19,"packed":3,"packedTransition":2}.items():
+        assert sum(v["fixed"][key] for v in values["records"]) == values["determined"][key] == n
+    return programs
+
+
+def observation():
+    """Derive each comparison from a pair of well-formed tagged encodings."""
+    f.setup("language-observation", 125)
+    f.text(0,115,"Nested optional Boolean",bold=True,color=green,size=9)
+    f.text(251,115,"outer tag / inner tag / bit","end",muted)
+    for x,label in [(27,"First"),(93,"Second"),(167,"Source"),(227,"Packed")]:
+        f.text(x,97,label,"mid",ink,True)
+    f.line(0,92,252,92)
+    def draw(bits, x, y):
+        visible = True
+        projection = []
+        for i, bit in enumerate(bits):
+            projection.append(bit if visible else 0)
+            f.box(x+i*18,y,16,16, pale if visible else "#E9E9E9")
+            f.text(x+i*18+8,y+5,bit,"mid",green if visible else "#656565",visible,9)
+            visible = visible and bit == "1"
+        return projection
+    for i,(a,b) in enumerate([("000","011"), ("100","101"), ("100","110")]):
+        y=71-i*23
+        l=draw(a,1,y)
+        r=draw(b,67,y)
+        for x,equal in [(167,l==r),(227,a==b)]:
+            f.text(x,y+5,"equal" if equal else "different","mid",green if equal else rust,True)
+    f.line(0,19,252,19)
+    f.text(0,5,"0 = absent tag or false bit",color=muted)
+    f.text(252,5,"1 = present tag or true bit","end",muted)
+    f.c.save()
+
+
+def arrivals(programs):
+    study, review = map(load, ["events", "events-review"])
+    folder = ROOT/"events"
+    manifest = folder/"streams.cws"
+    assert review["manifest_sha256"] == sha(manifest)
+    setup, window, loss, opcode, entry, exit_cost = [
+        int(s) for l in manifest.read_text(encoding="utf-8").splitlines()
+        for s in l.split() if s.isdecimal()][:6]
+    assert (setup, window, loss, opcode, entry, exit_cost) == (3000,5000,1000,4,6000,1500)
+    service = []
+    for job in review["tasks"]:
+        name = Path(job["source"]).stem
+        assert job["sha256"]["source"] == programs[name]["source_sha256"]
+        assert job["sha256"]["binary"] == programs[name]["direct_sha256"]
+        assert job["sha256"]["profile"] == sha(folder/job["profile"])
+        d = entry + exit_cost + opcode*(2304+job["opcodes"]["joint"])
+        service.append(d + loss*((d+window-loss-1)//(window-loss)))
+    assert service == study["service"] == [22948,23012]
+    assert study["grid"]["isolated"] == 5544 and study["grid"]["accepted"] == 1778
+    timeline = study["timeline"]
+    total = sum(service) + 2*setup
+    assert timeline["maxResponse"] == total == 51960
+    assert (timeline["calls"],timeline["atBound"],timeline["maxPending"]) == (65536,3288,2)
+    f.setup("language-arrivals",112)
+    f.text(0,102,"Simultaneous releases",bold=True,color=ink,size=9)
+    f.box(169,101,8,7,"#E6C7AB")
+    f.text(181,101,"Dispatch",color=muted)
+    scale = lambda v: 1 + v*249/total
+    for j,y in enumerate([72,36]):
+        t = 0
+        for i in (j, 1-j):
+            f.box(scale(t),y,scale(setup)-1,16,"#E6C7AB")
+            t += setup
+            if t > setup:
+                f.text(scale(t),y+20,f"{t:,}","mid",muted,True)
+                f.line(scale(t),y+16,scale(t),y+19,muted)
+            f.box(scale(t),y,scale(service[i])-1,16,[green,ink][i])
+            f.text(scale(t+service[i]/2),y+5,["Route","Receive"][i],"mid","#FFFFFF",True)
+            t += service[i]
+        assert t == total
+    f.line(1,29,250,29,muted)
+    for v in (0,10000,20000,30000,40000,total):
+        f.line(scale(v),26,scale(v),31,muted)
+        f.text(scale(v),16,f"{v:,}","left" if v==0 else "end" if v==total else "mid",muted)
+    f.text(125,2,"Time since release (ns)","mid",ink)
+    f.c.save()
+
+
 def paths():
     f.setup("language-paths",152,510)
     f.text(1,140,"BUILD",bold=True,color=muted)
     f.text(1,80,"REVIEW",bold=True,color=muted)
     f.text(1,20,"ASSUME",bold=True,color=rust)
-    for x,title,sub in [(44,"Program + profile","task.cw and target.host"),(180,"Rust front end","bounded register plan"),
-                         (316,"Direct encoder","closed integer subset"),(437,"Guest","task.wasm")]:
+    for x,title,sub in [(44,"Program + profile","source.cw and host"),(180,"Rust front end","bounded register plan"),
+                         (316,"Direct encoder","closed integer subset"),(437,"Guest","file.wasm")]:
         w=62 if x==437 else (101 if x==316 else 112)
         f.box(x,114,w,34,pale)
         f.text(x+w/2,135,title,"mid",green,True,9)
@@ -105,7 +221,7 @@ def paths():
     arrow(258,18,279,18,rust)
     f.box(282,4,217,29,ink)
     f.text(390,21,"Conditional deployment theorem","mid","#FFFFFF",True,9)
-    f.text(390,9,"All modeled handoffs on time, disjoint reservations","mid","#D8F4EA",False,8)
+    f.text(390,9,"All modeled handoffs under the chosen schedule","mid","#D8F4EA",False,8)
     f.c.save()
 
 
@@ -192,8 +308,11 @@ def edge(c):
 
 if __name__=="__main__":
     data=records()
+    arrivals(functions())
+    observation()
     paths()
     trace()
     slots(data)
     edge(data)
-    print("14 guests, 100,504 block cases and 125,000 service replays checked")
+    print("12 structured entries, 600,000 executions and 242,500 contract assignments checked")
+    print("14 task guests, 100,504 block cases and 125,000 service replays checked")
