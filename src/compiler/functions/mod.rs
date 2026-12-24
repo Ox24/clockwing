@@ -104,6 +104,7 @@ enum Node {
     Binary(Bin, Box<Expr>, Box<Expr>),
     Choice(Box<Expr>, Box<Expr>, Box<Expr>),
     Match(Box<Expr>, Vec<(Atom, Expr)>),
+    Unpack(Box<Expr>, String, Box<Expr>, Box<Expr>),
 }
 
 impl Expr {
@@ -118,7 +119,7 @@ impl Expr {
             Match(x, arms) => x
                 .depth
                 .max(arms.iter().map(|(_, a)| a.depth).max().unwrap_or(0)),
-            Choice(c, a, b) => a.depth.max(b.depth).max(c.depth),
+            Choice(c, a, b) | Unpack(c, _, a, b) => a.depth.max(b.depth).max(c.depth),
             Access(x, m) => x.depth.max(match m.as_ref() {
                 Member::Index(i) => i.depth,
                 Member::Field(_) => 0,

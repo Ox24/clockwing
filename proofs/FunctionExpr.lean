@@ -16,6 +16,8 @@ inductive Term where
   | index (a i : Term)
   | invoke (n : Nat) (args : List Term)
   | cases (x : Term) (arms : List (Atom × Term))
+  | missing (v : Data)
+  | unpack (x : Term) (k : Nat) (yes no : Term)
   | many (a : Term) (n : Nat)
   | vec (xs : List Term)
   | record (t : Data) (fields : List (Nat × Term))
@@ -54,6 +56,15 @@ def arms (m : Table) (parse : Parser) (items : Seq) : Option (List (Atom × Term
   guard (pairs.map (fun p => p.1.ref)).Nodup
   return pairs
 
+def optionArms (parse : Parser) (x : Term) (items : Seq) : Option Term := do
+  let [a,b] ← pieces items | none
+  let (yes,no) := if (a.head?.map (same (kw "some"))).getD false then (a,b) else (b,a)
+  let k :: .par [n] :: forward :: body := yes | none
+  let t :: arrow :: other := no | none
+  guard (same (kw "some") k && same (kw "none") t &&
+    same (sym "=>") forward && same (sym "=>") arrow)
+  return .unpack x (← name n) (← closed parse body) (← closed parse other)
+
 def primary (m : Table) (parse unary : Parser) : Parser := fun input => do
   let first :: xs := input | none
   match first with
@@ -73,12 +84,20 @@ def primary (m : Table) (parse unary : Parser) : Parser := fun input => do
       return (.val (lit (if n == key "true" then 1 else 0) true),xs)
     if n == key "match" then
       let (x,.body items::tail) ← parse xs | none
+      if let k :: _ := items then
+        if same (kw "some") k || same (kw "none") k then
+          return (← optionArms parse x items, tail)
       return (.cases x (← arms m parse items),tail)
+    if n == key "none" then
+      let .par ty :: rest := xs | none
+      let (t,[]) ← typeOf m 8 ty | none
+      let v ← optionValue (.one (lit 0 true)) (← defaultData 8 t)
+      return (.missing v,rest)
     if n == key "if" then
       let (c, .body a :: e :: .body b :: rest) ← parse xs | none
       guard (same (kw "else") e)
       return (.pick c (← closed parse a) (← closed parse b),rest)
-    guard ((name first).isSome || (["min","max","clamp","len","abs","result","after"].map key).contains n)
+    guard ((name first).isSome || (["min","max","clamp","len","abs","result","after","some","get","checked_div"].map key).contains n)
     if let dot::k::rest := xs then
       if same (sym ".") dot then
         if let some (.one t) := m.types.lookup n then
@@ -130,6 +149,10 @@ def expr (m : Table) : Parser := terms m 33 false
 def literal (m : Table) : Nat → Term → Option Data
   | 0, _ => none
   | _+1, .val x => some (.one x)
+  | _+1, .missing v => some v
+  | n+1, .invoke k [x] => do
+    guard (k == key "some")
+    optionValue (.one truth) (← literal m n x)
   | _+1, .read k => m.consts.lookup k
   | n+1, .vec xs => do array (← xs.mapM (literal m n))
   | n+1, .many x k => do copies (← literal m n x) k

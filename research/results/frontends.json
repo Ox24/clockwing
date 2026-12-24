@@ -1,10 +1,14 @@
 {
-  "rejected": 50,
-  "accepted": 23,
+  "rejected": 61,
+  "accepted": 29,
   "cases": [
     {
       "case": "blend",
       "result": "accept 15 57"
+    },
+    {
+      "case": "channel",
+      "result": "accept 49 90"
     },
     {
       "case": "dispatch",
@@ -184,6 +188,70 @@
     },
     {
       "case": "clipped result",
+      "result": "reject"
+    },
+    {
+      "case": "get",
+      "result": "accept 21"
+    },
+    {
+      "case": "optional argument",
+      "result": "accept 2"
+    },
+    {
+      "case": "explicit missing",
+      "result": "accept 3"
+    },
+    {
+      "case": "nested options",
+      "result": "accept 2"
+    },
+    {
+      "case": "optional division",
+      "result": "accept 30"
+    },
+    {
+      "case": "wrong payload",
+      "result": "reject"
+    },
+    {
+      "case": "inaccessible payload",
+      "result": "reject"
+    },
+    {
+      "case": "partial optional",
+      "result": "reject"
+    },
+    {
+      "case": "duplicate optional",
+      "result": "reject"
+    },
+    {
+      "case": "option of scalar",
+      "result": "reject"
+    },
+    {
+      "case": "optional shadowing",
+      "result": "reject"
+    },
+    {
+      "case": "undefined on empty",
+      "result": "reject"
+    },
+    {
+      "case": "invalid optional shape",
+      "result": "reject"
+    },
+    {
+      "case": "invalid checked division",
+      "result": "reject"
+    },
+    {
+      "case": "empty lookup",
+      "result": "reject"
+    },
+    {
+      "case": "optional depth",
       "result": "reject"
     },
     {

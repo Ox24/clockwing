@@ -52,6 +52,24 @@ def native(folder, target, arm=False, portable=True):
     return runner
 
 
+def extension(cli):
+    """Wrap a proof generated here with a fixed, reviewed source theorem."""
+    base = run(cli,"verify","programs/channel.cw","--lean").replace(b"\r\n",b"\n")
+    proof = base + b"\n" + Path("programs/Channel.lean.inc").read_bytes()
+    check = subprocess.run(["lean","--tstack=65536","-j1","--stdin"],input=proof,
+                           stdout=subprocess.PIPE,timeout=900)
+    log = check.stdout
+    if check.returncode or b"sorry" in log or b"warning:" in log or b"error:" in log:
+        raise RuntimeError(log.decode("utf-8","replace")[-2000:])
+    for line in log.splitlines():
+        if b"depends on axioms: [" in line:
+            axioms = set(line.split(b"depends on axioms: [")[1].removesuffix(b"]").split(b", "))
+            assert axioms <= {b"propext",b"Classical.choice",b"Quot.sound"}, line
+    for theorem in ("LibraryProof.verified","Channel.quotient","Channel.channel","Channel.exact_source"):
+        assert f"'{theorem}'".encode() in log
+    print("Lean checked the signed quotient and indexed selection for all legal inputs.",flush=True)
+
+
 def generate(cli, out, verify=False, arm=False, kit=False, full=False):
     for name, spec in cases().items():
         src = Path("programs") / (name + ".cw")
@@ -95,6 +113,7 @@ def generate(cli, out, verify=False, arm=False, kit=False, full=False):
                 assert b"Origin.from_source" in check
             print("  Source, feasibility, behavior, memory, host and guest checked", flush=True)
     if verify:
+        extension(cli)
         with tempfile.TemporaryDirectory() as work:
             for src in ("frames", "packets", "filter"):
                 folder = Path(work) / src
@@ -110,8 +129,12 @@ if __name__ == "__main__":
     ap.add_argument("--kit", action="store_true")
     ap.add_argument("--verify", action="store_true")
     ap.add_argument("--arm", action="store_true")
+    ap.add_argument("--proof",action="store_true",help="Only check the author proof for channel.cw")
     ap.add_argument("--full", action="store_true", help="Also check every generated proof with the CLI")
     args = ap.parse_args()
     tool = ROOT / ("" if args.kit else "target/release") / ("clockwing" + EXE)
     folder = ROOT / ("programs/generated" if args.kit else "dist/programs")
-    generate(tool, folder, args.verify or args.full, args.arm, args.kit, args.full)
+    if args.proof:
+        extension(tool)
+    else:
+        generate(tool, folder, args.verify or args.full, args.arm, args.kit, args.full)

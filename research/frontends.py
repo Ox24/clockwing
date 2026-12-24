@@ -68,6 +68,22 @@ def variants():
         assert old in src
         yield title, src.replace(old, new), False
     for title, body, valid in [
+        ("get","let ys = [3,2,1]; return match get(ys,x) { some(y)=>y, none=>0 };",True),
+        ("optional argument","let y:u8?=some(x); return match y {none=>1,some(v)=>v};",True),
+        ("explicit missing","let y=none([u8;3]); return match y {some(t)=>t[0],none=>0};",True),
+        ("nested options","let y:u8??=some(none(u8)); return x;",True),
+        ("optional division", "return match checked_div(x,x) {some(q)=>q,none=>1};",True),
+        ("wrong payload","let y:u8?=some(true);return x;",False),
+        ("inaccessible payload","let y=some(x);return y.payload;",False),
+        ("partial optional","return match some(x) {some(t)=>t};",False),
+        ("duplicate optional","return match some(x) {none=>1,none=>2};",False),
+        ("option of scalar","return match x {some(t)=>t,none=>1};",False),
+        ("optional shadowing","return match some(x) {some(x)=>x,none=>1};",False),
+        ("undefined on empty","return match some(x) {some(t)=>t,none=>t};",False),
+        ("invalid optional shape","let y = [some(x),none(bool)];return x;",False),
+        ("invalid checked division","let y = checked_div(true,x);return x;",False),
+        ("empty lookup","let y = get(x,x);return x;",False),
+        ("optional depth","let y = none(u8???????);return x;",False),
         ("bounded while","var y=x; while y>0 limit 3 {y-=1;} return y;",True),
         ("loop checks inactive arm","var i=0; while i<x limit 4 { assert i < x; i+=1; } return i;",True),
         ("missing loop limit","while x>0 {assert false;} return x;",False),

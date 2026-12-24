@@ -425,3 +425,116 @@ fn loop_bound_is_an_obligation_not_a_silent_truncation() {
         "0\n2\n3\n0"
     );
 }
+
+#[test]
+fn recoverable_errors_are_values_including_signed_overflow() {
+    let source = include_str!("../programs/channel.cw");
+    let p = compile(source).unwrap();
+    let task = p.task(0);
+    let mut machine = Machine::new(&task);
+    let edges = [
+        i32::MIN,
+        i32::MIN + 1,
+        -65536,
+        -2,
+        -1,
+        0,
+        1,
+        2,
+        65536,
+        i32::MAX - 1,
+        i32::MAX,
+    ];
+    let mut run = |x: i32, y: i32, index: i32| {
+        let input = p.image(&[index, x, x, x, x, y]).unwrap();
+        let reply = machine.prepare(&task, &input, Stamp::default()).finish(0);
+        let expected = if (0..4).contains(&index) {
+            x.checked_div(y)
+        } else {
+            None
+        };
+        assert_eq!(reply.fault, Fault::Ok);
+        assert_eq!(p.outputs[0].1.read(reply.output), expected.is_some() as i32);
+        assert_eq!(p.outputs[1].1.read(reply.output), expected.unwrap_or(0));
+    };
+    for x in edges {
+        for y in edges {
+            for i in [-32768, -1, 0, 1, 2, 3, 4, 32767] {
+                run(x, y, i);
+            }
+        }
+    }
+    for x in -128..128 {
+        for y in -128..128 {
+            run(x, y, (x + y).rem_euclid(4));
+        }
+    }
+    assert_eq!(
+        eval(
+            source,
+            &[
+                "channel(3,[7,5,4,3],0)",
+                "channel(3,[7,5,4,3],5)",
+                "channel(-1,[7,5,4,3],1)"
+            ]
+        ),
+        "none\nsome(0)\nnone"
+    );
+}
+
+#[test]
+fn option_payload_scope_shape_and_state() {
+    let src = "struct Pixel { value:u8 }
+        fn take(index:i16,xs:[Pixel;2])->Pixel? {return get(xs,index);}
+        fn remember(x:Pixel?)->u8? {
+            state last:u8?=none(u8);
+            let prev=last;
+            last=match x {some(p)=>some(p.value),none=>none(u8)};
+            return prev;
+        }
+        fn inspect(a:u8??)->i32 {
+            return match a {
+                none=>-1,
+                some(b)=>match b {some(x)=>x,none=>-2},
+            };
+        }
+        entry remember deadline 1ms fallback none(u8);";
+    assert_eq!(
+        eval(
+            src,
+            &[
+                "take(-1,[Pixel{value:3},Pixel{value:5}])",
+                "take(1,[Pixel{value:3},Pixel{value:5}])",
+                "remember(some(Pixel{value:9}))",
+                "remember(none(Pixel))",
+                "remember(none(Pixel))",
+                "inspect(none(u8?))",
+                "inspect(some(none(u8)))",
+                "inspect(some(some(0)))"
+            ]
+        ),
+        "none\nsome(Pixel { value: 5 })\nnone\nsome(9)\nnone\n-1\n-2\n0"
+    );
+    rejects(
+        &src.replace("none=>none(u8)", "none=>some(p.value)"),
+        "unknown value",
+    );
+    rejects(
+        &src.replace("some(p)=>some(p.value)", "some(x)=>some(1)"),
+        "duplicate binding",
+    );
+    rejects(
+        &src.replace("some(p.value)", "some(x.payload)"),
+        "unknown record field",
+    );
+    rejects(
+        &src.replace("none=>none(u8)", "none=>none(bool)"),
+        "different types",
+    );
+    rejects(
+        &src.replace("fallback none(u8)", "fallback 0"),
+        "invalid fallback",
+    );
+    rejects(&src.replace("none=>none(u8)", "none=>some(256)"), "escapes");
+    assert!(evaluate(src, &["remember(some(0))".into()]).is_err());
+}

@@ -6,13 +6,6 @@ set_option autoImplicit false
 namespace ClockwingFront.Functions
 open ClockwingIR ClockwingContract ClockwingLower.Logic
 
-def defaultData : Nat → Data → Option Data
-  | 0, _ => none
-  | _+1, .one a => some (.one (lit (min a.ty.hi (max 0 a.ty.lo)) a.ty.bit a.tag))
-  | n+1, .array xs => do return .array (← xs.mapM (defaultData n))
-  | n+1, .record t fs => do
-    return .record t (← fs.mapM fun (k,x) => do return (k,← defaultData n x))
-
 def units (source : List Nat) : Option (List Image) := do
   let (doc,entry) ← document source
   if let some (h,_) := entry then guard ((resolve h.name doc.functions).isSome)

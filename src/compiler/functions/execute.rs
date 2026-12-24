@@ -18,6 +18,15 @@ fn show(t: &Type, values: &mut impl Iterator<Item = i32>) -> String {
                 v.to_string()
             }
         }
+        Type::Optional(t) => {
+            let present = values.next().expect("checked option tag") != 0;
+            let x = show(t, values);
+            if present {
+                format!("some({x})")
+            } else {
+                "none".into()
+            }
+        }
         Type::Array(n, x) => format!(
             "[{}]",
             (0..*n)

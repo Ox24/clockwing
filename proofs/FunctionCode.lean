@@ -8,7 +8,51 @@ open ClockwingIR
 
 abbrev Invoke := Nat → List Data → Atom → Emit Data
 
+def safeIndex (xs : Data) (i : Atom) : Emit Data := do
+  let .array items := xs | failure
+  let low ← binaryOp .max i (lit 0)
+  let safe ← binaryOp .min low (lit (items.length-1))
+  let ok ← binaryOp .eq i safe
+  let value ← indexed xs safe
+  let payload ← choose ok value (← need (defaultData 8 value))
+  need (optionValue (.one ok) payload)
+
+def divisionTag (x y : Atom) : Emit (Atom × Atom) := do
+  let nz ← binaryOp .ne y (lit 0)
+  let edge ← binaryOp .eq x (lit (-2147483648))
+  let opposite ← binaryOp .eq y (lit (-1))
+  let overflow ← binaryOp .and edge opposite
+  let ok ← binaryOp .and nz (← invert overflow)
+  return (ok,opposite)
+
+def operands (x y : Atom) : Emit (Atom × Atom × Atom) := do
+  let pos ← binaryOp .max y (lit 1)
+  let neg ← binaryOp .min y (lit (-2))
+  let up ← binaryOp .div x pos
+  let down ← binaryOp .div x neg
+  let bounded ← binaryOp .max x (lit (-2147483647))
+  let flip ← binaryOp .sub (lit 0) bounded
+  return (up,down,flip)
+
+def safeDivision (x y : Atom) : Emit Data := do
+  let (ok,opposite) ← divisionTag x y
+  let (up,down,flip) ← operands x y
+  let minus ← binaryOp .lt y (lit 0)
+  let both ← choose minus (.one down) (.one up)
+  let quotient ← choose opposite (.one flip) both
+  let payload ← choose ok quotient (.one (lit 0))
+  need (optionValue (.one ok) payload)
+
 def callBuiltin (call : Invoke) (n : Nat) (args : List Data) (g : Atom) : Emit Data := do
+  if n == key "some" then
+    let [x] := args | failure
+    return ← need (optionValue (.one truth) x)
+  if n == key "get" then
+    let [v,.one i] := args | failure
+    return ← safeIndex v i
+  if n == key "checked_div" then
+    let [.one x,.one y] := args | failure
+    return ← safeDivision x y
   if n == key "min" || n == key "max" then
     let [x,y] := args | failure
     let k := if n == key "min" then Binary.min else Binary.max
@@ -44,6 +88,14 @@ def eval (m : Table) (call : Invoke) (env : Scope) : Nat → Atom → Term → E
     let run := eval m call env n g
     match t with
     | .val x => return .one x
+    | .missing v => return v
+    | .unpack x id a b =>
+      let .record 0 [(0,.one tag),(1,payload)] ← run x | failure
+      let (on,off) ← paths g tag
+      let scope ← insert env id payload false none
+      let yes ← eval m call scope n on a
+      let no ← eval m call env n off b
+      choose tag yes no
     | .read id => need (lookup env id <|> m.consts.lookup id)
     | .op k x y =>
       let a ← scalar (← run x)

@@ -30,6 +30,7 @@ SPEC = {
     "blend": ("9i", "4i", 300, (0, 0, 0, 0), 256),
     "stream": ("ii", "i", 210, (2,), 3),
     "varint": ("i", "4i", 300, (0,0,0,1), 65536),
+    "channel": ("6i", "Bi", 300, (0,0), 32768),
 }
 
 
@@ -44,6 +45,14 @@ def stimulus(name, index, state, draw):
         if index < 16:
             return [endpoints[index >> i & 1] for i in range(4)]
         return [draw(8191) - 4095 for _ in range(4)]
+    if name == "channel":
+        edges = [-2147483648,-2147483647,-2,-1,0,1,2,2147483647]
+        vals = [draw(1<<32)-(1<<31) for _ in range(4)]
+        k = index%4
+        if index < 64 or pos < 8:
+            vals[k] = edges[index%8]
+            return [k,*vals,edges[index//8%8]]
+        return [[-32768,32767,4,-1,k,k,k,k][pos-8], *vals, draw(1<<32)-(1<<31)]
     if name == "varint":
         edges = [0,1,126,127,128,129,16382,16383,16384,16385,65534,65535]
         return [edges[index] if index < len(edges) else draw(65536)]
@@ -77,6 +86,11 @@ def stimulus(name, index, state, draw):
 def oracle(name, xs, state):
     if name == "frames":
         return [min(xs), max(xs), signed_divide(sum(xs), 4)]
+    if name == "channel":
+        i,*values,d = xs
+        if not 0 <= i < len(values) or d == 0 or (values[i],d)==(-2147483648,-1):
+            return [0,0]
+        return [1,signed_divide(values[i], d) if d > 0 else -signed_divide(values[i],-d)]
     if name == "varint":
         x = xs[0]
         used = max(1,(x.bit_length()+6)//7)

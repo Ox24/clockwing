@@ -32,6 +32,7 @@ pub(super) enum Type {
     Enum(std::rc::Rc<Enumeration>),
     Scalar(Ty),
     Array(usize, Box<Type>),
+    Optional(Box<Type>),
     Record(String, Vec<(String, Type)>),
 }
 
@@ -50,6 +51,7 @@ pub(super) struct Atom {
 pub(super) enum Data {
     One(Atom),
     Array(Vec<Data>),
+    Optional(Atom, Box<Data>),
     Record(String, Vec<(String, Data)>),
 }
 
@@ -69,7 +71,7 @@ impl Type {
     fn depth(&self) -> usize {
         match self {
             Self::Enum(_) | Self::Scalar(_) => 1,
-            Self::Array(_, x) => 1 + x.depth(),
+            Self::Array(_, x) | Self::Optional(x) => 1 + x.depth(),
             Self::Record(_, fields) => 1 + fields.iter().map(|(_, x)| x.depth()).max().unwrap_or(0),
         }
     }
@@ -77,6 +79,7 @@ impl Type {
         match self {
             Self::Enum(_) | Self::Scalar(_) => 1,
             Self::Array(n, x) => n * x.size(),
+            Self::Optional(x) => 1 + x.size(),
             Self::Record(_, fields) => fields.iter().map(|(_, x)| x.size()).sum(),
         }
     }
@@ -92,6 +95,7 @@ impl Type {
             Self::Enum(e) => Data::One(e.case(0)),
             Self::Scalar(ty) => Data::One(Atom::literal(0.clamp(ty.lo, ty.hi), ty.bit)),
             Self::Array(n, x) => Data::Array(vec![x.zero(); *n]),
+            Self::Optional(x) => Data::Optional(Atom::literal(0, true), Box::new(x.zero())),
             Self::Record(name, x) => Data::Record(
                 name.clone(),
                 x.iter().map(|(k, t)| (k.clone(), t.zero())).collect(),
@@ -109,6 +113,10 @@ impl Type {
                 ..f(name, e.ty())?
             })),
             Self::Scalar(ty) => Ok(Data::One(f(name, *ty)?)),
+            Self::Optional(t) => Ok(Data::Optional(
+                f(&format!("{name}.present"), BOOL)?,
+                Box::new(t.instantiate(&format!("{name}.payload"), f)?),
+            )),
             Self::Array(n, t) => Ok(Data::Array(
                 (0..*n)
                     .map(|i| t.instantiate(&format!("{name}[{i}]"), f))
@@ -127,6 +135,10 @@ impl Type {
         match (self, value) {
             (Self::Scalar(ty), Data::One(a)) if a.tag.is_none() => a.ty.fits(*ty),
             (Self::Enum(e), Data::One(a)) if a.tag == Some(e.id) => a.ty.fits(e.ty()),
+            (Self::Optional(t), Data::Optional(active, x)) => {
+                active.boolean()?;
+                t.accepts(x)
+            }
             (Self::Array(n, t), Data::Array(xs)) if *n == xs.len() => {
                 xs.iter().try_for_each(|x| t.accepts(x))
             }
@@ -200,6 +212,7 @@ impl Data {
     pub fn is_like(&self, other: &Self) -> bool {
         match (self, other) {
             (Self::One(x), Self::One(y)) => x.ty.bit == y.ty.bit && x.tag == y.tag,
+            (Self::Optional(_, x), Self::Optional(_, y)) => x.is_like(y),
             (Self::Array(x), Self::Array(y)) => x.len() == y.len() && x[0].is_like(&y[0]),
             (Self::Record(x, _), Self::Record(y, _)) => x == y,
             _ => false,
@@ -236,6 +249,7 @@ impl Data {
     pub fn size(&self) -> usize {
         match self {
             Self::One(_) => 1,
+            Self::Optional(_, x) => 1 + x.size(),
             Self::Array(xs) => xs.len() * xs[0].size(),
             Self::Record(_, fields) => fields.iter().map(|(_, v)| v.size()).sum(),
         }
@@ -243,8 +257,34 @@ impl Data {
     fn depth(&self) -> usize {
         match self {
             Self::One(_) => 1,
+            Self::Optional(_, x) => 1 + x.depth(),
             Self::Array(xs) => 1 + xs[0].depth(),
             Self::Record(_, fields) => 1 + fields.iter().map(|(_, v)| v.depth()).max().unwrap_or(0),
+        }
+    }
+    pub fn optional(tag: Atom, value: Self) -> Check<Self> {
+        tag.boolean()?;
+        if value.size() >= MAX_AGGREGATE || value.depth() >= 8 {
+            return Err("optional value exceeds 128 scalar fields or eight levels".into());
+        }
+        Ok(Self::Optional(tag, Box::new(value)))
+    }
+    // Never expose the hidden payload of a failed lookup as part of a return.
+    // Replace each coordinate with a literal in its inferred interval.
+    pub fn neutral(&self) -> Self {
+        match self {
+            Self::One(x) => Self::One(Atom {
+                tag: x.tag,
+                ..Atom::literal(0.clamp(x.ty.lo, x.ty.hi), x.ty.bit)
+            }),
+            Self::Array(xs) => Self::Array(xs.iter().map(Self::neutral).collect()),
+            Self::Optional(_, v) => Self::Optional(Atom::literal(0, true), Box::new(v.neutral())),
+            Self::Record(k, fs) => Self::Record(
+                k.clone(),
+                fs.iter()
+                    .map(|(name, v)| (name.clone(), v.neutral()))
+                    .collect(),
+            ),
         }
     }
     pub fn array(xs: Vec<Self>) -> Check<Self> {
@@ -274,6 +314,10 @@ impl Data {
     fn flatten(&self, out: &mut Vec<Atom>) {
         match self {
             Self::One(a) => out.push(*a),
+            Self::Optional(tag, x) => {
+                out.push(*tag);
+                x.flatten(out);
+            }
             Self::Array(xs) => xs.iter().for_each(|x| x.flatten(out)),
             Self::Record(_, xs) => xs.iter().for_each(|(_, v)| v.flatten(out)),
         }

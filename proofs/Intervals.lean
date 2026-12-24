@@ -282,6 +282,7 @@ theorem le_min (a b k : Int) : k ≤ min a b ↔ k ≤ a ∧ k ≤ b := by omega
 theorem max_le (a b k : Int) : max a b ≤ k ↔ a ≤ k ∧ b ≤ k := by omega
 theorem min_le (a b k : Int) : min a b ≤ k ↔ a ≤ k ∨ b ≤ k := by omega
 theorem le_max (a b k : Int) : k ≤ max a b ↔ k ≤ a ∨ k ≤ b := by omega
+theorem not_both (a b : Int) : 1 - min a b = max (1 - a) (1 - b) := by omega
 theorem one_sub (x : Int) : 1 - x ≤ 1 ↔ 0 ≤ x := by omega
 
 end ClockwingPredicates
@@ -292,7 +293,7 @@ end ClockwingPredicates
 macro "clockwing_predicates" : tactic => `(tactic|
   first
   | (intro pre
-     simp only [ClockwingIR.truncDiv]
+     simp only [ClockwingIR.truncDiv, ClockwingPredicates.not_both]
      simp [ClockwingIR.fits]
      repeat' first | contradiction | (split <;> simp_all) | omega
      done)

@@ -65,6 +65,13 @@ impl Builder<'_> {
                     ..self.emit(Op::Select(pred, yes, no), ty, line)?
                 }))
             }
+            (Data::Optional(x, v), Data::Optional(y, w)) => {
+                let tag = self
+                    .choose(c, &Data::One(*x), &Data::One(*y), line)?
+                    .scalar()?;
+                let payload = self.choose(c, v, w, line)?;
+                Data::optional(tag, payload)
+            }
             (Data::Array(a), Data::Array(b)) => Ok(Data::Array(
                 a.iter()
                     .zip(b)
@@ -107,6 +114,46 @@ impl Builder<'_> {
         }
         Ok(v)
     }
+    fn get(&mut self, xs: &Data, i: Atom, line: usize) -> Check<Data> {
+        let Data::Array(items) = xs else {
+            return Err("get expects an array and an integer".into());
+        };
+        let lower = self.bin(Bin::Max, i, Atom::literal(0, false), line)?;
+        let safe = self.bin(
+            Bin::Min,
+            lower,
+            Atom::literal((items.len() - 1) as i32, false),
+            line,
+        )?;
+        let valid = self.bin(Bin::Eq, i, safe, line)?;
+        let x = self.indexed(xs.clone(), safe, line)?;
+        let payload = self.choose(valid, &x, &x.neutral(), line)?;
+        Data::optional(valid, payload)
+    }
+
+    /// Keep every evaluated division defined, including an inactive one.
+    /// Split off -1 so i32::MIN / -1 cannot reach the guest.
+    fn checked_div(&mut self, x: Atom, y: Atom, line: usize) -> Check<Data> {
+        let k = |n| Atom::literal(n, false);
+        let nonzero = self.bin(Bin::Ne, y, k(0), line)?;
+        let least = self.bin(Bin::Eq, x, k(i32::MIN), line)?;
+        let neg_one = self.bin(Bin::Eq, y, k(-1), line)?;
+        let overflow = self.bin(Bin::And, least, neg_one, line)?;
+        let safe = self.invert(overflow, line)?;
+        let valid = self.bin(Bin::And, nonzero, safe, line)?;
+        let pos = self.bin(Bin::Max, y, k(1), line)?;
+        let neg = self.bin(Bin::Min, y, k(-2), line)?;
+        let up = Data::One(self.bin(Bin::Div, x, pos, line)?);
+        let down = Data::One(self.bin(Bin::Div, x, neg, line)?);
+        let bounded = self.bin(Bin::Max, x, k(-i32::MAX), line)?;
+        let opposite = Data::One(self.bin(Bin::Sub, k(0), bounded, line)?);
+        let minus = self.bin(Bin::Lt, y, k(0), line)?;
+        let both = self.choose(minus, &down, &up, line)?;
+        let quotient = self.choose(neg_one, &opposite, &both, line)?;
+        let payload = self.choose(valid, &quotient, &Data::int(0), line)?;
+        Data::optional(valid, payload)
+    }
+
     pub(super) fn expr(&mut self, x: &Expr, env: &Env, guard: Atom) -> Check<Data> {
         self.spend()?;
         self.level += 1;
@@ -176,6 +223,17 @@ impl Builder<'_> {
                 let right = self.expr(b, env, guard)?.scalar()?;
                 Data::One(self.bin(*op, left, right, line)?)
             }
+            Node::Unpack(x, n, yes, no) => {
+                let Data::Optional(tag, value) = self.expr(x, env, guard)? else {
+                    return Err("some/none match requires an optional value".into());
+                };
+                let (on, off) = self.conditions(guard, tag, line)?;
+                let mut scope = env.clone();
+                scope.bind(n, *value, false, None)?;
+                let left = self.expr(yes, &scope, on)?;
+                let right = self.expr(no, env, off)?;
+                self.choose(tag, &left, &right, line)?
+            }
             Node::Match(key, arms) => {
                 let subject = self.expr(key, env, guard)?.scalar()?;
                 let mut values = Vec::with_capacity(arms.len());
@@ -230,6 +288,11 @@ impl Builder<'_> {
                         Data::One(self.bin(op, a.scalar()?, b.scalar()?, line)?)
                     }
                     ("len", [Data::Array(xs)]) => Data::int(xs.len() as i32),
+                    ("some", [x]) => Data::optional(truth(), x.clone())?,
+                    ("get", [xs, i]) => self.get(xs, i.scalar()?.integer()?, line)?,
+                    ("checked_div", [x, y]) => {
+                        self.checked_div(x.scalar()?.integer()?, y.scalar()?.integer()?, line)?
+                    }
                     ("clamp", [x, a, b]) => {
                         let (lo, hi) = (a.scalar()?.integer()?, b.scalar()?.integer()?);
                         if lo.ty.hi > hi.ty.lo {
@@ -245,9 +308,10 @@ impl Builder<'_> {
                         let max = self.bin(Bin::Max, a, neg, line)?;
                         Data::One(self.bin(Bin::Max, z, max, line)?)
                     }
-                    ("min" | "max" | "clamp" | "len" | "abs", _) => {
-                        return Err(format!("invalid arguments to '{name}'"))
-                    }
+                    (
+                        "min" | "max" | "clamp" | "len" | "abs" | "get" | "some" | "checked_div",
+                        _,
+                    ) => return Err(format!("invalid arguments to '{name}'")),
                     _ => {
                         let id=self.module.functions[..self.index].iter().position(|f|f.name==*name)
                             .ok_or_else(||format!("unknown function '{name}' — declare it before use, recursion is forbidden"))?;

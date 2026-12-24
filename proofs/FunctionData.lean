@@ -126,20 +126,37 @@ def int (m : Table) : Seq → Option Int
     return -(Int.ofNat (← uint m x))
   | _ => none
 
+/-- No source record can use tag zero or fields zero and one.
+    This private representation is inaccessible through field selection. -/
+def optionValue (tag payload : Data) := bounded (.record 0 [(0,tag),(1,payload)])
+
+def defaultData : Nat → Data → Option Data
+  | 0, _ => none
+  | _+1, .one a => some (.one (lit (min a.ty.hi (max 0 a.ty.lo)) a.ty.bit a.tag))
+  | n+1, .array xs => do return .array (← xs.mapM (defaultData n))
+  | n+1, .record t fs => do
+    return .record t (← fs.mapM fun (k,x) => do return (k,← defaultData n x))
+
+def optionalTypes (ty : Data) : Seq → Option (Data × Seq)
+  | k::rest => do
+    if same (sym "?") k then optionalTypes (← optionValue (leaf bit) ty) rest
+    else return (ty,k::rest)
+  | [] => some (ty,[])
+
 def typeOf (m : Table) : Nat → Seq → Option (Data × Seq)
   | 0, _ => none
   | d+1, .arr parts :: rest => do
     let (a,[sep,n]) ← typeOf m d parts | none
     guard (same (sym ";") sep)
-    return (← copies a (← uint m n),rest)
+    optionalTypes (← copies a (← uint m n)) rest
   | _+1, .tok (.word k) :: xs => do
     if k == key "int" then
       let .arr range :: rest := xs | none
       let (l,r) ← cut (sym "..=") [] range
       let ty ← signed (← int m l) (← int m r)
-      return (leaf ty,rest)
+      return ← optionalTypes (leaf ty) rest
     let t ← named k <|> m.types.lookup k
-    return (t,xs)
+    optionalTypes t xs
   | _, _ => none
 
 def typed (m : Table) (args : Seq) : Option Bind := do

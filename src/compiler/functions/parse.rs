@@ -202,6 +202,10 @@ impl<'a> Reader<'a> {
                     | "clamp"
                     | "abs"
                     | "len"
+                    | "some"
+                    | "none"
+                    | "get"
+                    | "checked_div"
             )
             || Type::from_name(word).is_some()
         {
@@ -250,6 +254,13 @@ impl<'a> Reader<'a> {
             .ok_or("duration must be 1 to 4,294,967,295 us".into())
     }
     fn ty(&mut self, depth: usize) -> Check<Type> {
+        let mut ty = self.base_type(depth)?;
+        while self.eat("?") {
+            ty = Type::Optional(Box::new(ty)).bounded()?;
+        }
+        Ok(ty)
+    }
+    fn base_type(&mut self, depth: usize) -> Check<Type> {
         if depth >= 8 {
             return Err("type exceeds eight levels".into());
         }
@@ -636,6 +647,34 @@ impl<'a> Reader<'a> {
         self.want("match")?;
         let x = self.expr(0, d + 1)?;
         self.want("{")?;
+        if matches!(self.peek(), "some" | "none") {
+            let (mut value, mut empty) = (None, None);
+            while !self.eat("}") {
+                match self.take()? {
+                    "some" if value.is_none() => {
+                        self.want("(")?;
+                        let name = self.name()?;
+                        self.want(")")?;
+                        self.want("=>")?;
+                        value = Some((name, self.expr(0, d + 1)?));
+                    }
+                    "none" if empty.is_none() => {
+                        self.want("=>")?;
+                        empty = Some(self.expr(0, d + 1)?);
+                    }
+                    _ => {
+                        return Err("optional match expects one some(name) and one none arm".into())
+                    }
+                }
+                if !self.eat(",") {
+                    self.want("}")?;
+                    break;
+                }
+            }
+            let (name, yes) = value.ok_or("non-exhaustive match — missing some(name)")?;
+            let no = empty.ok_or("non-exhaustive match — missing none")?;
+            return Ok(Node::Unpack(Box::new(x), name, Box::new(yes), Box::new(no)));
+        }
         let mut arms: Vec<(Atom, Expr)> = vec![];
         let mut count = 0;
         while !self.eat("}") {
@@ -676,6 +715,14 @@ impl<'a> Reader<'a> {
         let word = self.peek();
         let left = match word {
             "match" => self.alternatives(d)?,
+            "none" => {
+                self.take()?;
+                self.want("(")?;
+                let payload = self.ty(0)?;
+                self.want(")")?;
+                let option = Type::Optional(Box::new(payload)).bounded()?;
+                Node::Const(option.zero())
+            }
             "true" | "false" => {
                 self.take()?;
                 Node::Const(Data::bool(word == "true"))
@@ -730,7 +777,16 @@ impl<'a> Reader<'a> {
             _ => {
                 let name = if matches!(
                     word,
-                    "min" | "max" | "clamp" | "abs" | "len" | "result" | "after"
+                    "min"
+                        | "max"
+                        | "clamp"
+                        | "abs"
+                        | "len"
+                        | "result"
+                        | "after"
+                        | "some"
+                        | "get"
+                        | "checked_div"
                 ) {
                     self.take()?.to_owned()
                 } else {
@@ -793,6 +849,9 @@ impl<'a> Reader<'a> {
     fn literal(&self, x: &Expr) -> Check<Data> {
         match &x.node {
             Node::Const(v) => Ok(v.clone()),
+            Node::Call(n, args) if n == "some" && args.len() == 1 => {
+                Data::optional(Atom::literal(1, true), self.literal(&args[0])?)
+            }
             Node::Name(n) => self
                 .module
                 .constants

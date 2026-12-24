@@ -1,5 +1,5 @@
 {
-  "executions": 350000,
+  "executions": 400000,
   "paths": [
     "native",
     "V8 direct",
@@ -14,6 +14,22 @@
       "output_sha256": "27cb3d35dab1c75ecb4e30ba13059ba06cfb218aef2de53f47c49baf6a5cd0aa",
       "rows": 10000,
       "source_sha256": "2188dfb36455f8f1db9b20bba363db71096098bac41b59e924a23efea3372145",
+      "status": {
+        "0": 9279,
+        "1": 103,
+        "2": 103,
+        "3": 103,
+        "6": 103,
+        "7": 103,
+        "8": 206
+      }
+    },
+    "channel": {
+      "direct_sha256": "d0580965e92e51b73eda2d4d50d6ee42a1bacbc7d43d839b387d768932808d70",
+      "input_sha256": "0b0f1318a3195b9f4809ceeafdc6f4ef55f769f623823bde3d60f94ac152a436",
+      "output_sha256": "8d685422dc4e5bee71f3fd0a15cf8a94a14c6090138de6d0b99213e828f732a8",
+      "rows": 10000,
+      "source_sha256": "bfb8a1fcb9418b3ef7f2303a03eb88ee0aeef74502d08bf890dcaacf214b4029",
       "status": {
         "0": 9279,
         "1": 103,
@@ -122,5 +138,5 @@
       }
     }
   },
-  "rows": 70000
+  "rows": 80000
 }
