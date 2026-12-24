@@ -59,6 +59,20 @@ The [independent JavaScript oracle](../tools/differential.mjs) implements the in
 
 The same test compares the native and WebAssembly development tools' reports, proof files, listings, replay and generated code for each example. [Result counts](results/differential.json) record only completed runs. The script aborts on a mismatch. The test corpus is a regression test rather than a proof of semantic equivalence.
 
+## Second engine check
+
+The browser and Node both exercise V8. As a supplementary test after publication, [the Wasmtime harness](cross_engine.py) ran the actual controller binaries from the [0.1.0 offline ZIP](https://github.com/Ox24/clockwing/releases/download/v0.1.0/clockwing-0.1.0-offline.zip) under [Wasmtime 51](https://pypi.org/project/wasmtime/51.0.0/). The [archived record](results/wasmtime.json) lists the ZIP, ten module hashes, inputs and expected outputs. Each of the two Wasm backends handled the same 50,000 rows. All 100,000 controller calls agreed in status and output image. These are repeated observations of the same corpus.
+
+Use the current repository and first complete the ordinary build above. Add Wasmtime in an isolated Python environment. Run the first replay on local builds. For the second, put the downloaded ZIP in the current directory.
+
+```sh
+python -m pip install --only-binary=:all: wasmtime==51.0.0
+python research/cross_engine.py --compare research/results/wasmtime.json
+python research/cross_engine.py --kit clockwing-0.1.0-offline.zip --compare research/results/wasmtime.json
+```
+
+The local comparison checks the corpus, expected outputs and exact direct Wasm bytes. Rust-derived binaries can differ across build systems and are compared behaviorally. The ZIP comparison additionally requires the entire result record to match. The [test driver](driver.wat) is a separate Wasm module. Its loops and large data buffer belong to the batch harness. Its fuel limit catches accidental runaway work during the test. The result carries no timing claim. This supplement does not change the tagged programs, paper or released kits.
+
 ## Direct WebAssembly path bounds
 
 [Binary inspection results](results/wasm.json) describe the five direct modules. For each file, reconstruct its instruction tree using the [independent inspector](../site/inspector.js), compare its bytes and check the [Lean proof](../proofs/Wasm.lean). The diverter needs at most 116 counted operations for `begin` and 58 for `finish`. The [counting rule](../docs/wasm.md) ignores delimiters and host overhead. An additional [test](../tools/wasm_cases.mjs) covers 63 signed arithmetic cases, the 256-slot limit and negative controls that are valid Wasm outside the restricted subset. These tests are separate from the 50,000 rows.

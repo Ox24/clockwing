@@ -1,0 +1,38 @@
+{
+  "controller_scans": 100000,
+  "distinct_rows": 50000,
+  "modules": {
+    "diverter": {
+      "direct.wasm": "9399e4ce62fcfa5ef9f952fd2d69ebc8215b10ed879615abf528d914559bf709",
+      "expected_sha256": "d6c18a6745d5e73cb570233e0c946f9580211c0eec8a6e802699e0bd99620494",
+      "input_sha256": "e361c405eba285dc9cdff8382a5da66af5aa79def58733cf547bc9614f978cbd",
+      "task.wasm": "f6ad1953525a6cef733b846bb618bd025da5cb0189d4aa2f9db389c3a2b1b633"
+    },
+    "envelope": {
+      "direct.wasm": "ce52c4e0e405e7d7e4c5c60548e70552f92b4997cc07862074f9c113d1a85358",
+      "expected_sha256": "c3b5712deb56f6515d3de316eb8975de24a63bda020b4c940724bcfec08c01f1",
+      "input_sha256": "cdec31525ec1e8bb4ef2e8f9cf34f75b73a2055db93dd664065fc9b6fdf1760c",
+      "task.wasm": "a8d7ab67e10c01305ac4ee6d9ae5916f291b90d06043bf017d1e5b0a4a1c3d7f"
+    },
+    "level": {
+      "direct.wasm": "efaf55cc66b2be430b56b4acc252fec6e2752d0be8237e2b84539bf020cce139",
+      "expected_sha256": "d1c65c23f45f8613ab406623fb34bb234e4f77a2ae18d9e9503e6c64718d8bdb",
+      "input_sha256": "43dc5fea8378f5f3ff657a0b0fe00bb58bf19c0da63185663ded01a0e77af2ba",
+      "task.wasm": "d240ce1ccedca03a8bac0e45d7f562f7c6b0c08190c63d24b8cabdb004308151"
+    },
+    "limit": {
+      "direct.wasm": "31212e00fe57def7cbeccb700ffac09d406d2ffcda663ad62017c53b15f91869",
+      "expected_sha256": "1be19c151afe709ac96a01dcd5d726873ec442acca8b7ee1ed5bd03386fc6fcb",
+      "input_sha256": "4c220f072380b6ca3da717bdf2312f5d9fa55c1ee673126465d36a08b6fd370f",
+      "task.wasm": "7c37cab190eef6dba23068e76d131547b529919cd59ef4639bde8b3f462d244a"
+    },
+    "thermal": {
+      "direct.wasm": "32f6b66e27b2fd66e0eabc48a3ae945cd399282fbf85a8626d6aea162fbca732",
+      "expected_sha256": "eb8708e9038be14db5524e9f8686063bbeb622dea5569db1b37a4d15e13ed78d",
+      "input_sha256": "0f19cfe4916c3dd5ac94bb92bcafded0e4a8dc1178d666dbdb52b51847022d91",
+      "task.wasm": "c1c802bf88b35455acbc3d8351b54583f3e5a9e9903b887907f93c883c62807c"
+    }
+  },
+  "offline_zip_sha256": "33881623a52f496f9f20b0147980f539f2fb0c181d34ada234f6a116f4b1dbf1",
+  "wasmtime": "51.0.0"
+}

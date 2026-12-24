@@ -142,6 +142,10 @@ for(const example of examples){
   assert.equal(proc.stdout.length,expected.length);
   const first=expected.findIndex((value,i)=>value!==proc.stdout[i]);
   assert.equal(first,-1,name+" standalone byte mismatch at "+first);
+  if(process.argv.includes("--vectors")){
+    writeFileSync(dir+"inputs.bin",input);
+    writeFileSync(dir+"expected.bin",expected);
+  }
   console.log(name,rows,"scans agree");
   results.counts[name]=counts;
 }
