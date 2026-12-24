@@ -78,31 +78,13 @@ def parameter (t a : Atom) : Emit Atom := do
     A named step extends the parent's lexical path exactly once. -/
 abbrev Apply := Nat → List Data → Atom → Option (List Nat) → Emit Data
 
-def applyFunction (m : Table) (h : Header) (applyEarlier : Apply) (f : Function)
-    (args : List Data) (g : Atom) (path : Option (List Nat)) : Emit Data := do
-  let before ← get
+-- Keep this continuation separate. Inlining the remainder of the
+-- function in each of the staging and publication cases multiplies
+-- the work done by Lean's native compiler on a stand-alone certificate.
+def completeCall (ev : Evaluation) (f : Function) (g : Atom) (path : Option (List Nat))
+    (before : Graph) (vars old : Scope) (res : Data) : Emit Data := do
   let root := path == some []
-  guard (before.invoked < 128 && (path.isSome || f.cells.isEmpty))
-  set {before with invoked := before.invoked + 1, literals := []}
   let start := if root then 0 else before.size
-  guard (args.length == f.args.length)
-  let frame ← (f.args.zip args).foldlM (fun acc ((k,ty),v) => do
-    guard (conforms ty v)
-    insert acc k (← zipData parameter 8 ty v) false (some ty)) []
-  let scope ← initCells h (path.getD []) f frame
-  let call : Invoke := fun id xs on => applyEarlier id xs on none
-  let step : Option Step := path.map fun here => fun name id xs =>
-    applyEarlier id xs truth (some (here ++ [name]))
-  let ev : Evaluation := fun env => eval m call env 64
-  for x in f.pre do
-    let c ← scalar (← ev scope g x)
-    obligation (if root then .require else .check) g c
-  let scope ← f.pre.foldlM (fun acc x => refinePath m acc x true) scope
-  let code ← need (Flow.lower f)
-  let (vars,some v) ← block m ev step 32 scope g true code | failure
-  guard (conforms f.out v)
-  let old ← if path.isSome then stage f vars scope before.cells.length else pure scope
-  let res ← if root then zipData publish 8 f.out v else pure v
   -- Path refinement can change a local's static range. The postcondition
   -- receives the original child return, never the projected alias.
   let exports ← vars.foldlM (fun env b => do
@@ -123,6 +105,37 @@ def applyFunction (m : Table) (h : Header) (applyEarlier : Apply) (f : Function)
   let last ← get
   set {last with literals := before.literals}
   return res
+
+def publishCall (ev : Evaluation) (f : Function) (g : Atom) (path : Option (List Nat))
+    (before : Graph) (vars scope : Scope) (v : Data) : Emit Data := do
+  let root := path == some []
+  guard (conforms f.out v)
+  let old ← if path.isSome then stage f vars scope before.cells.length else pure scope
+  let res ← if root then zipData publish 8 f.out v else pure v
+  completeCall ev f g path before vars old res
+
+def applyFunction (m : Table) (h : Header) (applyEarlier : Apply) (f : Function)
+    (args : List Data) (g : Atom) (path : Option (List Nat)) : Emit Data := do
+  let before ← get
+  let root := path == some []
+  guard (before.invoked < 128 && (path.isSome || f.cells.isEmpty))
+  set {before with invoked := before.invoked + 1, literals := []}
+  guard (args.length == f.args.length)
+  let frame ← (f.args.zip args).foldlM (fun acc ((k,ty),v) => do
+    guard (conforms ty v)
+    insert acc k (← zipData parameter 8 ty v) false (some ty)) []
+  let scope ← initCells h (path.getD []) f frame
+  let call : Invoke := fun id xs on => applyEarlier id xs on none
+  let step : Option Step := path.map fun here => fun name id xs =>
+    applyEarlier id xs truth (some (here ++ [name]))
+  let ev : Evaluation := fun env => eval m call env 64
+  for x in f.pre do
+    let c ← scalar (← ev scope g x)
+    obligation (if root then .require else .check) g c
+  let scope ← f.pre.foldlM (fun acc x => refinePath m acc x true) scope
+  let code ← need (Flow.lower f)
+  let (vars,some v) ← block m ev step 32 scope g true code | failure
+  publishCall ev f g path before vars scope v
 
 def invoke (m : Table) (h : Header) : Nat → List Function → Apply
   | 0 => fun _ _ _ _ _ => failure
