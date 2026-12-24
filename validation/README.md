@@ -15,6 +15,7 @@ python -m pip install --only-binary=:all: z3-solver==4.15.3.0 wasmtime==51.0.0
 lean proofs/Trace.lean
 python validation/check.py dist/diverter/direct.wasm dist/diverter/Timing.lean
 python validation/check.py --compare research/results/validation.json
+python validation/check.py --network --compare research/results/route-validation.json
 python validation/test_validation.py
 ```
 
@@ -24,7 +25,7 @@ To check the [published offline ZIP](https://github.com/Ox24/clockwing/releases/
 python validation/check.py --kit clockwing-0.1.0-offline.zip --compare research/results/validation.json
 ```
 
-The comparison uses local, freshly generated references and reads only the five direct modules from the ZIP. Their byte hashes and the independent CWV1 references must match the [archive](../research/results/validation.json). Each example admits an initial scan. Z3 reports `unsat` for all ten counterexample queries per example. This supplement checks the actual 0.1.0 modules. The tagged release predates the new validator.
+The comparison uses local, freshly generated references and reads only the five direct modules from the ZIP. Their byte hashes and the independent CWV1 references must match the [archive](../research/results/validation.json). Each example admits an initial scan. Z3 reports `unsat` for all ten counterexample queries per example. This supplement checks the actual 0.1.0 modules. The 0.1.0 release predates the validator. Version 0.2.0 ships the validator and three additional [route controllers](../research/results/route-validation.json). Add `--network` and use `research/results/route-validation.json` for the route comparison.
 
 ## Check a new task
 

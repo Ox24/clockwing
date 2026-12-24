@@ -10,6 +10,7 @@
 | `lean` + Lean | Do these numeric assumptions imply the timing bounds? | Checked instance and general lemmas | No machine timing measurement |
 | `wasm` + [module inspector](wasm.md) | Are the direct module bytes in the restricted subset? | Lean checks the serialization and path bound | Erases values and engine cost |
 | [Translation validation](../validation/README.md) | Does one direct module implement its CWV1 transaction? | Symbolic agreement for values, traps, state and fault outputs | Python models and solver trusted, separate from Lean |
+| [`route`](routes.md) | Does a multi-rate line preserve sample identity and age? | All job residues fit every prefix, including any requested finite input history | One input and output per node, uninterrupted successful scans for history |
 | `schedule` | Can any two independent reservation windows intersect? | All pairs separated for all releases | Single common clock, one lane, fixed phases |
 | `place` | Where can the first task run around fixed peers? | Earliest possible phase and update ceiling | No rearrangement of existing tasks |
 | `run` | What happens on a given trace? | One result per well-formed row | Samples only |

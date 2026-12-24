@@ -77,6 +77,10 @@ expected_generation received_generation valid age_at_snapshot start elapsed inpu
 
 Counters and times are unsigned 32-bit integers. `valid` is 0 or 1. Both `start` and `elapsed` are measured from the nominal release. The final gate adds the reserved commit time. Supply inputs in declaration order. A byte value of 2 lets a trace test an invalid Boolean. Compare [examples](../traces) with `clockwing run TASK HOST TRACE`. An invalid trace fails the command. Fault rows are successful replays of a rejected scan.
 
+## Connecting tasks
+
+Use a [route](routes.md) when one controller sends its output to another at a different rate. `fresh` covers the newly received chain of reads. A receiving node can also set `history` in the route to bound earlier input samples that contribute through state.
+
 ## Further experiments
 
 1. Change `phase 180` to `phase 110` in a copy of the PAC profile. The local deadline still fits. The sensor may arrive five ticks too late.

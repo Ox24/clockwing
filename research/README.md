@@ -81,6 +81,31 @@ The local comparison checks the corpus, expected outputs and exact direct Wasm b
 
 The [post-release study](../validation/README.md) used the same five direct modules, verified against separate local CWV1 references. Each has an accepting initial scan and ten unsatisfiable counterexample queries. The [record](results/validation.json) includes the module and reference digests. The negative controls include 13 valid one-byte substitutions with unchanged structural reports and a wrong divisor that can trap. The one-microsecond deadline counterexample was replayed in Wasmtime.
 
+## Multi-rate routes in version 0.2.0
+
+A second study uses the [three programs and their two links](../docs/routes.md) in `networks/cooling.route`. It holds the source phase at 40 µs and varies the other phases over all 750 × 1,000 integer pairs. The two treatments change only the fan's input history limit. The current-sample limit is 940 µs in both. The [event calendar](routes.py) constructs explicit earliest and latest deliveries, selects the last visible generation by binary search and follows both filter operands. The Rust implementation instead uses integer division and a backwards walk. The browser calculations are tested against the Rust sweep and the two age distributions.
+
+```sh
+python research/routes.py --check
+node tools/test_route.cjs
+python validation/check.py --network --compare research/results/route-validation.json
+```
+
+Run these commands after the full build. The last uses the [validator dependencies](../validation/README.md). Omit `--check` in the first command to regenerate the archive. A changed history depth, a shortened history bound and a shortened current-age bound must each cause Lean to fail. The experiment also compares each controller image in the route proof with the words from its local proof.
+
+| First outcome | History ≤ 1,940 µs | History ≤ 1,850 µs |
+|---|---:|---:|
+| Uncertain probe generation | 360,000 | 360,000 |
+| Old current input at the filter | 171,000 | 171,000 |
+| Uncertain filter generation | 113,880 | 113,880 |
+| Old current input at the fan | 63,906 | 63,906 |
+| Older filter operand exceeds the history limit | 0 | 36,048 |
+| Admitted | 41,214 | 5,166 |
+
+At the reference phases the current age is 922 µs. Summing the links' individual worst nominal offsets and charging endpoint uncertainty and work gives 1,172 µs. This simpler estimate would reject every configuration accepted in the first column. Both estimates refer to the current input. The older reading separately reaches 1,922 µs. The numbers are specific to this constructed case. The tighter treatment reuses the same pairs. Neither treatment samples operational frequencies.
+
+[Outcome runs](results/route-sweep.csv) · [Frequencies and checksums](results/route.json) · [Replay](results/route-replay.csv) · [Direct module checks](results/route-validation.json)
+
 ## Desktop timing observations
 
 The [probe](../examples/probe.rs) uses an ordinary Windows x86-64 process, a release build, monotonic timestamps, absolute 1 ms release targets and a sleep for the remaining time. It catches up without skipping overdue targets. A constant, fresh in-memory input isolates scheduling and scan overhead from transport. It takes three measurements per cycle, buffers all rows before printing, and makes no real-time scheduling requests. The columns measure from nominal release to wake, wake to the final gate timestamp, and gate timestamp to the return of a mock handoff. The intervals include instrumentation. The host workload and power settings were uncontrolled.

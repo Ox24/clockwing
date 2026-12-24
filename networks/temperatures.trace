@@ -1,0 +1,32 @@
+# One raw value per Probe release. The simulated clock starts at zero.
+# The optional lost flag drops the frame after the named node.
+350
+480
+650
+810
+840
+870
+900
+445
+400
+525
+695
+688
+700 lost Probe
+798
+850
+879
+875
+880
+880
+490
+470
+450
+410
+380
+400
+420
+420
+425
+420
+425

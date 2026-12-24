@@ -75,7 +75,10 @@ def main():
                     "research/results/desktop/*.json", "research/results/summary.json",
                     "research/results/wasm.json", "site/inspector.js", "tools/inspect_wasm.mjs",
                     "validation/check.py", "validation/reference.py", "validation/wasm.py",
-                    "validation/README.md", "research/results/validation.json"]:
+                    "validation/README.md", "research/results/validation.json",
+                    "networks/*.cw", "networks/*.host", "networks/*.trace", "networks/*.route",
+                    "research/results/route*.csv", "research/results/route.json",
+                    "research/results/route-validation.json"]:
         for p in ROOT.glob(pattern):
             common[p.relative_to(ROOT).as_posix()] = p.read_bytes()
     for task in sorted((ROOT / "examples").glob("*.cw")):
@@ -83,8 +86,13 @@ def main():
             common[f"generated/{task.stem}/{name}"] = (DIST / task.stem / name).read_bytes()
         if (ROOT / "traces" / (task.stem + ".bus")).exists():
             common[f"generated/{task.stem}/capture.txt"] = (DIST / task.stem / "capture.txt").read_bytes()
+    for node in sorted((ROOT/"networks").glob("*.cw")):
+        for file in ("direct.wasm", "Timing.lean", "Scan.lean", "scan.smt2", "Module.lean"):
+            common[f"networks/generated/{node.stem}/{file}"] = (DIST/"networks"/node.stem/file).read_bytes()
+    for file in ("Route.lean", "replay.csv", "timing.txt"):
+        common["networks/generated/"+file] = (DIST/"networks"/file).read_bytes()
     site = DIST / "offline"
-    for pattern in ("*.html", "*.js", "*.css", "brand/*.svg", "brand/swallow.png", "clockwing.pdf", "citation.bib"):
+    for pattern in ("*.html", "*.js", "*.css", "Route.lean", "brand/*.svg", "brand/swallow.png", "clockwing.pdf", "citation.bib"):
         for p in site.glob(pattern):
             common["workbench/" + p.relative_to(site).as_posix()] = p.read_bytes()
     if b"window.clockwingOffline=" not in common["workbench/engine.js"]:

@@ -1,0 +1,4 @@
+# Both local scans fit. The filter can still read either of two generations.
+node sensor.cw sensor.host 3
+wire 20 150
+node filter.cw filter.host 3

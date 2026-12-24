@@ -13,8 +13,17 @@ def assemble(dest, offline=False, preview=False):
     for name in ASSETS:
         shutil.copyfile(ROOT/"brand"/name,dest/"brand"/name)
     src=ROOT/"site"
-    for name in ["index.html","lab.html","timing.js","engine.js","lab.js","inspector.js","style.css"]:
+    for name in ["index.html","lab.html","timing.js","engine.js","lab.js","inspector.js","style.css","route.html","route.css","route.js"]:
         shutil.copyfile(src/name,dest/name)
+    net=ROOT/"dist/networks"
+    shutil.copyfile(net/"Route.lean",dest/"Route.lean")
+    modules=[b64encode((net/node/"direct.wasm").read_bytes()).decode() for node in ("sensor","filter","fan")]
+    raw=(ROOT/"networks/temperatures.trace").read_text(encoding="utf-8").splitlines()
+    samples=[int(row.split()[0]) for row in raw if row.split("#")[0].strip()]
+    data=dict(modules=modules, samples=samples)
+    if offline:
+        data["proof"]=(net/"Route.lean").read_text(encoding="utf-8")
+    (dest/"route-data.js").write_bytes(("window.Cooling="+json.dumps(data)+";\n").encode())
     if offline:
         data=dict(wasm=b64encode((src/"compiler.wasm").read_bytes()).decode(),
                   examples=json.loads((src/"examples.json").read_text(encoding="utf-8")))

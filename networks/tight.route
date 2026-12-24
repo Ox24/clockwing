@@ -1,0 +1,6 @@
+# This case passes current-sample checks but misses the separate history limit.
+node sensor.cw sensor.host 3
+wire 20 80
+node filter.cw filter.host 3 history 1250
+wire 20 80
+node fan.cw fan.host 3 history 1850

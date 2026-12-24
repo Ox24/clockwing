@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#fbf8ef">
+<meta name="description" content="Trace a sample through three Clockwing controllers. Explore 750,000 phase pairs and run a packet loss through three WebAssembly modules.">
+<title>Follow a sample · Clockwing</title>
+<link rel="canonical" href="https://ox24.github.io/clockwing/route.html">
+<link rel="icon" href="brand/icon.svg">
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="route.css">
+<script defer src="route-data.js"></script><script defer src="route.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to phase map</a>
+<header><nav class="wrap"><a class="brand" href="index.html"><img src="brand/clockwing.svg" alt="Clockwing" width="193" height="38"></a>
+<div><a href="index.html#timing">Timing</a><a href="route.html" aria-current="page">Routes</a><a href="lab.html">Workbench</a><a href="clockwing.pdf">Paper</a><a href="https://github.com/Ox24/clockwing">GitHub ↗</a></div></nav></header>
+<main id="main" class="wrap lab">
+  <p class="eyebrow">Clockwing &nbsp; / &nbsp; Multi-rate control</p>
+  <div class="row heading"><h1>Follow a sample.</h1><a class="under" href="#loss">Try a lost packet ↓</a></div>
+  <p class="deck">Three controllers run at different rates. Move the filter and fan start times to see which temperature reading reaches the fan, and how old it can be.</p>
+  <ol class="chain" aria-label="Three independent controllers and their periods">
+    <li><b>Probe</b><span>500 µs period</span></li>
+    <li><b>Filter</b><span>750 µs period</span></li>
+    <li><b>Fan</b><span>1,000 µs period</span></li>
+  </ol>
+  <section class="atlas" aria-label="Timing experiment">
+    <figure>
+      <div class="row"><strong>Every start-time pair</strong><span class="note" id="total">41,214 of 750,000 fit</span></div>
+      <div class="plane">
+        <span class="vertical">Filter phase (µs)</span>
+        <div class="yaxis"><span>749</span><span>500</span><span>250</span><span>0</span></div>
+        <div class="field" id="field">
+          <canvas width="1000" height="750" id="map" role="img" aria-label="Timing map of 750,000 phase pairs. Use the sliders to select an exact phase."></canvas>
+          <div class="hair xhair" aria-hidden="true"></div><div class="hair yhair" aria-hidden="true"></div>
+          <div class="marker" aria-hidden="true"></div>
+        </div>
+        <div class="xaxis"><span>0</span><span>250</span><span>500</span><span>750</span><span>999</span></div>
+        <span class="horizontal">Fan phase (µs)</span>
+      </div>
+      <figcaption class="legend"><span>Fits</span><span>Too old</span><span>Uncertain sample</span></figcaption>
+    </figure>
+    <div class="controls">
+      <label for="filter">Filter phase <output for="filter" id="filterTime">200 µs</output></label>
+      <input id="filter" min="0" max="749" value="200" type="range">
+      <label for="fan">Fan phase <output for="fan" id="fanTime">410 µs</output></label>
+      <input id="fan" min="0" max="999" value="410" type="range">
+      <div class="small-actions"><button class="secondary" id="fast">Minimize age</button><button class="link" id="stale">Try stale data</button><button class="link" id="reset">Reset</button></div>
+      <label class="strict"><input id="tight" type="checkbox">Tighten the history limit to 1,850 µs</label>
+      <div class="decision" role="status"><strong id="answer">Checking the phases…</strong>
+        <p id="reason"></p>
+        <dl class="stats"><div><dt>At filter</dt><dd id="atFilter">—</dd></div><div><dt>Fan · current</dt><dd id="atFan">—</dd></div><div><dt>Fan · oldest</dt><dd id="oldest">—</dd></div></dl>
+      </div>
+      <p class="note">Tap the map, move the sliders or use the arrow keys. The probe always starts at 40 µs. Each clock may vary by ±3 µs. Each link takes 20–80 µs after handoff.</p>
+    </div>
+  </section>
+  <section class="walk">
+    <div>
+      <h2>Which reading arrives?</h2>
+      <p>Every 3 ms the schedule repeats. The fan runs three times. The filter averages two probe readings, so each row lists both probe jobs, current first. A negative number refers to a release before time zero.</p>
+      <p class="note">At the reference phases, fan job 2 uses probe jobs 3 and 1. The filter skipped job 2. Checking only the current sample would miss one full millisecond of history.</p>
+    </div>
+    <div class="ledger"><table>
+      <caption>Job numbers and maximum ages at the fan (µs)</caption>
+      <thead><tr><th>Probes</th><th>Filter</th><th>Fan</th><th>Current</th><th>Oldest</th></tr></thead>
+      <tbody id="jobs"></tbody>
+    </table><p id="comparison" class="note"></p></div>
+  </section>
+  <section id="loss" class="walk">
+    <div><p class="eyebrow">WebAssembly replay</p>
+      <h2>Lose one packet.</h2>
+      <p>Run the reference schedule at 200 and 410 µs. Drop probe message 12. The previous packet is still in the mailbox when the filter starts. Watch the fault travel to the fan and the next valid scan restore operation.</p>
+      <p class="note">The three controller modules run locally. A simulated host handles the wire and the release times. This experiment uses synthetic temperatures and a demonstration fallback.</p>
+    </div>
+    <div class="trial">
+      <div class="choices" role="group" aria-label="Packet delivery">
+        <button id="keep" aria-pressed="false" disabled>Deliver all</button>
+        <button id="drop" aria-pressed="true" disabled>Drop sample 12</button>
+      </div>
+      <div role="status"><strong id="replayTitle">Loading controllers…</strong>
+        <ol class="flow" id="packet"></ol>
+        <p class="note" id="recovery"></p></div>
+    </div>
+  </section>
+  <section class="study-box">
+    <h2>Check the assumptions.</h2>
+    <p>Each node has a separate execution budget. Its mailbox keeps the newest delivered generation. Every read must have a unique source. The current sample must reach the filter output within 500 µs and the fan output within 940 µs of sampling. For both readings together, the limits are 1,250 µs and 1,940 µs respectively. The checkbox lowers the fan’s history limit to 1,850 µs. The model assumes on-time delivery. The packet loss above deliberately violates it.</p>
+    <p>Lean checks the reference schedule for every integer release. The other phase choices use local calculations tested against all 750,000 results from the compiler. These are conditional timing bounds. No hardware deadline has been established.</p>
+    <div class="actions"><a class="button" id="routeProof" download="Route.lean" href="Route.lean">Reference proof · Lean ↓</a><a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/routes.md">Model and commands ↗</a><a class="under" href="https://github.com/Ox24/clockwing/tree/main/networks">Controller source ↗</a></div>
+  </section>
+</main>
+<footer><div class="wrap row"><a href="index.html">← Clockwing</a><span>Timur Tasci · Independent research</span></div></footer>
+</body></html>

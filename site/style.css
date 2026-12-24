@@ -152,7 +152,8 @@ td.ok{color:var(--teal)}td.fault{color:var(--rust);background:#fff1e7}
   .countbar{height:26px}.counts dt{font-size:14px}.counts dd{font-size:16px}
 }
 @media(max-width:510px){
-  nav>div{width:100%;gap:8px;justify-content:space-between}
+  nav>div{width:100%;gap:8px;justify-content:space-between;font-size:13px}
+  nav>div>a[href="#proof"]{display:none}
   .hero h1{font-size:52px}.intro,.deck{font-size:17px}
   .map-key{gap:10px;font-size:12px}.ticks{font-size:11px}
   .ticks span:nth-child(4){display:none}

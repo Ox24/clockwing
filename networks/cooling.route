@@ -1,0 +1,7 @@
+# Node columns give source, host and clock uncertainty in microseconds.
+# The optional history budget covers earlier readings used by the output.
+node sensor.cw sensor.host 3
+wire 20 80
+node filter.cw filter.host 3 history 1250
+wire 20 80
+node fan.cw fan.host 3 history 1940

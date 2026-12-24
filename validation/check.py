@@ -171,21 +171,26 @@ def validate(data, timing):
     return report
 
 
-def suite(kit=None):
+def suite(kit=None, network=False):
     files = {}
+    prefix = "networks/generated/" if network else "generated/"
     if kit:
         with ZipFile(kit) as archive:
             for info in archive.infolist():
                 key = info.filename.split("/", 1)
-                if len(key) == 2 and key[1].startswith("generated/") and key[1].endswith("/direct.wasm"):
+                if len(key) == 2 and key[1].startswith(prefix) and key[1].endswith("/direct.wasm"):
                     require(info.file_size <= 65536 and key[1] not in files and len(files) < 64,
                             "unexpected kit content")
                     files[key[1]] = archive.read(info)
     results = {}
-    for source in sorted((ROOT/"examples").glob("*.cw")):
+    sources = ROOT/("networks" if network else "examples")
+    local = ROOT/"dist" if (ROOT/"Cargo.toml").is_file() else ROOT/prefix
+    if network and (ROOT/"Cargo.toml").is_file():
+        local = local/"networks"
+    for source in sorted(sources.glob("*.cw")):
         name = source.stem
-        folder = ROOT/("dist" if (ROOT/"Cargo.toml").is_file() else "generated")/name
-        data = files.pop(f"generated/{name}/direct.wasm") if kit else (folder/"direct.wasm").read_bytes()
+        folder = local/name
+        data = files.pop(f"{prefix}{name}/direct.wasm") if kit else (folder/"direct.wasm").read_bytes()
         results[name] = validate(data, (folder/"Timing.lean").read_bytes())
         print(f"{name} passed", flush=True)
     require(results and not files, "unexpected set of modules")
@@ -197,16 +202,17 @@ def main():
     parser.add_argument("wasm", nargs="?", type=Path)
     parser.add_argument("timing", nargs="?", type=Path, help="trusted generated Timing.lean")
     parser.add_argument("--kit", type=Path, help="check the offline ZIP against local dist references")
+    parser.add_argument("--network", action="store_true", help="use the three multi-rate controllers")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--compare", type=Path)
     args = parser.parse_args()
-    if bool(args.wasm) != bool(args.timing) or (args.wasm and args.kit):
+    if bool(args.wasm) != bool(args.timing) or (args.wasm and (args.kit or args.network)):
         parser.error("pass direct.wasm Timing.lean together or omit both to check all examples")
     try:
         if args.wasm:
             results = validate(args.wasm.read_bytes(), args.timing.read_bytes())
         else:
-            results = suite(args.kit)
+            results = suite(args.kit, args.network)
         if args.compare:
             require(json.loads(args.compare.read_bytes()) == results, "saved result differs")
         encoded = json.dumps(results, indent=2, sort_keys=True)

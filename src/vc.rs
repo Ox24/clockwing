@@ -179,7 +179,9 @@ theorem bridge (image state : Nat → Int) :
 theorem correct (image state : Nat → Int) : Safe program image state := by
   rw [bridge]
   unfold contract
-  simp only [truncDiv, true_and] <;> omega
+  first
+  | simp [truncDiv] <;> omega
+  | simp only [truncDiv, true_and] <;> omega
 #print axioms shape
 #print axioms bridge
 #print axioms correct

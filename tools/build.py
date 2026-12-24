@@ -70,6 +70,31 @@ def generate(name, verify, arm):
     return entry
 
 
+def network(verify):
+    route = Path("networks/cooling.route")
+    dest = OUT/"networks"
+    dest.mkdir(parents=True, exist_ok=True)
+    for name, args in [("Route.lean", ["--lean"]), ("timing.txt", []),
+                       ("replay.csv", ["--replay", "networks/temperatures.trace"])]:
+        data = run(CLI, "route", route, *args, stdout=subprocess.PIPE).stdout
+        (dest/name).write_bytes(data.replace(b"\r\n", b"\n"))
+    if verify:
+        run(CLI, "route", route, "--verify")
+    for task in sorted(Path("networks").glob("*.cw")):
+        d = dest/task.stem
+        d.mkdir(exist_ok=True)
+        for mode, file in [("vc", "Scan.lean"), ("lean", "Timing.lean"),
+                           ("wasm", "direct.wasm"), ("smt", "scan.smt2")]:
+            host = [task.with_suffix(".host")] if mode in ("lean", "wasm") else []
+            data = run(CLI, mode, task, *host, stdout=subprocess.PIPE).stdout
+            (d/file).write_bytes(data if mode == "wasm" else data.replace(b"\r\n", b"\n"))
+        inspector = ["node", "tools/inspect_wasm.mjs", d/"direct.wasm"]
+        proof = run(*inspector, "--lean", stdout=subprocess.PIPE)
+        (d/"Module.lean").write_bytes(proof.stdout.replace(b"\r\n", b"\n"))
+        if verify:
+            run(*inspector, "--check", d/"Module.lean")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--verify", action="store_true", help="Require Lean 4 and z3")
@@ -83,6 +108,7 @@ def main():
     shutil.copyfile(f"target/{TRIPLE}/release/clockwing_lang.wasm", "site/compiler.wasm")
     examples = [generate(p.stem, args.verify, args.arm) for p in sorted(Path("examples").glob("*.cw"))]
     Path("site/examples.json").write_bytes((json.dumps(examples, indent=2) + "\n").encode())
+    network(args.verify)
     run("node", "tools/differential.mjs")
     run("node", "tools/wasm_cases.mjs")
 

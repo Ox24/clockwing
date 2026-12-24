@@ -1,0 +1,60 @@
+{
+  "controllers": {
+    "fan": {
+      "accepting_initial_scan": "sat",
+      "counterexample_queries": {
+        "get": "unsat",
+        "prepare": "unsat",
+        "published_image": "unsat",
+        "put": "unsat",
+        "range_preservation": "unsat",
+        "refuse_begin": "unsat",
+        "refuse_finish": "unsat",
+        "retained_state": "unsat",
+        "status": "unsat",
+        "word": "unsat"
+      },
+      "image_sha256": "1a3a245958ac340fda0b61fd7d5bd4bf92814856ae2bc86106c648fa03a69e88",
+      "slots": 8,
+      "wasm_sha256": "55aee16f2f913855fb9564a9eb72728400cce5e7c8283a10cc911da1b4a30f9e"
+    },
+    "filter": {
+      "accepting_initial_scan": "sat",
+      "counterexample_queries": {
+        "get": "unsat",
+        "prepare": "unsat",
+        "published_image": "unsat",
+        "put": "unsat",
+        "range_preservation": "unsat",
+        "refuse_begin": "unsat",
+        "refuse_finish": "unsat",
+        "retained_state": "unsat",
+        "status": "unsat",
+        "word": "unsat"
+      },
+      "image_sha256": "680b18d9e1ee5051611dcba3b870d5ff07a78ddd21ccf92f2f8449d63706de3a",
+      "slots": 9,
+      "wasm_sha256": "cd1932c51494b37e8611e11f8856b53682a22c6ec59655aa4987379673188e53"
+    },
+    "sensor": {
+      "accepting_initial_scan": "sat",
+      "counterexample_queries": {
+        "get": "unsat",
+        "prepare": "unsat",
+        "published_image": "unsat",
+        "put": "unsat",
+        "range_preservation": "unsat",
+        "refuse_begin": "unsat",
+        "refuse_finish": "unsat",
+        "retained_state": "unsat",
+        "status": "unsat",
+        "word": "unsat"
+      },
+      "image_sha256": "1f3fe04a35c3fd9c9f6324a4dfe2b225b46b5d2534379db7f363811e841f4a46",
+      "slots": 4,
+      "wasm_sha256": "46793caa6f3c76537af8165a014711ce7fc935b9cfe3d9e9ff7a0d3f31e9cd1d"
+    }
+  },
+  "wasmtime": "51.0.0",
+  "z3": "4.15.3"
+}

@@ -60,6 +60,8 @@ The prototype reads host-provided process images offline. There is no live Ether
 
 ### Distributed services and containers
 
+The [multi-rate route](routes.md) provides a runnable three-service example, an age proof for every release, a finite-history check and fault propagation after a missing packet. This case assumes separate execution resources per service.
+
 Keep cyclic I/O in one owner. Use bounded latest-value slots for the modeled links. Message envelopes need a session identity, generation, timestamp, health and payload. The host must detect torn snapshots, lost or reordered messages, invalid timestamps and drift. A FIFO backlog or arbitrary event source has different semantics. Convert an event source to a periodic sample with an explicit expiry policy before applying these rules. Treat a redundant link or multicast as a new timing analysis.
 
 Pin executable, kernel, CPU, topology and deployment configuration. Investigate priority inversion, CPU throttling, IRQ placement, cache contention, page faults and power states. Prefault and lock memory where appropriate. Separate logging, metrics and orchestration. Use [rtla timerlat](https://docs.kernel.org/tools/rtla/rtla-timerlat.html) and end-to-end timestamps on the target to seek violations under idle, loaded, thermal, communication-loss and recovery scenarios. Record maximum observed latency, misses and trace loss. A finite run cannot certify a WCET bound.

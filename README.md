@@ -9,7 +9,7 @@
 
 Clockwing is a small synchronous language with a Rust compiler, a fixed-memory scan kernel and executable contracts. Use it for signal processing, periodic control or a group of controllers that exchange process images. Compile to a standalone Rust module or download an import-free WebAssembly controller directly from the browser. Check functional obligations with a finite explorer, Lean or Z3.
 
-[Try it in your browser](https://ox24.github.io/clockwing/) · [Get the release](https://github.com/Ox24/clockwing/releases/latest) · [Read the preprint](https://ox24.github.io/clockwing/clockwing.pdf) · [Language guide](docs/language.md) · [Verification](docs/verification.md) · [PAC integration](docs/hosts.md)
+[Try it in your browser](https://ox24.github.io/clockwing/) · [Follow a sample across controllers](https://ox24.github.io/clockwing/route.html) · [Get the release](https://github.com/Ox24/clockwing/releases/latest) · [Read the preprint](https://ox24.github.io/clockwing/clockwing.pdf) · [Language guide](docs/language.md) · [Verification](docs/verification.md) · [PAC integration](docs/hosts.md)
 
 > Research preview for offline experiments. The example profiles use hypothetical costs. A successful check depends on the specified target and environment bounds. Keep this prototype off live machinery.
 
@@ -54,7 +54,7 @@ node tools/inspect_wasm.mjs direct.wasm --check Module.lean
 
 ### Does the binary compute the right values?
 
-The [translation validator](validation/README.md) checks a direct Wasm file against the controller words in a separately generated and checked `Timing.lean`. It compares all 128 output bytes, retained state, fault priority and possible traps over symbolic inputs. All five [released controllers](research/results/validation.json) passed. The validator also caught 13 single-byte changes that left the path counts unchanged. One lowered the diverter deadline by just 1 µs.
+The [translation validator](validation/README.md) checks a direct Wasm file against the controller words in a separately generated and checked `Timing.lean`. It compares all 128 output bytes, retained state, fault priority and possible traps over symbolic inputs. The [five scan examples](research/results/validation.json) and [three route controllers](research/results/route-validation.json) passed. The validator also caught 13 single-byte changes that left the path counts unchanged. One lowered the diverter deadline by just 1 µs.
 
 ## Why deadlines alone miss errors
 
@@ -77,7 +77,19 @@ To find a start time around existing tasks, use `place`. Only the first task can
 cargo run -- place examples/diverter.cw profiles/pac.host examples/thermal.cw profiles/thermal-slot.host examples/level.cw profiles/level-slot.host
 ```
 
-### Can this desktop meet the example assumptions?
+## Different rates and stored samples
+
+A [three-node route](networks/cooling.route) connects a 500 µs probe, a 750 µs filter and a 1 ms fan controller. At handoff the current sample can be **922 µs** old. The filter averages two readings. The previous one can be **1,922 µs** old. Use `fresh` for the current reading and a separate `history` budget for the values carried through state.
+
+```sh
+cargo run -- route networks/cooling.route
+cargo run -- route networks/cooling.route --replay networks/temperatures.trace
+cargo run -- route networks/cooling.route --verify
+```
+
+The last command checks the three tasks and a proof over all integer releases. [Move both phases and drop a packet](https://ox24.github.io/clockwing/route.html) in the browser or read [the model and limits](docs/routes.md). An independent event calendar agreed with the CLI on all 750,000 phase pairs under each of two history limits.
+
+## Can this desktop meet the example assumptions?
 
 The [Windows observations](research/results/desktop/observations.json) contradict them. The 20 µs wake-up allowance failed on 14,934 of 15,000 releases. Use the first command below to see a failing audit. It exits with a nonzero status. The second runs a new local experiment for about 15 seconds without changing thread priority.
 
@@ -109,6 +121,8 @@ python tools/build.py --verify
 python tools/adversarial.py
 python research/study.py
 python research/audit.py
+python research/routes.py --check
+node tools/test_route.cjs
 python tools/site.py
 ```
 

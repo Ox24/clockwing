@@ -2,11 +2,17 @@ use clockwing_lang::{analyze, compile, prove, replay, rust, Check, Profile};
 use std::io::{IsTerminal, Write};
 use std::process::{Command, Stdio};
 use std::{env, fs, process::ExitCode};
-const HELP: &str = "Clockwing 0.1.0   times in microseconds
+mod route;
+
+const HELP: &str = concat!(
+    "Clockwing ",
+    env!("CARGO_PKG_VERSION"),
+    "   times in microseconds
   clockwing check TASK HOST
   clockwing verify TASK HOST   (requires lean and z3 on PATH)
   clockwing audit TASK HOST OBSERVATIONS.csv
   clockwing schedule TASK HOST [TASK HOST ...]
+  clockwing route ROUTE [--verify | --lean | --sweep | --replay TRACE]
   clockwing place TASK HOST [FIXED_TASK FIXED_HOST ...]
   clockwing prove TASK [maximum transitions, default 100000]
   clockwing run TASK HOST TRACE
@@ -16,7 +22,8 @@ const HELP: &str = "Clockwing 0.1.0   times in microseconds
   clockwing vc TASK > Scan.lean
   clockwing lean TASK HOST > Instance.lean
   clockwing wasm TASK HOST [new-file.wasm]
-  clockwing build TASK HOST > controller.rs";
+  clockwing build TASK HOST > controller.rs"
+);
 
 fn read(path: &str) -> Check<String> {
     fs::read_to_string(path).map_err(|e| format!("{path} — {e}"))
@@ -95,6 +102,9 @@ fn run(a: &[String]) -> Check<String> {
     }
     if a.len() < 2 {
         return Err(HELP.into());
+    }
+    if a[0] == "route" {
+        return route::run(&a[1..]);
     }
     if matches!(a[0].as_str(), "schedule" | "place") {
         if a.len().is_multiple_of(2) || a.len() > 257 {
