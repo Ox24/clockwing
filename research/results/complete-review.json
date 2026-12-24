@@ -1,0 +1,25 @@
+{
+  "manifest_sha256": "04676f36dcde8694460d68cfb412c5d60d8b3a252456cfef3058b23a1e0eb3d6",
+  "tasks": [
+    {
+      "opcodes": {
+        "begin": 135,
+        "finish": 52,
+        "joint": 187
+      },
+      "profile": "../profiles/local.host",
+      "sha256": {
+        "binary": "8e61f5d647577749f9ddfac57dd0de6888fc7cd7fe5e0f40187ef4230d797b8d",
+        "profile": "897132285782a04f37aea95f1be4a80c03d368357ec51b8ea4f88b665366ec80",
+        "source": "98cc514bc81603c27c63d62c675ba7ebf319d34f4e7b10adb2c994615c95031c"
+      },
+      "sizes": [
+        442,
+        122,
+        1759
+      ],
+      "source": "../paper/examples/complete.cw"
+    }
+  ],
+  "theorem": "ReviewSystem.deadlines"
+}

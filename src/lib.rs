@@ -12,6 +12,7 @@ pub use audit::audit;
 mod vc;
 pub use vc::vc;
 mod schedule;
+pub mod system;
 pub use schedule::{place, schedule, separation, Placement};
 mod emit;
 mod object;
@@ -27,7 +28,7 @@ pub mod lookback;
 mod reach;
 pub mod refine;
 mod timing;
-pub use compiler::{compile, Program};
+pub use compiler::{compile, Instance, Program};
 pub use reach::{prove, Coverage};
 pub use timing::{analyze, capacity, Link, Profile, Report, Window};
 

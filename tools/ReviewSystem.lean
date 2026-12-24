@@ -1,0 +1,25 @@
+/- Trusted prelude for the independent system replay. The proposal computes
+   each reservation separately from the counted operations. The checker
+   re-evaluates both sides of the claimed one-nanosecond boundary. -/
+import FirstScan
+import ReviewInput
+set_option autoImplicit false
+set_option maxHeartbeats 32000000
+set_option maxRecDepth 50000
+set_option Elab.async false
+namespace ReviewSystem
+#clockwing_config
+
+theorem parsed : ClockwingSystem.load manifest = some settings := by decide +kernel
+#print axioms parsed
+
+noncomputable def charge (c : ClockwingLower.Transfer.Caps) : Nat :=
+  let m := settings.target
+  let work := m.both c
+  let available := m.width - m.loss
+  work + ((work + available - 1) / available) * m.loss
+
+noncomputable def proposal (n : Nat) (src cfg file : List Nat) (i : ClockwingFront.Image)
+    (h : ClockwingFront.Host) (c : ClockwingLower.Transfer.Caps) : ClockwingSystem.Entry :=
+  ⟨settings.tasks.getD n ([],[]),src,cfg,file,
+    ⟨i.header.period*1000,h.phase*1000,h.jitter*1000+charge c⟩,c⟩

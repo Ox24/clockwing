@@ -3,11 +3,14 @@
 use crate::{compiler::Kind, Profile, Program};
 use std::fmt::Write;
 
-pub(super) fn append(s: &mut String, p: &Program, h: &Profile, c: i64) {
+pub(super) fn append(s: &mut String, p: &Program, h: &Profile, c: i64, shared: bool) {
     let Some(j) = p.clock() else { return };
     let period = p.period;
-    s.push_str(&include_str!("../../proofs/Timer.lean").replacen("import Std", "", 1));
-    s.push_str(include_str!("../../proofs/Blocks.inc"));
+    if !shared {
+        s.push_str(&include_str!("../../proofs/Timer.lean").replacen("import Std", "", 1));
+        s.push_str(&include_str!("../../proofs/Templates.lean").replacen("import IR", "", 1));
+        s.push_str(include_str!("../../proofs/Blocks.inc"));
+    }
     writeln!(
         s,
         "

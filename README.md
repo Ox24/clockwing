@@ -9,7 +9,7 @@
 
 A program states what each task computes, how it responds to faults and when its output must be ready. The Rust compiler checks bounded arithmetic and memory use, then emits Rust or import-free WebAssembly. A finite explorer, Z3 and Lean check different properties of the program.
 
-[Learn the language](https://ox24.github.io/clockwing/) · [Open the workbench](https://ox24.github.io/clockwing/lab.html?task=thermal) · [Download the tools](https://github.com/Ox24/clockwing/releases/latest) · [Reference](docs/language.md) · [Proofs](docs/verification.md) · [Architecture](#design-decisions) · [Research](https://ox24.github.io/clockwing/#paper)
+[Read the language paper](https://ox24.github.io/clockwing/clockwing-language.pdf) · [Learn the language](https://ox24.github.io/clockwing/) · [Open the workbench](https://ox24.github.io/clockwing/lab.html?task=thermal) · [Download the tools](https://github.com/Ox24/clockwing/releases/latest) · [Reference](docs/language.md) · [Proofs](docs/verification.md) · [Architecture](#design-decisions) · [Research](https://ox24.github.io/clockwing/#paper)
 
 > **Hard real-time scope.** Every release must meet its deadline. The proof is conditional on explicit worst-case bounds for execution, scheduling, interference and I/O. The example profiles use hypothetical numbers. This research prototype has no hardware timing or machine safety certification. Keep it off live machinery.
 
@@ -33,14 +33,15 @@ Times are in microseconds. The host releases this task every 10 ms. Its output m
 
 ## Verify the program
 
-Extract a [CLI kit](https://github.com/Ox24/clockwing/releases/latest) and run from its root. Replace `./clockwing` with `.\clockwing.exe` on Windows. From a source checkout, use `cargo run --` in its place. The first two commands need only the compiler. For the proof steps add Lean 4.19.0 and Z3 4.15.3 to your path.
+Extract a [CLI kit](https://github.com/Ox24/clockwing/releases/latest) and run from its root. Replace `./clockwing` with `.\clockwing.exe` on Windows. From a source checkout, use `cargo run --` in its place. The first two commands need only the compiler. For the proof steps add Lean 4.19.0 and Z3 4.15.3 to your path. The final independent review uses Python 3.11+, Lake and Lean.
 
 ```sh
 ./clockwing check examples/thermal.cw profiles/local.host
 ./clockwing prove examples/thermal.cw
 ./clockwing verify examples/thermal.cw profiles/local.host
 ./clockwing wasm examples/thermal.cw profiles/local.host fan.wasm
-./clockwing refine examples/thermal.cw profiles/local.host fan.wasm
+./clockwing attest examples/thermal.cw profiles/local.host fan.wasm
+python tools/review.py examples/thermal.cw profiles/local.host fan.wasm
 ```
 
 | Check | Expected result | A change that fails |
@@ -48,9 +49,57 @@ Extract a [CLI kit](https://github.com/Ox24/clockwing/releases/latest) and run f
 | `check` | 14 instructions, 1,280-byte workspace, response bounded by 58 µs | Set `deadline 57`. The compiler rejects the profile. |
 | `prove` | 2 reachable states, 332 transitions | Replace `temp < 65` by `temp < 64`. From the initial state, 64 leaves the fan off. |
 | `verify` | Z3 finds feasible inputs and no violation. Lean checks the register-level contract, layout and timing arithmetic. | The stronger postcondition gives Z3 an input of 64 and an old state of false. |
-| `wasm` then `refine` | Lean checks the exact file against the compiled program in a closed WebAssembly model. | A different controller's bytes fail the identity check. |
+| `wasm` then `attest` | Lean independently reads the source and profile, expands blocks and checks the exact file against the program in a restricted WebAssembly model. | A different controller's bytes fail the identity check. |
+| [`review.py`](docs/origin.md) | A fixed script checks the three files and exhibits a successful initial call, without using the compiler, Z3 or a submitted proof. | A task with `requires false` cannot supply this witness. |
 
 The example [host](profiles/local.host) reserves 10 µs from release to snapshot, 10 µs of fixed work, 2 µs per instruction and 10 µs through handoff. The worst-case sum is `10 + 10 + 14 × 2 + 10 = 58` µs. The condition is inclusive. Try [58 µs](https://ox24.github.io/clockwing/lab.html?task=thermal&deadline=58) and [57 µs](https://ox24.github.io/clockwing/lab.html?task=thermal&deadline=57). A rejection means the model cannot guarantee the deadline. The proof does not measure a particular processor.
+
+The postcondition above still permits a fan that always runs. In the [full contract](paper/examples/complete.cw), three additional clauses specify switch-off at 55, retention between the thresholds and agreement between state and output. This version has 30 instructions and a local response bound of 90 µs. [Edit the complete program](https://ox24.github.io/clockwing/project.html?project=complete).
+
+## Compose a program from blocks
+
+A block has typed pins, its own state and executable contracts. Each `use` creates a separate instance. In [Merge](blocks/merge.cw) a selector gives two request lines their own history.
+
+```text
+block Confirm
+input request : bool
+input clear : bool
+output ready : bool
+state previous : bool = false
+requires !request || clear
+next previous = request
+write ready = previous && request
+ensures !result(ready) || clear
+end
+```
+
+Inside the selector, `use w = Confirm(request = west, clear = clear)` and `use e = Confirm(request = east, clear = clear)` produce `w.ready` and `e.ready`. The compiler checks the pin types. The caller must establish each block’s precondition. Lean checks that the two histories use different state cells.
+
+[Break the east interlock](https://ox24.github.io/clockwing/lab.html?task=merge&interlock=off) to see a one-release counterexample. Compare [two independent timer channels](blocks/pair.cw) and [two signed peak detectors](blocks/stereo.cw). Read the [block semantics](docs/language.md#reusable-blocks) and [source-to-file proof](docs/origin.md).
+
+## Prove hard deadlines for several tasks
+
+The [project editor](https://ox24.github.io/clockwing/project.html) builds a manifest, source files, host profiles, direct guests and a proof proposal as one project. Use Lean locally to check it. For the supplied [three-task system](systems/control.cws) in the CLI kit, run
+
+```sh
+./clockwing system systems/control.cws
+./clockwing system systems/control.cws --check systems/generated/control
+python tools/review_system.py systems/control.cws systems/generated/control
+```
+
+The first command reports the proposed bounds. The second verifies the files and proof. The third derives the claim independently from the data. In a checkout, generate a new directory with `cargo run --release -- system systems/control.cws --emit review-files` and use it in place of `systems/generated/control`.
+
+| Task | Period | Latest handoff after release | Deadline |
+|---|---:|---:|---:|
+| Thermal | 10 ms | 32,252 ns | 200,000 ns |
+| Merge | 1 ms | 32,924 ns | 180,000 ns |
+| Pair | 1 ms | 33,732 ns | 200,000 ns |
+
+These bounds use the exact guest operations, up to 128 byte accesses in each direction and hypothetical target prices. The processor must supply at least 4,000 ns of service in every 5,000 ns interval. Lean checks both sides of the last clock read and separates reservations for **all releases**. The resulting bounds can be tighter than the coarser profile arithmetic above.
+
+[One nanosecond matters](docs/systems.md#the-fault-that-finishes-one-nanosecond-late). With a 58,000 ns deadline, a normal response can finish at 57,996 ns and a stale-input fallback at exactly 58,000 ns. Add one nanosecond to the publication cost. The normal response still succeeds, but a permitted fallback now finishes at 58,001 ns. [The counterexample](systems/Boundary.lean.inc) is proved using the actual file under the changed target model. [Inspect it](https://ox24.github.io/clockwing/project.html?project=late).
+
+Read [the deadline theorem and deployment assumptions](docs/systems.md) or the [14-page language preprint](output/pdf/clockwing-language.pdf). The endpoint is host handoff. Physical actuation needs additional evidence.
 
 ## Design decisions
 
@@ -61,7 +110,7 @@ The example [host](profiles/local.host) reserves 10 µs from release to snapshot
 | Fixed storage | The Rust `no_std` core needs no heap while executing. Account separately for the stack, immutable program and host buffers. Direct WebAssembly has one fixed memory page. |
 | Executable contracts | Input, assertion, postcondition and timing checks remain active at runtime. A detected fault discards staged changes, resets state and requests declared fallback outputs. |
 | Separate host profile | Reuse the program with a different execution or I/O model. Validate worst-case bounds for each deployment, including fault paths. |
-| Separate proof artifacts | Inspect exactly which claims Lean checked. Source translation, model fidelity, the runtime and physical timing need additional evidence. |
+| Separate proof artifacts | Recheck the source, host and actual binary without trusting the compiler. Model fidelity, engine behavior, dispatch and physical timing need target-specific evidence. |
 
 The [language guide](docs/language.md), [verification guide](docs/verification.md) and [comparison with Rattle](docs/rattle.md) explain the design. Host adapters cover [PLC and PAC process images](docs/hosts.md), [distributed control](docs/routes.md) and [device timing](docs/domain.md). A late fallback is still a deadline miss.
 
@@ -218,7 +267,7 @@ cargo run -q -- smt examples/limit.cw > scan.smt2
 z3 scan.smt2
 ```
 
-Use UTF-8 redirection, for example Bash or PowerShell 7. Lean 4.19 checks the [timing lemmas](proofs/Rules.lean), concrete bounds and generated functional propositions. Z3 should report `sat` then `unsat`. The source front end, verification model, native kernel and machine code, runtime and target bounds remain trusted. The separate `refine` command also checks the direct WebAssembly file. [See the precise scope and failure cases](docs/verification.md) and [compare the controller image with Lean](docs/object.md).
+Use UTF-8 redirection, for example Bash or PowerShell 7. Lean 4.19 checks the [timing lemmas](proofs/Rules.lean), concrete bounds and generated functional propositions. Z3 should report `sat` then `unsat`. The register-level check trusts source translation. Use [`attest` or the fixed reviewer](docs/origin.md) for a claim tied to the source files and direct WebAssembly. Semantics, runtime, native kernel and machine code, and target bounds remain separate review obligations. [See the precise scope and failure cases](docs/verification.md) and [compare the controller image with Lean](docs/object.md).
 
 ## Build and reproduce
 
@@ -229,6 +278,12 @@ python tools/build.py --verify
 python tools/check_delivery.py --full
 python tools/check_tracking.py
 python tools/adversarial.py
+python tools/test_project.py
+python research/language.py --check
+python research/origins.py --check
+python tools/review_system.py systems/control.cws dist/systems/control --compare research/results/system-review.json
+node research/blocks.mjs --check
+node research/system.mjs --check
 python research/study.py
 python research/audit.py
 python research/routes.py --check
@@ -238,7 +293,7 @@ node tools/test_latches.cjs
 python tools/site.py
 ```
 
-The full build uses Python 3.10+, Node 20+, Lean and Z3. It emits native and Wasm targets, replays 60,000 scans against an independent oracle and checks generated proofs. To reproduce the [count experiment](research/results/paths.json), install the [validation dependencies](validation/README.md) and run `python research/paths.py --check`. Both Wasm backends also passed the [same corpus under Wasmtime](research/README.md#second-engine-check). Open `dist/offline/index.html` to try the workbench without a server. For a compile-only bare-metal ARM check, install `rustup target add thumbv7em-none-eabihf` and add `--arm` to the build command. Follow the [C, EtherCAT and ARM checks](docs/domain.md#c-and-ethercat-experiments) to run the compiled adapters. The [research log](research/README.md#device-latches-and-lost-writes-in-version-060) covers the 16,777,216 detector and loss pairs.
+The full build uses Python 3.11+, Node 20+, Lean and Z3. It emits native and Wasm targets, replays 60,000 scans against an independent oracle and checks generated proofs. To reproduce the [count experiment](research/results/paths.json), install the [validation dependencies](validation/README.md) and run `python research/paths.py --check`. Both Wasm backends also passed the [same corpus under Wasmtime](research/README.md#second-engine-check). Open `dist/offline/index.html` to try the workbench without a server. For a compile-only bare-metal ARM check, install `rustup target add thumbv7em-none-eabihf` and add `--arm` to the build command. Follow the [C, EtherCAT and ARM checks](docs/domain.md#c-and-ethercat-experiments) to run the compiled adapters. The [research log](research/README.md#device-latches-and-lost-writes-in-version-060) covers the 16,777,216 detector and loss pairs.
 
 For a distributable compiler, use `python tools/toolchain.py --windows` with the Windows MSVC toolchain, or `python tools/toolchain.py --linux` with the x86-64 musl target and Rust's `rust-lld` linker. The build [remaps source paths](https://doc.rust-lang.org/rustc/remap-source-paths.html) for every local crate. The browser build checks the raw module before encoding and the offline package verifies the embedded copy. Run `python tools/test_toolchain.py` for the path and stale-file controls.
 

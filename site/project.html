@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fbf8ef">
+  <meta name="description" content="Build a multi-task Clockwing project, inspect its hard response bounds, and export the source, WebAssembly and proof for independent checking.">
+  <link rel="canonical" href="https://ox24.github.io/clockwing/project.html">
+  <link rel="icon" href="brand/icon.svg">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="project.css">
+  <title>Project workbench · Clockwing</title>
+  <script defer src="engine.js"></script>
+  <script defer src="project-data.js"></script>
+  <script defer src="evidence.js"></script>
+  <script defer src="project.js"></script>
+  <script defer src="project-ui.js"></script>
+</head>
+<body class="guide project">
+<a class="skip" href="#main">Skip to content</a>
+<header><nav class="wrap"><a href="index.html" class="brand"><img src="brand/clockwing.svg" alt="Clockwing" width="193" height="38"></a>
+<div><a href="index.html#language">Language</a><a href="index.html#proof">Verification</a><a href="lab.html">Task workbench</a><a href="#review">Check with Lean</a><a href="clockwing-language.pdf">Read paper ↗</a></div></nav></header>
+<main id="main" class="wrap lab">
+  <p class="eyebrow">Clockwing &nbsp; / &nbsp; 0.7.0</p>
+  <div class="row heading">
+    <h1>Project workbench</h1>
+    <div class="pick"><label for="preset">Project</label>
+      <select id="preset">
+        <option value="control">Three periodic tasks</option>
+        <option value="complete">Full fan contract</option>
+        <option value="strict">Tight deadline</option>
+        <option value="late">Late fallback</option>
+      </select>
+    </div>
+  </div>
+  <p class="lead" id="description">Edit a program, its host profile or the shared processor contract. Check the project and download the exact files for verification.</p>
+  <section class="project-grid" aria-label="Project editor">
+    <div class="edit-panel">
+      <div class="files">
+        <label for="file">File</label><select id="file" disabled></select>
+        <button id="resetFile" disabled>Reset file</button>
+      </div>
+      <textarea id="code" aria-label="Editable file contents" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" disabled></textarea>
+      <div class="tail"><span id="measure">Loading project…</span><button id="analyze" class="button" disabled>Check project <span aria-hidden="true">→</span></button></div>
+    </div>
+    <div class="findings">
+      <p class="eyebrow">Compiler results</p>
+      <div id="statusBox" role="status" aria-live="polite">
+        <strong id="verdict">Loading the compiler…</strong>
+        <p id="reason"></p>
+      </div>
+      <div id="results"></div>
+      <div class="package">
+        <button id="archive" class="button" disabled>Download for Lean <span aria-hidden="true">↓</span></button>
+        <span id="saved" role="status"></span>
+        <p>Source, profiles, manifest, WebAssembly, schedule and proposed proof. <a class="under" href="#review">Verify locally ↓</a></p>
+      </div>
+    </div>
+  </section>
+  <div class="footnote"><p>Edits stay in this tab until you close or reload it. Project files keep their original names. All compilation runs locally.</p>
+    <p>Use <kbd>Ctrl</kbd> + <kbd>Enter</kbd> to check.</p></div>
+  <details id="detail">
+    <summary>Full compiler report</summary>
+    <pre id="report"></pre>
+  </details>
+  <section class="section" id="review">
+    <p class="eyebrow">Independent verification</p>
+    <h2>Check the files you built</h2>
+    <p class="deck">The browser checks the proposed schedule and explores up to 50,000 transitions per program. It generates proof text. Run Lean locally to establish the claim for these files.</p>
+    <div class="guide-pair">
+      <div>
+        <h3>Using Clockwing</h3>
+        <p>Extract the project ZIP and open a terminal in it. Put Clockwing 0.7.0, Lean 4.19.0 and Z3 4.15.3 on your path. This command regenerates the evidence, compares the supplied files and checks the proofs.</p>
+      </div>
+      <div class="codebox cli"><div>Terminal <button data-copy="cli">Copy command</button></div>
+<pre><code id="cli">clockwing system systems/deployment.cws --check generated</code></pre></div>
+    </div>
+    <div class="guide-pair">
+      <div>
+        <h3>Using an independent checker</h3>
+        <p>Use the checker from a trusted source kit with Python, Lake and Lean. Replace the first path with the location of that kit. This route reads the manifest, programs, profiles and numbered binaries. It ignores supplied proof text.</p>
+      </div>
+      <div class="codebox cli"><div>Terminal <button data-copy="independent">Copy command</button></div>
+<pre><code id="independent">python /path/to/clockwing/tools/review_system.py systems/deployment.cws generated</code></pre></div>
+    </div>
+    <div class="actions"><a href="https://github.com/Ox24/clockwing/releases/tag/v0.7.0" class="button">Get the toolchain ↗</a><a href="https://github.com/Ox24/clockwing/blob/main/docs/systems.md" class="under">Deployment reference ↗</a><a href="clockwing-language.pdf#page=7" class="under">Deadline theorem ↗</a></div>
+  </section>
+  <section class="section" id="contract">
+    <p class="eyebrow">Model and limits</p>
+    <h2>What the deadline covers</h2>
+    <dl class="guide-grid">
+      <div><dt>Source and host</dt><dd>A task specifies a period, deadline and maximum sample age in microseconds. Its host profile sets a wake delay, preparation cost, publication allowance and phase. A late fallback is a missed deadline.</dd></div>
+      <div><dt>Processor contract</dt><dd>The manifest uses nanoseconds. <code>supply 5000 loss 1000</code> requires at least 4,000 ns of processor availability in every 5,000 ns interval. <code>opcode</code>, <code>entry</code> and <code>exit</code> bound CPU demand, including host overhead.</dd></div>
+      <div><dt>Handoff and interference</dt><dd>The proof covers both guest stages, up to 128 byte accesses in each direction and every release pair on one processor. It assumes the dispatcher honors each reservation, the host stays ready and its timestamps are trustworthy.</dd></div>
+    </dl>
+    <aside class="notice"><strong>Research software.</strong> The example costs are hypothetical. A target deployment needs defensible worst-case bounds for its exact hardware, runtime and I/O path. The deadline ends at host handoff. Physical actuation needs additional evidence.</aside>
+  </section>
+</main>
+<footer><div class="wrap row"><a class="under" href="index.html">← Language guide</a><a class="under" href="https://github.com/Ox24/clockwing">Source on GitHub ↗</a></div></footer>
+</body>
+</html>

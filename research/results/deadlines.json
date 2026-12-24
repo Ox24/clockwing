@@ -1,0 +1,221 @@
+{
+  "units": "nanoseconds unless clock or age (microseconds)",
+  "family": "periodic contiguous interruptions, every integer offset",
+  "strict": {
+    "manifest": "190676de560711ef66f4c1a9ed2192b2807598730dee245f7bf187d50a692a9b",
+    "guest": "20a82863bfe951710df58e6ee85cec45d276bea271d3ad59ca17189dd38dcfb8",
+    "deadline": 58000,
+    "fields": {
+      "supply": 5000,
+      "loss": 1000,
+      "opcode": 4,
+      "entry": 23528,
+      "exit": 4720,
+      "memory": 65536
+    },
+    "reports": [
+      {
+        "age": 0,
+        "offsets": 5000,
+        "earliest": 56996,
+        "latest": 57996,
+        "early": 5000,
+        "equal": 0,
+        "late": 0,
+        "first": {
+          "age": 0,
+          "offset": 0,
+          "at": 0,
+          "wake": 10000,
+          "clock": 48,
+          "writes": 1536,
+          "begin": 82,
+          "finish": 51,
+          "reads": 768,
+          "status": 0,
+          "out": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "cpuFirst": 30000,
+          "cpuLast": 7996,
+          "gate": 48000,
+          "handoff": 57996,
+          "response": 57996,
+          "margin": 4
+        }
+      },
+      {
+        "age": 1,
+        "offsets": 5000,
+        "earliest": 56996,
+        "latest": 58000,
+        "early": 3000,
+        "equal": 2000,
+        "late": 0,
+        "first": {
+          "age": 1,
+          "offset": 0,
+          "at": 0,
+          "wake": 10000,
+          "clock": 48,
+          "writes": 1536,
+          "begin": 82,
+          "finish": 52,
+          "reads": 768,
+          "status": 8,
+          "out": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "cpuFirst": 30000,
+          "cpuLast": 8000,
+          "gate": 48000,
+          "handoff": 58000,
+          "response": 58000,
+          "margin": 0
+        }
+      }
+    ]
+  },
+  "late": {
+    "manifest": "d24adbfdac0b1bdc6cd500989a26cd0f64e90a78df750b04fdab6ff53de0a1fa",
+    "guest": "20a82863bfe951710df58e6ee85cec45d276bea271d3ad59ca17189dd38dcfb8",
+    "deadline": 58000,
+    "fields": {
+      "supply": 5000,
+      "loss": 1000,
+      "opcode": 4,
+      "entry": 23528,
+      "exit": 4721,
+      "memory": 65536
+    },
+    "reports": [
+      {
+        "age": 0,
+        "offsets": 5000,
+        "earliest": 56997,
+        "latest": 57997,
+        "early": 5000,
+        "equal": 0,
+        "late": 0,
+        "first": {
+          "age": 0,
+          "offset": 0,
+          "at": 0,
+          "wake": 10000,
+          "clock": 48,
+          "writes": 1536,
+          "begin": 82,
+          "finish": 51,
+          "reads": 768,
+          "status": 0,
+          "out": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "cpuFirst": 30000,
+          "cpuLast": 7997,
+          "gate": 48000,
+          "handoff": 57997,
+          "response": 57997,
+          "margin": 3
+        }
+      },
+      {
+        "age": 1,
+        "offsets": 5000,
+        "earliest": 56997,
+        "latest": 58001,
+        "early": 2999,
+        "equal": 1,
+        "late": 2000,
+        "first": {
+          "age": 1,
+          "offset": 0,
+          "at": 0,
+          "wake": 10000,
+          "clock": 48,
+          "writes": 1536,
+          "begin": 82,
+          "finish": 52,
+          "reads": 768,
+          "status": 8,
+          "out": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "cpuFirst": 30000,
+          "cpuLast": 8001,
+          "gate": 48000,
+          "handoff": 58001,
+          "response": 58001,
+          "margin": -1
+        }
+      }
+    ]
+  },
+  "control": {
+    "manifest": "f1adda26c16c3fd5e9ffc9222f4639188502e0733b61dbf8ba8da0a7f296e0d6",
+    "fields": {
+      "supply": 5000,
+      "loss": 1000,
+      "opcode": 4,
+      "entry": 6000,
+      "exit": 1500,
+      "memory": 196608
+    },
+    "horizon": 10000000,
+    "jobsPerOffset": 21,
+    "minimumGap": 7076,
+    "summary": [
+      {
+        "name": "Thermal",
+        "guest": "32f6b66e27b2fd66e0eabc48a3ae945cd399282fbf85a8626d6aea162fbca732",
+        "deadline": 200000,
+        "total": 5000,
+        "earliest": 21253,
+        "latest": 32252,
+        "minimumMargin": 167748,
+        "status": {
+          "0": 4500,
+          "8": 500
+        }
+      },
+      {
+        "name": "Merge",
+        "guest": "7836a5b9afa7d7663f644dca59683dfba3097873994ac4f4b4dc454853b8c32b",
+        "deadline": 180000,
+        "total": 50000,
+        "earliest": 21917,
+        "latest": 32924,
+        "minimumMargin": 147076,
+        "status": {
+          "0": 45000,
+          "8": 5000
+        }
+      },
+      {
+        "name": "Pair",
+        "guest": "abd75998fc5a62c11435fa86a3f16c60543ff66f0a726312b41f52ace32d0537",
+        "deadline": 200000,
+        "total": 50000,
+        "earliest": 22681,
+        "latest": 33732,
+        "minimumMargin": 166268,
+        "status": {
+          "0": 45000,
+          "8": 5000
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "manifest_sha256": "190676de560711ef66f4c1a9ed2192b2807598730dee245f7bf187d50a692a9b",
+  "tasks": [
+    {
+      "opcodes": {
+        "begin": 82,
+        "finish": 52,
+        "joint": 134
+      },
+      "profile": "../profiles/local.host",
+      "sha256": {
+        "binary": "20a82863bfe951710df58e6ee85cec45d276bea271d3ad59ca17189dd38dcfb8",
+        "profile": "897132285782a04f37aea95f1be4a80c03d368357ec51b8ea4f88b665366ec80",
+        "source": "762c86ca60b4b9b8313cea9fa0ce0284eade0020b6a23079be40e85a7c59ed0f"
+      },
+      "sizes": [
+        307,
+        122,
+        1370
+      ],
+      "source": "strict.cw"
+    }
+  ],
+  "theorem": "ReviewSystem.deadlines"
+}

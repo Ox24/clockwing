@@ -7,7 +7,7 @@ use clockwing_lang::{
 };
 use std::io::Read;
 
-fn binary(path: &str, limit: usize) -> Check<Vec<u8>> {
+pub(super) fn binary(path: &str, limit: usize) -> Check<Vec<u8>> {
     let file = std::fs::File::open(path).map_err(|e| format!("{path} — {e}"))?;
     let mut bytes = Vec::new();
     file.take(limit as u64 + 1)
@@ -19,7 +19,7 @@ fn binary(path: &str, limit: usize) -> Check<Vec<u8>> {
     Ok(bytes)
 }
 
-fn compare(path: &str, script: &str) -> Check<()> {
+pub(super) fn compare(path: &str, script: &str) -> Check<()> {
     let text = String::from_utf8(binary(path, script.len() * 2)?)
         .map_err(|_| "certificate must be UTF-8")?;
     if text.replace("\r\n", "\n") != script {
@@ -31,7 +31,7 @@ fn compare(path: &str, script: &str) -> Check<()> {
     Ok(())
 }
 
-fn check_declarations(log: &str, b: &Bounds, clock: bool, quote: bool) -> Check<()> {
+pub(super) fn declarations(log: &str) -> Check<std::collections::BTreeSet<&str>> {
     let mut declarations = std::collections::BTreeSet::new();
     for line in log.lines() {
         let line = line.trim();
@@ -62,6 +62,32 @@ fn check_declarations(log: &str, b: &Bounds, clock: bool, quote: bool) -> Check<
         }
         declarations.insert(name.trim_matches('\''));
     }
+    Ok(declarations)
+}
+
+fn check_origin(log: &str, full: bool) -> Check<()> {
+    let checked = declarations(log)?;
+    for name in [
+        "Scan.layout",
+        "Origin.expansion",
+        "Origin.configuration",
+        "Origin.cells",
+        "Origin.budgets",
+        "Origin.separate",
+        "Origin.schedule",
+    ] {
+        if !checked.contains(name) {
+            return Err(format!("missing checked Lean declaration {name}"));
+        }
+    }
+    if full != checked.contains("Origin.from_source") {
+        return Err("wrong source proof scope".into());
+    }
+    Ok(())
+}
+
+fn check_declarations(log: &str, b: &Bounds, clock: bool, quote: bool) -> Check<()> {
+    let declarations = declarations(log)?;
     for key in [
         "Scan.shape",
         "Scan.layout",
@@ -103,12 +129,40 @@ fn check_declarations(log: &str, b: &Bounds, clock: bool, quote: bool) -> Check<
     Ok(())
 }
 
-pub(super) fn run(p: &Program, h: &Profile, args: &[String]) -> Check<String> {
+pub(super) fn expand(
+    p: &Program,
+    h: &Profile,
+    source: &str,
+    profile: &str,
+    args: &[String],
+) -> Check<String> {
+    let script = refine::expansion(p, h, source, profile)?;
+    match args {
+        [] => (),
+        [mode] if mode == "--lean" => return Ok(script),
+        [mode, path] if mode == "--check" => compare(path, &script)?,
+        _ => return Err(HELP.into()),
+    }
+    let log = checker("lean", &["--tstack=65536", "--stdin"], script)?;
+    check_origin(&log, false)?;
+    Ok(format!("Checked {} source and {} profile bytes · {} instructions · {} instances · {} task cells\nLean checked the expansion, state ownership and conditional schedule. Use attest for functional obligations and the direct file.\n{log}",source.len(),profile.len(),p.code.len(),p.instances.len(),p.states.len()))
+}
+
+pub(super) fn run(
+    p: &Program,
+    h: &Profile,
+    args: &[String],
+    texts: Option<(&str, &str)>,
+) -> Check<String> {
     let file = &args[0];
     let bytes = binary(file, refine::MAX_BINARY)?;
+    let proof = || match texts {
+        Some((source, profile)) => refine::attest(p, h, source, profile, &bytes),
+        None => refine::certificate(p, h, &bytes),
+    };
     let supplied = match &args[1..] {
         [] => None,
-        [mode] if mode == "--lean" => return refine::certificate(p, h, &bytes),
+        [mode] if mode == "--lean" => return proof(),
         [mode, path] if mode == "--check" => Some(path),
         _ => return Err(HELP.into()),
     };
@@ -121,7 +175,7 @@ pub(super) fn run(p: &Program, h: &Profile, args: &[String]) -> Check<String> {
             .unwrap_or(bytes.len().min(expected.len()));
         return Err(format!("direct WebAssembly differs from this task and profile at byte {at} (zero based). No certificate accepted."));
     }
-    let script = refine::certificate(p, h, &bytes)?;
+    let script = proof()?;
     if let Some(path) = supplied {
         compare(path, &script)?;
     }
@@ -129,6 +183,10 @@ pub(super) fn run(p: &Program, h: &Profile, args: &[String]) -> Check<String> {
     feasible(p)?;
     let log = checker("lean", &["--tstack=65536", "--stdin"], script)?;
     check_declarations(&log, &bounds, p.clock().is_some(), false)?;
+    if let Some((source, profile)) = texts {
+        check_origin(&log, true)?;
+        return Ok(format!("Checked {} source, {} profile and {} WebAssembly bytes · Z3 feasibility and Lean proof\nIndependent expansion, private state, conditional schedule and verified behavior in the closed Wasm model\n{}\n{}",source.len(),profile.len(),bytes.len(),bounds.summary(true),log));
+    }
     Ok(format!("Checked {} bytes · Z3 feasibility and Lean proof\nIR contract, state and output ranges, arbitrary call histories, timing gates, fallback, encoding and decoding in the closed Wasm model\n{}\n{}",bytes.len(),bounds.summary(true),log))
 }
 

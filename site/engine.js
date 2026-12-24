@@ -11,6 +11,9 @@ async function loadEngine(local=window.clockwingOffline){
   function evaluate(mode,source,profile="",trace="",observations){
     const inputs=[source,profile,trace];
     if(observations!==undefined)inputs.push(observations);
+    return evaluateParts(mode,inputs);
+  }
+  function evaluateParts(mode,inputs){
     if(inputs.some(s=>s.includes("\0")))return {ok:false,text:"Embedded zero byte",metrics:[]};
     const bytes=enc.encode(inputs.join("\0"));
     const ptr=api.reserve(bytes.length);
@@ -20,7 +23,10 @@ async function loadEngine(local=window.clockwingOffline){
     const text=dec.decode(new Uint8Array(api.memory.buffer,api.result_ptr(),api.result_len()));
     return {ok,text,metrics:Array.from({length:16},(_,i)=>api.metric(i))};
   }
-  return {examples,evaluate};
+  function project(manifest,files,proof=false){
+    return evaluateParts(proof?27:26,[manifest,...Object.entries(files).flat()]);
+  }
+  return {examples,evaluate,project};
 }
 function retime(profile,values){
   for(const key of ["phase","skew","step"]){
@@ -37,4 +43,8 @@ function thermalVariant(text,{threshold,deadline}){
   if(threshold==="64")text=text.replace("ensures temp < 65","ensures temp < 64");
   if(["57","58"].includes(deadline))text=text.replace("deadline 200","deadline "+deadline);
   return text;
+}
+
+function mergeVariant(text,interlock){
+  return interlock==="off"?text.replace("east = east && clear","east = east"):text;
 }

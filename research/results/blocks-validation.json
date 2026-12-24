@@ -1,0 +1,60 @@
+{
+  "controllers": {
+    "merge": {
+      "accepting_initial_scan": "sat",
+      "counterexample_queries": {
+        "get": "unsat",
+        "prepare": "unsat",
+        "published_image": "unsat",
+        "put": "unsat",
+        "range_preservation": "unsat",
+        "refuse_begin": "unsat",
+        "refuse_finish": "unsat",
+        "retained_state": "unsat",
+        "status": "unsat",
+        "word": "unsat"
+      },
+      "image_sha256": "cf20fa78e2b410b579ab2dd8e6b60c093a6308649a998ccf69bbf9bf7f68cd10",
+      "slots": 52,
+      "wasm_sha256": "f78ccca2097cd972b022b8c5d351211809bab934354f755773b60f5c96921ff3"
+    },
+    "pair": {
+      "accepting_initial_scan": "sat",
+      "counterexample_queries": {
+        "get": "unsat",
+        "prepare": "unsat",
+        "published_image": "unsat",
+        "put": "unsat",
+        "range_preservation": "unsat",
+        "refuse_begin": "unsat",
+        "refuse_finish": "unsat",
+        "retained_state": "unsat",
+        "status": "unsat",
+        "word": "unsat"
+      },
+      "image_sha256": "f1f2d546919eb4e1f94efe2747109e215783132ac7e6792612ba3e52bf6a6f3f",
+      "slots": 61,
+      "wasm_sha256": "564e838cbda27063b3f4d71eca83c0bf43048b1a7af0f69ac0724a991a425ecd"
+    },
+    "stereo": {
+      "accepting_initial_scan": "sat",
+      "counterexample_queries": {
+        "get": "unsat",
+        "prepare": "unsat",
+        "published_image": "unsat",
+        "put": "unsat",
+        "range_preservation": "unsat",
+        "refuse_begin": "unsat",
+        "refuse_finish": "unsat",
+        "retained_state": "unsat",
+        "status": "unsat",
+        "word": "unsat"
+      },
+      "image_sha256": "4c7b131bad108d4865792410466b54257417dcb74015faa395a83ec775e5f58f",
+      "slots": 43,
+      "wasm_sha256": "71a0c75a818132720915a83e999b5667aefec81a181f8a08e8b027a182a2790f"
+    }
+  },
+  "wasmtime": "51.0.0",
+  "z3": "4.15.3"
+}

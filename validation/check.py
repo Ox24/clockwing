@@ -171,9 +171,9 @@ def validate(data, timing):
     return report
 
 
-def suite(kit=None, network=False, timed=False):
+def suite(kit=None, network=False, timed=False, blocks=False):
     files = {}
-    directory = "networks" if network else ("timed" if timed else "")
+    directory = "networks" if network else "timed" if timed else "blocks" if blocks else ""
     prefix = (f"{directory}/" if directory else "") + "generated/"
     if kit:
         with ZipFile(kit) as archive:
@@ -210,16 +210,17 @@ def main():
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--network", action="store_true", help="use the multi-rate controllers")
     group.add_argument("--timed", action="store_true", help="use the clocked controllers")
+    group.add_argument("--blocks", action="store_true", help="use the stateful block examples")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--compare", type=Path)
     args = parser.parse_args()
-    if bool(args.wasm) != bool(args.timing) or (args.wasm and (args.kit or args.network or args.timed)):
+    if bool(args.wasm) != bool(args.timing) or (args.wasm and (args.kit or args.network or args.timed or args.blocks)):
         parser.error("pass direct.wasm Timing.lean together or omit both to check all examples")
     try:
         if args.wasm:
             results = validate(args.wasm.read_bytes(), args.timing.read_bytes())
         else:
-            results = suite(args.kit, args.network, args.timed)
+            results = suite(args.kit, args.network, args.timed, args.blocks)
         if args.compare:
             require(json.loads(args.compare.read_bytes()) == results, "saved result differs")
         encoded = json.dumps(results, indent=2, sort_keys=True)

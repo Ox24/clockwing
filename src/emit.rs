@@ -4,10 +4,16 @@ mod blocks;
 
 /// Close the abstract obligations over the numbers selected by this front end.
 pub fn lean(p: &Program, h: &Profile) -> Check<String> {
+    timing(p, h, false)
+}
+
+pub(crate) fn timing(p: &Program, h: &Profile, shared: bool) -> Check<String> {
     let report = analyze(p, h);
     report.require()?;
     let mut s = String::from(include_str!("../proofs/IR.lean"));
-    s.push_str(&include_str!("../proofs/Rules.lean").replacen("import Std", "", 1));
+    if !shared {
+        s.push_str(&include_str!("../proofs/Rules.lean").replacen("import Std", "", 1));
+    }
     let listing = crate::vc::listing(p);
     let data = crate::words(p, h)?;
     let (t, d, f, n) = (p.period, p.deadline, p.fresh, p.code.len());
@@ -127,7 +133,7 @@ theorem ceiling (n : Int) :
         .unwrap();
     }
     s.push_str("#print axioms ceiling\nend Instance\n");
-    blocks::append(&mut s, p, h, c);
+    blocks::append(&mut s, p, h, c, shared);
     Ok(s)
 }
 

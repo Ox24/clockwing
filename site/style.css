@@ -292,3 +292,27 @@ td.ok{color:var(--teal)}td.fault{color:var(--rust);background:#fff1e7}
 
 .guide h1 span{white-space:nowrap}
 @media(max-width:350px){.guide .hero h1{font-size:38px}.guide .hero .eyebrow{font-size:11px}}
+
+#evidence{display:grid;grid-template-columns:1fr 1.25fr;gap:6%;border-top:1px solid var(--line);margin-top:42px;padding:48px 0}
+#evidence>div{min-width:0}
+#evidence h2{font-size:clamp(34px,3.8vw,48px)}
+#evidence h3{margin:0}
+#evidence p:not(.eyebrow){margin-top:15px;line-height:1.55;font-size:16px}
+#evidence .note{overflow-wrap:anywhere}
+#evidence pre{margin-top:14px;padding:15px 20px;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:4px;background:var(--ink);color:#eaf5ee;font:14px/1.5 var(--mono)}
+#evidence code{font:inherit}
+#evidence button{margin-top:20px}
+#location{margin-top:10px;font-size:14px}
+@media(max-width:760px){#evidence{grid-template-columns:1fr;gap:20px;padding:30px 0}#evidence pre{font-size:12px;padding:12px}}
+
+.guide .hero-paper{display:inline-block;margin-top:12px;font-size:15px}
+.guide .main-paper{max-width:890px;padding:27px 0 34px;border-block:1px solid var(--line);margin:31px 0}
+.main-paper .paper-title{font:400 clamp(25px,2.4vw,36px)/1.2 Georgia,serif;letter-spacing:-.025em;text-wrap:pretty}
+.guide .main-paper p+p{margin-top:14px}
+.guide .main-paper .actions{margin-top:20px}
+.guide .guide-pair h3{margin:0 0 12px}
+.guide .guide-pair p+p,.guide .guide-pair p+.under{margin-top:12px}
+.guide #blocks p+.under{display:inline-block}
+.guide #callWhy{min-height:4.7em}
+@media(min-width:990px){.guide #blocks,.guide #system{grid-template-columns:1fr 1.15fr}}
+@media(max-width:720px){.guide #callWhy{min-height:0}}

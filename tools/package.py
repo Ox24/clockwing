@@ -1,6 +1,6 @@
 """Make portable release archives from tested outputs, with an explicit file list.
 
-Pass --windows EXE and/or --linux BIN. Always produces the six manuscripts and the offline
+Pass --windows EXE and/or --linux BIN. Always produces the seven manuscripts and the offline
 workbench. The executables are copied, never run by this script.
 """
 import argparse
@@ -24,10 +24,10 @@ DIST = ROOT / "dist"
 DEST = DIST / "release"
 VERSION = re.search(r'^version = "([^"]+)"', (ROOT / "Cargo.toml").read_text(), re.M)[1]
 NAME = "clockwing-" + VERSION
-FILES = ("task.rs", "task.wasm", "direct.wasm", "Module.lean", "Delivery.lean", "Timing.lean", "Scan.lean", "scan.smt2",
+FILES = ("task.rs", "task.wasm", "direct.wasm", "Module.lean", "Delivery.lean", "Origin.lean", "Expansion.lean", "Timing.lean", "Scan.lean", "scan.smt2",
          "admission.txt", "listing.txt", "replay.txt", "guard.v", "Guard.lean")
 SOURCE_PATHS = ("Cargo.toml", "Cargo.lock", "lakefile.toml", "lake-manifest.json", "README.md", "CITATION.cff", "lean-toolchain",
-                "src", "tests", "kernel", "devices", "hosts", "examples", "networks", "timed", "profiles", "traces", "proofs",
+                "src", "tests", "kernel", "devices", "blocks", "systems", "hosts", "examples", "networks", "timed", "profiles", "traces", "proofs",
                 "research", "validation", "tools", "paper", "output/pdf", "brand", "docs", "site")
 
 
@@ -121,11 +121,12 @@ def main():
         if f"traces/{task.stem}.bus" in common:
             common[f"generated/{task.stem}/capture.txt"] = (DIST / task.stem / "capture.txt").read_bytes()
     common["generated/diverter/Quote.lean"] = (DIST / "diverter/Quote.lean").read_bytes()
-    for task in sorted(Path(p) for p in common if p.startswith("timed/") and p.endswith(".cw")):
-        for name in FILES:
-            common[f"timed/generated/{task.stem}/{name}"] = (DIST/"timed"/task.stem/name).read_bytes()
+    for group in ("timed", "blocks"):
+        for task in sorted(Path(p) for p in common if p.startswith(group + "/") and p.endswith(".cw")):
+            for name in FILES:
+                common[f"{group}/generated/{task.stem}/{name}"] = (DIST/group/task.stem/name).read_bytes()
     for node in sorted(Path(p) for p in common if p.startswith("networks/") and p.endswith(".cw")):
-        for file in ("direct.wasm", "Delivery.lean", "Timing.lean", "Scan.lean", "scan.smt2", "Module.lean", "guard.v", "Guard.lean"):
+        for file in ("direct.wasm", "Delivery.lean", "Expansion.lean", "Origin.lean", "Timing.lean", "Scan.lean", "scan.smt2", "Module.lean", "guard.v", "Guard.lean"):
             common[f"networks/generated/{node.stem}/{file}"] = (DIST/"networks"/node.stem/file).read_bytes()
     for file in ("Route.lean", "replay.csv", "timing.txt"):
         common["networks/generated/"+file] = (DIST/"networks"/file).read_bytes()
@@ -138,8 +139,15 @@ def main():
             names.extend([*FILES, "Tracking.lean"])
         for file in names:
             common[f"devices/generated/{n}/{file}"] = (DIST/"devices"/n/file).read_bytes()
+    for n,count in (("control",3),("strict",1),("complete",1)):
+        entries=["System.lean","schedule.txt"]+[f"task-{i}.wasm" for i in range(count)]
+        if n=="strict":
+            entries.append("Boundary.lean")
+        for entry in entries:
+            common[f"systems/generated/{n}/{entry}"]=(DIST/"systems"/n/entry).read_bytes()
     site = DIST / "offline"
-    for asset in ("index.html", "guide.js", "studies.html", "lab.html", "route.html", "route.js", "route.css", "route-data.js",
+    for asset in ("project.html", "project.css", "project.js", "project-ui.js", "project-data.js",
+                  "clockwing-language.pdf", "language-citation.bib", "index.html", "guide.js", "studies.html", "lab.html", "evidence.js", "route.html", "route.js", "route.css", "route-data.js",
                   "timer.js", "timer.css", "timer.html", "domain.html", "domain.css", "domain.js", "register.js",
                   "Tracking.lean", "clockwing-latches.pdf", "latch-citation.bib",
                   "engine.js", "inspector.js", "paths.js", "meter.js", "meter.css", "lab.js", "style.css", "timing.js", "guard.js", "Route.lean",
@@ -150,7 +158,7 @@ def main():
         common["workbench/" + asset] = (site / asset).read_bytes()
     embedded((ROOT/"site/compiler.wasm").read_bytes(), common["workbench/engine.js"])
     packages = []
-    for name in ("clockwing.pdf", "clockwing-routes.pdf", "clockwing-guard.pdf", "clockwing-timer.pdf", "clockwing-refinement.pdf", "clockwing-latches.pdf"):
+    for name in ("clockwing-language.pdf", "clockwing.pdf", "clockwing-routes.pdf", "clockwing-guard.pdf", "clockwing-timer.pdf", "clockwing-refinement.pdf", "clockwing-latches.pdf"):
         paper = DEST / name
         paper.write_bytes((ROOT / "output/pdf" / name).read_bytes())
         if common["workbench/" + name] != paper.read_bytes():

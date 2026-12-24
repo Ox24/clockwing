@@ -126,7 +126,11 @@ pub fn witness(p: &Program) -> String {
             }
             Op::Next(k, _) => format!("next_{}", p.states[k as usize]),
             Op::Assert(a) | Op::Ensure(a) => {
-                let label = format!("check_line_{}", p.lines[i]);
+                let mut label = format!("check_line_{}", p.lines[i]);
+                if let Some(call) = p.owner(i) {
+                    label.push('.');
+                    label.push_str(&call.path);
+                }
                 writeln!(query, "(define-fun {label} () Int v{a})").unwrap();
                 names.push(label);
                 continue;

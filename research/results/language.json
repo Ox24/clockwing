@@ -1,0 +1,73 @@
+{
+  "edits": {
+    "caller": "Assertion failed on release 1, input trace [[0, 1, 0]]\nline 7 in Merge.line.e (Confirm at line 22), slot 17\ninputs: west=0, east=1, clear=0\nprevious state: line.westFirst=1, line.w.previous=0, line.e.previous=0",
+    "deadline": "Thermal · REJECTED\n14 instructions · 1280 B workspace / 1536 B\n48 us work + 10 us jitter = 58 us / 57 us deadline\n-1 us local slack · 220 us freshness limit\nTiming ceiling with free phase · 13 instructions\n! response exceeds deadline",
+    "equality": "Thermal · ADMITTED under assumptions\n14 instructions · 1280 B workspace / 1536 B\n48 us work + 10 us jitter = 58 us / 58 us deadline\n0 us local slack · 220 us freshness limit\nTiming ceiling with free phase · 14 instructions",
+    "property": "Postcondition failed on release 1, input trace [[64]]\nline 9 in Thermal, slot 13\ninputs: temp=64\nprevious state: on=0"
+  },
+  "programs": {
+    "merge": {
+      "check": "Merge · ADMITTED under assumptions\n52 instructions · 1280 B workspace / 1536 B\n124 us work + 10 us jitter = 134 us / 180 us deadline\n46 us local slack · 180 us freshness limit\nTiming ceiling with free phase · 75 instructions",
+      "explore": "EXHAUSTIVE · 8 reachable states · 64 transitions · 0 rejected by preconditions",
+      "trace": [
+        "cycle fault westGate eastGate @line.westFirst @line.w.previous @line.e.previous",
+        "1 Ok 0 0 1 1 0",
+        "2 Ok 0 0 1 0 1",
+        "3 Ok 0 1 1 1 1",
+        "4 Ok 1 0 0 1 1",
+        "5 Ok 0 1 1 1 1",
+        "6 Ok 1 0 0 1 1",
+        "7 Late 0 0 1 0 0",
+        "8 Ok 0 0 1 1 1",
+        "9 Ok 1 0 0 1 1",
+        "10 Ok 0 0 0 0 0",
+        "11 Ok 0 0 0 1 1",
+        "12 Ok 0 1 1 1 1"
+      ]
+    },
+    "pair": {
+      "check": "Pair · ADMITTED under assumptions\n61 instructions · 1280 B workspace / 1536 B\n142 us work + 10 us jitter = 152 us / 200 us deadline\n48 us local slack · 200 us freshness limit\nSnapshot clock · 10 us jitter limit · consecutive jobs · 8 of 16 state cells\nleft.qualified · delay 2000 us · counter 0..3 · input slot 1 · block starts at 3 · first cell 0 · result slot 16\n  First high to qualifying handoff · 3151 us / 3180 us · sustained input, successful scans\n  Witness · first offset 1 us, intervening 0 us, job +3 offset 10 us, work 142 us\n  Delay ceiling at this instruction count · 2990 us (timing only)\nleft.entered · rising edge · input slot 16 · block starts at 23 · first cell 2 · result slot 25\nright.qualified · delay 2000 us · counter 0..3 · input slot 2 · block starts at 30 · first cell 3 · result slot 43\n  First high to qualifying handoff · 3151 us / 3180 us · sustained input, successful scans\n  Witness · first offset 1 us, intervening 0 us, job +3 offset 10 us, work 142 us\n  Delay ceiling at this instruction count · 2990 us (timing only)\nright.entered · rising edge · input slot 43 · block starts at 50 · first cell 5 · result slot 52\nTiming ceiling with free phase · 75 instructions",
+      "explore": "EXHAUSTIVE · 1516 reachable states · 66704 transitions · 0 rejected by preconditions",
+      "trace": [
+        "cycle fault aStable bStable aPulse bPulse @left.__qualified_count @left.__qualified_start @left.__entered_previous @right.__qualified_count @right.__qualified_start @right.__entered_previous",
+        "1 Ok 0 0 0 0 1 1 0 0 0 0",
+        "2 Ok 0 0 0 0 2 1 0 1 0 0",
+        "3 Ok 0 0 0 0 3 1 0 2 0 0",
+        "4 Ok 1 1 1 1 3 1 1 3 0 1",
+        "5 Ok 1 1 0 0 3 1 1 3 0 1",
+        "6 Ok 0 1 0 0 0 0 0 3 0 1",
+        "7 Ok 0 1 0 0 1 0 0 3 0 1",
+        "8 Ok 0 1 0 0 2 0 0 3 0 1",
+        "9 Ok 1 0 1 0 3 0 1 0 0 0",
+        "10 Clock 0 0 0 0 0 0 0 0 0 0",
+        "11 Ok 0 0 0 0 1 0 0 1 0 0"
+      ]
+    },
+    "stereo": {
+      "check": "Stereo · ADMITTED under assumptions\n43 instructions · 1280 B workspace / 1536 B\n106 us work + 10 us jitter = 116 us / 150 us deadline\n34 us local slack · 150 us freshness limit\nTiming ceiling with free phase · 60 instructions",
+      "explore": "INCONCLUSIVE after 100000 transitions (budget)",
+      "trace": [
+        "cycle fault peakL peakR overload @l.held @r.held",
+        "1 Ok 1000 0 1 1000 0",
+        "2 Ok 950 500 1 950 500",
+        "3 Ok 900 899 0 900 899",
+        "4 Input 0 0 1 0 0",
+        "5 Ok 325 30 0 325 30",
+        "6 Stale 0 0 1 0 0",
+        "7 Ok 100 0 0 100 0"
+      ]
+    },
+    "thermal": {
+      "check": "Thermal · ADMITTED under assumptions\n14 instructions · 1280 B workspace / 1536 B\n48 us work + 10 us jitter = 58 us / 200 us deadline\n142 us local slack · 220 us freshness limit\nTiming ceiling with free phase · 85 instructions",
+      "explore": "EXHAUSTIVE · 2 reachable states · 332 transitions · 0 rejected by preconditions",
+      "trace": [
+        "cycle fault fan @on",
+        "0 Ok 0 0",
+        "1 Ok 1 1",
+        "2 Ok 1 1",
+        "3 Ok 0 0",
+        "4 Input 1 0"
+      ]
+    }
+  }
+}

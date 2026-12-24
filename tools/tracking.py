@@ -49,12 +49,12 @@ def main():
     params=["devices/rank.cw","devices/rank.host"]
     if direct.read_bytes()!=subprocess.check_output([cli,"wasm",*params]):
         sys.exit("Different diagnostic module")
-    source=subprocess.check_output([cli,"refine",*params,direct,"--lean"]).replace(b"\r\n",b"\n")
+    source=subprocess.check_output([cli,"attest",*params,direct,"--lean"]).replace(b"\r\n",b"\n")
     device=device_proof(cli)
     if device!=(base/"Device.lean").read_bytes():
         sys.exit("Different device certificate")
     expected=assemble(source,device)
-    if source!=(base/"Delivery.lean").read_bytes() or expected!=(base/"Tracking.lean").read_bytes():
+    if source!=(base/"Origin.lean").read_bytes() or expected!=(base/"Tracking.lean").read_bytes():
         sys.exit("Different local certificate")
     if file and file.read_bytes()!=expected:
         sys.exit("Different downloaded certificate")

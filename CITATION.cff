@@ -2,7 +2,7 @@ cff-version: 1.2.0
 type: software
 message: "Cite the version used and the accompanying Clockwing preprint."
 title: "Clockwing"
-version: "0.6.0"
+version: "0.7.0"
 date-released: "2026-12-24"
 authors:
   - family-names: Tasci
@@ -23,3 +23,14 @@ keywords:
   - Verilog
   - EtherCAT
   - process images
+
+preferred-citation:
+  type: unpublished
+  title: "Clockwing. A Programming Language for Real-Time Systems with Machine-Checked Deadline Contracts"
+  authors:
+    - family-names: Tasci
+      given-names: Timur
+  year: 2026
+  month: 12
+  status: preprint
+  url: "https://ox24.github.io/clockwing/clockwing-language.pdf"

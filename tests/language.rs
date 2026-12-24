@@ -120,7 +120,7 @@ fn exploration_is_complete_or_refuses() {
     let q = compile(&SRC.replace("assert !open || (ready && !blocked)", "assert !open")).unwrap();
     let e = prove(&q, 16).unwrap_err();
     assert!(
-        e.contains("after 2 scans") && e.contains("[[1, 1, 0], [1, 1, 0]]"),
+        e.contains("failed on release 2") && e.contains("[[1, 1, 0], [1, 1, 0]]"),
         "{e}"
     );
     let z=compile("task One period 500 deadline 500 fresh 500\noutput out : bool at 0 fallback false\nwrite out = true").unwrap();

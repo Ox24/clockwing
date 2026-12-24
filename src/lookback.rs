@@ -113,10 +113,15 @@ pub fn history_rules() -> String {
     for file in [
         include_str!("../proofs/IR.lean"),
         include_str!("../proofs/Timer.lean"),
+        include_str!("../proofs/Templates.lean"),
         include_str!("../proofs/Blocks.inc"),
         include_str!("../proofs/Weighted.inc"),
     ] {
-        s.push_str(&file.replacen("import Std", "", 1));
+        s.push_str(
+            &file
+                .replacen("import Std", "", 1)
+                .replacen("import IR", "", 1),
+        );
         s.push('\n');
     }
     s

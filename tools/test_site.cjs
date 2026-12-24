@@ -24,6 +24,54 @@ async function check(browser,base,width,offline){
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,"horizontal overflow at "+width);
     assert.ok(await page.evaluate(()=>[...document.images].every(i=>i.complete&&i.naturalWidth>0)),"image load failed");
   };
+  await page.goto(base+"project.html");
+  await page.waitForSelector("#verdict.pass");
+  await fit();
+  assert.equal(await page.locator(".job").count(),3);
+  assert.match(await page.textContent("#results"),/32,252 ≤ 200,000 ns/);
+  assert.match(await page.textContent("#results"),/50,000 transitions/);
+  assert.match(await page.textContent("#report"),/7076 ns/);
+  if(!offline)await page.screenshot({path:screens+"/project"+width+".png",fullPage:true});
+  await page.selectOption("#file","arbiter.host");
+  const changeProject=async(a,b)=>{
+    const text=await page.inputValue("#code");
+    assert.ok(text.includes(a));
+    await page.fill("#code",text.replace(a,b));
+    assert.equal(await page.isDisabled("#archive"),true);
+    assert.match(await page.textContent("#verdict"),/Changes pending/);
+    await page.locator("#code").press("Control+Enter");
+  };
+  await changeProject("phase 40","phase 0");
+  assert.match(await page.innerText("#reason"),/reservation conflict/);
+  assert.equal(await page.isDisabled("#archive"),true);
+  await page.click("#resetFile");
+  await page.locator(".job-head button").nth(1).click();
+  assert.equal(await page.inputValue("#file"),"../blocks/merge.cw");
+  await changeProject("east = east && clear","east = east");
+  assert.match(await page.innerText("#results"),/line 7 in Merge.line.e/);
+  assert.equal(await page.isDisabled("#archive"),true);
+  await fit();
+  await page.selectOption("#preset","late");
+  assert.match(await page.innerText("#reason"),/publication needs 8001 ns/);
+  await changeProject("exit 4721","exit 4720");
+  assert.match(await page.innerText("#results"),/58,000 ≤ 58,000 ns/);
+  const [delivery]=await Promise.all([page.waitForEvent("download"),page.click("#archive")]);
+  assert.equal(delivery.suggestedFilename(),"clockwing-late-project.zip");
+  const archive=fs.readFileSync(await delivery.path());
+  for(const name of ["systems/deployment.cws","generated/System.lean","generated/task-0.wasm","generated/schedule.txt","systems/strict.cw"])
+    assert.ok(archive.includes(Buffer.from(name)),name);
+  assert.ok(archive.includes(Buffer.from("opcode 4 entry 23528 exit 4720")));
+  await page.selectOption("#preset","control");
+  assert.match(await page.innerText("#results"),/line 7 in Merge.line.e/);
+  await page.goto(base+"project.html?project=complete");
+  await page.waitForSelector("#verdict.pass");
+  assert.match(await page.inputValue("#code"),/ensures result\(on\) == result\(fan\)/);
+  await changeProject("temp >= 65","temp >= 66");
+  assert.match(await page.innerText("#results"),/input trace \[\[65\]\]/);
+  await page.click("#resetFile");
+  await page.locator("#detail summary").click();
+  await fit();
+  if(!offline)await page.screenshot({path:screens+"/contract"+width+".png",fullPage:true});
   await page.goto(base+"index.html");
   await page.waitForSelector("#fanResult.pass");
   await page.waitForSelector("#boundResult.pass");
@@ -31,6 +79,11 @@ async function check(browser,base,width,offline){
   assert.match(await page.innerText("h1"),/language for real-time systems/i);
   assert.doesNotMatch(await page.innerText("main"),/\bscans?\b|\bfits?\b/i);
   assert.match(await page.textContent("#fanWhy"),/332 transitions/);
+  assert.match(await page.textContent("#callWhy"),/64 transitions/);
+  assert.equal(await page.locator(".main-paper .button").getAttribute("href"),"clockwing-language.pdf");
+  assert.match(await page.textContent("#proofScript"),/clockwing attest examples\/thermal.cw profiles\/local.host fan.wasm/);
+  const cws=fs.readFileSync("systems/control.cws","utf8").replace(/^#.*$/gm,"").trim();
+  assert.equal(await page.textContent("#systemSource"),cws);
   assert.match(await page.textContent("#boundResult"),/58 µs ≤ 200 µs/);
   assert.match(await page.textContent("#proofScript"),/clockwing verify examples\/thermal.cw profiles\/local.host/);
   if(!offline){
@@ -39,6 +92,13 @@ async function check(browser,base,width,offline){
       await page.locator("#"+id).screenshot({path:screens+"/"+id+width+".png"});
     }
   }
+  await page.click("[data-interlock='off']");
+  assert.match(await page.innerText("#callResult.fail"),/Merge.line.e/);
+  await page.click("#callLink");await page.waitForSelector("#status.fail");
+  assert.match(await page.innerText("#report"),/line 7 in Merge.line.e/);
+  await page.click("#reset");await page.click("#prove");
+  assert.match(await page.innerText("#report"),/64 transitions/);
+  await page.goto(base+"index.html#proof");
   await page.click("[data-threshold='64']");
   assert.match(await page.innerText("#fanResult.fail"),/Counterexample at 64/);
   await page.click("#fanLink");await page.waitForSelector("#status.fail");
@@ -94,7 +154,7 @@ async function check(browser,base,width,offline){
   await fit();
   if(!offline)await page.locator("#guard").screenshot({path:screens+"/guard"+width+".png"});
   await page.click("#neverClaim");
-  assert.match(await page.innerText("#claimResult"),/after 2 scans/);
+  assert.match(await page.innerText("#claimResult"),/failed on release 2/);
   assert.match(await page.innerText("#secondSample"),/fallback/);
   await fit();
   await page.click("#readyClaim");
@@ -130,7 +190,7 @@ async function check(browser,base,width,offline){
   await page.click("#prove");assert.match(await page.innerText("#report"),/16 transitions/);
   const initial=await page.inputValue("#source");
   await page.fill("#source",initial.replace("assert !open || (ready && !blocked)","assert !open"));
-  await page.click("#prove");assert.match(await page.innerText("#report"),/after 2 scans/);
+  await page.click("#prove");assert.match(await page.innerText("#report"),/failed on release 2/);
   await page.fill("#source","task X");await page.click("#check");
   assert.match(await page.innerText("#report"),/line 1/);
   for(const name of ["level","envelope","limit","thermal","diverter"]){
@@ -141,12 +201,44 @@ async function check(browser,base,width,offline){
     await page.click("#run");
     assert.equal((await page.textContent("#report")).trim(),fs.readFileSync("dist/"+name+"/replay.txt","utf8").trim());
   }
-  for(const [mode,file] of [[6,"Timing.lean"],[3,"Scan.lean"],[2,"scan.smt2"],[4,"listing.txt"],[7,"task.rs"],[11,"guard.v"],[13,"Guard.lean"],[9,"direct.wasm"],[10,"Module.lean"],[15,"Delivery.lean"]]){
+  for(const [mode,file] of [[6,"Timing.lean"],[3,"Scan.lean"],[2,"scan.smt2"],[4,"listing.txt"],[7,"task.rs"],[11,"guard.v"],[13,"Guard.lean"],[9,"direct.wasm"],[10,"Module.lean"],[15,"Delivery.lean"],[24,"Expansion.lean"],[25,"Origin.lean"]]){
+    // Chromium throttles a burst of more than ten downloads in one second.
+    if(mode===24)await new Promise(done=>setTimeout(done,1100));
     await page.selectOption("#artifact",String(mode));
     const [download]=await Promise.all([page.waitForEvent("download"),page.click("#export")]);
     assert.equal(download.suggestedFilename(),file);
     assert.deepEqual(fs.readFileSync(await download.path()),fs.readFileSync("dist/diverter/"+file));
   }
+  await page.goto(base+"lab.html?task=merge");
+  await page.waitForSelector("#bundle:enabled");
+  for(const name of ["stereo","pair","merge"]){
+    await page.selectOption("#example",name);
+    await page.click("#run");
+    assert.equal((await page.textContent("#report")).trim(),fs.readFileSync("dist/blocks/"+name+"/replay.txt","utf8").trim());
+    if(name==="stereo")continue;
+    await page.click("#prove");
+    assert.match(await page.textContent("#report"),name==="merge"?/64 transitions/:/INCONCLUSIVE/);
+  }
+  await fit();
+  const original=await page.inputValue("#source");
+  await page.fill("#source",original.replace("east = east && clear","east = east"));
+  await page.click("#prove");
+  assert.match(await page.innerText("#report"),/line 7 in Merge\.line\.e/);
+  await page.click("#location");
+  assert.equal(await page.locator("#source").evaluate(e=>e.value.slice(e.selectionStart,e.selectionEnd)),"requires !request || clear");
+  await page.fill("#source",original.replace("deadline 180","deadline 10"));
+  await page.click("#bundle");
+  assert.match(await page.innerText("#bundleResult.fail"),/deadline/);
+  await page.click("#reset");
+  assert.equal(await page.innerText("#bundleResult"),"");
+  const [pack]=await Promise.all([page.waitForEvent("download"),page.click("#bundle")]);
+  assert.equal(pack.suggestedFilename(),"merge-verification.zip");
+  const files={0:"admission.txt",4:"listing.txt",9:"direct.wasm",24:"Expansion.lean",25:"Origin.lean"};
+  const fromNative=mode=>({ok:true,text:fs.readFileSync("dist/blocks/merge/"+files[mode],mode===9?"hex":"utf8")});
+  const expected=require("../site/evidence.js").bundle(fromNative,
+    fs.readFileSync("blocks/merge.cw","utf8"),fs.readFileSync("profiles/local.host","utf8"));
+  assert.ok(fs.readFileSync(await pack.path()).equals(Buffer.from(expected)),"download differs from native compiler files");
+  if(!offline)await page.locator("#evidence").screenshot({path:screens+"/evidence"+width+".png"});
   await page.goto(base+"lab.html?task=diverter&price=101#paths");
   await page.waitForSelector("#priceState.fail");
   assert.match(await page.innerText("#backMargin"),/67 ns over/);
@@ -242,7 +334,7 @@ async function check(browser,base,width,offline){
   assert.match(await page.innerText("#guardReason"),/1,010 µs after this offer/);
   await page.goto(base+"lab.html?task=diverter&claim=never");
   await page.waitForSelector("#status.fail");
-  assert.match(await page.innerText("#report"),/after 2 scans/);
+  assert.match(await page.innerText("#report"),/failed on release 2/);
   await page.click("#reset");await page.click("#prove");
   assert.match(await page.innerText("#report"),/16 transitions/);
   await page.goto(base+"route.html");

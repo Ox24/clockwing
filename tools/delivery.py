@@ -23,6 +23,14 @@ def literal(proof):
     return bytes(byte for chunk in chunks for byte in chunk)
 
 
+def quoted(script, name):
+    marker = f"def {name} : List Nat := List.flatten ".encode()
+    if script.count(marker) != 1:
+        raise ValueError(f"missing or ambiguous {name} literal")
+    values = json.loads(script.split(marker)[1].split(b"\n]", 1)[0] + b"]")
+    return bytes(byte for chunk in values for byte in chunk)
+
+
 def check_batch(scripts):
     prefix = None
     parts, checks = [], []
@@ -40,7 +48,7 @@ def check_batch(scripts):
     if not parts:
         raise ValueError("No controllers to check")
     result = subprocess.run(["lean", "--tstack=65536", "--stdin"], input=prefix + b"".join(parts),
-                            capture_output=True, timeout=1320)
+                            capture_output=True, timeout=1800)
     log = (result.stdout + result.stderr).decode("utf-8", "replace")
     if result.returncode:
         raise RuntimeError(log[:4000] + "\n" + log[-2000:])
@@ -56,7 +64,9 @@ def check_batch(scripts):
         keys = REQUIRED | ({"quote"} if Path(name).stem == "diverter" else set())
         if not all(ns + ".Delivery." + theorem in names for theorem in keys):
             raise RuntimeError(f"Missing delivery theorem for {name}")
-        for theorem in ["Scan.correct", "Scan.layout", "Instance.image_matches", "Instance.deadline", "Instance.ceiling"]:
+        for theorem in ["Scan.correct", "Scan.layout", "Instance.image_matches", "Instance.deadline", "Instance.ceiling",
+                        "Origin.expansion", "Origin.configuration", "Origin.cells", "Origin.budgets",
+                        "Origin.separate", "Origin.schedule", "Origin.from_source"]:
             if ns + "." + theorem not in names:
                 raise RuntimeError(f"Missing {theorem} for {name}")
         if Path(name).stem == "rank":
@@ -66,13 +76,13 @@ def check_batch(scripts):
                             "ClockwingObservation.projected","ClockwingObservation.attainable"]:
                 if ns + "." + theorem not in names:
                     raise RuntimeError(f"Missing diagnostic guarantee {theorem}")
-        print(f"{name} · Lean checked the file, full transfer and simultaneous maxima")
+        print(f"{name} · Lean checked source, profile, file, full transfer and simultaneous maxima")
     return len(checks)
 
 
 def generate(cli, out, verify):
     entries = []
-    for group in ("examples", "networks", "timed", "devices"):
+    for group in ("examples", "networks", "timed", "devices", "blocks"):
         for src in sorted(Path(group).glob("*.cw")):
             folder = (out if group == "examples" else out / group) / src.stem
             host = src.with_suffix(".host")
@@ -83,13 +93,23 @@ def generate(cli, out, verify):
             if literal(proof) != binary.read_bytes():
                 raise RuntimeError(f"Proof does not quote {binary}")
             (folder / "Delivery.lean").write_bytes(proof)
+            legacy = proof
+            proof = subprocess.check_output([cli, "attest", src, host, binary, "--lean"]).replace(b"\r\n", b"\n")
+            front = subprocess.check_output([cli, "expand", src, host, "--lean"]).replace(b"\r\n", b"\n")
+            if literal(proof) != binary.read_bytes() or b"#print axioms from_source" not in proof:
+                raise RuntimeError(f"Wrong artifact in source claim for {src}")
+            for script in (front, proof):
+                if quoted(script, "source") != src.read_bytes() or quoted(script, "profile") != host.read_bytes():
+                    raise RuntimeError(f"Source or profile changed in the certificate for {src}")
+            (folder / "Origin.lean").write_bytes(proof)
+            (folder / "Expansion.lean").write_bytes(front)
             if src.stem == "diverter":
                 quote = subprocess.check_output(
                     [cli, "price", src, host, "3", "2", "8000", "3300", "--lean"]).replace(b"\r\n", b"\n")
-                if not quote.startswith(proof) or b"#print axioms quote" not in quote:
+                if not quote.startswith(legacy) or b"#print axioms quote" not in quote:
                     raise RuntimeError("The quote does not extend the delivery proof")
                 (folder / "Quote.lean").write_bytes(quote)
-                proof = quote
+                proof += quote[len(legacy):]
             if src.stem == "rank":
                 proof = assemble(proof, device_proof(cli))
                 (folder / "Tracking.lean").write_bytes(proof)

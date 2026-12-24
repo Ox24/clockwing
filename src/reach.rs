@@ -9,6 +9,73 @@ pub struct Coverage {
     pub refused: usize,
 }
 
+/// Recover a source location off the control path. With a fixed input,
+/// state and stamp, every longer prefix preserves the first failing
+/// instruction. The zero-cost explorer has no publication-time faults.
+fn explain(
+    p: &Program,
+    old: State,
+    ports: &[i32],
+    input: &Image,
+    stamp: Stamp,
+    fault: Fault,
+) -> String {
+    use std::fmt::Write;
+    let task = p.task(0);
+    let at = |len| {
+        let prefix = Task {
+            code: &task.code[..len],
+            ..p.task(0)
+        };
+        let mut machine = Machine::from_reachable(&prefix, old);
+        machine
+            .prepare(&prefix, input, stamp)
+            .finish(stamp.start)
+            .fault
+    };
+    let mut why = String::new();
+    if !task.code.is_empty() && at(0) == Fault::Ok {
+        let (mut lo, mut hi) = (0, task.code.len());
+        while hi - lo > 1 {
+            let mid = lo + (hi - lo) / 2;
+            if at(mid) == Fault::Ok {
+                lo = mid
+            } else {
+                hi = mid
+            }
+        }
+        if at(hi) == fault {
+            write!(why, "\nline {} in {}", p.lines[lo], p.name).unwrap();
+            if let Some(call) = p.owner(lo) {
+                write!(why, ".{} ({} at line {})", call.path, call.block, call.line).unwrap();
+            }
+            write!(why, ", slot {lo}").unwrap();
+        }
+    }
+    let inputs = p
+        .inputs
+        .iter()
+        .zip(ports)
+        .map(|((name, _), v)| format!("{name}={v}"))
+        .collect::<Vec<_>>();
+    if !inputs.is_empty() {
+        write!(why, "\ninputs: {}", inputs.join(", ")).unwrap()
+    }
+    if p.clock().is_some() {
+        write!(why, "\nsnapshot offset: {} us", stamp.start).unwrap()
+    }
+    let state = p
+        .states
+        .iter()
+        .zip(old)
+        .map(|(name, v)| format!("{name}={v}"))
+        .collect::<Vec<_>>();
+    if !state.is_empty() {
+        write!(why, "\nprevious state: {}", state.join(", ")).unwrap()
+    }
+    why
+}
+
 pub fn prove(p: &Program, limit: usize) -> Check<Coverage> {
     // Structural exploration covers all conforming observation sequences.
     // On an accepted prefix the hidden last job ID can always be renamed
@@ -44,6 +111,7 @@ pub fn prove(p: &Program, limit: usize) -> Check<Coverage> {
             if result.fault == Fault::Precondition {
                 refused += 1;
             } else if result.fault != Fault::Ok {
+                let detail = explain(p, states[pos].0, ports, &input, stamp, result.fault);
                 let mut trace = vec![values];
                 let mut k = pos;
                 while let Some((parent, ref row)) = states[k].1 {
@@ -57,7 +125,7 @@ pub fn prove(p: &Program, limit: usize) -> Check<Coverage> {
                     ""
                 };
                 return Err(format!(
-                    "{:?} after {} scans, input trace{note} {trace:?}",
+                    "{:?} failed on release {}, input trace{note} {trace:?}{detail}",
                     result.fault,
                     trace.len()
                 ));

@@ -2,7 +2,7 @@
 
 | Tool | Question | Success | Main limit |
 |---|---|---|---|
-| `check` | Is the source well typed and does this profile fit? | Static interval checks, memory budget, response and selected phase fit | Assertions still execute and can fail |
+| `check` | Does this program meet its static limits? | Type and interval checks, memory, response and selected phase bounds | Assertions still execute and can fail |
 | `verify` | Do admission, Z3 and both Lean checks succeed together? | All four checks pass | Requires external checkers on PATH |
 | `prove` | Can a valid input sequence violate an assertion or postcondition? | Exhaustion of the finite reachable graph | Budget exhaustion is inconclusive |
 | `smt` + Z3 | Is there an in-range state and input that violates the scan contract? | `sat` then `unsat` | Over-approximates reachable states |
@@ -10,6 +10,11 @@
 | `lean` + Lean | Do these numeric assumptions imply the timing bounds? | Checked instance and general lemmas | No machine timing measurement |
 | `wasm` + [module inspector](wasm.md) | Are the direct module bytes in the restricted subset? | Lean checks the serialization and path bound | Erases values and engine cost |
 | [`refine`](refinement.md) | Does this exact direct file implement the checked register program? | Byte identity in both directions, state invariants, call histories, output semantics and measured paths in a closed model | Source translation, model fidelity, engine and deployment remain external |
+| [`expand`](origin.md) | Does Lean recover the task from the source and profile? | Independent reader, layout, private state, profile arithmetic | No functional or binary proof at this step |
+| [`attest`](origin.md) | Does the actual module implement these source bytes? | `Origin.from_source` binds source, host and guest, including error paths and byte transfers | Formal source semantics, engine behavior and real costs need separate review |
+| [`review.py`](origin.md) | Can I check these three files without compiler output or Z3? | Fixed Lean script proves the file theorem and exhibits a successful initial call | Requires a trusted checker and a feasible initial example |
+| [`system --verify`](systems.md) | Does every release reach handoff by its absolute deadline? | Charge every path, prove service, honor each deadline and separate all reservations | Single processor, bounded wake, correct dispatch and declared upper costs |
+| [`review_system.py`](systems.md) | Can I reconstruct the system theorem from data alone? | Checks the manifest, program and profile files, numbered guests and feasible starts | Trusted manifest paths and project library |
 | [`price --verify`](refinement.md#price-a-transfer) | What opcode price would fit a specified transfer? | Checks the artifact, both budgets and their integer threshold | Target pricing, host costs and truthful clock readings are assumptions |
 | [Translation validation](../validation/README.md) | Does one direct module implement its CWV1 transaction? | Symbolic agreement for values, traps, state and fault outputs | Python models and solver trusted, separate from Lean |
 | [`route`](routes.md) | Does a multi-rate line preserve sample identity and age? | All job residues fit every prefix, including any requested finite input history | One input and output per node, uninterrupted successful scans for history |
@@ -90,7 +95,7 @@ The reported ceiling allows the candidate phase to move while all other slots re
 
 [Rattle's verified compiler example](https://github.com/anthropics/rattle/tree/main/rattle/examples/exprc) connects a functional contract to executable behavior under a machine model. Its [threat model](https://github.com/anthropics/rattle/blob/main/rattle/docs/THREAT_MODEL.md) explicitly excludes timing and memory consumption. Clockwing uses similar source contracts and takes on an explicit timing model, with a different extent of verification.
 
-Review the requirements, source front end, emitted register listing, verification definitions, Rust kernel, compiler and linker, Wasm implementation, target model, drivers and supervisor. The [direct backend proof](refinement.md) checks a specific file against a checked listing using a restricted stack interpreter. The [independent symbolic data check](../validation/README.md) is a second implementation. A wrong listing or host assumption can lead to a proof of the wrong requirement. A kernel-checked end-to-end compiler refinement, a verified bus implementation, WCET analysis and a machine safety case remain open. A software fallback requires a responsive host. The separate [output guard](guard.md) moves that obligation to an independent clock and publication path. The [circuit checks](../validation/README.md#checking-the-output-guard) operate on a synchronous binary model.
+Check the requirements first. The [source replay](origin.md) re-reads the exact source, profile and delivered binary. The verified source semantics is defined by this reader and its expansion. Review these definitions and their intended meaning. The native Rust route still trusts the compiler, linker and runtime. For deployment, review the execution engine, target model, drivers and supervisor. The [direct backend proof](refinement.md) checks a specific file against a checked listing using a restricted stack interpreter. The [independent symbolic data check](../validation/README.md) is a second implementation. A wrong listing or host assumption can lead to a proof of the wrong requirement. A general correctness theorem for every compiler input, verification of the deployed bus stack, machine-specific WCET bounds and a safety case remain open. A software fallback requires a responsive host. The separate [output guard](guard.md) moves that obligation to an independent clock and publication path. The [circuit checks](../validation/README.md#checking-the-output-guard) operate on a synchronous binary model.
 
 ## Clocked blocks
 

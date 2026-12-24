@@ -1,6 +1,42 @@
 # Reproducing the Clockwing experiments
 
-The primary question is how often a local deadline check misses a communication constraint in a specified synthetic design, and which of those conflicts a phase change can resolve. A separate engineering test compares generated implementations. No field measurements, human subjects or private datasets enter the grid.
+## Language and hard deadlines in version 0.7.0
+
+[Main paper](../output/pdf/clockwing-language.pdf) · [Source](../paper/language.tex) · [Program proofs](../docs/origin.md) · [Deployment model](../docs/systems.md)
+
+The language evaluation asks three questions. Can nested components own disjoint state and enforce their caller contracts? Can a reviewer establish what the delivered WebAssembly implements from the original files? Can every job, including a rejected input, complete by its deadline under a bounded processor service model?
+
+Use the versions below. After `python tools/build.py --verify` run
+
+```sh
+python research/language.py --check
+node research/blocks.mjs --check
+python research/origins.py --check
+python validation/check.py --blocks --compare research/results/blocks-validation.json
+python tools/review_system.py systems/control.cws dist/systems/control --compare research/results/system-review.json
+python tools/review_system.py systems/strict.cws dist/systems/strict --compare research/results/strict-review.json
+python tools/review_system.py systems/complete.cws dist/systems/complete --compare research/results/complete-review.json
+node research/system.mjs --check
+python paper/language_figures.py
+```
+
+The validation step uses [the separate validator environment](../validation/README.md). The figure step uses ReportLab. In a release kit add `--kit` to the four scripts under `research/` and replace `dist/systems/` by `systems/generated/` for the fixed reviews. Run `python tools/systems.py --kit --verify` for the standalone system proofs including the constructive counterexample.
+
+| Record | Method and result |
+|---|---|
+| [Language examples](results/language.json) | Replay four programs, the original interlock history, two incorrect properties and two deadline edits. Finite exploration explicitly stops at the limit for Stereo. |
+| [Block oracles](results/blocks.json) | Compare native Rust, Rust WebAssembly and direct WebAssembly against independent reference outputs over 100,504 jobs. Cases include all 4,096 four-release Merge input words, all 14,641 four-offset Pair words, two alternating offset patterns over every four-step two-channel input, signed peaks, restart and fault paths. |
+| [Independent file reviews](results/origins.json) | Fourteen source/profile/guest triples pass the same fixed Lean statement and initial feasibility check. [Block validation](results/blocks-validation.json) records the Z3 data-path results. |
+| [Control](results/system-review.json), [Strict](results/strict-review.json), [stronger contract](results/complete-review.json) | Independent checks read the manifest, original files and numbered guests. Supplied proof scripts and schedule reports are ignored. |
+| [Service replay](results/deadlines.json) | An event calendar drives actual guest calls for 20,000 boundary cases and 105,000 jobs on the three-task deployment. All three response maxima attain the model bounds. The single-cost change produces 2,000 late responses for the aged input and none for the fresh input in this finite family. |
+
+The availability contract requires a minimum in **every sliding window**. The simulation visits one periodic interruption shape at each possible offset. Its frequency counts do not estimate operational failure rates. The proof quantifies over all admissible service streams. [The counterexample](../systems/Boundary.lean.inc) constructs a legal late response on the exact guest via the same execution relation used by the positive theorem. A real processor must justify its own cost and service assumptions.
+
+For positive and negative controls run `python tools/test_review.py`, `python tools/test_system_review.py`, `python tools/test_bundle.py` and `python tools/test_project.py` in the built checkout. These include swapped binaries, changed profiles, bad proof logs, a one-byte memory deficit, colliding tasks, the extra nanosecond on the publication path and round trips from the browser to the native checker.
+
+## Earlier studies
+
+The original grid asks how often a local deadline check misses a communication constraint in a specified synthetic design, and which of those conflicts a phase change can resolve. A separate engineering test compares generated implementations. No field measurements, human subjects or private datasets enter the grid.
 
 ## Environment
 

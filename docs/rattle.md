@@ -1,6 +1,6 @@
 # What carries over from Rattle?
 
-**Keep the contracts near the program and check the compiler's claims independently.** Clockwing borrows that idea from Rattle. Its unit of work is one bounded scan. A controller also needs an answer to a physical question. Which sample is the output about, and how old could it be when the device sees it?
+**Keep the contracts near the program and check the compiler's claims independently.** Clockwing borrows that idea from Rattle. A Clockwing task has explicit private state, named I/O, a fallback policy and a deadline for every release. An engineer needs to know what a file computes, whether the host will complete the handoff on time even after a fault, and what the receiver will actually observe.
 
 This comparison refers to [Rattle revision 3237c14](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/README.md), including the [compiler](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/README.md), [AnTT](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/antt/README.md), the [backend refinement statement](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/compiler/backend/refinement/README.md) and the [threat model](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/THREAT_MODEL.md). It is a reading of that implementation and its stated guarantees. Clockwing has its own source, compiler, proofs and experiments.
 
@@ -13,10 +13,10 @@ Rattle's [threat model](https://github.com/anthropics/rattle/blob/3237c1496bb756
 | Question | Rattle approach | Clockwing approach |
 |---|---|---|
 | What does the program promise? | AnTT contracts on functions | Input and state ranges, executable `requires` and `ensures`, period, deadline, age and fallback |
-| Where is the contract interpreted? | Formal MIR semantics | A straight-line register list and a Lean interpretation of decoded inputs and state |
+| Where is the contract interpreted? | Formal MIR semantics | A separate Lean reader for source and profile, typed block expansion, register semantics and a restricted WebAssembly decoder |
 | How is it checked? | AnTT checks generated or handwritten proofs | A small checker for bounded arithmetic and layout, a finite state explorer, Z3 queries and Lean proofs |
-| What happens on a violated assumption? | The guarantee depends on the specified preconditions and environment | The host supplies metadata. A rejected scan resets state and requests a complete fallback image. An optional [output guard](guard.md) can model a task that stops before handoff |
-| How far does the proof reach? | Backend refinement under an x86/Linux model, subject to the stated exclusions | [Kernel-checked refinement](refinement.md) from a register plan to particular Wasm bytes in a closed model. A [separate symbolic validator](../validation/README.md) checks data semantics per direct module |
+| What happens on a violated assumption? | The guarantee depends on the specified preconditions and environment | The host supplies metadata. A rejected transaction resets state and requests a complete fallback image. An optional [output guard](guard.md) can model a task that stops before handoff |
+| How far does the proof reach? | Backend refinement under an x86/Linux model, subject to the stated exclusions | [A file-specific proof](origin.md) from source and profile to particular Wasm bytes in a closed model, plus [a conditional deployment proof](systems.md). A [separate symbolic validator](../validation/README.md) checks data semantics per direct module |
 | How are delays treated? | An environmental concern outside the stated time guarantee | Explicit costs for wake-up, fixed work, instructions, publication, communication, phase and clock error |
 
 The difference matters when reviewing a change. Suppose an engineer replaces a limiter with a function that always returns the lower bound. Its output remains in range. The second postcondition in [the limiter](../examples/limit.cw) requires an already valid request to pass through unchanged. It catches this otherwise plausible implementation. Now suppose the arithmetic is correct but the host reads an axis sample one cycle late. The limiter proof cannot catch that. A generation and age check belongs at the snapshot boundary.
@@ -34,6 +34,8 @@ The timing theory consists largely of integer intervals, endpoint witnesses, mon
 | A new proof assistant | A specialized logic could be useful if existing provers cannot express the contracts | The current claims already fit Lean. Building and validating another proof kernel would add a large independent research problem |
 
 A successful `verify` checks all three source-side obligations together after admission. The [structural inspector](wasm.md) checks the syntax and paths of a direct Wasm file. A successful [`refine`](refinement.md) also checks the actual bytes, arithmetic, input updates, output values, fault precedence, transaction histories and joint path bounds. [The trust boundary](verification.md#trust-boundary) lists the remaining assumptions.
+
+A successful [`attest`](origin.md) goes further and connects the exact source and profile bytes to the checked guest. A separate reviewer uses the same formal definitions and a fixed proof instead of the compiler's proposal. A successful [`system --verify`](systems.md) adds service, per-stage completion and reservation checks on all tasks in a deployment. These checks cover one closed WebAssembly model and a specified processor contract. A native executable, operating system and physical device still require their own evidence.
 
 ## Where the analogy stops
 

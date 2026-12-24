@@ -1,0 +1,63 @@
+{
+  "manifest_sha256": "f1adda26c16c3fd5e9ffc9222f4639188502e0733b61dbf8ba8da0a7f296e0d6",
+  "tasks": [
+    {
+      "opcodes": {
+        "begin": 82,
+        "finish": 52,
+        "joint": 134
+      },
+      "profile": "../profiles/local.host",
+      "sha256": {
+        "binary": "32f6b66e27b2fd66e0eabc48a3ae945cd399282fbf85a8626d6aea162fbca732",
+        "profile": "897132285782a04f37aea95f1be4a80c03d368357ec51b8ea4f88b665366ec80",
+        "source": "3f7a45a39f55c4e05653b746a9abe64329d3135c4776307813a092043e60ea8c"
+      },
+      "sizes": [
+        331,
+        122,
+        1372
+      ],
+      "source": "../examples/thermal.cw"
+    },
+    {
+      "opcodes": {
+        "begin": 239,
+        "finish": 63,
+        "joint": 302
+      },
+      "profile": "arbiter.host",
+      "sha256": {
+        "binary": "7836a5b9afa7d7663f644dca59683dfba3097873994ac4f4b4dc454853b8c32b",
+        "profile": "dde6741456ade7ad0e98c68f36a755fbed3c1808ca0d39ce061e797fa327f1bc",
+        "source": "369ca67cb00a3e0da8b30df4191c72e87ad1199ade85e03e8911092874de779c"
+      },
+      "sizes": [
+        1342,
+        124,
+        2434
+      ],
+      "source": "../blocks/merge.cw"
+    },
+    {
+      "opcodes": {
+        "begin": 405,
+        "finish": 99,
+        "joint": 504
+      },
+      "profile": "inputs.host",
+      "sha256": {
+        "binary": "abd75998fc5a62c11435fa86a3f16c60543ff66f0a726312b41f52ace32d0537",
+        "profile": "fdddc811a392ac72d6182f21fc646c0e262236826704e3ed89de87d938f3043f",
+        "source": "4c5ffc02856218221128adda94ebe474a75d71f2c3280d160bc9a256a6afcb8b"
+      },
+      "sizes": [
+        727,
+        128,
+        3154
+      ],
+      "source": "../blocks/pair.cw"
+    }
+  ],
+  "theorem": "ReviewSystem.deadlines"
+}

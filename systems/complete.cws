@@ -1,0 +1,5 @@
+# Four postconditions for hysteresis. All processor contracts are illustrative.
+supply 5000 loss 1000
+opcode 4 entry 6000 exit 1500
+memory 65536
+run ../paper/examples/complete.cw ../profiles/local.host

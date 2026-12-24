@@ -59,12 +59,12 @@ const results={rows_per_task:rows,seed,counts:{}};
 const structure={};
 for(const example of examples){
   const {name,source,profile,trace}=example;
-  const dir="dist/"+(example.clocked?"timed/":example.driver?"devices/":"")+name+"/";
+  const dir="dist/"+(example.clocked?"timed/":example.driver?"devices/":example.blocks?"blocks/":"")+name+"/";
   const request=Buffer.from([source,profile,trace].join("\0"));
   const at=compiler.reserve(request.length);
   new Uint8Array(compiler.memory.buffer,at,request.length).set(request);
   for(const [mode,file] of [[0,"admission.txt"],[2,"scan.smt2"],[3,"Scan.lean"],
-    [4,"listing.txt"],[5,"replay.txt"],[6,"Timing.lean"],[7,"task.rs"],[15,"Delivery.lean"]]){
+    [4,"listing.txt"],[5,"replay.txt"],[6,"Timing.lean"],[7,"task.rs"],[15,"Delivery.lean"],[24,"Expansion.lean"],[25,"Origin.lean"]]){
     assert.equal(compiler.evaluate(mode),0);
     const got=Buffer.from(compiler.memory.buffer,compiler.result_ptr(),compiler.result_len()).toString();
     assert.equal(got.trimEnd(),readFileSync(dir+file,"utf8").trimEnd(),name+" compiler "+file);
@@ -73,7 +73,7 @@ for(const example of examples){
   const w=instance(dir+"task.wasm");
   const directBytes=readFileSync(dir+"direct.wasm");
   const measured=inspect(directBytes);
-  if(!example.clocked) structure[name]=measured;
+  if(!example.clocked && !example.blocks) structure[name]=measured;
   const moduleProof=readFileSync(dir+"Module.lean","utf8");
   assert.deepEqual(JSON.parse(moduleProof.match(/^def published : List Nat := List.flatten (\[.*\])$/m)[1]).flat(),[...directBytes]);
   const direct=instance(dir+"direct.wasm");
@@ -102,7 +102,7 @@ for(const example of examples){
   assert.equal(w.memory.buffer.byteLength,131072);
   assert.throws(()=>w.memory.grow(1),RangeError);
   assert.equal(w.put(128,0),-1);
-  if(example.clocked) continue; // timing-specific corpus in research/timers.py
+  if(example.clocked || example.blocks) continue; // separate timer and reusable block experiments
   assert.equal(w.get(128),-1);
   assert.equal(w.finish(0),-1);
   const a=tasks[name], input=Buffer.alloc(rows*152),expected=Buffer.alloc(rows*129);

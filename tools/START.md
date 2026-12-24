@@ -1,6 +1,8 @@
-# Clockwing 0.6.0
+# Clockwing 0.7.0
 
 Extract this directory first. Open **workbench/index.html** to write and verify a periodic task, or open **workbench/lab.html** to edit and run a program. The compiler runs locally. No server, network connection or special kernel is needed. The links to GitHub require a connection.
+
+[Read the language paper](workbench/clockwing-language.pdf) · [Project workbench](workbench/project.html) · [Source and binary verification](docs/origin.md) · [Hard deadline proof](docs/systems.md)
 
 Select **Thermal** to start with a complete example. Use **Explore states** to check the output property across 332 reachable transitions. Replace `temp < 65` with `temp < 64` in the last line to produce a counterexample. Reset the program. Change `deadline 200` to `deadline 57` and click **Check bounds**. The host profile gives a response bound of 58 µs, so this deadline cannot be guaranteed. A hard deadline must hold on every release under all permitted operating conditions. The supplied host costs are hypothetical.
 
@@ -15,6 +17,27 @@ Open **workbench/timer.html** for the sampled-time experiment. Select **Latest h
 Choose **Wasm** in [Technical studies](workbench/studies.html#wasm) to run the Level filter. Change the sample age from 89 to 90 µs. The second output changes from 350 to 0 and the count rises from 167 to 168. The [WebAssembly note](workbench/clockwing-refinement.pdf) and [proof guide](docs/refinement.md) explain the acceptance rule and the timing assumptions.
 
 Open **workbench/domain.html** and deliver the missing write on job 3. Continue to **Lost writes** to change the input or drop any of twelve messages. The two counters can produce identical command bits while revealing different losses. The [device study](workbench/clockwing-latches.pdf) and [host integration guide](docs/domain.md) describe the timing and error model.
+
+## Check a program or project
+
+The task workbench can download a verification ZIP containing the source, profile, WebAssembly and proof proposals. Extract the ZIP and use its README for the exact commands. In the project workbench, edit a block, a host profile or the shared processor manifest. Check the project and download a multi-task ZIP for Lean. Edits stay local to the tab.
+
+In this kit, with Lean 4.19.0 and Z3 4.15.3 on your path, run
+
+```sh
+./clockwing expand blocks/merge.cw profiles/local.host --check blocks/generated/merge/Expansion.lean
+./clockwing attest blocks/merge.cw profiles/local.host blocks/generated/merge/direct.wasm --check blocks/generated/merge/Origin.lean
+./clockwing system systems/control.cws --check systems/generated/control
+```
+
+For an independent review with a trusted copy of this kit, Python 3.11+, Lake and Lean, run
+
+```sh
+python tools/review.py blocks/merge.cw profiles/local.host blocks/generated/merge/direct.wasm --json
+python tools/review_system.py systems/control.cws systems/generated/control
+```
+
+The project proof covers every release under stated processor and host assumptions. Try `./clockwing system systems/late.cws`. The compiler must reject publication that needs 8,001 ns of guaranteed service when only 8,000 ns are available. See [the counterexample](docs/systems.md#the-fault-that-finishes-one-nanosecond-late).
 
 ## Command-line kits
 
@@ -72,7 +95,7 @@ node tools/inspect_wasm.mjs generated/diverter/direct.wasm --check generated/div
 ./clockwing price examples/diverter.cw profiles/pac.host 3 2 8000 3300 --check generated/diverter/Quote.lean
 ```
 
-Expect Lean to list the theorems and their logical dependencies. Z3 should report `sat` then `unsat`. See `docs/verification.md` and `docs/object.md`. The source revision is recorded in `SOURCE.txt`. The source, scripts, research tables and figure generators are included. The [first paper](workbench/clockwing.pdf) covers the single-consumer timing study. All six manuscripts have BibTeX entries in `workbench/`.
+Expect Lean to list the theorems and their logical dependencies. Z3 should report `sat` then `unsat`. See `docs/verification.md` and `docs/object.md`. The source revision is recorded in `SOURCE.txt`. The source, scripts, research tables and figure generators are included. The [first paper](workbench/clockwing.pdf) covers the single-consumer timing study. All seven manuscripts have BibTeX entries in `workbench/`.
 
 ## Device certificates
 

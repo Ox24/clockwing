@@ -13,7 +13,7 @@ pub(crate) enum Kind {
     Delay { duration: u32, cap: u32 },
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct Block {
     pub name: String,
     pub kind: Kind,

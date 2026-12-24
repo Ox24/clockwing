@@ -7,7 +7,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -29,6 +29,7 @@ jobs:
           cargo fmt --all -- --check
           rustfmt --edition 2021 --check hosts/bridge.rs hosts/firmware.rs
           cargo clippy --workspace --all-targets --locked -- -D warnings
+          cargo clippy --lib --locked --target wasm32-unknown-unknown -- -D warnings
           cargo test --workspace --locked
           python3 tools/test_toolchain.py
           lean proofs/IR.lean
@@ -51,6 +52,21 @@ jobs:
           "$RUNNER_TEMP/solver/bin/python" research/cross_engine.py --compare research/results/wasmtime-06.json
           "$RUNNER_TEMP/solver/bin/python" research/timers.py --check
           node tools/test_timer.cjs
+      - name: Verify reusable blocks and hard-deadline deployments
+        run: |
+          node research/blocks.mjs --check
+          node research/system.mjs --check
+          python3 research/language.py --check
+          "$RUNNER_TEMP/solver/bin/python" validation/check.py --blocks --compare research/results/blocks-validation.json
+          python3 tools/test_bundle.py
+          python3 tools/test_project.py
+          python3 tools/test_docs.py
+          python3 tools/test_review.py
+          python3 tools/test_system_review.py
+          python3 research/origins.py --check
+          python3 tools/review_system.py systems/control.cws dist/systems/control --compare research/results/system-review.json
+          python3 tools/review_system.py systems/strict.cws dist/systems/strict --compare research/results/strict-review.json
+          python3 tools/review_system.py systems/complete.cws dist/systems/complete --compare research/results/complete-review.json
       - name: Test device adapters, ARM instructions, loss detection and diagnostic tags
         run: |
           mkdir -p "$RUNNER_TEMP/igh"
@@ -112,6 +128,15 @@ jobs:
           cd "$RUNNER_TEMP/kit"/clockwing-*-linux-x86_64
           sha256sum --quiet -c CONTENTS.sha256
           cargo +1.90.0 test --workspace --locked --offline -q
+          node research/blocks.mjs --kit --check
+          node research/system.mjs --kit --check
+          python3 research/language.py --kit --check
+          python3 tools/systems.py --kit
+          python3 research/origins.py --kit --check --only merge pair stereo
+          ./clockwing expand blocks/merge.cw profiles/local.host --check blocks/generated/merge/Expansion.lean
+          ./clockwing attest blocks/merge.cw profiles/local.host blocks/generated/merge/direct.wasm --check blocks/generated/merge/Origin.lean
+          ./clockwing system systems/strict.cws --check systems/generated/strict
+          ./clockwing system systems/control.cws --check systems/generated/control
           ./clockwing bus examples/diverter.cw profiles/pac.host traces/diverter.bus | diff -u generated/diverter/capture.txt -
           ./clockwing refine examples/diverter.cw profiles/pac.host generated/diverter/direct.wasm --check generated/diverter/Delivery.lean
           ./clockwing price examples/diverter.cw profiles/pac.host 3 2 8000 3300 --check generated/diverter/Quote.lean

@@ -1,0 +1,46 @@
+/* Multi-file editor. Keep the current decision and its assumptions visible. */
+.project .heading{gap:15px 25px}
+.project .lead{max-width:84ch;color:#375455;margin:12px 0 27px}
+.project-grid{display:grid;grid-template-columns:1.13fr 1fr;gap:4%;align-items:start}
+.project-grid>*{min-width:0}
+.edit-panel{display:flex;flex-direction:column;background:#102f35;border-radius:6px;overflow:hidden;color:#f5f2e8;min-height:503px}
+.edit-panel button{color:#e2eee8;font-size:14px}
+.edit-panel button:hover{color:white}
+.files,.tail,.footnote,.package{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.files,.tail{font:13px/1.5 var(--mono);padding:14px 18px;border-bottom:1px solid #416063;color:#bed3cd}
+.files select{background:#1b4549;color:white;font:14px var(--mono);padding:7px;min-width:0;max-width:100%;border:1px solid #537478;flex:1}
+.files button{margin-left:auto}
+.tail{border:0;border-top:1px solid #416063}
+.tail .button{color:#102f35;background:#b9e8d9;font:600 15px/1.5 "Segoe UI",Helvetica,Arial,sans-serif;padding:9px 16px}
+.project .tail .button:not(:disabled):hover{background:#d6faea;color:#102f35}
+.project #code{min-height:366px;padding:18px;font-size:14px;overflow-wrap:anywhere;white-space:pre-wrap}
+.project .findings{padding-top:2px}
+.project .findings .eyebrow{margin-bottom:9px}
+.project #verdict{font:400 clamp(26px,2.4vw,36px)/1.14 Georgia,serif;letter-spacing:-.03em}
+.project .pass{color:var(--teal)}
+.project .fail{color:var(--rust)}
+.project #reason,.project .package p,.project .job p{margin:9px 0 0;font-size:15px;line-height:1.5;overflow-wrap:anywhere;color:#334f50;white-space:pre-line}
+.project .job{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+.job-head{display:flex;justify-content:space-between;align-items:baseline;gap:3px 12px;flex-wrap:wrap}
+.job-head button{font-weight:600;overflow-wrap:anywhere;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#8caba0}
+.job-head strong{font:600 15px/1.5 var(--mono);color:#00675e}
+.project .job p{font-size:14px;margin-top:3px;color:var(--muted)}
+.project .job p.fail{color:var(--rust)}
+.project .package{margin-top:24px;justify-content:flex-start;gap:4px 14px}
+.project .package span{font-size:14px;overflow-wrap:anywhere}
+.project .package p{font-size:14px;width:100%}
+.footnote{gap:5px 25px;color:var(--muted);font-size:14px;margin:17px 0 21px}
+.project details{border-block:1px solid var(--line);padding:13px 0}
+.project summary{cursor:pointer;font-size:16px;font-weight:600}
+.project #report{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink);font:14px/1.58 var(--mono);background:var(--pale);padding:16px;margin-top:15px}
+.project #review{border-top:0;padding-top:68px}
+.project #contract{padding-bottom:10px}
+.project .cli button{font:inherit}
+.project .cli button:hover{color:white}
+.project footer{padding-bottom:22px}
+@media(max-width:890px){.project-grid{grid-template-columns:1fr;gap:28px}.project #code{min-height:284px}.edit-panel{min-height:0}.project .lead{margin-bottom:20px}.project .findings{padding:0}}
+@media(max-width:590px){.files{gap:8px}.project .files select{font-size:12px;height:36px}.files,.tail,.project #code{padding:12px}.project #code{font-size:13px}.files label{display:none}.files button{font-size:12px}.tail .button{font-size:14px;gap:10px;padding:8px 11px}.project .pick{gap:7px}.pick select{max-width:100%}.project #review{padding-top:42px}.job-head strong{font-size:13px}.project .footnote p:last-child{display:none}.project .lead{font-size:16px}}
+
+.project .package .under{white-space:nowrap}
+.project .heading h1{font-size:clamp(38px,4vw,58px)}
+@media(max-width:700px){.guide.project nav>div{display:flex;gap:6px 16px;justify-content:flex-start}}

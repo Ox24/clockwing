@@ -1,0 +1,193 @@
+"""Review a system manifest and numbered guest files with Lean alone.
+
+Use a trusted project manifest. Paths in it locate the source and profile
+files. The guest directory need contain only task-0.wasm, task-1.wasm, ...
+No supplied Lean script, schedule report, compiler or SMT solver is run.
+"""
+import argparse
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+import review
+
+
+def template(n):
+    # The only variable in the proof text is the bounded number of jobs.
+    # No name, path, comment, or external proof fragment is interpolated.
+    if not 1 <= n <= 8:
+        raise review.Rejected("expected 1 to 8 tasks")
+    first = (review.ROOT/"tools/ReviewSystem.lean").read_text(encoding="utf-8")
+    snippet = review.SCRIPT.read_text(encoding="utf-8").split("namespace Review\n",1)[1]
+    core = snippet.split("end Review",1)[0]
+    parts = [first]
+    for i in range(n):
+        parts += [f"namespace J{i}",core.replace("#clockwing_input",f"#clockwing_job {i}"),f"""
+noncomputable def record := proposal {i} source profile binary image host limits
+theorem ready : ClockwingSystem.Ready settings.target record :=
+  ClockwingSystem.ready _ _ image host result.1 code config rfl rfl
+    (by decide +kernel) (by decide +kernel)
+#print axioms ready
+end J{i}
+"""]
+    records = ", ".join(f"J{i}.record" for i in range(n))
+    parts += [f"""
+noncomputable def records := [{records}]
+theorem supported : ∀ task ∈ records, ClockwingSystem.Ready settings.target task ∧
+    ClockwingFront.FirstScan.Possible task.source task.profile task.guest := by
+  intro task mem
+  simp only [records,List.mem_cons,List.not_mem_nil,or_false] at mem
+"""]
+    for i in range(n-1):
+        parts += [f"  rcases mem with eq | mem\n  · subst task\n    exact ⟨J{i}.ready,J{i}.feasible⟩"]
+    parts += ["  subst task",f"  exact ⟨J{n-1}.ready,J{n-1}.feasible⟩","""
+theorem layout : ClockwingLane.separated (records.map ClockwingSystem.Entry.slot) = true :=
+  by decide +kernel
+theorem deadlines : ClockwingSystem.Verified manifest records :=
+  ClockwingSystem.system _ _ _ parsed (by decide +kernel) (by decide +kernel)
+    (fun task mem => (supported task mem).1) layout
+#print axioms supported
+#print axioms layout
+#print axioms deadlines
+end ReviewSystem
+"""]
+    return "\n".join(parts)
+
+
+def paths(text):
+    rows=[line.split(b"#",1)[0].split() for line in text.split(b"\n")]
+    commands=[line for line in rows if line][3:]
+    if not 1 <= len(commands) <= 8:
+        raise review.Rejected("expected 1 to 8 tasks")
+    result=[]
+    for row in commands:
+        if len(row)!=3 or row[0]!=b"run":
+            raise review.Rejected("expected run SOURCE HOST")
+        for token,ext in zip(row[1:],(b".cw",b".host"),strict=True):
+            if (not token.endswith(ext) or len(token)>255 or not re.fullmatch(rb"[A-Za-z0-9._/-]+",token)
+                    or token.startswith(b"/") or b"//" in token):
+                raise review.Rejected("expected a relative source or profile path")
+        result.append(tuple(p.decode("ascii") for p in row[1:]))
+    return result
+
+
+def proof_log(text, data):
+    pending={"parsed","layout","supported","deadlines"}
+    rows=[[] for _ in data]
+    index=-1
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        if line.startswith("Read "):
+            index+=1
+        if line.startswith("'ReviewSystem.J"):
+            if not line.startswith(f"'ReviewSystem.J{index}."):
+                raise review.Rejected("missing job report")
+            line=line.replace(f"ReviewSystem.J{index}.","Review.",1)
+            if not line.startswith("'Review.ready'"):
+                if not 0<=index<len(data):
+                    raise review.Rejected("unexpected job report")
+                rows[index].append(line)
+                continue
+            line=line.replace("Review.ready",f"ReviewSystem.job{index}",1)
+        if line.startswith("'ReviewSystem."):
+            m=re.fullmatch(r"'ReviewSystem\.(\w+)' (?:does not depend on any axioms|depends on axioms: \[(.*)\])",line)
+            if not m or (m[2] and set(m[2].split(", ")) - review.AXIOMS):
+                raise review.Rejected("invalid theorem log")
+            if m[1].startswith("job") and 0<=index<len(data) and "ready" not in data[index]:
+                data[index]["ready"]=True
+            elif m[1] in pending:
+                pending.remove(m[1])
+            else:
+                raise review.Rejected("unexpected theorem")
+        elif 0<=index<len(data):
+            rows[index].append(line)
+        else:
+            raise review.Rejected("unexpected output: "+line[:200])
+    if pending or index+1!=len(data):
+        raise review.Rejected("incomplete proof log")
+    for record,log in zip(data,rows,strict=True):
+        sizes,caps=review.evidence("\n".join(log))
+        if not record.pop("ready",False) or sizes!=record["sizes"]:
+            raise review.Rejected("file sizes or proof names disagree")
+        record["opcodes"]=dict(zip(("begin","finish","joint"),caps,strict=True))
+
+
+def check(manifest, directory, examples=None):
+    raw=review.load_file(manifest,16384)
+    pairs=paths(raw)
+    examples=examples or {}
+    if set(examples)-set(range(len(pairs))):
+        raise review.Rejected("unknown example index")
+    env=os.environ.copy()
+    records=[]
+    with tempfile.TemporaryDirectory() as work:
+        def save(key,b):
+            dest=Path(work)/key
+            dest.write_bytes(b)
+            env["CW_"+key]=str(dest.resolve())
+        save("SYSTEM",raw)
+        # Repeated labels read the very same bytes, even if a file changes.
+        frozen={}
+        for i,(src,host) in enumerate(pairs):
+            record={"source":src,"profile":host,"sizes":[],"sha256":{}}
+            sample=examples.get(i)
+            env.pop("CW_EXAMPLE_"+str(i),None)
+            if sample is not None:
+                if len(sample)>2048 or not re.fullmatch(r"[0-9]+(?:,-?[0-9]+)*",sample):
+                    raise review.Rejected("bad initial witness")
+                env["CW_EXAMPLE_"+str(i)]=sample
+                record["example"]=sample
+            for path,(name,cap) in zip([manifest.parent/src,manifest.parent/host,directory/f"task-{i}.wasm"],
+                                      review.FILES,strict=True):
+                if path not in frozen:
+                    frozen[path]=review.load_file(path,cap)
+                b=frozen[path]
+                record["sizes"].append(len(b))
+                record["sha256"][name]=sha256(b).hexdigest()
+                save(name.upper()+"_"+str(i),b)
+            records.append(record)
+        process=subprocess.run(["lake","env","lean","--tstack=65536","-j1","--stdin"],
+            input=template(len(pairs)).encode("utf-8"),cwd=review.ROOT,env=env,capture_output=True,timeout=1800)
+    log=(process.stdout+process.stderr).decode("utf-8","replace")
+    if process.returncode:
+        messages=[s[:400] for s in log.splitlines() if "error:" in s]
+        raise review.Rejected("\n".join(messages[:3]) if messages else log[:800])
+    proof_log(log,records)
+    return {"manifest_sha256":sha256(raw).hexdigest(),"tasks":records,"theorem":"ReviewSystem.deadlines"}
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("manifest",type=Path)
+    parser.add_argument("directory",type=Path)
+    parser.add_argument("--example",action="append",default=[],help="index=offset,value,... for a particular task")
+    parser.add_argument("--compare",type=Path)
+    parser.add_argument("--output",type=Path)
+    args=parser.parse_args()
+    try:
+        witness={}
+        for item in args.example:
+            parts=item.split("=",1)
+            if len(parts)!=2 or not re.fullmatch("[0-7]",parts[0]) or int(parts[0]) in witness:
+                raise review.Rejected("expected a single INDEX=OFFSET,VALUE,... for each task")
+            witness[int(parts[0])]=parts[1]
+        review.prepare()
+        report=check(args.manifest,args.directory,witness)
+        if args.compare and json.loads(args.compare.read_bytes())!=report:
+            raise review.Rejected("manifest or file digests differ from reference")
+    except (review.Rejected,OSError,subprocess.TimeoutExpired) as e:
+        sys.exit(f"NOT VERIFIED\n{e}")
+    if args.output:
+        args.output.write_bytes((json.dumps(report,indent=2,sort_keys=True)+"\n").encode())
+    print(json.dumps(report,indent=2))
+    print("Lean checked every guest and its initial witness, all response bounds and all reservations.")
+    print("The processor supply, service prices, wake-up bounds and host model are assumptions.")
+
+
+if __name__=="__main__":
+    main()

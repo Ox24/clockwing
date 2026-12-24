@@ -1,0 +1,5 @@
+# Negative control. One additional nanosecond on the publication path.
+supply 5000 loss 1000
+opcode 4 entry 23528 exit 4721
+memory 65536
+run strict.cw ../profiles/local.host

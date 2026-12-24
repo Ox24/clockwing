@@ -1,0 +1,5 @@
+# The slowest transaction is a stale reading that requests a fallback.
+supply 5000 loss 1000
+opcode 4 entry 23528 exit 4720
+memory 65536
+run strict.cw ../profiles/local.host

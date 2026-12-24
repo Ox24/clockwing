@@ -1,6 +1,9 @@
 use crate::{core::*, Check};
 use std::collections::{BTreeMap, BTreeSet};
+mod instances;
 mod temporal;
+pub use instances::Instance;
+use instances::{Definitions, Destination, Interface};
 pub(crate) use temporal::{Block, Kind};
 
 #[derive(Debug)]
@@ -18,6 +21,7 @@ pub struct Program {
     pub states: Vec<String>,
     pub state_ranges: Vec<(i32, i32)>,
     pub(crate) blocks: Vec<Block>,
+    pub instances: Vec<Instance>,
 }
 
 impl Program {
@@ -146,7 +150,9 @@ struct Parser<'s> {
     pos: usize,
     line: usize,
     names: BTreeMap<String, Value>,
-    writers: BTreeMap<String, (Option<Port>, u8, Ty)>,
+    writers: BTreeMap<String, (Destination, Ty)>,
+    interface: Option<Interface>,
+    uses: BTreeSet<String>,
     assigned: BTreeSet<String>,
     results: BTreeMap<String, Value>,
     post: bool,
@@ -333,10 +339,20 @@ impl<'s> Parser<'s> {
             }
             _ => {
                 let w = self.take()?;
-                *self
-                    .names
-                    .get(w)
-                    .ok_or_else(|| format!("unknown value '{w}'"))?
+                if self.peek() == "." {
+                    self.take()?;
+                    let field = self.ident()?;
+                    let key = format!("{w}.{field}");
+                    *self
+                        .names
+                        .get(&key)
+                        .ok_or_else(|| format!("unknown block output '{key}'"))?
+                } else {
+                    *self
+                        .names
+                        .get(w)
+                        .ok_or_else(|| format!("unknown value '{w}'"))?
+                }
             }
         };
         loop {
@@ -365,7 +381,7 @@ impl<'s> Parser<'s> {
         Ok(a)
     }
 
-    fn statement(&mut self) -> Check<()> {
+    fn statement(&mut self, defs: &Definitions) -> Check<()> {
         let kind = self.take()?;
         if self.post && kind != "ensures" {
             return Err("only ensures may follow a postcondition".into());
@@ -385,7 +401,7 @@ impl<'s> Parser<'s> {
                 return Err("require 0 < deadline <= period and positive freshness".into());
             }
         } else if kind == "clock" {
-            if !self.p.code.is_empty() || !self.p.outputs.is_empty() {
+            if self.interface.is_some() || !self.p.code.is_empty() || !self.p.outputs.is_empty() {
                 return Err("clock must occur once, immediately after the task header".into());
             }
             self.want("jitter")?;
@@ -406,7 +422,9 @@ impl<'s> Parser<'s> {
             a.1.fits(BOOL)?;
             self.emit(
                 match kind {
-                    "requires" => Op::Require(a.0),
+                    // Only the task may restrict the environment. Every block
+                    // requirement is an executable obligation at its call site.
+                    "requires" if self.interface.is_none() => Op::Require(a.0),
                     "ensures" => Op::Ensure(a.0),
                     _ => Op::Assert(a.0),
                 },
@@ -415,31 +433,38 @@ impl<'s> Parser<'s> {
         } else if kind == "write" || kind == "next" {
             self.body = true;
             let name = self.ident()?;
-            let &(port, k, ty) = self
+            let &(dest, ty) = self
                 .writers
                 .get(&name)
                 .ok_or_else(|| format!("unknown destination '{name}'"))?;
-            if (kind == "write") != port.is_some() || !self.assigned.insert(name.clone()) {
+            if (kind == "next") != matches!(dest, Destination::State(_))
+                || !self.assigned.insert(name.clone())
+            {
                 return Err(format!("wrong or duplicate writer for '{name}'"));
             }
             self.want("=")?;
             let a = self.expr(0, 0)?;
             a.1.fits(ty)?;
-            let staged = self.emit(
-                match port {
-                    Some(p) => Op::Write(p, a.0),
-                    None => Op::Next(k, a.0),
-                },
-                ty,
-            )?;
+            let staged = match dest {
+                Destination::Physical(p) => self.emit(Op::Write(p, a.0), ty)?,
+                Destination::State(k) => self.emit(Op::Next(k, a.0), ty)?,
+                // Exports are immutable registers. A physical output is only
+                // written by the surrounding task, once per destination.
+                Destination::Export => (a.0, ty),
+            };
             self.results.insert(name, staged);
         } else {
             let name = self.ident()?;
-            if self.names.contains_key(&name) || self.writers.contains_key(&name) {
+            if self.names.contains_key(&name)
+                || self.writers.contains_key(&name)
+                || self.uses.contains(&name)
+            {
                 return Err(format!("duplicate name '{name}'"));
             }
             match kind {
+                "use" => self.instantiate(name, defs)?,
                 "rise" | "fall" | "delay" => self.temporal(kind, name)?,
+                "input" | "output" if self.interface.is_some() => self.formal(kind, name)?,
                 "input" | "output" => {
                     let ty = self.ty()?;
                     self.want("at")?;
@@ -473,7 +498,8 @@ impl<'s> Parser<'s> {
                         self.want("fallback")?;
                         let n = self.literal(ty)?;
                         p.write(&mut self.p.fallback, n);
-                        self.writers.insert(name.clone(), (Some(p), 0, ty));
+                        self.writers
+                            .insert(name.clone(), (Destination::Physical(p), ty));
                         self.p.outputs.push((name, p));
                     }
                 }
@@ -489,7 +515,7 @@ impl<'s> Parser<'s> {
                     self.p.state_ranges.push((ty.lo, ty.hi));
                     let a = self.emit(Op::Old(k as u8), ty)?;
                     self.names.insert(name.clone(), a);
-                    self.writers.insert(name, (None, k as u8, ty));
+                    self.writers.insert(name, (Destination::State(k as u8), ty));
                 }
                 "let" => {
                     self.want("=")?;
@@ -506,11 +532,10 @@ impl<'s> Parser<'s> {
     }
 }
 
-pub fn compile(source: &str) -> Check<Program> {
-    if source.len() > 65536 {
-        return Err("task exceeds 64 KiB".into());
-    }
-    let mut parser = Parser {
+fn empty<'s>() -> Parser<'s> {
+    Parser {
+        interface: None,
+        uses: BTreeSet::new(),
         tokens: vec![],
         pos: 0,
         line: 0,
@@ -534,27 +559,9 @@ pub fn compile(source: &str) -> Check<Program> {
             states: vec![],
             state_ranges: vec![],
             blocks: vec![],
+            instances: vec![],
         },
-    };
-    for (i, line) in source.lines().enumerate() {
-        let line = line.split('#').next().unwrap().trim();
-        if line.is_empty() {
-            continue;
-        }
-        parser.tokens = tokenize(line).map_err(|e| format!("line {} — {e}", i + 1))?;
-        parser.line = i + 1;
-        parser.pos = 0;
-        parser
-            .statement()
-            .map_err(|e| format!("line {} — {e}", i + 1))?;
     }
-    for name in parser.writers.keys() {
-        if !parser.assigned.contains(name) {
-            return Err(format!("missing writer for '{name}'"));
-        }
-    }
-    if parser.p.outputs.is_empty() {
-        return Err("at least one output required".into());
-    }
-    Ok(parser.p)
 }
+
+pub use instances::compile;

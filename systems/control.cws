@@ -1,0 +1,7 @@
+# Worst-case nanoseconds on one processor. Illustrative target.
+supply 5000 loss 1000
+opcode 4 entry 6000 exit 1500
+memory 196608
+run ../examples/thermal.cw ../profiles/local.host
+run ../blocks/merge.cw arbiter.host
+run ../blocks/pair.cw inputs.host

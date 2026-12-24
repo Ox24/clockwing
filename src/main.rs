@@ -3,6 +3,7 @@ use std::io::{IsTerminal, Write};
 use std::process::{Command, Stdio};
 use std::{env, fs, process::ExitCode};
 mod delivery;
+mod deployment;
 mod route;
 
 const HELP: &str = concat!(
@@ -15,6 +16,7 @@ const HELP: &str = concat!(
   clockwing verify TASK HOST   (requires lean and z3 on PATH)
   clockwing audit TASK HOST OBSERVATIONS.csv
   clockwing schedule TASK HOST [TASK HOST ...]
+  clockwing system FILE.cws [--verify | --lean | --emit NEW_DIR | --check DIR]
   clockwing route ROUTE [--verify | --lean | --sweep | --replay TRACE]
   clockwing place TASK HOST [FIXED_TASK FIXED_HOST ...]
   clockwing prove TASK [maximum transitions, default 100000]
@@ -26,6 +28,8 @@ const HELP: &str = concat!(
   clockwing vc TASK > Scan.lean
   clockwing lean TASK HOST > Instance.lean
   clockwing wasm TASK HOST [new-file.wasm]
+  clockwing expand TASK HOST [--lean | --check Expansion.lean]
+  clockwing attest TASK HOST file.wasm [--lean | --check Origin.lean]
   clockwing refine TASK HOST file.wasm [--lean | --check Delivery.lean]
   clockwing price TASK HOST PUTS GETS BEFORE_NS AFTER_NS [NS_PER_OPCODE | --verify | --lean | --check Quote.lean]
   clockwing build TASK HOST > controller.rs"
@@ -117,6 +121,9 @@ fn run(a: &[String]) -> Check<String> {
     if a.len() < 2 {
         return Err(HELP.into());
     }
+    if a[0] == "system" {
+        return deployment::run(&a[1..]);
+    }
     if a[0] == "route" {
         return route::run(&a[1..]);
     }
@@ -139,11 +146,21 @@ fn run(a: &[String]) -> Check<String> {
         }
         return clockwing_lang::schedule(&pairs);
     }
-    let p = compile(&read(&a[1])?)?;
+    let source = read(&a[1])?;
+    let p = compile(&source)?;
     let host = || Profile::parse(&read(&a[2])?);
     match (a[0].as_str(), a.len()) {
         ("verify", 3) => verify(&p, &host()?),
-        ("refine", 4..=6) => delivery::run(&p, &host()?, &a[3..]),
+        ("expand", 3..=5) | ("attest", 4..=6) => {
+            let profile = read(&a[2])?;
+            let h = Profile::parse(&profile)?;
+            if a[0] == "expand" {
+                delivery::expand(&p, &h, &source, &profile, &a[3..])
+            } else {
+                delivery::run(&p, &h, &a[3..], Some((&source, &profile)))
+            }
+        }
+        ("refine", 4..=6) => delivery::run(&p, &host()?, &a[3..], None),
         ("price", 7..=9) => delivery::price(&p, &host()?, &a[3..]),
         ("domain", 4..=6) => {
             let h = host()?;
@@ -223,13 +240,7 @@ fn run(a: &[String]) -> Check<String> {
                 c.states, c.transitions, c.refused
             ))
         }
-        ("ir", 2) => Ok(p
-            .code
-            .iter()
-            .zip(&p.lines)
-            .enumerate()
-            .map(|(i, (op, l))| format!("{i:3}  line {l:3}  {op:?}\n"))
-            .collect()),
+        ("ir", 2) => Ok(p.listing()),
         ("run", 4) => replay(&p, &host()?, &read(&a[3])?),
         ("bus", 4) => clockwing_lang::bus(&p, &host()?, &read(&a[3])?),
         ("audit", 4) => clockwing_lang::audit(&p, &host()?, &read(&a[3])?),

@@ -1,4 +1,28 @@
-# How Much Code Still Fits?
+# Clockwing
+
+**A Programming Language for Real-Time Systems with Machine-Checked Deadline Contracts**
+
+Timur Tasci · Independent research preprint · 24 December 2026 · Version 0.7.0
+
+[Read the paper](../output/pdf/clockwing-language.pdf) · [BibTeX](language-citation.bib) · [Source](language.tex) · [Reproduction](../research/README.md) · [Project editor](https://ox24.github.io/clockwing/project.html)
+
+The main paper describes the language, lexical scope, composition, error policy, memory, typed semantics and a proof from the original files to output handoff. It derives the hard response bound for an interrupted processor and shows why a one-nanosecond price change can matter on a fault path even with the same executable.
+
+| Topic | Main sections | Evidence |
+|---|---|---|
+| Write a task, strengthen the contract, add blocks | II–III | [Thermal](../examples/thermal.cw), [stronger postconditions](examples/complete.cw), [Merge](../blocks/merge.cw) |
+| Verify the source and actual guest | IV | [Fixed proof](../tools/Review.lean), [14 triples](../research/results/origins.json) |
+| Prove the deadline and separate tasks | V–VI | [Service](../proofs/Supply.lean), [dispatch](../proofs/Clockwing/Dispatch.lean), [deployment](../proofs/Clockwing/System.lean) |
+| Find a genuine overrun | VII | [Execution witnesses](../systems/Boundary.lean.inc), [independent calendar](../research/system.mjs) |
+| Evaluate and reproduce | VIII–XII | [Programs and edits](../research/results/language.json), [100,504 job inputs](../research/results/blocks.json), [125,000 service replays](../research/results/deadlines.json) |
+
+Run `python paper/language_figures.py` from the repository root with ReportLab installed. It checks the source, host and guest records across the independent reviewers and validation experiments, then regenerates four vector figures and the operation table. The timing costs are hypothetical. The proof scope ends at host handoff. No machine timing or safety qualification is implied.
+
+## Supporting studies
+
+The earlier reports below answer narrower questions about scheduling, links, timers, output supervision, generated guest operations and device latches. They describe their own historical release versions.
+
+### How Much Code Still Fits?
 
 **Clockwing Contracts for Periodic Control Under Clock Uncertainty**
 
@@ -6,7 +30,7 @@ Timur Tasci · Independent research preprint · 24 December 2026 · Version 0.1.
 
 [Read the paper](../output/pdf/clockwing.pdf) · [BibTeX](citation.bib) · [Experiment record](../research/README.md) · [Scope of the proofs](../docs/verification.md)
 
-## Which Sample Reaches the Fan?
+### Which Sample Reaches the Fan?
 
 **Two Age Bounds for Stateful Multi-Rate Control**
 
@@ -16,7 +40,7 @@ Timur Tasci · Independent technical note · 24 December 2026 · Version 0.2.0
 
 A filter keeps one old reading. The newest sample may be 922 µs old at the fan handoff, while the other operand may be 1,922 µs old. The note derives a 73-term counting formula for the example and compares it to exhaustive phase maps, a separate event calendar and a proof in Lean. It also examines a lost packet and describes the symbolic comparison of the generated WebAssembly with the controller instructions.
 
-## What Happens After the Last Result?
+### What Happens After the Last Result?
 
 **A Clocked Output Guard for Periodic Controllers**
 
@@ -26,7 +50,7 @@ Timur Tasci · Independent technical note · 24 December 2026 · Version 0.3.0
 
 A submitted command can take effect after the sender has stopped. The note derives exact bounds on the time from the final accepted offer to fallback and the age of the current input while the command remains visible. It reports checks of eight digital circuits, including symbolic counterexamples for 22 altered designs.
 
-## Has Enough Time Passed?
+### Has Enough Time Passed?
 
 **Exact Response Bounds for a Sampled Delay**
 
@@ -36,7 +60,7 @@ Timur Tasci · Independent technical note · 24 December 2026 · Version 0.4.0
 
 For a 1 ms scan period and a hold time of 2 ms, even a single tick of jitter can defer qualification by a full period. The note derives both the latest first qualifying handoff and the longest delay permitted by a fixed budget. It explains how the finite window of observations affects a distributed controller.
 
-## Which Scan Costs More?
+### Which Scan Costs More?
 
 **Verifying WebAssembly Instruction Counts for Periodic Controllers**
 
@@ -46,7 +70,7 @@ Timur Tasci · Independent technical note · 24 December 2026 · Version 0.5.0
 
 The filter executes one extra instruction when it rejects a stale sample. This note connects the program to specific module bytes, explains how a state invariant removes infeasible paths and derives exact guest counts and conditional host budgets. A one-byte change to the deadline alters behavior while preserving the original instruction counts.
 
-## Which Command Reaches the Device?
+### Which Command Reaches the Device?
 
 **Timing and Lost Writes in Periodic Control**
 
@@ -77,18 +101,18 @@ For the device study, follow the [device reproduction guide](../research/README.
 
 ## Typesetting
 
-With an IEEEtran installation, newtx fonts and the packages listed at the top of [clockwing.tex](clockwing.tex), run these commands from a disposable copy of the paper directory.
+With an IEEEtran installation, newtx fonts and the packages listed at the top of [language.tex](language.tex), run these commands from a disposable copy of the paper directory.
 
 ```sh
-pdflatex -no-shell-escape -halt-on-error clockwing.tex
-bibtex clockwing
-pdflatex -no-shell-escape -halt-on-error clockwing.tex
-pdflatex -no-shell-escape -halt-on-error clockwing.tex
+pdflatex -no-shell-escape -halt-on-error language.tex
+bibtex language
+pdflatex -no-shell-escape -halt-on-error language.tex
+pdflatex -no-shell-escape -halt-on-error language.tex
 ```
 
-This builds `clockwing.pdf`. To build a technical note, replace `clockwing` with `routes`, `guard`, `timer`, `refinement` or `latches` in the four commands. Keep the BibTeX files and the figures directory together. The release copies live in `output/pdf` at the repository root, where the technical notes are named `clockwing-routes.pdf`, `clockwing-guard.pdf`, `clockwing-timer.pdf`, `clockwing-refinement.pdf` and `clockwing-latches.pdf`. Font, TeX and PDF metadata differences can change the bytes across systems.
+This builds `language.pdf`. The downloadable copy is `output/pdf/clockwing-language.pdf`. To build the earlier studies, replace `language` with `clockwing`, `routes`, `guard`, `timer`, `refinement` or `latches` in the four commands. Keep the BibTeX files and the figures directory together. The release copies live in `output/pdf` at the repository root, where the technical notes are named `clockwing-routes.pdf`, `clockwing-guard.pdf`, `clockwing-timer.pdf`, `clockwing-refinement.pdf` and `clockwing-latches.pdf`. Font, TeX and PDF metadata differences can change the bytes across systems.
 
-## How to read the result
+## How to read the original phase study
 
 - The phase window is exact under the stated event bounds and designated generation model. The instruction ceiling assumes a uniform per-instruction upper cost. There is no calibration of this cost from the desktop observations.
 - The grid is a factorial design. Its counts depend on the chosen parameter levels. The experiment makes no estimate of success rates across real factories.

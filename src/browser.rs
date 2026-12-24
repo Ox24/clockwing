@@ -21,10 +21,59 @@ pub extern "C" fn reserve(bytes: u32) -> *mut u8 {
     })
 }
 
+// A closed in-memory project. Only entries explicitly supplied by the
+// editor are available. Nothing is resolved against a filesystem or URL.
+fn project(mode: u32, text: &str) -> Check<String> {
+    use crate::system::{Manifest, System};
+    use std::{collections::BTreeMap, fmt::Write};
+    let mut parts = text.split('\0');
+    let manifest = Manifest::parse(parts.next().unwrap_or("").into())?;
+    let mut files = BTreeMap::new();
+    while let Some(name) = parts.next() {
+        let data = parts.next().ok_or("missing project file contents")?;
+        if files.insert(name, data).is_some() {
+            return Err(format!("duplicate project file {name}"));
+        }
+    }
+    let instance = System::build(manifest, |name| {
+        let data = files
+            .get(name)
+            .ok_or_else(|| format!("{name} is not in this project"))?;
+        let limit = if name.ends_with(".cw") { 65536 } else { 16384 };
+        if data.len() > limit {
+            return Err(format!("{name} exceeds {limit} bytes"));
+        }
+        Ok((*data).to_owned())
+    })?;
+    if mode == 27 {
+        return instance.certificate();
+    }
+    // Describe the exact proposed jobs, in manifest order. The validated
+    // identifiers and path labels contain neither tabs nor zero bytes.
+    let mut output = instance.report();
+    for (job, (src, host)) in instance.jobs.iter().zip(&instance.manifest.tasks) {
+        let a = &job.limits;
+        write!(
+            output,
+            "\0{}\t{src}\t{host}\t{}\t{}\t{}\t{}\t{}\t",
+            job.program.name, a.slot.phase, a.slot.period, a.wake_ns, a.slot.length, a.deadline_ns
+        )
+        .unwrap();
+        for byte in &job.guest {
+            write!(output, "{byte:02x}").unwrap();
+        }
+    }
+    Ok(output)
+}
+
 fn execute(mode: u32, source: &[u8], metrics: &mut Vec<i64>) -> Check<String> {
     let s = std::str::from_utf8(source).map_err(|_| "invalid UTF-8")?;
+    if matches!(mode, 26 | 27) {
+        return project(mode, s);
+    }
     let mut parts = s.splitn(4, '\0');
-    let p = compile(parts.next().unwrap())?;
+    let source = parts.next().unwrap();
+    let p = compile(source)?;
     if mode == 1 {
         let c = prove(&p, 50_000)?;
         return Ok(format!("Exhaustive check passed\n{} reachable states\n{} transitions\n{} rejected by preconditions",c.states,c.transitions,c.refused));
@@ -36,15 +85,10 @@ fn execute(mode: u32, source: &[u8], metrics: &mut Vec<i64>) -> Check<String> {
         return Ok(vc(&p));
     }
     if mode == 4 {
-        return Ok(p
-            .code
-            .iter()
-            .zip(&p.lines)
-            .enumerate()
-            .map(|(i, (op, l))| format!("{i:3}  line {l:3}  {op:?}\n"))
-            .collect());
+        return Ok(p.listing());
     }
-    let h = Profile::parse(parts.next().unwrap_or(""))?;
+    let profile = parts.next().unwrap_or("");
+    let h = Profile::parse(profile)?;
     let r = analyze(&p, &h);
     if mode == 0 {
         metrics.extend([
@@ -136,6 +180,8 @@ fn execute(mode: u32, source: &[u8], metrics: &mut Vec<i64>) -> Check<String> {
             ]);
             refine::price(&p, &h, &words)
         }
+        24 => refine::expansion(&p, &h, source, profile),
+        25 => refine::attest(&p, &h, source, profile, &wasm(&p, &h)?),
         19..=23 => {
             let d = domain::Domain::parse(&p, &h, parts.next().unwrap_or(""))?;
             match mode {

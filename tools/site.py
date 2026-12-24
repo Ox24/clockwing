@@ -6,8 +6,10 @@ import shutil
 
 if __package__:
     from .toolchain import embedded, portable
+    from .projects import asset
 else:
     from toolchain import embedded, portable
+    from projects import asset
 
 ROOT=Path(__file__).resolve().parents[1]
 ASSETS=["icon.svg","swallow.png","clockwing.svg","banner.svg","banner-dark.svg"]
@@ -19,7 +21,8 @@ def assemble(dest, offline=False, preview=False):
     for name in ASSETS:
         shutil.copyfile(ROOT/"brand"/name,dest/"brand"/name)
     src=ROOT/"site"
-    for name in ["index.html","guide.js","studies.html","lab.html","timing.js","guard.js","engine.js","lab.js","inspector.js","meter.css","meter.js","paths.js","style.css","route.html","route.css","route.js","timer.html","timer.js","timer.css","domain.html","domain.css","register.js","domain.js"]:
+    (dest/"project-data.js").write_bytes(asset())
+    for name in ["index.html","guide.js","project.html","project.css","project.js","project-ui.js","studies.html","lab.html","evidence.js","timing.js","guard.js","engine.js","lab.js","inspector.js","meter.css","meter.js","paths.js","style.css","route.html","route.css","route.js","timer.html","timer.js","timer.css","domain.html","domain.css","register.js","domain.js"]:
         shutil.copyfile(src/name,dest/name)
     shutil.copyfile(ROOT/"dist/devices/rank/Tracking.lean",dest/"Tracking.lean")
     net=ROOT/"dist/networks"
@@ -46,9 +49,9 @@ def assemble(dest, offline=False, preview=False):
         (dest/"compiler.wasm").write_bytes(module)
         shutil.copyfile(src/"examples.json",dest/"examples.json")
     if not preview:
-        for paper in ["clockwing.pdf", "clockwing-routes.pdf", "clockwing-guard.pdf", "clockwing-timer.pdf", "clockwing-refinement.pdf","clockwing-latches.pdf"]:
+        for paper in ["clockwing-language.pdf","clockwing.pdf", "clockwing-routes.pdf", "clockwing-guard.pdf", "clockwing-timer.pdf", "clockwing-refinement.pdf","clockwing-latches.pdf"]:
             shutil.copyfile(ROOT/"output/pdf"/paper, dest/paper)
-        for citation in ["citation.bib", "route-citation.bib", "guard-citation.bib", "timer-citation.bib", "refinement-citation.bib","latch-citation.bib"]:
+        for citation in ["language-citation.bib","citation.bib", "route-citation.bib", "guard-citation.bib", "timer-citation.bib", "refinement-citation.bib","latch-citation.bib"]:
             shutil.copyfile(ROOT/"paper"/citation, dest/citation)
 
 

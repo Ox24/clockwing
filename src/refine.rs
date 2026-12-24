@@ -8,7 +8,9 @@ use crate::{
 };
 use std::fmt::Write;
 
+pub(crate) mod origin;
 mod proof;
+pub use origin::{attest, expansion};
 pub use proof::{certificate, quoted};
 
 /// A conservative allocation limit on the development host. The generated

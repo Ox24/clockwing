@@ -1,7 +1,7 @@
 //! Standalone artifacts use only Std. The generic prefix is identical for
 //! every program, so batch checking can share it without trusting object files.
 use super::{Bounds, Offer, MAX_BINARY};
-use crate::{analyze, lean, vc, Check, Profile, Program};
+use crate::{analyze, vc, Check, Profile, Program};
 use std::fmt::Write;
 
 const IR: &str = include_str!("../../proofs/IR.lean");
@@ -72,13 +72,20 @@ fn library() -> String {
 /// The supplied bytes, including any corrupt byte, are the literal claim.
 /// User names, comments and paths never appear as executable Lean input.
 pub fn certificate(p: &Program, h: &Profile, bytes: &[u8]) -> Check<String> {
+    script(p, h, bytes, false)
+}
+
+pub(super) fn script(p: &Program, h: &Profile, bytes: &[u8], with_source: bool) -> Check<String> {
     if bytes.is_empty() || bytes.len() > MAX_BINARY {
         return Err("supply a nonempty direct WebAssembly file of at most 64 KiB".into());
     }
     let b = Bounds::new(p, h)?;
     let scan = vc(p);
-    let timing = lean(p, h)?;
+    let timing = crate::emit::timing(p, h, with_source)?;
     let mut s = library();
+    if with_source {
+        super::origin::prelude(&mut s, true);
+    }
     s.push_str("\n/- Clockwing instance follows. -/\n");
     s.push_str("set_option Elab.async false\n");
     for proof in [&scan, &timing] {

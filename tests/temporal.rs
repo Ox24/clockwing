@@ -221,7 +221,9 @@ fn reachability_explores_nonzero_offsets_and_reports_an_input_witness() {
     let bad = SOURCE.replace("for 2000", "for 2001") + "\nensures !stable\n";
     let trace = prove(&compile(&bad).unwrap(), 20000).unwrap_err();
     assert!(
-        trace.contains("after 3 scans") && trace.contains("[[1, 0], [1, 0], [1, 1]]"),
+        trace.contains("failed on release 3")
+            && trace.contains("snapshot offset: 1 us")
+            && trace.contains("[[1, 0], [1, 0], [1, 1]]"),
         "{trace}"
     );
 }

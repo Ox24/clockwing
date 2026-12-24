@@ -1,0 +1,57 @@
+{
+  "merge": {
+    "four_job_words": 4096,
+    "jobs": 20508,
+    "status": {
+      "0": 16403,
+      "1": 4098,
+      "2": 1,
+      "3": 1,
+      "6": 1,
+      "7": 2,
+      "8": 2
+    },
+    "input_sha256": "c035b56ec7d988f07e8fadec4b2f13ee91854d5f69217af2cdfa57415d47b9f7",
+    "result_sha256": "9fb9090e66b3d53f5f4a3472b8b1178fd1408005be1e26fc3bdb8a00e5ae66d2"
+  },
+  "pair": {
+    "four_offset_words": 14641,
+    "edge_words": 512,
+    "maximum_us": 3151,
+    "attaining": 11,
+    "first_witness": [
+      1,
+      0,
+      0,
+      10
+    ],
+    "jobs": 75816,
+    "status": {
+      "0": 60650,
+      "1": 15155,
+      "2": 3,
+      "3": 1,
+      "6": 2,
+      "7": 3,
+      "8": 2
+    },
+    "input_sha256": "e0ca04d9b0ba2eb72de065e9225f71eea1866458613f81a83f854931172755ca",
+    "result_sha256": "efb42ea857491dd422bfe7b74c25b6377e12a7d2312eb925fd8529be53356843"
+  },
+  "stereo": {
+    "signed_samples_per_channel": 2001,
+    "decay_sequences": 7,
+    "jobs": 4180,
+    "status": {
+      "0": 4172,
+      "1": 1,
+      "2": 1,
+      "3": 1,
+      "6": 1,
+      "7": 2,
+      "8": 2
+    },
+    "input_sha256": "3a185fc9fc87f8fdce5f99ea7044fa1e8244b8fe8dc24734a41b9b9a656ef143",
+    "result_sha256": "1e18fe66092eb63f23c54e7995770ef18babf1dcdc050e57154447b91bcde5c9"
+  }
+}

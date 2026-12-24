@@ -1,0 +1,282 @@
+{
+  "blocks/merge.cw": {
+    "host": "profiles/local.host",
+    "opcodes": {
+      "begin": 239,
+      "finish": 63,
+      "joint": 302
+    },
+    "sample": "offset 0, nearest input values to zero",
+    "sha256": {
+      "binary": "f78ccca2097cd972b022b8c5d351211809bab934354f755773b60f5c96921ff3",
+      "profile": "897132285782a04f37aea95f1be4a80c03d368357ec51b8ea4f88b665366ec80",
+      "source": "369ca67cb00a3e0da8b30df4191c72e87ad1199ade85e03e8911092874de779c"
+    },
+    "sizes": {
+      "binary": 2434,
+      "profile": 122,
+      "source": 1342
+    },
+    "theorem": "Review.result"
+  },
+  "blocks/pair.cw": {
+    "host": "profiles/local.host",
+    "opcodes": {
+      "begin": 405,
+      "finish": 99,
+      "joint": 504
+    },
+    "sample": "offset 0, nearest input values to zero",
+    "sha256": {
+      "binary": "564e838cbda27063b3f4d71eca83c0bf43048b1a7af0f69ac0724a991a425ecd",
+      "profile": "897132285782a04f37aea95f1be4a80c03d368357ec51b8ea4f88b665366ec80",
+      "source": "4c5ffc02856218221128adda94ebe474a75d71f2c3280d160bc9a256a6afcb8b"
+    },
+    "sizes": {
+      "binary": 3154,
+      "profile": 122,
+      "source": 727
+    },
+    "theorem": "Review.result"
+  },
+  "blocks/stereo.cw": {
+    "host": "profiles/local.host",
+    "opcodes": {
+      "begin": 266,
+      "finish": 63,
+      "joint": 329
+    },
+    "sample": "offset 0, nearest input values to zero",
+    "sha256": {
+      "binary": "71a0c75a818132720915a83e999b5667aefec81a181f8a08e8b027a182a2790f",
+      "profile": "897132285782a04f37aea95f1be4a80c03d368357ec51b8ea4f88b665366ec80",
+      "source": "5058ba1d564aea79b80b566210bdb49b1bad85d27737684134fb2bc6924a3a67"
+    },
+    "sizes": {
+      "binary": 2370,
+      "profile": 122,
+      "source": 827
+    },
+    "theorem": "Review.result"
+  },
+  "devices/rank.cw": {
+    "host": "devices/rank.host",
+    "opcodes": {
+      "begin": 390,
+      "finish": 75,
+      "joint": 465
+    },
+    "sample": "offset 0, nearest input values to zero",
+    "sha256": {
+      "binary": "81be9223ed47211302db26301642dda45f5d46fc0a7dcfcd3d45cb7ba4a537a5",
+      "profile": "8f1c28a5c1907e7c8277f92a072a8a02dab207544a4f30e011eb0b167b3499b2",
+      "source": "18c2c21bca1fccddce5f5f9b7dcfe04f89d248db6c54bb28bff52e7aeb1f116f"
+    },
+    "sizes": {
+      "binary": 3107,
+      "profile": 174,
+      "source": 1121
+    },
+    "theorem": "Review.result"
+  },
+  "examples/diverter.cw": {
+    "host": "profiles/pac.host",
+    "opcodes": {
+      "begin": 112,
+      "finish": 55,
+      "joint": 167
+    },
+    "sample": "offset 0, nearest input values to zero",
+    "sha256": {
+      "binary": "9399e4ce62fcfa5ef9f952fd2d69ebc8215b10ed879615abf528d914559bf709",
+      "profile": "474da827d80334b8e188a8e6ae367e4c4119a056a2d499c73a5172213c34bb9a",
+      "source": "52309e0b009e36f19e232b8c8b6ace306022dcfa0913edb1709328dadf101a83"
+    },
+    "sizes": {
+      "binary": 1519,
+      "profile": 234,
+      "source": 442
+    },
+    "theorem": "Review.result"
+  },
+  "examples/envelope.cw": {
+    "host": "profiles/local.host",
+    "opcodes": {
+      "begin": 117,
+      "finish": 52,
+      "joint": 169
+    },
+    "sample": "offset 0, nearest input values to zero",
+    "sha256": {
+      "binary": "ce52c4e0e405e7d7e4c5c60548e70552f92b4997cc07862074f9c113d1a85358",
+      "profile": "897132285782a04f37aea95f1be4a80c03d368357ec51b8ea4f88b665366ec80",
+      "source": "9e011e4936e490afa1e852499d58a78732ede7026b34e5005b0d944db5ff285a"
+    },
+    "sizes": {
+      "binary": 1469,
+      "profile": 122,
+      "source": 391
+    },
+    "theorem": "Review.result"
+  },
+  "examples/level.cw": {
+    "host": "profiles/local.host",
+    "opcodes": {
+      "begin": 116,
+      "finish": 52,
+      "joint": 168
+    },
+    "sample": "offset 0, nearest input values to zero",
+    "sha256": {
+      "binary": "efaf55cc66b2be430b56b4acc252fec6e2752d0be8237e2b84539bf020cce139",
+      "profile": "897132285782a04f37aea95f1be4a80c03d368357ec51b8ea4f88b665366ec80",
+      "source": "20699f0bc7c5957320c87c180ef757f2955bb34cf95f0ea1bc15df183c3ac049"
+    },
+    "sizes": {
+      "binary": 1462,
+      "profile": 122,
+      "source": 317
+    },
+    "theorem": "Review.result"
+  },
+  "examples/limit.cw": {
+    "host": "profiles/local.host",
+    "opcodes": {
+      "begin": 122,
+      "finish": 49,
+      "joint": 171
+    },
+    "sample": "offset 0, nearest input values to zero",
+    "sha256": {
+      "binary": "31212e00fe57def7cbeccb700ffac09d406d2ffcda663ad62017c53b15f91869",
+      "profile": "897132285782a04f37aea95f1be4a80c03d368357ec51b8ea4f88b665366ec80",
+      "source": "678a7774a14862f46ab23b70b0b7c3e3b77e97e37b6a2a4ad8cdd7cf80fd00b9"
+    },
+    "sizes": {
+      "binary": 1532,
+      "profile": 122,
+      "source": 454
+    },
+    "theorem": "Review.result"
+  },
+  "examples/thermal.cw": {
+    "host": "profiles/local.host",
+    "opcodes": {
+      "begin": 82,
+      "finish": 52,
+      "joint": 134
+    },
+    "sample": "offset 0, nearest input values to zero",
+    "sha256": {
+      "binary": "32f6b66e27b2fd66e0eabc48a3ae945cd399282fbf85a8626d6aea162fbca732",
+      "profile": "897132285782a04f37aea95f1be4a80c03d368357ec51b8ea4f88b665366ec80",
+      "source": "3f7a45a39f55c4e05653b746a9abe64329d3135c4776307813a092043e60ea8c"
+    },
+    "sizes": {
+      "binary": 1372,
+      "profile": 122,
+      "source": 331
+    },
+    "theorem": "Review.result"
+  },
+  "networks/fan.cw": {
+    "host": "networks/fan.host",
+    "opcodes": {
+      "begin": 60,
+      "finish": 49,
+      "joint": 109
+    },
+    "sample": "offset 0, nearest input values to zero",
+    "sha256": {
+      "binary": "55aee16f2f913855fb9564a9eb72728400cce5e7c8283a10cc911da1b4a30f9e",
+      "profile": "1237ad6cd61a77621db0e44fceb430eed6abcb2b6885ee6e798bbbaf6d0e021a",
+      "source": "eed6662f1e977cd14c180bbf0b5b564508d24e2e5a2927b7dce02a9fc0104cb5"
+    },
+    "sizes": {
+      "binary": 1212,
+      "profile": 117,
+      "source": 236
+    },
+    "theorem": "Review.result"
+  },
+  "networks/filter.cw": {
+    "host": "networks/filter.host",
+    "opcodes": {
+      "begin": 95,
+      "finish": 52,
+      "joint": 147
+    },
+    "sample": "offset 0, nearest input values to zero",
+    "sha256": {
+      "binary": "cd1932c51494b37e8611e11f8856b53682a22c6ec59655aa4987379673188e53",
+      "profile": "aa7345c472b6d9fcded384ab07ff403ef2913dc5d6ef3e61031525d6eaad7cc5",
+      "source": "53d8aa4a1f489d7c84746faafc29cc99dc0f5720202c149dc6b4f178ac25b67c"
+    },
+    "sizes": {
+      "binary": 1360,
+      "profile": 117,
+      "source": 355
+    },
+    "theorem": "Review.result"
+  },
+  "networks/sensor.cw": {
+    "host": "networks/sensor.host",
+    "opcodes": {
+      "begin": 48,
+      "finish": 49,
+      "joint": 97
+    },
+    "sample": "offset 0, nearest input values to zero",
+    "sha256": {
+      "binary": "46793caa6f3c76537af8165a014711ce7fc935b9cfe3d9e9ff7a0d3f31e9cd1d",
+      "profile": "c899efceae4468ba5ef0e30ea40256a8bd44d7e312cbcd63c19f873ae2d29a11",
+      "source": "fb5483e905b9f69d535b052d8f154f41a2d41d0d9b1be492a1a90acadecd9417"
+    },
+    "sizes": {
+      "binary": 1124,
+      "profile": 116,
+      "source": 238
+    },
+    "theorem": "Review.result"
+  },
+  "timed/settle.cw": {
+    "host": "profiles/local.host",
+    "opcodes": {
+      "begin": 273,
+      "finish": 87,
+      "joint": 360
+    },
+    "sample": "offset 0, nearest input values to zero",
+    "sha256": {
+      "binary": "caea7080b1cea13c1c74e645eeeffe9094cba3730fd005a846ce61cc6025d92d",
+      "profile": "897132285782a04f37aea95f1be4a80c03d368357ec51b8ea4f88b665366ec80",
+      "source": "bb64ea71a57b46996c0d8913edceb6d4b5d9cd10b0423ee379d325726699c062"
+    },
+    "sizes": {
+      "binary": 2482,
+      "profile": 122,
+      "source": 571
+    },
+    "theorem": "Review.result"
+  },
+  "timed/warm.cw": {
+    "host": "timed/warm.host",
+    "opcodes": {
+      "begin": 220,
+      "finish": 71,
+      "joint": 291
+    },
+    "sample": "offset 0, nearest input values to zero",
+    "sha256": {
+      "binary": "3df0ef7f75047d60b4ce139fece31f05cdfd78bbdd0cb04c010473d4edd703ce",
+      "profile": "27af6b5ba8a6dcd7192969c1b6ae7da4cc71890035d32961ba2b83d1e0827740",
+      "source": "aabcfa37b21e7c5c3676ab09070ef9ba299f73b3ca222b9708a7e2e836ad9106"
+    },
+    "sizes": {
+      "binary": 2061,
+      "profile": 112,
+      "source": 331
+    },
+    "theorem": "Review.result"
+  }
+}

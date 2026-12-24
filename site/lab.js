@@ -1,5 +1,8 @@
 "use strict";
 const labels={
+  merge:["Merge · nested blocks","Two stateful Confirm instances feed one arbiter. The caller must pass a clear request. Remove && clear from the east argument and explore states to locate the broken contract."],
+  pair:["Pair · independent timers","Two instances share one clock. Each channel needs 2 ms of sustained input and emits a pulse when it qualifies. Replay the trace to compare their state."],
+  stereo:["Stereo · dual peak detector","Two copies of the same block process independent signed samples. The input space is large. Use the symbolic proof files below to verify the contracts."],
   rank:["Rank · tracking lost writes","Count the uses of each command separately, starting with zero. Inspect the three diagnostic bits. They repeat after seven uses of the same command."],
   settle:["Settle · delay and edges","Check a 2 ms delay with a 3,115 µs response budget. Run the trace, then lower within to 3114 and check timing again."],
   warm:["Warm · network receiver","Each local job checks the temperature selected from a faster sender. The trace uses local tickets after the upstream generation check."],
@@ -27,7 +30,8 @@ function selectFile(name){
 function save(name,data){
   const link=document.createElement("a");
   const binary=data instanceof Uint8Array;
-  link.href=URL.createObjectURL(new Blob([binary?data:data.trimEnd()+"\n"],{type:binary?"application/wasm":"text/plain;charset=utf-8"}));
+  const kind=name.endsWith(".zip")?"application/zip":binary?"application/wasm":"text/plain;charset=utf-8";
+  link.href=URL.createObjectURL(new Blob([binary||/\.(cw|host|trace|guard|bus)$/.test(name)?data:data.trimEnd()+"\n"],{type:kind}));
   link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
 }
 function report(status,style,text,hint){
@@ -37,6 +41,19 @@ function report(status,style,text,hint){
   byId("status").textContent=status;
   byId("report").textContent=text.trimEnd();
   byId("hint").textContent=hint;
+  const jump=byId("location"), position=style==="fail"&&/^line (\d+) in /m.exec(text);
+  jump.hidden=!position;
+  jump.onclick=()=>{
+    if(!position)return;
+    const source=byId("source"),lines=source.value.split("\n");
+    selectFile("source");
+    const i=Number(position[1])-1;
+    if(i<0||i>=lines.length)return;
+    const offset=lines.slice(0,i).reduce((n,s)=>n+s.length+1,0);
+    source.focus();
+    source.setSelectionRange(offset,offset+lines[i].length);
+    source.scrollTop=Math.max(0,i*parseFloat(getComputedStyle(source).lineHeight)-source.clientHeight/3);
+  };
 }
 function showTrace(text,statusIndex=1){
   const rows=text.trimEnd().split("\n");
@@ -65,7 +82,7 @@ function showTrace(text,statusIndex=1){
 loadEngine().then(({examples,evaluate})=>{
   const meter=connectMeter(evaluate,values,save,example,options);
   for(const item of examples)example.add(new Option(labels[item.name][0],item.name));
-  example.value=examples.some(item=>item.name===options.get("task"))?options.get("task"):"diverter";
+  example.value=examples.some(item=>item.name===options.get("task"))?options.get("task"):"thermal";
   function act(mode){
     const {ok,text}=evaluate(mode===10?9:mode,...values());
     if(!ok){
@@ -87,6 +104,12 @@ loadEngine().then(({examples,evaluate})=>{
       showTrace(text);
     }else if(mode===1){
       report("Reachable states checked","pass",text,"All reachable states had at least one permitted input. The explorer uses valid zero-time snapshots.");
+    }else if(mode===24||mode===25){
+      const name=mode===24?"Expansion.lean":"Origin.lean";
+      save(name,text);
+      report("Generated "+name,"pass",mode===24?
+        "Source expansion, state ownership and host admission.":"Source and host bytes, functional contracts and the direct WebAssembly file.",
+        "Check the generated proof locally. Download verification files below to keep all inputs together.");
     }else if(mode===15){
       save("Delivery.lean",text);
       const summary=evaluate(16,...values());
@@ -118,6 +141,7 @@ loadEngine().then(({examples,evaluate})=>{
     }
   }
   function load(preservePhase){
+    byId("bundleResult").textContent="";
     const item=examples.find(e=>e.name===example.value);
     files.forEach(k=>byId(k).value=item[k]||"");
     byId("limitForm").reset();clearLimits();
@@ -132,6 +156,8 @@ loadEngine().then(({examples,evaluate})=>{
     const thermal=preservePhase&&item.name==="thermal";
     const contract=thermal&&["64","65"].includes(options.get("threshold"));
     if(thermal)byId("source").value=thermalVariant(item.source,Object.fromEntries(options));
+    const interlock=preservePhase&&item.name==="merge"&&["on","off"].includes(options.get("interlock"));
+    if(interlock)byId("source").value=mergeVariant(item.source,options.get("interlock"));
     const timed=preservePhase&&item.name==="settle";
     const schedule=timed&&options.get("file")==="trace";
     if(schedule)byId("trace").value=traceText(offsetParams(options));
@@ -139,11 +165,12 @@ loadEngine().then(({examples,evaluate})=>{
       byId("source").value=item.source.replace("within 3115","within 3114");
     }
     selectFile(capture?"bus":guard?"guard":schedule?"trace":"source");
-    act(capture?8:guard?12:schedule?5:(claim||contract)?1:0);
+    act(capture?8:guard?12:schedule?5:(claim||contract||interlock)?1:0);
     if(timed&&!schedule&&options.get("budget")==="3114")
       byId("context").textContent="The task meets its deadline under this profile. The tighter response budget fails by 1 µs. Restore 3115 and check again.";
     meter.load(preservePhase);
     if(byId("limits").open)checkLimits();
+    if(interlock)byId("context").textContent="The east request must have clearance before it reaches Confirm. Compare the caller’s argument with the block precondition on line 7.";
     if(contract)byId("context").textContent="The explorer checked the final postcondition over reachable temperatures and fan states. Edit the threshold, then select Explore states.";
     if(claim)byId("context").textContent="The explorer has checked the assertion at the end of the program. Edit it and explore again, or reset the example.";
   }
@@ -165,8 +192,21 @@ loadEngine().then(({examples,evaluate})=>{
   byId("run").onclick=()=>act(current==="bus"?8:current==="guard"?12:5);
   byId("prove").onclick=()=>act(1);
   byId("export").onclick=()=>act(Number(byId("artifact").value));
+  byId("bundle").disabled=false;
+  byId("bundle").onclick=()=>{
+    const result=byId("bundleResult");
+    try{
+      const data=ClockwingEvidence.bundle(evaluate,byId("source").value,byId("profile").value);
+      save(example.value+"-verification.zip",data);
+      result.textContent="Saved the current files. Run the local check before relying on any result.";
+      result.className="note";
+    }catch(error){
+      result.textContent="Cannot generate files. "+error.message;
+      result.className="note fail";
+    }
+  };
   files.forEach(k=>byId(k).oninput=()=>{
-    if(["source","profile"].includes(k)){clearLimits();meter.invalidate()}
+    if(["source","profile"].includes(k)){clearLimits();meter.invalidate();byId("bundleResult").textContent=""}
     report("Edited","", "Run a check to update this result.","");
   });
   load(true);

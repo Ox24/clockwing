@@ -2,6 +2,7 @@
 import argparse
 import delivery
 import devices
+import systems
 import json
 import os
 from pathlib import Path
@@ -72,6 +73,8 @@ def generate(name, verify, arm, group="examples"):
         entry["clocked"] = True
     if group == "devices":
         entry["driver"] = True
+    if group == "blocks":
+        entry["blocks"] = True
     capture = trace.with_suffix(".bus")
     events = trace.with_suffix(".guard")
     if events.exists():
@@ -140,13 +143,14 @@ def main():
     os.chdir(ROOT)
     toolchain.compilers()
     examples = [generate(p.stem, args.verify, args.arm) for p in sorted(Path("examples").glob("*.cw"))]
-    for group in ("timed", "devices"):
+    for group in ("timed", "devices", "blocks"):
         examples.extend(generate(p.stem, args.verify, args.arm, group)
                         for p in sorted(Path(group).glob("*.cw")))
     Path("site/examples.json").write_bytes((json.dumps(examples, indent=2) + "\n").encode())
     network(args.verify)
     timed_network(args.verify)
     delivery.generate(CLI, OUT, args.verify)
+    systems.generate(CLI, OUT, args.verify)
     run("node", "tools/differential.mjs")
     run("node", "tools/wasm_cases.mjs")
 

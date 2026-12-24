@@ -1,0 +1,14 @@
+# job seq valid age start elapsed west east clear
+1 1 1 0 0 75 1 0 1
+2 2 1 0 0 75 0 1 1
+3 3 1 0 0 75 1 1 1
+4 4 1 0 0 75 1 1 1
+5 5 1 0 0 75 1 1 1
+6 6 1 0 0 75 1 1 1
+# Job 7 is late after the reserved handoff. Both histories and priority reset.
+7 7 1 0 0 171 1 1 1
+8 8 1 0 0 75 1 1 1
+9 9 1 0 0 75 1 1 1
+10 10 1 0 0 75 1 1 0
+11 11 1 0 0 75 1 1 1
+12 12 1 0 0 75 1 1 1

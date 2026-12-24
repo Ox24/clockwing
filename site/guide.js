@@ -24,6 +24,26 @@ function showGuide({examples,evaluate}){
     }
     set(initial);
   }
+  const merge=examples.find(e=>e.name==="merge");
+  const block=/^block Confirm\n[\s\S]+?\nend$/m.exec(merge.source);
+  if(!block||byId("blockSource").textContent!==block[0])throw Error("Block example mismatch");
+  connect("interlock","on",value=>{
+    const checked=value==="on";
+    const code=mergeVariant(merge.source,value);
+    const result=evaluate(1,code);
+    byId("binding").textContent=checked?"east = east && clear":"east = east";
+    const label=byId("callResult"),reason=byId("callWhy");
+    label.className=result.ok?"pass":"fail";
+    if(result.ok){
+      label.textContent="Both calls satisfy the contract";
+      reason.textContent=result.text.split("\n").slice(1,3).join(" · ")+". The selector can grant at most one request.";
+    }else{
+      const path=/line (\d+) in (Merge\.line\.e) /.exec(result.text);
+      label.textContent=path?"Counterexample in "+path[2]:"Property unconfirmed";
+      reason.textContent=path?"On the first release, west = 0, east = 1 and clear = 0 violate the precondition on line "+path[1]+". The east request reaches the block without clearance.":result.text;
+    }
+    byId("callLink").href="lab.html?task=merge&interlock="+value;
+  });
   connect("threshold","65",value=>{
     const code=thermalVariant(task.source,{threshold:value});
     const result=evaluate(1,code);
@@ -76,6 +96,6 @@ if(!visitStudy()){
     setTimeout(()=>copy.textContent="Copy commands",2400);
   };
   loadEngine().then(showGuide).catch(()=>{
-    for(const id of ["fanResult","boundResult"])byId(id).textContent="Compiler unavailable. Reload the page or open the offline kit.";
+    for(const id of ["fanResult","boundResult","callResult"])byId(id).textContent="Compiler unavailable. Reload the page or open the offline kit.";
   });
 }
