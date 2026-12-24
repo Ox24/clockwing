@@ -2,7 +2,7 @@
 
 **A Programming Language for Real-Time Systems with Machine-Checked Deadline Contracts**
 
-Timur Tasci · Independent research preprint · 24 December 2026 · Version 0.8.0
+Timur Tasci · Independent research preprint · 25 December 2026 · Version 0.8.0
 
 [Read the paper](../output/pdf/clockwing-language.pdf) · [BibTeX](language-citation.bib) · [Source](language.tex) · [Reproduction](../research/README.md) · [Run the examples](https://ox24.github.io/clockwing/editor.html)
 
@@ -14,9 +14,9 @@ A function can meet its postconditions even when they leave more than one answer
 | Define explicit I/O and check state isolation | III–IV | [Thermal](../examples/thermal.cw), [Merge](../blocks/merge.cw), [ownership proof](../proofs/Isolation.lean) |
 | Verify the source and the actual guest | V | [Fixed proof](../tools/Review.lean), [four external specifications and two counterexamples](../docs/specifications.md) |
 | Check whether the contract determines an answer | VI | [Writer relation](../proofs/Contract.lean), [structural equality](../proofs/Projection.lean), [28 specifications](../research/results/values.json) |
-| Prove the deadline, then compose releases | VII–IX | [Supply](../proofs/Supply.lean), [periodic reservations](../proofs/Clockwing/System.lean), [sporadic handlers](../proofs/Clockwing/Events.lean) |
+| Prove the deadline, then compose releases | VII–IX | [Local admission](../proofs/LocalBounds.lean), [supply](../proofs/Supply.lean), [periodic reservations](../proofs/Clockwing/System.lean), [sporadic handlers](../proofs/Clockwing/Events.lean) |
 | Construct a genuine overrun | X | [Execution witnesses](../systems/Boundary.lean.inc), [independent calendar](../research/system.mjs) |
-| Evaluate the compiler and assess deployment assumptions | XI–XIV | [Seventeen function programs](../research/results/programs.json), [72 programs with data-bearing cases](../research/results/variants.json), [40 size comparisons](../research/results/families.json), [384 control flow variants](../research/results/control.json), [14 explicit tasks](../research/results/origins.json), [FIFO study](../research/results/events.json) |
+| Evaluate the compiler and assess deployment assumptions | XI–XIV | [Seventeen function programs](../research/results/programs.json), [72 programs with data-bearing cases](../research/results/variants.json), [8,262 local resource checks](../research/results/local.json), [40 size comparisons](../research/results/families.json), [384 control flow variants](../research/results/control.json), [14 explicit tasks](../research/results/origins.json), [FIFO study](../research/results/events.json) |
 | Repeat the experiments from a release kit | XV | [Commands and dependencies](../research/README.md), [tested kits](https://github.com/Ox24/clockwing/releases/tag/v0.8.0) |
 
 Run `python paper/language_figures.py` from the repository root with ReportLab installed. It checks the source, profile, guest and experiment records, then regenerates six vector figures and two operation tables. The example costs are hypothetical. A conditional deadline at handoff leaves the physical device path to be justified separately.

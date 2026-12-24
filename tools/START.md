@@ -10,7 +10,7 @@ Review the tools, examples and generated code before running them. You run them 
 
 Extract the archive. Open [Clockwing](workbench/index.html) for a first example or [the editor](workbench/editor.html?example=maximum) to write a program. The editor compiles locally, executes a fixed-memory WebAssembly guest and compares the output with the reference implementation. The examples work offline without a real-time kernel. Links to GitHub need a connection.
 
-[Language guide](docs/functions.md) · [Grammar](docs/syntax.md) · [Paper](workbench/clockwing-language.pdf) · [Verification](docs/verification.md) · [VS Code support](editors/README.md)
+[Language guide](docs/functions.md) · [Grammar](docs/syntax.md) · [Paper](workbench/clockwing-language.pdf) · [Verification](docs/verification.md) · [VS Code support](editors/README.md) · [Roadmap](workbench/roadmap.html)
 
 ### Try a change
 

@@ -3,6 +3,26 @@ const SRC: &str = include_str!("../examples/diverter.cw");
 const PAC: &str = include_str!("../profiles/pac.host");
 const LOCAL: &str = include_str!("../profiles/local.host");
 #[test]
+fn local_periodic_data_and_invocation_arguments_have_different_ages() {
+    let source = include_str!("../programs/maximum.cw");
+    let host = Profile::parse(&LOCAL.replace("memory 1536", "memory 1280")).unwrap();
+    for (policy, minimum_age) in [("", 94), ("sporadic 1ms ", 94), ("every 1ms ", 84)] {
+        for deadline in [93, 94, 95] {
+            for age in [83, 84, 85, 93, 94, 95] {
+                let entry = format!("{policy}deadline {deadline}us fresh {age}us");
+                let p = compile(&source.replace("deadline 120us", &entry)).unwrap();
+                let report = analyze(&p, &host);
+                let ok = deadline >= 94 && age >= minimum_age;
+                assert_eq!((report.cost, report.response), (84, 94));
+                assert_eq!(report.require().is_ok(), ok, "{entry}");
+                assert_eq!(capacity(&p, &host) >= 32, ok, "{entry}");
+                assert_eq!(wasm(&p, &host).is_ok(), ok, "{entry}");
+            }
+        }
+    }
+}
+
+#[test]
 fn malformed_hosts() {
     for h in [
         PAC.replace("jitter", "unknown"),

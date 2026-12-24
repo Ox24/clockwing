@@ -234,6 +234,21 @@ class Examples(unittest.TestCase):
             self.assertTrue(any("prefix & Running totals & 67 & 26 & 3,205 & 164 & 200" in x for x in table))
             self.assertTrue(any("search & First match & 97 & 35 & 3,455 & 224 & 250" in x for x in table))
 
+    def test_local_limits(self):
+        record = json.loads((ROOT / "research/results/local.json").read_bytes())
+        text = (ROOT / "paper/language.tex").read_text(encoding="utf-8")
+        groups = len(record["programs"]) * len(record["prices"]) * 3
+        self.assertEqual(record["checks"], groups * 27)
+        self.assertEqual(record["admitted"], groups * 8)
+        self.assertEqual(record["refused"], groups * 19)
+        self.assertEqual(record["native_comparisons"], len(record["programs"]) * 12)
+        self.assertIn(f'{groups} groups of 27 cases', text)
+        self.assertIn(f'accepted {record["admitted"]:,} and refused {record["refused"]:,}', text)
+        self.assertIn(f'{record["native_comparisons"]} native comparisons', text)
+        self.assertIn("node research/local.mjs --kit --check", text)
+        self.assertIn(r"\code{exact\_local}", text)
+        self.assertIn(r"\code{refused\_local}", text)
+
     def test_release_and_roadmap(self):
         def read(name):
             return (ROOT / name).read_text(encoding="utf-8")

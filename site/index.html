@@ -167,6 +167,7 @@ python tools/review.py programs/maximum.cw profiles/local.host maximum-build/pro
       <h3>From a program to a time bound</h3>
       <p>The <code>maximum</code> function expands to 32 instructions, including its contracts. The example host assumes 10 µs of release jitter, 10 µs of fixed work, at most 2 µs per instruction and 10 µs for commit.</p>
       <p>The bound is <strong>10 + 10 + 32 × 2 + 10 = 94 µs</strong>. Equality meets the deadline. Reducing the deadline to 93 µs makes the verifier refuse the entry. A refusal means the stated assumptions cannot guarantee timely delivery.</p>
+      <p>Data age is a separate limit. Arguments to a call can age during the 10 µs wait. A periodic job that samples on wake can deliver data just 84 µs old under the same deadline. <a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/verification.md#deadline-and-data-age">Check the two bounds ↗</a></p>
       <a id="openTiming" class="under" href="editor.html?example=maximum&amp;panel=timing">Check the entry and host →</a>
     </div>
     <div class="deadline panel">

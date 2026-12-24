@@ -89,7 +89,7 @@ A host supplies a 16 KiB maximum profile. Each scalar is required once. Duration
 
 | Field | Obligation |
 |---|---|
-| `jitter J` | From nominal release until one consistent snapshot, including wake-up delay |
+| `jitter J` | Delay from release to the start of work, including wake-up and snapshot acquisition |
 | `fixed B` | Fixed work after snapshot, including adapter, validation, staging, any uncovered interference and time reads |
 | `step K` | Upper bound per visited instruction, including the slowest opcode on this target |
 | `commit H` | From the elapsed-time read through final checks and complete handoff, including the fault path |
@@ -98,7 +98,25 @@ A host supplies a 16 KiB maximum profile. Each scalar is required once. Duration
 | `skew r` | Symmetric bound on each producer's epoch error relative to the consumer |
 | `link name s a b` | Signed nominal sample epoch, then earliest and latest delivery from that sample |
 
-For N instructions the work bound is `C = B + NK + H`. Require `J + C ≤ D ≤ T`. The fixed workspace is 256 four-byte registers, two banks of 16 four-byte cells and a 128-byte output image. This totals 1,280 bytes. It excludes the input image, immutable task and code, host buffers, stack, registers saved by the CPU, and engine overhead. For a local profile with no links, `skew` is zero, sampling occurs at start and `C ≤ F`, where F is maximum age at handoff.
+For N instructions the work bound is `C = B + NK + H`. Require `J + C ≤ D` for every invocation, including the handoff of a fault response. Periodic and sporadic entries also require `D ≤ T` for their period or minimum separation. A single call makes no claim about the next arrival.
+
+The fixed workspace is 256 four-byte registers, two banks of 16 four-byte cells and a 128-byte output image. This totals 1,280 bytes. It excludes the input image, immutable task and code, host buffers, stack, registers saved by the CPU, and engine overhead.
+
+### Deadline and data age
+
+A deadline bounds the time from release to handoff. The `fresh` limit F bounds the age of the current data at handoff. Even with no network or clock skew, the time the data becomes available matters.
+
+| Local entry | When the data is sampled | Required age bound |
+|---|---|---|
+| `every T` | At wake-up | `C ≤ F` |
+| `sporadic T` | At event arrival | `J + C ≤ F` |
+| Single call | At invocation | `J + C ≤ F` |
+
+For example, `maximum` has `J = 10 µs` and `C = 84 µs` on the [example profile](../profiles/local.host). Set the deadline to 94 µs and the age limit to 84 µs. A periodic job with a local snapshot passes both tests. A call or event can meet the same deadline yet deliver 94 µs old arguments, so admission fails. Setting the age limit to 94 µs admits all three. This assumes a valid entry, enough workspace and no other restrictions.
+
+[LocalBounds.lean](../proofs/LocalBounds.lean) proves both directions for the actual host admission predicate. Assume a local profile, no timer obligations and valid phase and wake settings. Admission is equivalent to having enough workspace and meeting both bounds for every allowed delay, initial age and amount of work. To show necessity, take the largest allowed values together. To show sufficiency, any smaller values respect both upper bounds. A rejection identifies a failed requirement at that endpoint. The endpoint need not be physically reachable. Arguments that predate invocation need an additional age bound.
+
+The [boundary study](../research/results/local.json) varies all three limits by one unit on either side of equality. For messages from other nodes the age calculation uses the source epoch and arrival interval instead.
 
 ### One shared period, one intended generation per input
 

@@ -1,0 +1,67 @@
+{
+  "units": "microseconds, bytes",
+  "prices": [
+    [
+      0,
+      1,
+      1,
+      1
+    ],
+    [
+      10,
+      10,
+      2,
+      10
+    ],
+    [
+      31,
+      2,
+      9,
+      3
+    ],
+    [
+      2,
+      255,
+      1,
+      127
+    ],
+    [
+      12,
+      400,
+      4,
+      91
+    ],
+    [
+      1000,
+      1,
+      1,
+      1
+    ]
+  ],
+  "programs": {
+    "maximum": 32,
+    "credit": 90,
+    "search": 97,
+    "prefix": 67,
+    "batch": 149,
+    "segments": 106,
+    "center": 57,
+    "slots": 161,
+    "frames": 64,
+    "motion": 24,
+    "filter": 42,
+    "stream": 52,
+    "packets": 43,
+    "dispatch": 92,
+    "varint": 80,
+    "channel": 78,
+    "blend": 49
+  },
+  "checks": 8262,
+  "admitted": 2448,
+  "refused": 5814,
+  "separation_refusals": 204,
+  "large_bound_refusals": 68,
+  "native_comparisons": 204,
+  "inputs_and_decisions_sha256": "78acf30831bf99550a08fee250b10d1cafe9fb6e540d748a1fe0e65e242720ff"
+}

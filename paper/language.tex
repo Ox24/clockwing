@@ -35,7 +35,7 @@
 with Machine-Checked Deadline Contracts}
 \author{\IEEEauthorblockN{Timur Tasci}
 \IEEEauthorblockA{Independent Researcher\\
-Research preprint \enspace$\cdot$\enspace Version 0.8.0 \enspace$\cdot$\enspace 24 December 2026}}
+Research preprint \enspace$\cdot$\enspace Version 0.8.0 \enspace$\cdot$\enspace 25 December 2026}}
 \begin{document}
 \maketitle
 
@@ -922,9 +922,19 @@ The host profile gives a first bound in microseconds. If $B_0$ is fixed preparat
  C=B_0+NK+H,\qquad J+C\le D\le T .
  \label{eq:profile}
 \end{equation}
-For arbitrary prices bounded by $K$ and at most $N$ entries their sum is at most $NK$. This gives the local timing implication. With a local snapshot taken at wake, the profile also requires $C\le F$. With links the source epoch and arrival bounds matter as well. This first check is useful when authoring a program. It is only as good as the supplied elapsed-time bounds.
+Any sequence of at most $N$ instruction costs bounded by $K$ costs at most $NK$. For a program with no incoming links, the age requirement depends on how its arguments arrive. Let $a(y)=0$ for a periodic task that samples on wake. Let $a(y)=y$ for a call or sporadic job whose arguments arrive at release. Older data require a separate bound.
 
-For \code{maximum} the example profile charges $J=10$, $B_0=10$, $K=2$ and $H=10$ in microseconds. The 32 expanded instructions yield $J+C=94$\us{}. With no other change, deadlines of 120 and 94\us{} pass, and 93\us{} fails. This computation prices the two quantified postconditions as well as the loop.
+\begin{lemma}[Exact local admission]
+Assume valid phase and clock settings and no links or timer obligations. For a call or sporadic job, phase and skew must be zero. The host test accepts exactly when at least 1,280 bytes of workspace are available and every allowed start delay $y\le J$, initial age $A\le a(y)$ and work duration $w\le C$ satisfies
+\[
+ y+w\le D,\qquad A+w\le F .
+\]
+\end{lemma}
+\begin{IEEEproof}
+All quantities are nonnegative. Taking $y=J$, $A=a(J)$ and $w=C$ gives the necessary inequalities. Both left sides are monotone and $a(y)\le a(J)$, giving sufficiency. The Lean theorems \code{exact\_local} and \code{refused\_local} in \code{LocalBounds.lean} connect these statements to the checker. A refusal witnesses a violated bound in this model. The endpoint need not occur on the target.
+\end{IEEEproof}
+
+For \code{maximum}, $J=10$, $B_0=10$, $K=2$ and $H=10$ in microseconds. The 32 instructions, including both postconditions, give $J+C=94$\us{}. Deadlines of 120 and 94\us{} pass, and 93\us{} fails. At $D=94$ and $F=84$ the local periodic entry passes but the call and sporadic forms fail the age test. Changing only $F$ to 94 admits all three.
 
 The system proof uses a finer model for a particular file. It charges processor demand in nanoseconds, accounts for service lost to other activity, and checks that both stages respect the allowances used in~\eqref{eq:guard}. We use $\bar q=1000q$ to convert an integer microsecond value to nanoseconds. Let $p>0$ be a worst-case processor cost per counted guest operation and $E,Z$ bound the remaining processor work before and after the gate. These quantities must include all applicable host work, crossings, instrumentation, marshaling and synchronization costs that are charged to the job.
 
@@ -1231,6 +1241,8 @@ For each of the seventeen entries we generated 10,000 calls using deterministic 
 
 We compared each answer against five execution paths. These were native compiled code, a direct guest and a Rust-generated guest in V8, and both guests in Wasmtime. Of 170,000 row positions, 157,641 produced a normal status and 12,359 a fault. All 850,000 evaluations agreed byte for byte. They share inputs and portions of the implementation, so the five paths are correlated checks. This experiment supplies neither a statistical failure rate nor a timing bound.
 
+We varied deadline, data age and workspace independently at one unit below, at and one above each threshold. The 17 programs, three release policies and six price sets give 306 groups of 27 cases. Exactly eight combinations per group satisfy all three inequalities. The browser compiler accepted 2,448 and refused 5,814 as predicted. All 204 native comparisons at the joint boundary and each isolated violation agreed for the example prices. This tests the admission decision given the instruction listing. It cannot validate the prices.
+
 \subsection{Does specialization add runtime work?}
 
 We generated two versions of five algorithms for each length from one to eight. One version declares a family, the other uses concrete sizes throughout. The algorithms compute a dot product, center a buffer using a helper, find a first match, sum a variable prefix and compare changes across two private histories. The variants in this comparison use signed 8-bit samples. They are separate from the examples in Table~\ref{tab:programs}. Each program receives 256 calls, including four invalid frames and four late gates followed by recovery. A separate JavaScript implementation provides the expected input, status and complete output bytes.
@@ -1502,6 +1514,7 @@ node research/variants.mjs --kit --check
 node research/control.mjs --kit --check
 node research/families.mjs --kit --check
 node research/events.mjs --kit --check
+node research/local.mjs --kit --check
 python research/language.py --kit --check
 python research/origins.py --kit --check
 node research/blocks.mjs --kit --check
@@ -1518,7 +1531,7 @@ A programmer can write and verify a Clockwing function before deciding how it wi
 \section*{Availability and disclosure}
 The language guide and workbench are at \url{https://ox24.github.io/clockwing/}. The source and release archives are at \url{https://github.com/Ox24/clockwing}. This independent preprint has not been peer reviewed. OpenAI Codex assisted with research, design, implementation, proofs, experiments, figures and writing. No safety certification is claimed.
 
-\IEEEtriggeratref{22}
+\IEEEtriggeratref{17}
 \bibliographystyle{IEEEtran}
 \bibliography{references,refinement,language,citation,route-citation,timer-citation,refinement-citation,guard-citation,latch-citation}
 \end{document}

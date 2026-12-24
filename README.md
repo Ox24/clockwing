@@ -182,6 +182,7 @@ python tools/programs.py --full
 python research/frontends.py --check
 python research/programs.py --check
 node research/events.mjs --check
+node research/local.mjs --check
 node research/values.mjs --check
 node research/variants.mjs --check
 node research/control.mjs --check
@@ -211,7 +212,7 @@ Install Python 3.11+, Node 20+, Lean, Z3 and the [validation dependencies](valid
 
 For a distributable compiler, use `python tools/toolchain.py --windows` with the Windows MSVC toolchain, or `python tools/toolchain.py --linux` with the x86-64 musl target and Rust's `rust-lld` linker. The build [remaps source paths](https://doc.rust-lang.org/rustc/remap-source-paths.html) for every local crate. The browser build checks the raw module before encoding and the offline package verifies the embedded copy. Run `python tools/test_toolchain.py` for the path and stale-file controls.
 
-The [experiment record](research/README.md) separates language conformance, program behavior, verification and timing analysis. It includes independent checks of [compiler agreement](research/results/frontends.json), [size specialization](research/results/families.json), [program executions](research/results/programs.json), [shared service](research/results/events.json) and [specification changes](research/results/contracts.json). See also the [paper sources](paper/README.md) and [brand files](brand).
+The [experiment record](research/README.md) separates language conformance, program behavior, verification and timing analysis. It includes independent checks of [compiler agreement](research/results/frontends.json), [size specialization](research/results/families.json), [program executions](research/results/programs.json), [timing and workspace limits](research/results/local.json), [shared service](research/results/events.json) and [specification changes](research/results/contracts.json). See also the [paper sources](paper/README.md) and [brand files](brand).
 
 ![A swallow reaches a timing edge over a factory riverbank.](brand/swallow.png)
 
