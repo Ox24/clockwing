@@ -71,7 +71,7 @@ fn main() {
     let mut out = BufWriter::new(std::io::stdout().lock());
     // Limit this corpus generator to the small research profiles.
     assert!(p.period <= 10_000 && h.phase <= 1_000 && g.due() <= 1_000 && g.cutoff() >= 3);
-    let task = p.task(h.commit);
+    let task = p.bind(&h).unwrap();
     let input = p
         .image(
             &p.inputs
@@ -103,7 +103,10 @@ fn main() {
                 expected: j,
                 invalid: false,
             };
-            let result = machine.prepare(&task, &input, stamp).finish(g.cutoff());
+            // The snapshot is pinned at release. A clocked kernel stages
+            // at its work limit, ahead of the independent offer cutoff.
+            let finish = task.clock.map_or(g.cutoff(), |b| b.work - task.commit);
+            let result = machine.prepare(&task, &input, stamp).finish(finish);
             assert_eq!(result.fault as u8, 0);
             pending = Some(Offer {
                 session: 1,

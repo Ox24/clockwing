@@ -1,0 +1,4 @@
+# Producer 2 kHz, receiver 1 kHz. Latest selected reading, finite timer window.
+node ../networks/sensor.cw ../networks/sensor.host 3
+wire 20 80
+node warm.cw warm.host 3 history 3300

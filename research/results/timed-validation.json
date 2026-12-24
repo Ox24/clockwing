@@ -1,0 +1,42 @@
+{
+  "controllers": {
+    "settle": {
+      "accepting_initial_scan": "sat",
+      "counterexample_queries": {
+        "get": "unsat",
+        "prepare": "unsat",
+        "published_image": "unsat",
+        "put": "unsat",
+        "range_preservation": "unsat",
+        "refuse_begin": "unsat",
+        "refuse_finish": "unsat",
+        "retained_state": "unsat",
+        "status": "unsat",
+        "word": "unsat"
+      },
+      "image_sha256": "83b42982b1cbc7126701030d74364ac80798108896650022e355fd18da6e7a3c",
+      "slots": 43,
+      "wasm_sha256": "caea7080b1cea13c1c74e645eeeffe9094cba3730fd005a846ce61cc6025d92d"
+    },
+    "warm": {
+      "accepting_initial_scan": "sat",
+      "counterexample_queries": {
+        "get": "unsat",
+        "prepare": "unsat",
+        "published_image": "unsat",
+        "put": "unsat",
+        "range_preservation": "unsat",
+        "refuse_begin": "unsat",
+        "refuse_finish": "unsat",
+        "retained_state": "unsat",
+        "status": "unsat",
+        "word": "unsat"
+      },
+      "image_sha256": "cb40b10cf64ba55002d31a72c74605bccb84951e7ba0f5a8eb0c88861697aa16",
+      "slots": 30,
+      "wasm_sha256": "3df0ef7f75047d60b4ce139fece31f05cdfd78bbdd0cb04c010473d4edd703ce"
+    }
+  },
+  "wasmtime": "51.0.0",
+  "z3": "4.15.3"
+}

@@ -102,6 +102,42 @@ class TestValidation(unittest.TestCase):
             original, *mutants = inspect_counts(files)
             self.assertEqual([original]*len(MUTATIONS), mutants)
 
+    def test_timing_mutations_with_fixed_table_and_identical_counts(self):
+        folder = ROOT/"dist/timed/settle"
+        data = (folder/"direct.wasm").read_bytes()
+        timing = (folder/"Timing.lean").read_bytes()
+        variants = [
+            ("jitter off by one", "status", "20 04 41 0a 4b", "20 04 41 09 4b"),
+            ("allow wrap", "status", "41 7f 46 41 bc 03", "41 7e 46 41 bc 03"),
+            ("lost continuity flag", "retained_state", "41 f8 03 41 01 36", "41 f8 03 41 00 36"),
+            ("stale flag after reset", "retained_state", "41 b8 03 41 00 36", "41 b8 03 41 01 36"),
+            ("work off by one", "status", "42 ea 00 56 72", "42 e9 00 56 72"),
+            ("strict duration", "published_image", "20 12 20 0d 4e", "20 12 20 0d 4a"),
+            ("last offset", "retained_state", "20 0f 20 09 20 06 1b", "20 05 20 09 20 06 1b"),
+        ]
+        with tempfile.TemporaryDirectory() as work:
+            files = [folder/"direct.wasm"]
+            for i, (name, obligation, before, after) in enumerate(variants):
+                with self.subTest(name=name):
+                    mutant = mutate(before, after, data)
+                    path = Path(work)/f"changed{i}.wasm"
+                    path.write_bytes(mutant)
+                    files.append(path)
+                    with self.assertRaises(Counterexample) as caught:
+                        validate(mutant, timing)
+                    self.assertEqual(caught.exception.obligation, obligation)
+                    if i == 0:
+                        row = caught.exception.values
+                        self.assertEqual(row["start"], 10)
+                        # At startup there is no previous generation. Any
+                        # satisfying generation here must agree, when active.
+                        row.update(input_1=0, input_2=0)
+                        self.assertEqual(replay(data, row), row["expected_status"])
+                        self.assertEqual(replay(mutant, row), row["returned"])
+                        self.assertNotEqual(row["expected_status"], row["returned"])
+            original, *mutants = inspect_counts(files)
+            self.assertEqual([original]*len(variants), mutants)
+
     def test_division_trap(self):
         # The normal divisor stays four but a miscompiled local.get supplies
         # the raw input instead. Zero now traps after the source-side guard.

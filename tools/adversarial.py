@@ -91,6 +91,23 @@ write lamp = armed
         print("Rejected a changed object phase and initial state")
         print("Rejected 73 us deadline, 104 us skew, 71-slot ceiling and shortened listing")
 
+        timed = execute([exe, "lean", "timed/settle.cw", host])
+        lean(timed, True, "BlocksInstance.transfer2")
+        # Change the expression but leave the slots, layout and image intact.
+        lean(replace(timed, "n*p + u - origin ≥ d", "n*p + u - origin > d"), False, "error:")
+        lean(replace(timed, "10 ≤ 10 ∧ 10 < 180", "11 ≤ 10 ∧ 10 < 180"), False, "error:")
+        lean(replace(timed, "edgeTemplate false 26 15 3", "edgeTemplate true 26 15 3"), False, "error:")
+        lean(replace(timed, "1000 10 2000 3 ∧", "1000 10 2000 2 ∧"), False, "error:")
+        lean(replace(timed, "3115 ≤ 3115", "3115 ≤ 3114"), False, "error:")
+        lean(replace(timed, "↔ target ≤ 2000", "↔ target ≤ 2001"), False, "error:")
+        lean(replace(timed, "u 0 + 3115 :=", "u 0 + 3114 :="), False, "error:")
+        print("Rejected changed timer arithmetic, jitter, polarity, cap and response witnesses")
+        route = execute([exe, "route", "timed/warm.route", "--lean"])
+        lean(route, True, "RouteCertificate.lookback1")
+        lean(replace(route, "def depth1 : Nat := 3", "def depth1 : Nat := 2"), False, "error:")
+        lean(replace(route, "0, 2000, 3⟩]", "0, 2000, 2⟩]"), False, "error:")
+        print("Rejected shortened timer history and changed summary")
+
         module = Path("dist/diverter/Module.lean").read_text(encoding="utf-8")
         lean(replace(module, "published : List Nat := List.flatten [[0,97",
                      "published : List Nat := List.flatten [[0,98"),

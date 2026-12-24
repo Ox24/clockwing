@@ -8,6 +8,10 @@ pub mod process;
 
 pub const SLOTS: usize = 256;
 pub const STATES: usize = 16;
+// Clock-aware programs reserve the final two cells. The previous job
+// number is stored as its raw u32 bits so all identifiers are usable.
+pub const CLOCK_ACTIVE: usize = STATES - 2;
+pub const CLOCK_JOB: usize = STATES - 1;
 pub type Image = [u8; 128];
 pub type State = [i32; STATES];
 
@@ -82,6 +86,7 @@ impl Bin {
 /// Each instruction occupies one slot. Every operand refers to an earlier slot.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Op {
+    Clock(u32),
     Input(Port),
     Old(u8),
     Const(i32),
@@ -95,6 +100,13 @@ pub enum Op {
     Ensure(u8),
 }
 
+/// Per-profile guard for a clocked deployment. Work includes the tail.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ClockBudget {
+    pub jitter: u32,
+    pub work: u32,
+}
+
 pub struct Task<'a> {
     pub code: &'a [Op],
     pub initial: State,
@@ -102,6 +114,7 @@ pub struct Task<'a> {
     pub deadline: u32,
     pub fresh: u32,
     pub commit: u32,
+    pub clock: Option<ClockBudget>,
 }
 
 /// Age is an upper bound at the snapshot. Times are integer microseconds.
@@ -189,7 +202,7 @@ impl Machine {
         } else if stamp.sequence != stamp.expected {
             Fault::Sequence
         } else {
-            self.execute(task, input)
+            self.execute(task, input, stamp)
         };
         Pending {
             machine: self,
@@ -199,10 +212,23 @@ impl Machine {
         }
     }
 
-    fn execute(&mut self, task: &Task<'_>, input: &Image) -> Fault {
+    fn execute(&mut self, task: &Task<'_>, input: &Image, stamp: Stamp) -> Fault {
         let v = &mut self.regs;
         for (i, &op) in task.code.iter().enumerate() {
             v[i] = match op {
+                Op::Clock(limit) => {
+                    if self.state[CLOCK_ACTIVE] != 0
+                        && (self.state[CLOCK_JOB] as u32).checked_add(1) != Some(stamp.expected)
+                    {
+                        return Fault::Sequence;
+                    }
+                    if stamp.start > limit || task.clock.is_some_and(|b| stamp.start > b.jitter) {
+                        return Fault::Clock;
+                    }
+                    self.next[CLOCK_ACTIVE] = 1;
+                    self.next[CLOCK_JOB] = stamp.expected as i32;
+                    stamp.start as i32
+                }
                 Op::Input(p) => {
                     let n = p.read(input);
                     if n < p.low || n > p.high {
@@ -261,7 +287,10 @@ impl<'a> Pending<'a> {
             self.fault
         } else if elapsed < s.start {
             Fault::Clock
-        } else if end > t.deadline as u64 {
+        } else if end > t.deadline as u64
+            || t.clock
+                .is_some_and(|b| end - u64::from(s.start) > u64::from(b.work))
+        {
             Fault::Late
         } else if end - s.start as u64 + s.age as u64 > t.fresh as u64 {
             Fault::Stale

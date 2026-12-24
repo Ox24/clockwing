@@ -44,17 +44,20 @@ def check(source, profile, rtl):
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("--compare",type=Path)
+    parser.add_argument("--timed",action="store_true")
     parser.add_argument("--output",type=Path)
     args = parser.parse_args()
     subprocess.run(["cargo","build","--locked","--release","--example","guard_vectors"],
                    cwd=ROOT,check=True)
     records={}
-    for folder in ("examples","networks"):
+    for folder in (("timed",) if args.timed else ("examples","networks")):
         for src in sorted((ROOT/folder).glob("*.cw")):
             dist=ROOT/"dist"
-            if folder=="networks":
-                dist=dist/"networks"
+            if folder != "examples":
+                dist=dist/folder
                 host=src.with_suffix(".host")
+                if not host.is_file():
+                    host=ROOT/"profiles/local.host"
             else:
                 host=ROOT/"profiles"/("pac.host" if src.stem=="diverter" else "local.host")
             records[src.stem]=check(src,host,dist/src.stem/"guard.v")

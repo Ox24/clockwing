@@ -3,7 +3,7 @@
 //! All words and locals use integer types. Every instruction in the scan is
 //! emitted once. See docs/wasm.md for the ABI and the independent checker.
 use crate::{
-    core::{Bin, Fault, Op},
+    core::{Bin, Fault, Op, CLOCK_ACTIVE, CLOCK_JOB},
     words, Check, Profile, Program,
 };
 
@@ -180,7 +180,15 @@ impl Code {
 fn reg(k: u8) -> u32 {
     5 + k as u32
 }
-fn begin(p: &Program) -> Code {
+fn committed_cells(p: &Program) -> impl Iterator<Item = u32> {
+    let tail = if p.clock().is_some() {
+        [CLOCK_ACTIVE, CLOCK_JOB].as_slice()
+    } else {
+        &[]
+    };
+    (0..p.states.len() as u32).chain(tail.iter().map(|&i| i as u32))
+}
+fn begin(p: &Program, h: &Profile) -> Code {
     let n = p.code.len() as u32;
     let mut c = Code::default();
     c.byte(2);
@@ -202,6 +210,30 @@ fn begin(p: &Program) -> Code {
     for (i, &op) in p.code.iter().enumerate() {
         let here = 5 + i as u32;
         match op {
+            Op::Clock(j) => {
+                c.load(STATE + 4 * CLOCK_ACTIVE as u32, false);
+                c.when();
+                c.load(STATE + 4 * CLOCK_JOB as u32, false);
+                c.int(-1);
+                c.byte(0x46); // The prior generation cannot wrap.
+                c.load(STATE + 4 * CLOCK_JOB as u32, false);
+                c.byte(0xad); // zero-extend, add, then take the low word
+                c.wide(1);
+                c.byte(0x7c);
+                c.byte(0xa7);
+                c.get(0);
+                c.byte(0x47);
+                c.byte(0x72);
+                c.reject(Fault::Sequence);
+                c.end();
+                c.get(4);
+                c.int(j.min(h.jitter) as i32);
+                c.byte(0x4b); // snapshot offset above the admitted jitter
+                c.reject(Fault::Clock);
+                c.assign(NEXT + 4 * CLOCK_ACTIVE as u32, 1);
+                c.argument(NEXT + 4 * CLOCK_JOB as u32, 0);
+                c.get(4);
+            }
             Op::Input(q) => {
                 c.load(INPUT + q.at as u32, q.bit);
                 c.set(here);
@@ -280,6 +312,15 @@ fn finish(p: &Program, h: &Profile) -> Code {
     c.get(1);
     c.wide(p.deadline as i64);
     c.byte(0x56);
+    if p.clock().is_some() {
+        c.get(1);
+        c.load(START, false);
+        c.byte(0xad);
+        c.byte(0x7d); // end of reserved tail minus snapshot
+        c.wide(crate::analyze(p, h).cost);
+        c.byte(0x56);
+        c.byte(0x72); // miss either limit
+    }
     c.when();
     c.assign(FAULT, Fault::Late as i32);
     c.byte(0x05);
@@ -308,7 +349,7 @@ fn finish(p: &Program, h: &Profile) -> Code {
         c.load(STAGED + q.at as u32, q.bit);
         c.store(q.bit);
     }
-    for i in 0..p.states.len() as u32 {
+    for i in committed_cells(p) {
         c.int((STATE + 4 * i) as i32);
         c.load(NEXT + 4 * i, false);
         c.store(false);
@@ -319,8 +360,8 @@ fn finish(p: &Program, h: &Profile) -> Code {
         c.int(q.read(&p.fallback));
         c.store(q.bit);
     }
-    for i in 0..p.states.len() {
-        c.assign(STATE + 4 * i as u32, p.initial[i]);
+    for i in committed_cells(p) {
+        c.assign(STATE + 4 * i, p.initial[i as usize]);
     }
     c.end();
     c.load(FAULT, false);
@@ -399,7 +440,7 @@ pub fn wasm(p: &Program, h: &Profile) -> Check<Vec<u8>> {
     for function in [
         put(),
         get(),
-        begin(p),
+        begin(p, h),
         finish(p, h),
         word(table.len() as u32),
     ] {

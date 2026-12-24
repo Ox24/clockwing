@@ -17,11 +17,13 @@ def run(*args, **kwargs):
     return subprocess.run(list(map(str, args)), check=True, **kwargs)
 
 
-def generate(name, verify, arm):
-    src = Path("examples") / (name + ".cw")
+def generate(name, verify, arm, timed=False):
+    src = Path("timed" if timed else "examples") / (name + ".cw")
     profile = Path("profiles") / ("pac.host" if name == "diverter" else "local.host")
-    trace = Path("traces") / (name + ".trace")
-    base = OUT / name
+    if timed and src.with_suffix(".host").is_file():
+        profile = src.with_suffix(".host")
+    trace = Path("timed" if timed else "traces") / (name + ".trace")
+    base = (OUT / "timed" if timed else OUT) / name
     base.mkdir(exist_ok=True, parents=True)
     for mode, file, args in [
         ("build", "task.rs", [profile]),
@@ -64,6 +66,8 @@ def generate(name, verify, arm):
         "-o", base/("runner" + EXE))
     entry = dict(name=name, source=src.read_text(encoding="utf-8"),
                  profile=profile.read_text(encoding="utf-8"), trace=trace.read_text(encoding="utf-8"))
+    if timed:
+        entry["clocked"] = True
     capture = trace.with_suffix(".bus")
     events = trace.with_suffix(".guard")
     if events.exists():
@@ -110,6 +114,17 @@ def network(verify):
             run(*inspector, "--check", d/"Module.lean")
 
 
+def timed_network(verify):
+    route = Path("timed/warm.route")
+    dest = OUT/"timed"
+    for name, args in [("Route.lean", ["--lean"]), ("timing.txt", []),
+                       ("replay.csv", ["--replay", "timed/warm-source.trace"])]:
+        data = run(CLI, "route", route, *args, stdout=subprocess.PIPE).stdout
+        (dest/name).write_bytes(data.replace(b"\r\n", b"\n"))
+    if verify:
+        run(CLI, "route", route, "--verify")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--verify", action="store_true", help="Require Lean 4 and z3")
@@ -122,8 +137,11 @@ def main():
     Path("site").mkdir(exist_ok=True)
     shutil.copyfile(f"target/{TRIPLE}/release/clockwing_lang.wasm", "site/compiler.wasm")
     examples = [generate(p.stem, args.verify, args.arm) for p in sorted(Path("examples").glob("*.cw"))]
+    examples.extend(generate(p.stem, args.verify, args.arm, True)
+                    for p in sorted(Path("timed").glob("*.cw")))
     Path("site/examples.json").write_bytes((json.dumps(examples, indent=2) + "\n").encode())
     network(args.verify)
+    timed_network(args.verify)
     run("node", "tools/differential.mjs")
     run("node", "tools/wasm_cases.mjs")
 

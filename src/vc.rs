@@ -26,6 +26,7 @@ pub(crate) fn listing(p: &Program) -> String {
     let mut s = String::from("def program : List ClockwingIR.Instr := [\n");
     for (i, &op) in p.code.iter().enumerate() {
         let line = match op {
+            Op::Clock(j) => format!(".clock {j}"),
             Op::Input(q) => format!(".input {} ({}) ({}) {}", q.at, q.low, q.high, q.bit),
             Op::Old(k) => {
                 let (lo, hi) = p.state_ranges[k as usize];
@@ -113,6 +114,7 @@ pub fn vc(p: &Program) -> String {
     let mut goals = vec![];
     for (i, &op) in p.code.iter().enumerate() {
         let var = match op {
+            Op::Clock(j) => Some((0, j as i32, "image 128".into())),
             Op::Input(q) => Some((q.low, q.high, format!("image {}", q.at))),
             Op::Old(k) => {
                 let (lo, hi) = p.state_ranges[k as usize];
@@ -152,7 +154,7 @@ pub fn vc(p: &Program) -> String {
                 goals.push(format!("v{k} = 1"));
                 continue;
             }
-            Op::Input(_) | Op::Old(_) => unreachable!(),
+            Op::Clock(_) | Op::Input(_) | Op::Old(_) => unreachable!(),
         };
         writeln!(defs, "  let v{i} : Int := {e}  -- line {}", p.lines[i]).unwrap();
         if matches!(op, Op::Binary(..) | Op::Not(..) | Op::Select(..)) {

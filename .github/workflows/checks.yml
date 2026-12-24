@@ -7,7 +7,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 26
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -36,15 +36,19 @@ jobs:
           lean proofs/Route.lean
           lean proofs/Cooling.lean
           lean proofs/Guard.lean
+          lean proofs/Timer.lean
       - name: Check Lean, Z3, native, WebAssembly and bare-metal ARM targets
         run: |
           python3 tools/build.py --verify --arm
           python3 tools/adversarial.py
-          "$RUNNER_TEMP/solver/bin/python" research/cross_engine.py --compare research/results/wasmtime.json
+          "$RUNNER_TEMP/solver/bin/python" research/cross_engine.py --compare research/results/wasmtime-04.json
+          "$RUNNER_TEMP/solver/bin/python" research/timers.py --check
+          node tools/test_timer.cjs
       - name: Validate direct Wasm data semantics and reject changed binaries
         run: |
           "$RUNNER_TEMP/solver/bin/python" validation/check.py --compare research/results/validation.json
           "$RUNNER_TEMP/solver/bin/python" validation/check.py --network --compare research/results/route-validation.json
+          "$RUNNER_TEMP/solver/bin/python" validation/check.py --timed --compare research/results/timed-validation.json
           "$RUNNER_TEMP/solver/bin/python" validation/test_validation.py
       - name: Check output guard circuits and the final offer experiment
         env:
@@ -54,8 +58,10 @@ jobs:
           source "$RUNNER_TEMP/logic/bin/activate"
           python -m pip install --only-binary=:all: z3-solver==4.15.3.0 yowasp-yosys==0.72.0.0.post1310 yowasp-runtime==1.96 wasmtime==47.0.1
           python validation/guard.py --compare research/results/guards.json
+          python validation/guard.py --timed --compare research/results/timed-guards.json
           python validation/test_guard.py
           python validation/guard_sim.py --compare research/results/guard-sim.json
+          python validation/guard_sim.py --timed --compare research/results/timed-guard-sim.json
           python research/guards.py --check
       - name: Reproduce the timing study
         run: |
@@ -88,6 +94,13 @@ jobs:
           ./clockwing guard examples/diverter.cw profiles/pac.host --rtl | diff -u generated/diverter/guard.v -
           "$RUNNER_TEMP/solver/bin/python" research/guards.py --kit --check
           PATH="$RUNNER_TEMP/logic/bin:$PATH" YOWASP_MOUNT="/=." "$RUNNER_TEMP/logic/bin/python" validation/guard.py --kit --compare research/results/guards.json
+          ./clockwing verify timed/settle.cw profiles/local.host
+          ./clockwing prove timed/settle.cw
+          ./clockwing route timed/warm.route --verify
+          ./clockwing route timed/warm.route --replay timed/warm-source.trace | diff -u timed/generated/replay.csv -
+          "$RUNNER_TEMP/solver/bin/python" validation/check.py --timed --compare research/results/timed-validation.json
+          "$RUNNER_TEMP/solver/bin/python" research/timers.py --kit --check
+          PATH="$RUNNER_TEMP/logic/bin:$PATH" YOWASP_MOUNT="/=." "$RUNNER_TEMP/logic/bin/python" validation/guard.py --timed --kit --compare research/results/timed-guards.json
           ./clockwing verify examples/limit.cw profiles/local.host
           ./clockwing route networks/cooling.route --verify
           ./clockwing route networks/cooling.route --replay networks/temperatures.trace | diff -u networks/generated/replay.csv -

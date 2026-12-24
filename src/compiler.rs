@@ -1,5 +1,7 @@
 use crate::{core::*, Check};
 use std::collections::{BTreeMap, BTreeSet};
+mod temporal;
+pub(crate) use temporal::{Block, Kind};
 
 #[derive(Debug)]
 pub struct Program {
@@ -15,9 +17,42 @@ pub struct Program {
     pub outputs: Vec<(String, Port)>,
     pub states: Vec<String>,
     pub state_ranges: Vec<(i32, i32)>,
+    pub(crate) blocks: Vec<Block>,
 }
 
 impl Program {
+    pub fn clock(&self) -> Option<u32> {
+        match self.code.first() {
+            Some(Op::Clock(j)) => Some(*j),
+            _ => None,
+        }
+    }
+
+    pub fn block_count(&self) -> usize {
+        self.blocks.len()
+    }
+
+    fn state_limit(&self) -> usize {
+        if self.clock().is_some() {
+            CLOCK_ACTIVE
+        } else {
+            STATES
+        }
+    }
+    /// Bind an admitted controller to a profile. This is the runtime API.
+    pub fn bind(&self, h: &crate::Profile) -> Check<Task<'_>> {
+        let report = crate::analyze(self, h);
+        report.require()?;
+        let mut task = self.task(h.commit);
+        task.clock = self.clock().map(|_| ClockBudget {
+            jitter: h.jitter,
+            work: report.cost as u32,
+        });
+        Ok(task)
+    }
+
+    /// Unprofiled transition system for functional tests and exploration.
+    /// This form checks the language clock limit only. Use bind for replay.
     pub fn task(&self, commit: u32) -> Task<'_> {
         Task {
             code: &self.code,
@@ -26,6 +61,7 @@ impl Program {
             deadline: self.deadline,
             fresh: self.fresh,
             commit,
+            clock: None,
         }
     }
     pub fn image(&self, values: &[i32]) -> Check<Image> {
@@ -284,20 +320,11 @@ impl<'s> Parser<'s> {
                     self.want(",")?;
                     let z = self.expr(0, d)?;
                     self.want(")")?;
-                    x.1.fits(BOOL)?;
-                    if y.1.bit != z.1.bit {
-                        return Err("select arms differ in type".into());
-                    }
-                    let ty = Ty {
-                        bit: y.1.bit,
-                        lo: y.1.lo.min(z.1.lo),
-                        hi: y.1.hi.max(z.1.hi),
-                    };
-                    self.emit(Op::Select(x.0, y.0, z.0), ty)?
+                    self.select(x, y, z)?
                 } else {
                     self.want(")")?;
                     let op = if name == "min" { Bin::Min } else { Bin::Max };
-                    self.emit(Op::Binary(op, x.0, y.0), x.1.binary(op, y.1)?)?
+                    self.binary(op, x, y)?
                 }
             }
             s if s == "-" || s.starts_with(|c: char| c.is_ascii_digit()) => {
@@ -333,7 +360,7 @@ impl<'s> Parser<'s> {
             }
             self.take()?;
             let b = self.expr(rank + 1, d)?;
-            a = self.emit(Op::Binary(op, a.0, b.0), a.1.binary(op, b.1)?)?;
+            a = self.binary(op, a, b)?;
         }
         Ok(a)
     }
@@ -357,6 +384,18 @@ impl<'s> Parser<'s> {
             if self.p.deadline == 0 || self.p.deadline > self.p.period || self.p.fresh == 0 {
                 return Err("require 0 < deadline <= period and positive freshness".into());
             }
+        } else if kind == "clock" {
+            if !self.p.code.is_empty() || !self.p.outputs.is_empty() {
+                return Err("clock must occur once, immediately after the task header".into());
+            }
+            self.want("jitter")?;
+            let j = self.number()?;
+            if j >= self.p.deadline || j > i32::MAX as u32 {
+                return Err(
+                    "clock jitter must fit a signed 32-bit value and be below the deadline".into(),
+                );
+            }
+            self.emit(Op::Clock(j), Ty::int(0, j.into())?)?;
         } else if matches!(kind, "assert" | "requires" | "ensures") {
             if kind == "requires" && self.body {
                 return Err("requires must precede assertions and writers".into());
@@ -400,6 +439,7 @@ impl<'s> Parser<'s> {
                 return Err(format!("duplicate name '{name}'"));
             }
             match kind {
+                "rise" | "fall" | "delay" => self.temporal(kind, name)?,
                 "input" | "output" => {
                     let ty = self.ty()?;
                     self.want("at")?;
@@ -439,8 +479,8 @@ impl<'s> Parser<'s> {
                 }
                 "state" => {
                     let k = self.p.states.len();
-                    if k >= STATES {
-                        return Err("more than 16 state cells".into());
+                    if k >= self.p.state_limit() {
+                        return Err(format!("more than {} state cells", self.p.state_limit()));
                     }
                     let ty = self.ty()?;
                     self.want("=")?;
@@ -493,6 +533,7 @@ pub fn compile(source: &str) -> Check<Program> {
             outputs: vec![],
             states: vec![],
             state_ranges: vec![],
+            blocks: vec![],
         },
     };
     for (i, line) in source.lines().enumerate() {

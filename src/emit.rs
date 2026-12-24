@@ -1,5 +1,6 @@
 use crate::{analyze, Check, Profile, Program};
 use std::fmt::Write;
+mod blocks;
 
 /// Close the abstract obligations over the numbers selected by this front end.
 pub fn lean(p: &Program, h: &Profile) -> Check<String> {
@@ -12,6 +13,17 @@ pub fn lean(p: &Program, h: &Profile) -> Check<String> {
     let (t, d, f, n) = (p.period, p.deadline, p.fresh, p.code.len());
     let (j, k, b, z, c) = (h.jitter, h.step, h.fixed, h.commit, report.cost);
     let limit = crate::capacity(p, h);
+    let mut reactions = String::new();
+    for block in &p.blocks {
+        if let (Some(budget), Some(latency)) = (block.within, block.latency(t, j)) {
+            write!(
+                reactions,
+                " ∧ {} + ({b} + {k} * n + {z}) ≤ {budget}",
+                latency.span
+            )
+            .unwrap();
+        }
+    }
     writeln!(
         s,
         "\nnamespace Instance\nopen Clockwing
@@ -20,7 +32,7 @@ set_option maxHeartbeats 4000000
 {listing}
 def objectWords : List Nat := {data:?}
 
-theorem image_matches : objectWords = ClockwingIR.encode {t} {} {d} {f} {z} program := by decide
+theorem image_matches : objectWords = ClockwingIR.encode {t} {} {d} {f} {z} {j} {c} program := by decide
 #print axioms image_matches
 
 theorem deadline (xs : List Nat) (len : xs.length ≤ program.length)
@@ -89,7 +101,7 @@ theorem frontier (r : Int) (hr : 0 ≤ r) :
   omega
 
 theorem ceiling (n : Int) (hn : 0 ≤ n) :
-    (n ≤ 256 ∧ ∃ x : Int, 0 ≤ x ∧ x < {t} ∧
+    (n ≤ 256{reactions} ∧ ∃ x : Int, 0 ≤ x ∧ x < {t} ∧
       (∀ l ∈ links, Observes l {t} {j} ({b} + {k} * n + {z}) {f} x {r}) ∧
       {j} + ({b} + {k} * n + {z}) ≤ {d}) ↔ n ≤ {limit} := by
   rw [budget links {t} {j} {f} ({lo}) ({last_read}) ({last_age}) {d} {r}
@@ -109,12 +121,13 @@ theorem ceiling (n : Int) (hn : 0 ≤ n) :
 #print axioms fresh
 
 theorem ceiling (n : Int) :
-    (n ≤ 256 ∧ {j} + ({b} + {k} * n + {z}) ≤ {d} ∧ {b} + {k} * n + {z} ≤ {f})
+    (n ≤ 256{reactions} ∧ {j} + ({b} + {k} * n + {z}) ≤ {d} ∧ {b} + {k} * n + {z} ≤ {f})
       ↔ n ≤ {limit} := by omega"
         )
         .unwrap();
     }
     s.push_str("#print axioms ceiling\nend Instance\n");
+    blocks::append(&mut s, p, h, c);
     Ok(s)
 }
 

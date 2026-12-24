@@ -1,0 +1,37 @@
+{
+  "controller_scans": 100000,
+  "distinct_rows": 50000,
+  "modules": {
+    "diverter": {
+      "direct.wasm": "9399e4ce62fcfa5ef9f952fd2d69ebc8215b10ed879615abf528d914559bf709",
+      "expected_sha256": "d6c18a6745d5e73cb570233e0c946f9580211c0eec8a6e802699e0bd99620494",
+      "input_sha256": "e361c405eba285dc9cdff8382a5da66af5aa79def58733cf547bc9614f978cbd",
+      "task.wasm": "2bc5771cce23bba4f307874ac2cfe21398c19ee22bdacf7155f3b2191081af48"
+    },
+    "envelope": {
+      "direct.wasm": "ce52c4e0e405e7d7e4c5c60548e70552f92b4997cc07862074f9c113d1a85358",
+      "expected_sha256": "c3b5712deb56f6515d3de316eb8975de24a63bda020b4c940724bcfec08c01f1",
+      "input_sha256": "cdec31525ec1e8bb4ef2e8f9cf34f75b73a2055db93dd664065fc9b6fdf1760c",
+      "task.wasm": "b7405947f0e01508bb09d90ba4bb0d3e3da4cbcca75490302d8394aeb11e4b39"
+    },
+    "level": {
+      "direct.wasm": "efaf55cc66b2be430b56b4acc252fec6e2752d0be8237e2b84539bf020cce139",
+      "expected_sha256": "d1c65c23f45f8613ab406623fb34bb234e4f77a2ae18d9e9503e6c64718d8bdb",
+      "input_sha256": "43dc5fea8378f5f3ff657a0b0fe00bb58bf19c0da63185663ded01a0e77af2ba",
+      "task.wasm": "cfee09d565376e4c2a54c0c3f5ed5e89ab4624a541232a8a1e974447969dbeb4"
+    },
+    "limit": {
+      "direct.wasm": "31212e00fe57def7cbeccb700ffac09d406d2ffcda663ad62017c53b15f91869",
+      "expected_sha256": "1be19c151afe709ac96a01dcd5d726873ec442acca8b7ee1ed5bd03386fc6fcb",
+      "input_sha256": "4c220f072380b6ca3da717bdf2312f5d9fa55c1ee673126465d36a08b6fd370f",
+      "task.wasm": "4cdc09870adb058ed4f9250617db9d16b07705c5891fc6ce42207bc497b0105e"
+    },
+    "thermal": {
+      "direct.wasm": "32f6b66e27b2fd66e0eabc48a3ae945cd399282fbf85a8626d6aea162fbca732",
+      "expected_sha256": "eb8708e9038be14db5524e9f8686063bbeb622dea5569db1b37a4d15e13ed78d",
+      "input_sha256": "0f19cfe4916c3dd5ac94bb92bcafded0e4a8dc1178d666dbdb52b51847022d91",
+      "task.wasm": "2eed3f465251342fdf8ec5db3c9a7e803ca058a94b10430e14cf13504af99b6b"
+    }
+  },
+  "wasmtime": "51.0.0"
+}

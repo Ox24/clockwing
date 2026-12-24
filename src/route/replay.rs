@@ -52,7 +52,7 @@ pub fn replay(r: &Route, trace: &str) -> Check<String> {
     let mut csv = String::from("node,job,nominal_us,expected,received,origin,guard_age_us,actual_age_us,status,output,dropped\n");
     for (i, node) in r.nodes.iter().enumerate() {
         let c = node.clock;
-        let task = node.program.task(node.host.commit);
+        let task = node.program.bind(&node.host)?;
         let mut vm = Machine::new(&task);
         let mut events = vec![];
         let mut cursor = 0;
@@ -103,6 +103,15 @@ pub fn replay(r: &Route, trace: &str) -> Check<String> {
                     origin,
                 )
             };
+            // A fast producer can advance several times between consumer
+            // jobs. Check its selected generation above, but advance a
+            // clock-aware machine by *local* jobs. Preserve any mismatch.
+            if node.program.clock().is_some() {
+                let matched = stamp.expected == stamp.sequence;
+                let ticket = u32::try_from(k).map_err(|_| "local job exhausted")?;
+                stamp.expected = ticket;
+                stamp.sequence = if matched { ticket } else { !ticket };
+            }
             let image = node.program.image(&[value])?;
             let elapsed = (start + cost - i64::from(task.commit)) as u32;
             let res = vm.prepare(&task, &image, stamp).finish(elapsed);

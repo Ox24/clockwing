@@ -9,7 +9,7 @@
 
 Clockwing is a small synchronous language with a Rust compiler, a fixed-memory scan kernel and executable contracts. Use it for signal processing, periodic control or a group of controllers that exchange process images. Compile to a standalone Rust module or download an import-free WebAssembly controller directly from the browser. Check functional obligations with a finite explorer, Lean or Z3.
 
-[Try it in your browser](https://ox24.github.io/clockwing/) · [Follow a sample across controllers](https://ox24.github.io/clockwing/route.html) · [Get the release](https://github.com/Ox24/clockwing/releases/latest) · [Read the preprint](https://ox24.github.io/clockwing/clockwing.pdf) · [Language guide](docs/language.md) · [Verification](docs/verification.md) · [PAC integration](docs/hosts.md)
+[Try it in your browser](https://ox24.github.io/clockwing/) · [Time a delay](https://ox24.github.io/clockwing/timer.html) · [Follow a sample across controllers](https://ox24.github.io/clockwing/route.html) · [Get the release](https://github.com/Ox24/clockwing/releases/latest) · [Read the preprint](https://ox24.github.io/clockwing/clockwing.pdf) · [Language guide](docs/language.md) · [Verification](docs/verification.md) · [PAC integration](docs/hosts.md)
 
 > Research preview for offline experiments. The example profiles use hypothetical costs. A successful check depends on the specified target and environment bounds. Keep this prototype off live machinery.
 
@@ -41,6 +41,27 @@ cargo test --workspace --locked
 
 The four rows produce −200, 100, 150 and a precondition fault with output 0. Try changing `min` to `max` in the outer expression and inspect the range diagnostic. [Five examples](examples) cover a peak detector, fixed-point filter, limiter, hysteresis controller and two-source diverter.
 
+## A two-millisecond delay
+
+```text
+delay stable = present for 2000 within 3115
+rise began = stable
+fall ended = stable
+```
+
+[Settle](timed/settle.cw) runs every millisecond. Three high readings at 10, 1,005 and 2,000 µs span only 1,990 µs. A fourth high reading qualifies. Under the [example profile](profiles/local.host), the latest first qualifying handoff is 3,115 µs after the first observed high. The compiler rejects [one microsecond less](https://ox24.github.io/clockwing/lab.html?task=settle&budget=3114). The response claim requires consecutive successful scans and a sustained sampled input.
+
+```sh
+cargo run -- check timed/settle.cw profiles/local.host
+cargo run -- prove timed/settle.cw
+cargo run -- run timed/settle.cw profiles/local.host timed/settle.trace
+cargo run -- verify timed/settle.cw profiles/local.host
+cargo run -- route timed/warm.route --verify
+cargo run -- route timed/warm.route --replay timed/warm-source.trace
+```
+
+The [technical note](output/pdf/clockwing-timer.pdf) derives the exact response bound and its inverse. The [timer guide](docs/clock.md) connects the finite counter, runtime clock checks, [Lean proof](proofs/Timer.lean) and weighted input histories. The [two-rate example](timed/warm.route) accepts every other sender generation. Losing a selected generation clears the receiver's timer. The [experiment](research/results/timers.json) tests 14,641 observation schedules and includes deliberately late and malformed scans.
+
 ## Download and check a WebAssembly controller
 
 Choose **Controller · WebAssembly** and **Wasm path bound · Lean** in the [workbench](https://ox24.github.io/clockwing/lab.html). For the unmodified diverter, the bound is 174 counted guest operations per scan before transferring input and output bytes. See [the counting rule and how to run a module](docs/wasm.md).
@@ -54,7 +75,7 @@ node tools/inspect_wasm.mjs direct.wasm --check Module.lean
 
 ### Does the binary compute the right values?
 
-The [translation validator](validation/README.md) checks a direct Wasm file against the controller words in a separately generated and checked `Timing.lean`. It compares all 128 output bytes, retained state, fault priority and possible traps over symbolic inputs. The [five scan examples](research/results/validation.json) and [three route controllers](research/results/route-validation.json) passed. The validator also caught 13 single-byte changes that left the path counts unchanged. One lowered the diverter deadline by just 1 µs.
+The [translation validator](validation/README.md) checks a direct Wasm file against the controller words in a separately generated and checked `Timing.lean`. It compares all 128 output bytes, retained state, fault priority and possible traps over symbolic inputs. The [five scan examples](research/results/validation.json), [three route controllers](research/results/route-validation.json) and [two clocked tasks](research/results/timed-validation.json) passed. The validator also caught 20 single-byte changes that left the path counts unchanged. One lowered the diverter deadline by just 1 µs.
 
 ## Why deadlines alone miss errors
 
@@ -136,6 +157,7 @@ python research/study.py
 python research/audit.py
 python research/routes.py --check
 node tools/test_route.cjs
+node tools/test_timer.cjs
 python tools/site.py
 ```
 

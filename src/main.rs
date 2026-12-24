@@ -85,6 +85,9 @@ fn verify(p: &clockwing_lang::Program, h: &Profile) -> Check<String> {
         || !timing.contains("Instance.image_matches")
         || !timing.contains("Instance.ceiling")
         || !timing.contains("Instance.deadline")
+        || (p.clock().is_some()
+            && (!timing.contains("BlocksInstance.clock")
+                || timing.matches("'BlocksInstance.transfer").count() != p.block_count()))
         || !timing.contains(if h.links.is_empty() {
             "Instance.fresh"
         } else {

@@ -25,7 +25,8 @@ fn tag(b: Bin) -> u8 {
 }
 
 pub fn words(p: &Program, h: &Profile) -> Check<Vec<u32>> {
-    analyze(p, h).require()?;
+    let report = analyze(p, h);
+    report.require()?;
     let mut image = vec![
         MAGIC,
         p.period,
@@ -37,6 +38,12 @@ pub fn words(p: &Program, h: &Profile) -> Check<Vec<u32>> {
     ];
     for &op in &p.code {
         let (bytes, lo, hi, seed) = match op {
+            Op::Clock(limit) => (
+                [13, 0, 0, 0],
+                h.jitter as i32,
+                limit as i32,
+                report.cost as i32,
+            ),
             Op::Input(q) => ([if q.bit { 1 } else { 2 }, q.at, 0, 0], q.low, q.high, 0),
             Op::Old(s) => {
                 let (l, r) = p.state_ranges[s as usize];

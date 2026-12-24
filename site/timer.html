@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fbf8ef">
+  <meta name="description" content="When do two milliseconds actually pass? Explore all 14,641 observation schedules in a Clockwing controller running locally in WebAssembly.">
+  <link rel="canonical" href="https://ox24.github.io/clockwing/timer.html">
+  <link rel="icon" href="brand/icon.svg">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="timer.css">
+  <script defer src="engine.js"></script><script defer src="timer.js"></script>
+  <title>Two milliseconds · Clockwing</title>
+</head>
+<body>
+<a class="skip" href="#main">Skip to experiment</a>
+<header><nav class="wrap"><a href="index.html" class="brand"><img src="brand/clockwing.svg" alt="Clockwing" width="193" height="38"></a>
+<div><a href="index.html#timing">Timing</a><a href="timer.html" aria-current="page">Timers</a><a href="route.html">Routes</a><a href="lab.html">Workbench</a><a href="clockwing-timer.pdf">Note</a><a href="https://github.com/Ox24/clockwing">GitHub ↗</a></div></nav></header>
+<main id="main">
+<section class="wrap timer-head">
+  <p class="eyebrow"><span class="dot"></span> Clockwing &nbsp; / &nbsp; Sampled time</p>
+  <h1>Have two milliseconds passed?</h1>
+  <p class="deck">A controller checks a sensor every millisecond. Each reading can be up to 10 µs late. A late first reading and an on-time third reading span less than 2 ms.</p>
+</section>
+<section class="wrap experiment" aria-label="Observation schedules">
+  <div class="picker">
+    <p class="eyebrow">01 &nbsp; / &nbsp; Choose a schedule</p>
+    <div class="presets">
+      <button id="early" class="secondary" disabled>10 µs short</button>
+      <button id="equal" class="secondary" disabled>Exactly 2 ms</button>
+      <button id="worst" class="secondary" disabled>Latest handoff</button>
+    </div>
+    <div class="grid-label">Third reading offset (µs) →</div>
+    <div class="matrix">
+      <div class="y-axis">First reading offset (µs) →</div>
+      <div id="matrix" role="group" aria-label="First and third reading offsets. Use the arrow keys to select a cell."></div>
+    </div>
+    <div class="grid-key"><span>3 &nbsp; Qualifies on third</span><span>4 &nbsp; Waits for fourth</span></div>
+    <div class="offsets">
+      <label for="fourth">Fourth reading offset <output id="fourthValue" for="fourth">10 µs</output></label>
+      <input id="fourth" type="range" min="0" max="10" value="10" disabled>
+      <p class="selection" id="selection">Choose a cell with a tap or the arrow keys.</p>
+      <p class="note">Select a cell with a tap or the arrow keys. The number in each cell is the first reading that qualifies.</p>
+    </div>
+  </div>
+  <div class="trace">
+    <p class="eyebrow">02 &nbsp; / &nbsp; Run the controller</p>
+    <div class="codebox"><div>settle.cw <span>µs</span></div>
+<pre><code><b>delay</b> stable = present for 2000 within 3115
+<b>rise</b> began = stable
+<b>fall</b> ended = stable</code></pre></div>
+    <div role="status" id="reading"><h2 id="qualifies">Loading the controller…</h2><p id="reason"></p></div>
+    <table aria-label="Five actual scans in WebAssembly">
+      <thead><tr><th scope="col">Read</th><th scope="col">Offset</th><th scope="col">Span</th><th scope="col">Stable</th><th scope="col">Edge</th></tr></thead>
+      <tbody id="traces"></tbody>
+    </table>
+    <dl class="total"><div><dt>First high to handoff</dt><dd id="total">—</dd></div><div><dt>Time left</dt><dd id="slack">—</dd></div></dl>
+    <p class="note">The first four samples are high. The fifth is low. Work takes the full assumed 106 µs after each reading. The second offset is fixed at zero because it cannot change this decision.</p>
+    <div class="actions"><a id="transferTimer" class="button" href="lab.html?task=settle">Edit this trace →</a><a class="under" id="permalink" href="timer.html">Link to this run</a></div>
+  </div>
+</section>
+<section class="section wrap">
+  <p class="eyebrow">03 &nbsp; / &nbsp; Exhaustive experiment</p>
+  <div class="split">
+    <div>
+      <h2>One more scan.</h2>
+      <p>Counting periods would switch on the third high reading in every case. The delay compares timestamps. With a first offset of 1 µs and a third offset of 0 µs, only 1,999 µs have elapsed.</p>
+      <p>At the latest fourth reading the elapsed time reaches 3,009 µs. Add 106 µs of work and the required budget is 3,115 µs. <a class="under" href="lab.html?task=settle&amp;budget=3114">Try a budget 1 µs shorter →</a></p>
+    </div>
+    <figure class="census">
+      <figcaption id="population">Running all schedules in WebAssembly…</figcaption>
+      <div class="ratio" aria-hidden="true"><div id="thirds"></div></div>
+      <dl>
+        <div><dt>Qualify on the third</dt><dd id="thirdCount">—</dd></div>
+        <div><dt>Wait for the fourth</dt><dd id="fourthCount">—</dd></div>
+        <div><dt>Reach the full budget</dt><dd id="worstCount">—</dd></div>
+      </dl>
+      <p class="note">These counts cover every integer offset for all four readings. Each combination counts once. They say nothing about how often a device runs late.</p>
+    </figure>
+  </div>
+</section>
+<section class="section wrap" id="contract">
+  <p class="eyebrow">04 &nbsp; / &nbsp; What the bound assumes</p>
+  <h2>Start with the first observation.</h2>
+  <p class="deck">The timer cannot see a pulse between snapshots. Its response bound assumes consecutive successful scans, truthful local timestamps, a signal that stays high at every reading and the stated work budget.</p>
+  <p class="deck">A missed job or a rejected scan clears the timer. A networked receiver checks the selected sender generation separately. Its timer follows the receiver’s own clock.</p>
+  <div class="actions"><a class="button" href="clockwing-timer.pdf">Read the note ↗</a><a class="under" href="timer-citation.bib" download>Download BibTeX</a><a class="under" href="lab.html?task=warm">Try the receiver →</a><a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/clock.md">Read the derivation ↗</a><a class="under" href="https://github.com/Ox24/clockwing/blob/main/proofs/Timer.lean">Inspect the Lean proof ↗</a></div>
+</section>
+</main>
+<footer><div class="wrap row"><a href="index.html">← Clockwing</a><span>Research preview · Simulated inputs</span></div></footer>
+</body></html>

@@ -100,3 +100,23 @@ For a kit without a build, use `python validation/guard.py --kit --compare resea
 - [guard_sim.py](guard_sim.py) generates a [CXXRTL](https://yosyshq.readthedocs.io/projects/yosys/en/stable/cmd/index_backends.html#write-cxxrtl-convert-design-to-c-rtl-simulation) model, compiles [a C++ comparison driver](guard_runner.cc) and applies the [Rust vectors](../examples/guard_vectors.rs) as actual low-to-high transitions in the simulator. Every visible and internal register participates. The [record](../research/results/guard-sim.json) stores edge counts and hashes of the vectors.
 
 The solver sees the synchronous two-valued relation supplied by Yosys. It assumes well-defined binary inputs and a functioning clock. The Python and Lean models correspond by review. There is no proof import from the solver into Lean or proof of the hardware toolchain. Both circuit paths depend on Yosys. The tests make no claim about silicon, metastability, wiring or application safety.
+
+## Checking clocked tasks
+
+After a verified build, use the Wasmtime 51 and Z3 environment for the first group. Use the separate circuit toolchain for the second.
+
+```sh
+python validation/check.py --timed --compare research/results/timed-validation.json
+python validation/test_validation.py
+python research/timers.py --check
+node tools/test_timer.cjs
+```
+
+```sh
+python validation/guard.py --timed --compare research/results/timed-guards.json
+python validation/guard_sim.py --timed --compare research/results/timed-guard-sim.json
+```
+
+The symbolic decoder reads the unsigned work budget, the profile jitter and the source jitter from slot zero. It checks that all three fit their declared timing domains. It reserves both private job cells, compares successors at 33 bits and checks rollback, including a failure between staging and handoff. Seven clocked executable mutations leave the CWV1 table and operation counts unchanged. They change the jitter or work limit, wrap detection, the continuity flag, its reset, the duration comparison or the saved first offset. The jitter counterexample is replayed with Wasmtime.
+
+An unpacked kit can use `python validation/check.py --timed --compare research/results/timed-validation.json` with the bundled references. To validate a downloaded ZIP against a separate checkout, use `--timed --kit PATH.zip` in that checkout. To validate its RTL from an unpacked kit, use `python validation/guard.py --timed --kit --compare research/results/timed-guards.json`.

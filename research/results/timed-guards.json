@@ -1,0 +1,56 @@
+{
+  "settle": {
+    "cutoff": 106,
+    "max_age_at_release": 34,
+    "period": 1000,
+    "property_counterexamples": {
+      "health": "unsat",
+      "hold": "unsat",
+      "missing": "unsat",
+      "origin": "unsat",
+      "preservation": "unsat",
+      "publication": "unsat",
+      "rearm": "unsat",
+      "reset": "unsat",
+      "window": "unsat"
+    },
+    "publish": 116,
+    "register_bits": 2151,
+    "rtl_sha256": "97ff1a11ac5f7509a535f2cc4f259901b6a48f19c52c34f11074251e69c00edb",
+    "transition_mismatch": "unsat",
+    "witnesses": {
+      "arm": "sat",
+      "last_offer": "sat",
+      "publish": "sat",
+      "reset": "sat",
+      "silence": "sat"
+    }
+  },
+  "warm": {
+    "cutoff": 80,
+    "max_age_at_release": 210,
+    "period": 1000,
+    "property_counterexamples": {
+      "health": "unsat",
+      "hold": "unsat",
+      "missing": "unsat",
+      "origin": "unsat",
+      "preservation": "unsat",
+      "publication": "unsat",
+      "rearm": "unsat",
+      "reset": "unsat",
+      "window": "unsat"
+    },
+    "publish": 90,
+    "register_bits": 2151,
+    "rtl_sha256": "6d420fd9f76a223329ed1de32a5e5bb5668dae3bd9f73ad3a2598d470fe14c34",
+    "transition_mismatch": "unsat",
+    "witnesses": {
+      "arm": "sat",
+      "last_offer": "sat",
+      "publish": "sat",
+      "reset": "sat",
+      "silence": "sat"
+    }
+  }
+}

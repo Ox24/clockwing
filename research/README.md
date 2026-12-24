@@ -141,3 +141,28 @@ The time columns are in model microseconds. The three route controllers are exer
 Reproduce with `python research/guards.py --check` after the full build in the [circuit environment](../validation/README.md#checking-the-output-guard). Omit `--check` to write the two interval files. Compare the circuits separately. The CXXRTL run consists of two jobs using the kernel and 96 additional scenarios per task. The total is 154,272 simulated rising edges and 208 publications across eight controllers. The [technical note](../output/pdf/clockwing-guard.pdf) describes the model and limitations.
 
 [All offsets](results/guard-intervals.csv) · [Extrema](results/guard-intervals.json) · [Symbolic comparisons](results/guards.json) · [Circuit simulations](results/guard-sim.json) · [Guard interface](../docs/guard.md)
+
+## Sampled timing in version 0.4.0
+
+[Technical note](../output/pdf/clockwing-timer.pdf) · [Interactive offset grid](https://ox24.github.io/clockwing/timer.html) · [Compiler contract and derivation](../docs/clock.md)
+
+**Question.** How much can the time of the first qualifying handoff vary if a Boolean level is sampled every 1,000 µs, a 2,000 µs delay is required and each sample may be 0 through 10 µs late? Assume a sustained sampled high and 106 µs of work. All times are integers relative to the receiver's clock.
+
+**Design.** The [timestamp oracle](timers.py) forms the absolute time of each observation and subtracts the first. Its decision is independent of the clipped count in the controller. It enumerates all 14,641 four-offset tuples once. The fifth sample goes low. An additional 4,202 scans cover discontinuities, prolonged highs, invalid metadata, 32-bit job boundaries and adjacent passing and failing values of the work and age guards. The CLI comparison includes all four exposed state cells. The standalone Rust and two WebAssembly comparisons include the status and all 128 output bytes. A separate [V8 test](../tools/test_timer.cjs) checks the first qualifying reading, edge flags and complete response histogram for the four-offset grid.
+
+**Results.** Of 77,407 scans, 77,384 were accepted and 23 rejected. All engines agreed on the checked fields for their respective corpora. The third reading qualified in 7,986 schedules and the fourth in 6,655. Eleven combinations reached 3,115 µs. See [the record](results/timers.json) for the input, output and direct binary hashes. The 1 ms jump at one tick of jitter is a property of the specified integer model. Neither the distribution of offsets nor the assumed work bound comes from a field measurement.
+
+After the ordinary build, in the Wasmtime 51 and Z3 environment, run
+
+```sh
+python research/timers.py --check
+node tools/test_timer.cjs
+python validation/check.py --timed --compare research/results/timed-validation.json
+python research/cross_engine.py --compare research/results/wasmtime-04.json
+```
+
+The last command checks the five historical tasks using the rebuilt kernel. The [0.4.0 record](results/wasmtime-04.json) is separate from the [0.1.0 ZIP record](results/wasmtime.json). Building Rust-derived Wasm on another platform can change its hash. The direct-module and input/output hashes must still reproduce. The [two new circuit checks](results/timed-guards.json) and [43,946-edge comparison](results/timed-guard-sim.json) extend the output-guard experiments with both timed tasks in their own records. Use the independent [logic environment](../validation/README.md#checking-clocked-tasks).
+
+The two-node [route](../timed/warm.route) uses a 2 kHz producer and 1 kHz receiver. Its reference replay drops one chosen generation, verifies the preceding generation cannot substitute for it and tests resumption. The 256 and 3,256 µs bounds cover current and potentially influential observations during successful operation.
+
+The release preserves the existing studies. This supplementary experiment uses the same AI assistance and independent preprint status described above. No industrial hardware was involved.

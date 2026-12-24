@@ -81,7 +81,7 @@ pub fn bus(p: &Program, h: &Profile, text: &str) -> Check<String> {
     if text.len() > 1024 * 1024 {
         return Err("capture exceeds 1 MiB".into());
     }
-    let task = p.task(h.commit);
+    let task = p.bind(h)?;
     let mut machine = Machine::new(&task);
     let mut inputs = vec![None; p.inputs.len()];
     let mut outputs = Vec::new();

@@ -19,7 +19,7 @@ ROWS = 10_000
 
 def test(engine, driver, data, inputs, expected):
     config = wasm.Store(engine)
-    config.set_fuel(500_000_000)
+    config.set_fuel(max(500_000_000, (len(inputs)//152)*50_000))
     module = wasm.Module(engine, data)
     if module.imports:
         raise ValueError("unexpected controller import")

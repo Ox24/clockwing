@@ -86,3 +86,9 @@ Run `python tools/build.py --verify` to produce a separate `dist/NAME/task.wasm`
 | `get(index)` | Read the last published output byte. |
 
 An invalid index or call order returns −1. A successful `put` or `begin` returns 0. Use a single host thread. Discard trapped instances and reinitialize under external supervision. The [Node test](../tools/differential.mjs) exercises the actual ABI. The browser editor instead hosts the compiler and simulator. Browser timers, JIT warmup, garbage collection and host scheduling are outside the target timing model. For a future deterministic engine, preinstantiate or AOT-compile, forbid unexpected imports and growth, bound stack and engine work, and re-establish costs for the exact module and platform.
+
+## A clocked controller
+
+For [delays and edge detection](clock.md), preserve a local monotonically increasing job ID and the actual offset of the coherent snapshot from nominal release. Check the incoming generation first. When rates differ, the selected incoming packet may repeat or jump. A missed local release must still produce a gap in the ID presented to the kernel. A fresh epoch requires resetting the machine with the supervisor. There is no implicit wrap from the last 32-bit ticket to zero.
+
+For in-process integration use `program.bind(&profile)?` before allocating the machine. The CLI and standalone targets bind the same jitter and work limits into the controller. A late observation raises `Clock`. Work above the admitted price, including the reserved tail, raises `Late` even if the relative deadline alone would pass. Time the handoff itself independently. A large final copy, driver stall or interrupted bus after the last clock check remains outside the kernel's control.

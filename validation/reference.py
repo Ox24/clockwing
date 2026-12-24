@@ -53,8 +53,16 @@ class Program:
         self.records = list(struct.iter_unpack("<4B3i", self.words[28:]))
         self.inputs, self.states, self.outputs, writes = {}, {}, {}, {}
         self.initial = bytearray(528)
+        self.clock = self.work = None
         for i, (op, a, b, c, lo, hi, seed) in enumerate(self.records):
-            if op in (1, 2):
+            if op == 13:
+                check(i == a == b == c == 0 and 0 <= lo <= hi < self.deadline)
+                self.clock, self.work = lo, seed % 2**32
+                check(self.commit <= self.work <= self.deadline - self.clock)
+                for pos, low, high in [(56, 0, 1), (60, -2**31, 2**31-1)]:
+                    field(self.states, pos, 4, 64, low, high, 0)
+                    field(writes, pos, 4, 64, low, high)
+            elif op in (1, 2):
                 check(b == c == seed == 0)
                 field(self.inputs, a, 1 if op == 1 else 4, 128, lo, hi)
             elif op == 3:
@@ -114,7 +122,17 @@ class Spec:
         regs, staged = [], {}
         for op, a, b, c, lo, hi, seed in program.records:
             fault, condition = 0, z.BoolVal(False)
-            if op in (1, 2):
+            if op == 13:
+                # The 33rd bit makes even a matching wrapped pair fail.
+                value = start
+                active, previous = read(state, 56), read(state, 60)
+                gap = z.ZeroExt(1, previous) + 1 != z.ZeroExt(1, expected)
+                status = z.If(z.And(status == 0, active != 0, gap), number(2), status)
+                fault, condition = 6, z.UGT(start, program.clock)
+                for pos, val in [(56, number(1)), (60, expected)]:
+                    for i, byte in enumerate(bytes_of(val, 4)):
+                        staged[384+pos+i] = byte
+            elif op in (1, 2):
                 value = read(image, a, 1 if op == 1 else 4)
                 fault, condition = 3, z.Or(value < lo, value > hi)
             elif op == 3:
@@ -145,8 +163,11 @@ class Spec:
         # observed after the elapsed >= start check. No signed time arithmetic.
         end = z.ZeroExt(2, elapsed) + program.commit
         expired = z.UGT(end + z.ZeroExt(2, age) - z.ZeroExt(2, start), program.fresh)
+        late = z.UGT(end, program.deadline)
+        if program.work is not None:
+            late = z.Or(late, z.UGT(end - z.ZeroExt(2, start), program.work))
         time = z.If(z.ULT(elapsed, start), number(6),
-                    z.If(z.UGT(end, program.deadline), number(7),
+                    z.If(late, number(7),
                          z.If(expired, number(8), number(0))))
         self.status = z.If(status == 0, time, status)
         self.final = {}

@@ -19,11 +19,11 @@
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header><nav class="wrap"><a href="index.html" class="brand"><img src="brand/clockwing.svg" alt="Clockwing" width="193" height="38"></a>
-<div><a href="#timing">Timing</a><a href="route.html">Routes</a><a href="#guard">Guard</a><a href="#proof">Proofs</a><a href="lab.html">Workbench</a><a href="#paper">Paper</a><a href="https://github.com/Ox24/clockwing">GitHub ↗</a></div></nav></header>
+<div><a href="#timing">Timing</a><a href="timer.html">Timers</a><a href="route.html">Routes</a><a href="#guard">Guard</a><a href="#proof">Proofs</a><a href="lab.html">Workbench</a><a href="#paper">Paper</a><a href="https://github.com/Ox24/clockwing">GitHub ↗</a></div></nav></header>
 <main id="main">
 <section class="hero wrap">
   <div>
-    <p class="eyebrow"><span class="dot"></span> Research preview · 0.3.0</p>
+    <p class="eyebrow"><span class="dot"></span> Research preview · 0.4.0</p>
     <h1>On time, with<br>fresh data.</h1>
     <p class="intro">Clockwing is a small language for real-time tasks. Set a deadline, bound the age of your inputs and check both before a controller runs.</p>
     <div class="actions"><a class="button" href="lab.html">Run a program <span>→</span></a><a class="under" href="clockwing.pdf">Read the paper ↗</a></div>
@@ -68,6 +68,7 @@
     <div>
       <h2>One scan at a time.</h2>
       <p>Every task reads one snapshot. It stages the next state and outputs together. A failed check resets the state and substitutes the declared fallback.</p>
+      <p>To hold a signal for 2 ms, the controller needs the time between observations. <a class="under" href="timer.html">See why the third reading can be too early →</a></p>
       <p>For distributed control, <a class="under" href="lab.html?task=diverter&amp;file=bus">replay two packed input frames</a> and watch the command byte change after a controller restart.</p>
       <p>In this controller, the fan turns on at 65 and stays on until the reading drops to 55. The postcondition checks what the program actually wrote.</p>
       <div class="actions"><a class="button" href="lab.html?task=thermal">Try the controller →</a><a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/language.md">Language guide ↗</a></div>
@@ -179,9 +180,9 @@
 <section class="section wrap">
   <p class="eyebrow">07 &nbsp; / &nbsp; Get started</p><h2>Take the tools offline.</h2>
   <p class="deck">Try the offline workbench, or download a Windows or Linux command-line kit with example programs, replay traces, standalone WebAssembly modules and proof files. The Rust workspace has no external crate dependencies.</p>
-  <div class="actions"><a class="button" href="https://github.com/Ox24/clockwing/releases/latest">Get Clockwing 0.3.0 ↗</a><a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/verification.md">Verification guide ↗</a><a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/hosts.md">PLC and PAC integration ↗</a></div>
+  <div class="actions"><a class="button" href="https://github.com/Ox24/clockwing/releases/latest">Get Clockwing 0.4.0 ↗</a><a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/verification.md">Verification guide ↗</a><a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/hosts.md">PLC and PAC integration ↗</a></div>
   <aside class="notice"><strong>Research use only.</strong> The results depend on supplied timing bounds. Live EtherCAT, hard real-time performance and machine safety have not been validated.</aside>
 </section>
 </main>
-<footer><div class="wrap row"><a href="https://ox24.github.io/">← Timur Tasci · Independent research</a><span>Clockwing 0.3.0</span></div></footer>
+<footer><div class="wrap row"><a href="https://ox24.github.io/">← Timur Tasci · Independent research</a><span>Clockwing 0.4.0</span></div></footer>
 </body></html>

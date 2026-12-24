@@ -1,0 +1,12 @@
+{
+  "settle": {
+    "edges": 13521,
+    "publications": 26,
+    "vectors_sha256": "d34d4831f9a2d314c416057856f501808dfb0fef95376715c0cd52b9098c6826"
+  },
+  "warm": {
+    "edges": 30425,
+    "publications": 26,
+    "vectors_sha256": "6377654a9598d7b5ae20761153dbf2c5b53f90f2fa2fcd9c9f3dfd6d1bed01f0"
+  }
+}

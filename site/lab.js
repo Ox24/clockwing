@@ -1,5 +1,7 @@
 "use strict";
 const labels={
+  settle:["Settle · delay and edges","Check a 2 ms delay with a 3,115 µs response budget. Run the trace, then lower within to 3114 and check timing again."],
+  warm:["Warm · network receiver","Each local job checks the temperature selected from a faster sender. The trace uses local tickets after the upstream generation check."],
   diverter:["Diverter · distributed PAC","Receive two consecutive good samples before diverting. Run the trace to see a repeated generation, a stale sample and a late handoff."],
   level:["Level · low-pass filter","Filter an integer measurement. Try changing the divisor from 4 to 3, then check the inferred range."],
   thermal:["Thermal · hysteresis","Switch a fan on at 65 and off at 55. The state between those temperatures depends on the previous scan."],
@@ -120,7 +122,16 @@ loadEngine().then(({examples,evaluate})=>{
     const guard=preservePhase&&item.guard&&options.get("file")==="guard";
     const claim=!capture&&!guard&&preservePhase&&item.name==="diverter"&&["never","ready"].includes(options.get("claim"));
     if(claim)byId("source").value=chooseClaim(item.source,options.get("claim")==="never");
-    selectFile(capture?"bus":guard?"guard":"source");act(capture?8:guard?12:claim?1:0);
+    const timed=preservePhase&&item.name==="settle";
+    const schedule=timed&&options.get("file")==="trace";
+    if(schedule)byId("trace").value=traceText(offsetParams(options));
+    if(timed&&!schedule&&options.get("budget")==="3114"){
+      byId("source").value=item.source.replace("within 3115","within 3114");
+    }
+    selectFile(capture?"bus":guard?"guard":schedule?"trace":"source");
+    act(capture?8:guard?12:schedule?5:claim?1:0);
+    if(timed&&!schedule&&options.get("budget")==="3114")
+      byId("context").textContent="The deadline still fits. The tighter response budget fails by 1 µs. Restore 3115 and check again.";
     if(byId("limits").open)checkLimits();
     if(claim)byId("context").textContent="The explorer has checked the assertion at the end of the program. Edit it and explore again, or reset the example.";
   }

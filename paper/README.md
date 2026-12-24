@@ -26,6 +26,16 @@ Timur Tasci · Independent technical note · 24 December 2026 · Version 0.3.0
 
 A submitted command can take effect after the sender has stopped. The note derives exact bounds on the time from the final accepted offer to fallback and the age of the current input while the command remains visible. It reports checks of eight digital circuits, including symbolic counterexamples for 22 altered designs.
 
+## Has Enough Time Passed?
+
+**Exact Response Bounds for a Sampled Delay**
+
+Timur Tasci · Independent technical note · 24 December 2026 · Version 0.4.0
+
+[Read the note](../output/pdf/clockwing-timer.pdf) · [BibTeX](timer-citation.bib) · [Interactive experiment](https://ox24.github.io/clockwing/timer.html) · [Lean model](../proofs/Timer.lean)
+
+For a 1 ms scan period and a hold time of 2 ms, even a single tick of jitter can defer qualification by a full period. The note derives both the latest first qualifying handoff and the longest delay permitted by a fixed budget. It explains how the finite window of observations affects a distributed controller.
+
 ## Checking the evidence
 
 Start in the repository root with the tools in the [build guide](../README.md#build-and-reproduce).
@@ -39,6 +49,8 @@ For the route note, after the build run `lean proofs/Cooling.lean`, `python rese
 
 For the output guard, follow the [circuit instructions](../validation/README.md#checking-the-output-guard) after building. Run `python paper/guard_figures.py` with ReportLab 4.4.9 to regenerate two vector figures and the numerical table. The script checks all 362 rows, circuit verdicts, reference extrema and simulation totals against the published records.
 
+Run `python research/timers.py --check` and `node tools/test_timer.cjs` after building both Wasm targets. Run `python paper/timer_figures.py` with ReportLab 4.4.9 to regenerate the two timer figures. The script checks the hashes against symbolic validation, compares all response bins with timestamp enumeration and checks the boundary witness.
+
 ## Typesetting
 
 With an IEEEtran installation, newtx fonts and the packages listed at the top of [clockwing.tex](clockwing.tex), run these commands from a disposable copy of the paper directory.
@@ -50,7 +62,7 @@ pdflatex -no-shell-escape -halt-on-error clockwing.tex
 pdflatex -no-shell-escape -halt-on-error clockwing.tex
 ```
 
-This builds `clockwing.pdf`. To build a technical note, replace `clockwing` with `routes` or `guard` in the four commands. Keep the BibTeX files and the figures directory together. The release copies live in `output/pdf` at the repository root, where the technical notes are named `clockwing-routes.pdf` and `clockwing-guard.pdf`. Font, TeX and PDF metadata differences can change the bytes across systems.
+This builds `clockwing.pdf`. To build a technical note, replace `clockwing` with `routes`, `guard` or `timer` in the four commands. Keep the BibTeX files and the figures directory together. The release copies live in `output/pdf` at the repository root, where the technical notes are named `clockwing-routes.pdf`, `clockwing-guard.pdf` and `clockwing-timer.pdf`. Font, TeX and PDF metadata differences can change the bytes across systems.
 
 ## How to read the result
 

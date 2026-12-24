@@ -48,6 +48,7 @@ pub fn smt(p: &Program) -> String {
     for (i, &op) in p.code.iter().enumerate() {
         writeln!(s, "; {}: {op:?}", p.lines[i]).unwrap();
         let symbol = match op {
+            Op::Clock(j) => Some((0, j as i32)),
             Op::Input(port) => Some((port.low, port.high)),
             Op::Old(k) => Some(p.state_ranges[k as usize]),
             _ => None,
@@ -62,7 +63,7 @@ pub fn smt(p: &Program) -> String {
             continue;
         }
         let term = match op {
-            Op::Input(_) | Op::Old(_) => unreachable!(),
+            Op::Clock(_) | Op::Input(_) | Op::Old(_) => unreachable!(),
             Op::Const(n) => lit(n),
             Op::Not(k) => format!("(- 1 v{k})"),
             Op::Binary(b, l, r) => {
@@ -116,6 +117,7 @@ pub fn witness(p: &Program) -> String {
     let mut sources = p.inputs.iter();
     for (i, op) in p.code.iter().enumerate() {
         let name = match *op {
+            Op::Clock(_) => "snapshot_offset".to_string(),
             Op::Input(_) => format!("input_{}", sources.next().unwrap().0),
             Op::Old(k) => format!("old_{}", p.states[k as usize]),
             Op::Write(q, _) => {

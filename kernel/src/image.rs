@@ -1,7 +1,7 @@
 //! Expansion of a compiler-generated CWV1 image, evaluated at compile time.
 //! This is not a loader for untrusted code. Use only in a const initializer
 //! after comparing the generated words with the checked Lean instance.
-use super::{Bin, Image, Op, Port, State, Task, SLOTS, STATES};
+use super::{Bin, ClockBudget, Image, Op, Port, State, Task, CLOCK_ACTIVE, SLOTS, STATES};
 
 pub const MAGIC: u32 = u32::from_le_bytes(*b"CWV1");
 pub const HEADER: usize = 7;
@@ -12,6 +12,7 @@ pub struct Object<const N: usize> {
     deadline: u32,
     fresh: u32,
     commit: u32,
+    clock: Option<ClockBudget>,
     code: [Op; N],
     initial: State,
     fallback: Image,
@@ -26,6 +27,7 @@ impl<const N: usize> Object<N> {
             deadline: self.deadline,
             fresh: self.fresh,
             commit: self.commit,
+            clock: self.clock,
         }
     }
 
@@ -40,11 +42,17 @@ impl<const N: usize> Object<N> {
             deadline: words[3],
             fresh: words[4],
             commit: words[5],
+            clock: None,
             code: [Op::Const(0); N],
             initial: [0; STATES],
             fallback: [0; 128],
         };
         let mut n = 0;
+        let cells = if (words[HEADER] & 255) == 13 {
+            CLOCK_ACTIVE
+        } else {
+            STATES
+        };
         while n < N {
             let at = HEADER + n * 4;
             let [tag, a, b, c] = words[at].to_le_bytes();
@@ -70,7 +78,7 @@ impl<const N: usize> Object<N> {
             obj.code[n] = match tag {
                 1 | 2 => Op::Input(port),
                 3 => {
-                    assert!(i < STATES && low <= seed && seed <= high);
+                    assert!(i < cells && low <= seed && seed <= high);
                     obj.initial[i] = seed;
                     Op::Old(a)
                 }
@@ -84,7 +92,7 @@ impl<const N: usize> Object<N> {
                     Op::Select(a, b, c)
                 }
                 7 => {
-                    assert!(i < STATES && (b as usize) < n && low <= high);
+                    assert!(i < cells && (b as usize) < n && low <= high);
                     Op::Next(a, b)
                 }
                 8 | 9 => {
@@ -109,6 +117,15 @@ impl<const N: usize> Object<N> {
                 12 => {
                     assert!(prior);
                     Op::Ensure(a)
+                }
+                13 => {
+                    assert!(n == 0 && words[at] == 13 && low >= 0 && low <= high);
+                    let jitter = low as u32;
+                    let work = words[at + 3];
+                    assert!((high as u32) < obj.deadline);
+                    assert!(work >= obj.commit && work <= obj.deadline - jitter);
+                    obj.clock = Some(ClockBudget { jitter, work });
+                    Op::Clock(high as u32)
                 }
                 16..=29 => {
                     assert!(prior && (b as usize) < n);

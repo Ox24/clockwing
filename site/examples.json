@@ -30,5 +30,19 @@
     "source": "# A periodic hysteresis controller. The illustrative fault policy requests cooling.\ntask Thermal period 10000 deadline 200 fresh 220\ninput temp : int[-40, 125] at 0\nstate on : bool = false\noutput fan : bool at 0 fallback true\nlet run = temp >= 65 || (on && temp > 55)\nnext on = run\nwrite fan = run\nensures temp < 65 || result(fan)\n",
     "profile": "# Snapshot taken at task start. Hypothetical microseconds.\njitter 10\nfixed 10\nstep 2\ncommit 10\nmemory 1536\nphase 0\nskew 0\n",
     "trace": "0 0 1 0 3 40 56\n1 1 1 0 3 40 65\n2 2 1 0 3 40 56\n3 3 1 0 3 40 55\n4 4 1 0 3 40 126\n"
+  },
+  {
+    "name": "settle",
+    "source": "# Qualify a signal observed high for at least 2 ms on consecutive snapshots.\ntask Settle period 1000 deadline 180 fresh 150\nclock jitter 10\ninput present : bool at 0\noutput qualified : bool at 0 fallback false\noutput entered : bool at 1 fallback false\noutput left : bool at 2 fallback false\n\ndelay stable = present for 2000 within 3115\nrise began = stable\nfall ended = stable\n\nwrite qualified = stable\nwrite entered = began\nwrite left = ended\nensures !result(qualified) || present\nensures !result(entered) || result(qualified)\nensures !result(left) || !result(qualified)\n",
+    "profile": "# Snapshot taken at task start. Hypothetical microseconds.\njitter 10\nfixed 10\nstep 2\ncommit 10\nmemory 1536\nphase 0\nskew 0\n",
+    "trace": "# job received valid age start elapsed present\n# First high at time 10. Job 2 reads at time 2000, only 1990 us later.\n0 0 1 0 10 54 1\n1 1 1 0  5 54 1\n2 2 1 0  0 54 1\n3 3 1 0  9 54 1\n4 4 1 0  0 54 1\n5 5 1 0  0 54 0\n# A full two periods between the next two endpoints.\n6 6 1 0  5 54 1\n7 7 1 0  9 54 1\n8 8 1 0  5 54 1\n# Even matching external labels cannot conceal a skipped job.\n10 10 1 0  0 54 1\n11 11 1 0  0 54 1\n12 12 1 0 11 54 1\n13 13 1 0  0 54 1\n14 14 1 0  0 54 1\n15 15 1 0  0 171 1\n16 16 1 0  0 54 1\n# Offset 5, work 96 plus a tail of 10 meets the host budget.\n17 17 1 0  5 101 1\n# One microsecond more still meets the 180 us deadline but invalidates the profile.\n18 18 1 0  5 102 1\n",
+    "clocked": true
+  },
+  {
+    "name": "warm",
+    "source": "# Receiver observes the chosen source generation at every local release.\ntask Warm period 1000 deadline 180 fresh 300\nclock jitter 10\ninput temperature : int[-400,1250] at 0\noutput alarm : bool at 0 fallback false\ndelay warm = temperature >= 650 for 2000 within 3100\nwrite alarm = warm\nensures !result(alarm) || temperature >= 650\n",
+    "profile": "# Relative to the 500 us producer at phase 40.\njitter 10\nfixed 10\nstep 2\ncommit 10\nmemory 1536\nphase 200\nskew 0\n",
+    "trace": "# job received valid age start elapsed temperature\n0 0 1 176 10 54 650\n1 1 1 176 10 54 660\n2 2 1 176 10 54 660\n3 3 1 176 10 54 670\n4 4 1 176 10 54 620\n5 5 1 176 10 54 670\n6 6 1 176 10 54 670\n7 6 1 176 10 54 670\n8 8 1 176 10 54 670\n9 9 1 176 10 54 670\n10 10 1 176 10 54 680\n",
+    "clocked": true
   }
 ]

@@ -171,9 +171,10 @@ def validate(data, timing):
     return report
 
 
-def suite(kit=None, network=False):
+def suite(kit=None, network=False, timed=False):
     files = {}
-    prefix = "networks/generated/" if network else "generated/"
+    directory = "networks" if network else ("timed" if timed else "")
+    prefix = (f"{directory}/" if directory else "") + "generated/"
     if kit:
         with ZipFile(kit) as archive:
             for info in archive.infolist():
@@ -183,14 +184,14 @@ def suite(kit=None, network=False):
                             "unexpected kit content")
                     files[key[1]] = archive.read(info)
     results = {}
-    sources = ROOT/("networks" if network else "examples")
+    sources = ROOT/(directory or "examples")
     # Archives include buildable sources. Use the bundled references until
     # the first rebuild. Comparing a separate ZIP always requires a local
     # build and must never silently use the ZIP's own reference words.
     bundled = kit is None and (ROOT/"SOURCE.txt").is_file() and not (ROOT/"dist").exists()
     local = ROOT/prefix if bundled else ROOT/"dist"
-    if network and not bundled:
-        local = local/"networks"
+    if directory and not bundled:
+        local = local/directory
     for source in sorted(sources.glob("*.cw")):
         name = source.stem
         folder = local/name
@@ -206,17 +207,19 @@ def main():
     parser.add_argument("wasm", nargs="?", type=Path)
     parser.add_argument("timing", nargs="?", type=Path, help="trusted generated Timing.lean")
     parser.add_argument("--kit", type=Path, help="check the offline ZIP against local dist references")
-    parser.add_argument("--network", action="store_true", help="use the three multi-rate controllers")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--network", action="store_true", help="use the multi-rate controllers")
+    group.add_argument("--timed", action="store_true", help="use the clocked controllers")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--compare", type=Path)
     args = parser.parse_args()
-    if bool(args.wasm) != bool(args.timing) or (args.wasm and (args.kit or args.network)):
+    if bool(args.wasm) != bool(args.timing) or (args.wasm and (args.kit or args.network or args.timed)):
         parser.error("pass direct.wasm Timing.lean together or omit both to check all examples")
     try:
         if args.wasm:
             results = validate(args.wasm.read_bytes(), args.timing.read_bytes())
         else:
-            results = suite(args.kit, args.network)
+            results = suite(args.kit, args.network, args.timed)
         if args.compare:
             require(json.loads(args.compare.read_bytes()) == results, "saved result differs")
         encoded = json.dumps(results, indent=2, sort_keys=True)

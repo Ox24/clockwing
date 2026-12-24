@@ -1,9 +1,8 @@
-use crate::{analyze, core::*, Check, Profile, Program};
+use crate::{core::*, Check, Profile, Program};
 use std::fmt::Write;
 
 pub fn replay(p: &Program, h: &Profile, trace: &str) -> Check<String> {
-    analyze(p, h).require()?;
-    let task = p.task(h.commit);
+    let task = p.bind(h)?;
     let mut machine = Machine::new(&task);
     let mut s = String::from("cycle fault");
     for (name, _) in &p.outputs {

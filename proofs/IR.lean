@@ -7,8 +7,10 @@ namespace ClockwingIR
 
 inductive Binary where
   | add | sub | mul | div | eq | ne | lt | le | gt | ge | min | max | and | or
+deriving DecidableEq
 
 inductive Instr where
+  | clock (jitter : Nat)
   | input (addr : Nat) (lo hi : Int) (bit : Bool)
   | old (addr : Nat) (lo hi seed : Int)
   | literal (v : Int)
@@ -20,6 +22,7 @@ inductive Instr where
   | require (i : Nat)
   | check (i : Nat)
   | ensure (i : Nat)
+deriving DecidableEq
 
 def truncDiv (a b : Int) : Int :=
   if a < 0 then (if b < 0 then (-a) / (-b) else -((-a) / b))
@@ -44,6 +47,7 @@ def refs (n : Nat) : List Instr → Bool
   | [] => n ≤ 256
   | op :: rest =>
     let ok : Bool := match op with
+    | .clock j => decide (n = 0 ∧ j ≤ 2147483647)
     | .input k _ _ b => decide (k + (if b then 1 else 4) ≤ 128)
     | .old k _ _ _ => k < 16
     | .literal v => decide (-2147483648 ≤ v ∧ v ≤ 2147483647)
@@ -67,6 +71,9 @@ def walk (image state : Nat → Int) (code : List Instr) (n : Nat)
     let step := fun (v : Int) (d g : Prop) =>
       walk image state rest (n+1) (v :: rs) d g
     match op with
+    -- Virtual address 128 represents the decoded start offset. No input
+    -- field may point there. Rejected stamps never reach the scan contract.
+    | .clock j => step (image 128) (domain ∧ (0 ≤ image 128 ∧ image 128 ≤ j)) goals
     | .input a l h _ => step (image a) (domain ∧ (l ≤ image a ∧ image a ≤ h)) goals
     | .old a l h _ => step (state a) (domain ∧ (l ≤ state a ∧ state a ≤ h)) goals
     | .literal v => step v domain goals
@@ -124,8 +131,11 @@ def equalFields (xs ys : List Field) : Bool :=
   xs.length == ys.length && xs.all fun f => ys.contains f
 
 def validLayout (ins outs states : List Field) (code : List Instr) : Bool :=
+  let capacity := match code with
+    | .clock _ :: _ => 14
+    | _ => 16
   validFields 128 false ins && validFields 128 true outs &&
-  validFields 16 true states && !outs.isEmpty &&
+  validFields capacity true states && !outs.isEmpty &&
   equalFields ins (ports true code) && equalFields outs (ports false code) &&
   equalFields states (cells true code) &&
   equalFields (states.map fun f => { f with seed := 0 }) (cells false code)
@@ -143,7 +153,8 @@ def word32 (v : Int) : Nat := (v % 4294967296).toNat
 def pack (tag a b c : Nat) (l h seed : Int) : List Nat :=
   [tag + 256*a + 65536*b + 16777216*c, word32 l, word32 h, word32 seed]
 
-def slot : Instr → List Nat
+def slot (jitter work : Nat) : Instr → List Nat
+  | .clock j => pack 13 0 0 0 jitter j work
   | .input a l h b => pack (if b then 1 else 2) a 0 0 l h 0
   | .old a l h s => pack 3 a 0 0 l h s
   | .literal v => pack 4 0 0 0 v 0 0
@@ -156,7 +167,7 @@ def slot : Instr → List Nat
   | .ensure i => pack 12 i 0 0 0 0 0
   | .binary op i j => pack (binaryTag op) i j 0 0 0 0
 
-def encode (period phase deadline fresh commit : Nat) (code : List Instr) : List Nat :=
-  [827742019, period, phase, deadline, fresh, commit, code.length] ++ code.flatMap slot
+def encode (period phase deadline fresh commit jitter work : Nat) (code : List Instr) : List Nat :=
+  [827742019, period, phase, deadline, fresh, commit, code.length] ++ code.flatMap (slot jitter work)
 
 end ClockwingIR

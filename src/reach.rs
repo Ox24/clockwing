@@ -10,7 +10,15 @@ pub struct Coverage {
 }
 
 pub fn prove(p: &Program, limit: usize) -> Check<Coverage> {
+    // Structural exploration covers all conforming observation sequences.
+    // On an accepted prefix the hidden last job ID can always be renamed
+    // together with its successor. A discontinuity would reset to the seed.
     let task = p.task(0);
+    let clock = p.clock();
+    let mut domains: Vec<_> = p.inputs.iter().map(|(_, x)| (x.low, x.high)).collect();
+    if let Some(j) = clock {
+        domains.push((0, j as i32));
+    }
     let mut states = vec![(task.initial, None::<(usize, Vec<i32>)>)];
     let mut visited = BTreeMap::from([(task.initial, 0)]);
     let mut pos = 0;
@@ -18,14 +26,20 @@ pub fn prove(p: &Program, limit: usize) -> Check<Coverage> {
     let mut refused = 0;
     while pos < states.len() {
         let mut enabled = false;
-        let mut values: Vec<_> = p.inputs.iter().map(|(_, port)| port.low).collect();
+        let mut values: Vec<_> = domains.iter().map(|(low, _)| *low).collect();
         loop {
             if count >= limit {
                 return Err(format!("INCONCLUSIVE after {count} transitions (budget)"));
             }
             let mut machine = Machine::from_reachable(&task, states[pos].0);
-            let input = p.image(&values)?;
-            let result = machine.prepare(&task, &input, Stamp::default()).finish(0);
+            let (ports, offsets) = values.split_at(p.inputs.len());
+            let start = offsets.first().copied().unwrap_or(0) as u32;
+            let stamp = Stamp {
+                start,
+                ..Stamp::default()
+            };
+            let input = p.image(ports)?;
+            let result = machine.prepare(&task, &input, stamp).finish(start);
             count += 1;
             if result.fault == Fault::Precondition {
                 refused += 1;
@@ -37,27 +51,36 @@ pub fn prove(p: &Program, limit: usize) -> Check<Coverage> {
                     k = parent;
                 }
                 trace.reverse();
+                let note = if clock.is_some() {
+                    " (last field is snapshot offset)"
+                } else {
+                    ""
+                };
                 return Err(format!(
-                    "{:?} after {} scans, input trace {trace:?}",
+                    "{:?} after {} scans, input trace{note} {trace:?}",
                     result.fault,
                     trace.len()
                 ));
             } else {
                 enabled = true;
             }
-            let new = *machine.state();
+            let mut new = *machine.state();
+            if clock.is_some() {
+                new[CLOCK_ACTIVE] = 0;
+                new[CLOCK_JOB] = 0;
+            }
             if let std::collections::btree_map::Entry::Vacant(slot) = visited.entry(new) {
                 slot.insert(states.len());
                 states.push((new, Some((pos, values.clone()))));
             }
             let mut carry = true;
-            for (value, (_, port)) in values.iter_mut().zip(&p.inputs).rev() {
-                if *value < port.high {
+            for (value, &(low, high)) in values.iter_mut().zip(&domains).rev() {
+                if *value < high {
                     *value += 1;
                     carry = false;
                     break;
                 }
-                *value = port.low;
+                *value = low;
             }
             if carry {
                 break;

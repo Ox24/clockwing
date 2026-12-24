@@ -15,7 +15,7 @@ Run `python tools/adversarial.py` to try changing only one address, one initial 
 
 ## Word format
 
-A word serialized as four bytes uses little-endian order. The first seven unsigned words are `0x31565743`, period, phase, relative deadline, freshness, reserved commit time and instruction count. The following four-word records occur in register order. Record zero writes register zero. The low byte of the first word is the tag, followed by bytes A, B and C. The other three words are signed, two's-complement data. Unused fields in the canonical encoding are zero.
+A word serialized as four bytes uses little-endian order. The first seven unsigned words are `0x31565743`, period, phase, relative deadline, freshness, reserved commit time and instruction count. The following four-word records occur in register order. Record zero writes register zero. The low byte of the first word is the tag, followed by bytes A, B and C. The other three words carry signed, two’s-complement values, except for the unsigned timing fields of tag 13. Unused fields in the canonical encoding are zero.
 
 | Tag | Operation | A | B | C | Data words |
 |---|---|---|---|---|---|
@@ -27,7 +27,10 @@ A word serialized as four bytes uses little-endian order. The first seven unsign
 | 7 | Stage next state | cell | register | | low, high, 0 |
 | 8, 9 | Write byte or i32 | byte offset | register | | low, high, fallback |
 | 10, 11, 12 | Assert, require, ensure | register | | | |
+| 13 | Read local clock, slot 0 only | | | | profile jitter, source jitter, work including tail |
 | 16–29 | Binary expression | left | right | | |
+
+[Clocked programs](clock.md) additionally use cells 14 and 15 for the active flag and last local job. Those two cells start at zero and reset on any failed scan. The job preserves all 32 bits. Tag 13 admits a profile jitter no greater than the source jitter, which must fit a signed 32-bit value and be below the deadline. The work limit is unsigned and includes the tail. It must fit the remaining time after profile jitter. The format of programs without a clock is unchanged. Earlier tools reject tag 13.
 
 In order from 16, the binary operations are addition, subtraction, multiplication, division, minimum, maximum, equality, inequality, less, less or equal, greater, greater or equal, conjunction and disjunction. Boolean inputs and outputs use one byte in the logical image. A physical bit mapping belongs to the host. A full table uses `7 + 4 × 256 = 1,031` words. This is separate from the machine's 1,280-byte mutable workspace and the size of the expanded read-only instruction array. The compiler can eliminate unused constants.
 

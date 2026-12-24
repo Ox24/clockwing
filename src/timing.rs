@@ -121,9 +121,20 @@ pub struct Report {
     pub errors: Vec<String>,
 }
 
+/// Exact timing-only duration ceiling with the same period and slot price.
+/// A zero result means no positive duration meets the requested budget.
+pub(crate) fn duration_limit(p: u32, j: u32, c: i64, w: u32) -> i64 {
+    let b = (i64::from(w) - c - i64::from(j)).max(0);
+    let period = i64::from(p);
+    b - (period - 1).min(b % period + i64::from(j)).min(b)
+}
+
 /// Maximum instruction count for the unchanged port and timing assumptions,
 /// allowing the start phase to move. Zero denotes no positive-length budget.
 pub fn capacity(p: &Program, h: &Profile) -> usize {
+    if p.clock().is_some_and(|j| h.jitter > j) {
+        return 0;
+    }
     let j = h.jitter as i64;
     let r = h.skew as i64;
     let mut ceiling = p.deadline as i64 - j;
@@ -147,6 +158,11 @@ pub fn capacity(p: &Program, h: &Profile) -> usize {
             ceiling = ceiling.min(l.epoch + p.fresh as i64 - x - j - r);
         }
     }
+    for block in &p.blocks {
+        if let (Some(budget), Some(latency)) = (block.within, block.latency(p.period, h.jitter)) {
+            ceiling = ceiling.min(i64::from(budget) - latency.span);
+        }
+    }
     let available = ceiling - h.fixed as i64 - h.commit as i64;
     (available.max(0) / h.step as i64).min(crate::core::SLOTS as i64) as usize
 }
@@ -163,6 +179,29 @@ impl Report {
     pub fn display(&self, p: &Program, h: &Profile) -> String {
         let mut s=format!("{} · {}\n{} instructions · {} B workspace / {} B\n{} us work + {} us jitter = {} us / {} us deadline\n{} us local slack · {} us freshness limit\n",
             p.name,if self.errors.is_empty(){"ADMITTED under assumptions"}else{"REJECTED"},p.code.len(),WORKSPACE,h.memory,self.cost,h.jitter,self.response,p.deadline,p.deadline as i64-self.response,p.fresh);
+        if let Some(limit) = p.clock() {
+            s.push_str(&format!(
+                "Snapshot clock · {} us jitter limit · consecutive jobs · {} of 16 state cells\n",
+                limit,
+                p.states.len() + 2
+            ));
+            for block in &p.blocks {
+                s.push_str(&block.describe());
+                if let Some(latency) = block.latency(p.period, h.jitter) {
+                    let budget = block.within.map_or(String::new(), |n| format!(" / {n} us"));
+                    s.push_str(&format!(
+                        "  First high to qualifying handoff · {} us{} · sustained input, successful scans\n  Witness · first offset {} us, intervening 0 us, job +{} offset {} us, work {} us\n",
+                        latency.span+self.cost,budget,latency.first,latency.jobs,h.jitter,self.cost
+                    ));
+                    if let Some(w) = block.within {
+                        let top = duration_limit(p.period, h.jitter, self.cost, w);
+                        s.push_str(&format!(
+                            "  Delay ceiling at this instruction count · {top} us (timing only)\n"
+                        ));
+                    }
+                }
+            }
+        }
         if let Some(w) = &self.window {
             let (lo, hi) = w.band(p.period, h.skew);
             let (x, m) = w.best(p.period);
@@ -192,6 +231,24 @@ pub(crate) fn analyze_count(p: &Program, h: &Profile, count: usize) -> Report {
     let j = h.jitter as i64;
     let response = j + cost;
     let mut errors = vec![];
+    if let Some(limit) = p.clock().filter(|&j| h.jitter > j) {
+        errors.push(format!(
+            "host jitter {} us exceeds the task clock limit {limit} us",
+            h.jitter
+        ));
+    }
+    for block in &p.blocks {
+        if let (Some(budget), Some(latency)) = (block.within, block.latency(p.period, h.jitter)) {
+            if latency.span + cost > i64::from(budget) {
+                errors.push(format!(
+                    "{} qualifying handoff {} us exceeds within {} us",
+                    block.name,
+                    latency.span + cost,
+                    budget
+                ));
+            }
+        }
+    }
     if response > p.deadline as i64 {
         errors.push("response exceeds deadline".into());
     }
@@ -242,5 +299,45 @@ pub(crate) fn analyze_count(p: &Program, h: &Profile, count: usize) -> Report {
         response,
         window,
         errors,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::duration_limit;
+
+    #[test]
+    fn inverse_matches_explicit_first_threshold_search() {
+        for p in 1..=15_u32 {
+            for j in 0..p {
+                for cost in [1, 2, 9, 16] {
+                    let mut allowed = vec![0; (5 * p + 1) as usize];
+                    for d in 1..=5 * p {
+                        // For each initial offset, delay the qualifying job
+                        // with zero offsets, then take the latest final read.
+                        let mut peak = 0;
+                        for a in 0..=j {
+                            let mut n = 1;
+                            while n * p < d + a {
+                                n += 1;
+                            }
+                            peak = peak.max(n * p + j + cost - a);
+                        }
+                        if let Some(value) = allowed.get_mut(peak as usize) {
+                            *value = d;
+                        }
+                    }
+                    let mut best = 0;
+                    for (w, next) in allowed.into_iter().enumerate() {
+                        best = best.max(next);
+                        assert_eq!(
+                            duration_limit(p, j, i64::from(cost), w as u32),
+                            i64::from(best),
+                            "{p} {j} {cost} {w}"
+                        );
+                    }
+                }
+            }
+        }
     }
 }

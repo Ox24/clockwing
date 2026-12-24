@@ -275,14 +275,12 @@ def validate(rtl, timing):
                 property_counterexamples={key:"unsat" for key in claims})
 
 
-def suite(kit=False):
+def suite(kit=False, timed=False):
     runs={}
-    for folder in ("examples","networks"):
+    for folder in (("timed",) if timed else ("examples","networks")):
         for src in sorted((ROOT/folder).glob("*.cw")):
-            if kit:
-                directory = ROOT/("networks/generated" if folder=="networks" else "generated")
-            else:
-                directory = ROOT/("dist/networks" if folder=="networks" else "dist")
+            path = folder if folder != "examples" else ""
+            directory = ROOT/path/"generated" if kit else ROOT/"dist"/path
             directory = directory/src.stem
             result = validate((directory/"guard.v").read_bytes(),(directory/"Timing.lean").read_bytes())
             runs[src.stem]=result
@@ -296,15 +294,16 @@ def main():
     parser.add_argument("timing",type=Path,nargs="?")
     parser.add_argument("--compare",type=Path)
     parser.add_argument("--output",type=Path)
+    parser.add_argument("--timed",action="store_true",help="check the two clocked tasks")
     parser.add_argument("--kit",action="store_true",help="use the unpacked kit's generated files")
     args = parser.parse_args()
-    if bool(args.rtl)!=bool(args.timing) or (args.rtl and args.kit):
+    if bool(args.rtl)!=bool(args.timing) or (args.rtl and (args.kit or args.timed)):
         parser.error("supply a gate.v with the trusted Timing.lean or neither")
     if args.rtl:
         result = validate(args.rtl.read_bytes(),args.timing.read_bytes())
         print("No mismatched transition or property violation found. All five one-edge witnesses exist.")
     else:
-        result = suite(args.kit)
+        result = suite(args.kit, args.timed)
     if args.compare:
         require(json.loads(args.compare.read_bytes())==result,"changed guard evidence")
     if args.output:

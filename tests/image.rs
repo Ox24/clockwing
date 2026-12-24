@@ -53,6 +53,7 @@ ensures result(y) == extreme",
         include_str!("../examples/diverter.cw"),
         include_str!("../examples/envelope.cw"),
         include_str!("../examples/thermal.cw"),
+        include_str!("../timed/settle.cw"),
     ] {
         check(src);
     }
@@ -88,6 +89,35 @@ write lamp = true",
         assert!(
             std::panic::catch_unwind(|| Object::<2>::expand(&broken)).is_err(),
             "{index}"
+        );
+    }
+}
+
+#[test]
+fn snapshot_marker_is_canonical_and_last_cells_are_private() {
+    let p = compile(include_str!("../timed/settle.cw")).unwrap();
+    let h = Profile::parse(include_str!("../profiles/local.host")).unwrap();
+    let words = words(&p, &h).unwrap();
+    assert_eq!(&words[7..11], &[13, 10, 10, 106]);
+    assert_eq!(Object::<43>::expand(&words).task().code, p.code);
+    for (pos, value) in [
+        (7, 13 + 256),
+        (8, 11),
+        (10, 171),
+        (10, u32::MAX),
+        (9, 180),
+        (9, u32::MAX),
+        (10, 1),
+        (11, 13),
+        (15, 3 + 256 * 14),
+        (19, 3 + 256 * 15),
+        (87, 7 + 256 * 14 + 65536 * 18),
+    ] {
+        let mut bad = words.clone();
+        bad[pos] = value;
+        assert!(
+            std::panic::catch_unwind(|| Object::<43>::expand(&bad)).is_err(),
+            "{pos}"
         );
     }
 }

@@ -230,3 +230,80 @@ fn malformed_links_and_incompatible_widths_fail_before_simulation() {
         assert!(result.err().is_some_and(|s| s.contains(error)), "{src}");
     }
 }
+
+#[test]
+fn consumer_clock_tracks_local_ticks_even_when_sender_skips_or_repeats() {
+    use clockwing_lang::compile;
+    let mut r = fixture();
+    let data = include_str!("../../networks/temperatures.trace");
+    let clean = data.replace("lost Probe", "");
+    let base = replay::replay(&r, &clean).unwrap();
+    let dropped = replay::replay(&r, data).unwrap();
+    // Changing only the clock contract keeps this replay's chosen data and
+    // budgets fixed. Sender indices include jumps by two at the filter.
+    for (n, src) in [
+        include_str!("../../networks/sensor.cw"),
+        include_str!("../../networks/filter.cw"),
+        include_str!("../../networks/fan.cw"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        r.nodes[n].program =
+            compile(&src.replacen("input ", "clock jitter 10\ninput ", 1)).unwrap();
+    }
+    assert_eq!(replay::replay(&r, &clean).unwrap(), base);
+    assert_eq!(replay::replay(&r, data).unwrap(), dropped);
+    r.nodes.truncate(2);
+    r.wires.truncate(1);
+    r.nodes[1].clock.period = 250;
+    let repeated = replay::replay(&r, &"550\n".repeat(12)).unwrap();
+    assert!(repeated.contains("Filter,0,200,0,0,"));
+    assert!(repeated.contains("Filter,1,450,0,0,"));
+    assert!(!repeated.contains("Sequence"));
+    let edge="task Edge period 500 deadline 200 fresh 120\nclock jitter 10\ninput x : bool at 0\noutput y : bool at 0 fallback false\nrise e = x\nwrite y = e";
+    assert_eq!(history::depth(&compile(edge).unwrap()), Some(1));
+    assert_eq!(
+        history::depth(&compile(include_str!("../../timed/settle.cw")).unwrap()),
+        Some(4)
+    );
+}
+
+#[test]
+fn timer_history_is_finite_but_ordinary_feedback_stays_inconclusive() {
+    use clockwing_lang::compile;
+    let r = Route::parse(Path::new("timed/warm.route")).unwrap();
+    let mut c = r.clocks();
+    let h = calendar(&c).unwrap();
+    assert_eq!(c[1].depth, Some(3));
+    c[1].history = Some(3256);
+    let s = analyze_line(&c, &r.wires, &h).unwrap();
+    assert_eq!(s[0].worst_age, 256);
+    assert_eq!(s[0].history, Some((3256, 0)));
+    c[1].history = Some(3255);
+    assert!(matches!(
+        analyze_line(&c, &r.wires, &h),
+        Err(Failure::History(1, _))
+    ));
+    let csv = replay::replay(&r, include_str!("../../timed/warm-source.trace")).unwrap();
+    assert!(csv.contains("Warm,7,7200,14,13,-,-,-,Sequence,0,0"));
+    assert!(csv.contains("Warm,10,10200,20,20,20,256,256,Ok,1,0"));
+    let example = "task Chain period 1000 deadline 600 fresh 650
+clock jitter 25
+input sample : bool at 0
+output qualified : bool at 0 fallback false
+state held : bool = false
+delay warm = sample for 1000 within 2400
+delay ready = warm for 2500 within 3300
+rise began = ready
+next held = began
+write qualified = held || sample";
+    let p = compile(example).unwrap();
+    assert_eq!(history::depth(&p), Some(2 + 3 + 1 + 1));
+    let feedback = example.replace("warm = sample", "warm = held || sample");
+    assert_eq!(history::depth(&compile(&feedback).unwrap()), None);
+    let reset = feedback.replace("held || sample", "sample");
+    assert_eq!(history::depth(&compile(&reset).unwrap()), Some(0));
+    let unrelated = feedback.replace("qualified = held || sample", "qualified = sample");
+    assert_eq!(history::depth(&compile(&unrelated).unwrap()), Some(0));
+}

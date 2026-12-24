@@ -1,0 +1,220 @@
+\documentclass[conference,10pt,letterpaper]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb}
+\usepackage{newtxtext,newtxmath}
+\usepackage{graphicx,booktabs,array,microtype,url}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Has Enough Time Passed? Exact Response Bounds for a Sampled Delay},pdfauthor={Timur Tasci},pdfsubject={Clockwing technical note 0.4.0},pdfkeywords={sampled time, jitter, response time, Lean, WebAssembly}}
+\urlstyle{same}
+\newcommand{\cw}{\textsc{Clockwing}}
+\newcommand{\us}{\ensuremath{\,\mu\mathrm{s}}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newtheorem{theorem}{Theorem}
+\setlength{\emergencystretch}{1.2em}
+\setlength{\textfloatsep}{10pt plus 2pt minus 1pt}
+\setlength{\floatsep}{8pt plus 2pt minus 1pt}
+\pagestyle{plain}
+\raggedbottom
+\title{Has Enough Time Passed?\\[3pt]
+\large Exact Response Bounds for a Sampled Delay}
+\author{\IEEEauthorblockN{Timur Tasci}
+\IEEEauthorblockA{Independent Researcher\\
+Clockwing technical note 0.4.0 \enspace$\cdot$\enspace 24 December 2026}}
+\begin{document}
+\maketitle
+\thispagestyle{plain}
+
+\begin{abstract}
+Three high readings at a nominal period of one millisecond can span less than two milliseconds. We derive the latest first qualifying handoff for a sampled delay with bounded integer offsets, construct a schedule attaining it and invert the result to obtain a duration limit. At an exact period multiple, allowing one tick of jitter adds a full period to the worst-case response. Clipping a counter preserves every decision and permits finite history analysis even with an arbitrarily old stored origin. Lean checks the timing results and the values computed by the emitted instruction slices. A separate timestamp oracle agrees with compiled controllers on 77,407 scans. The model requires truthful timestamps and bounded work.
+\end{abstract}
+
+\begin{IEEEkeywords}
+sampled time, programmable controllers, jitter, bounded memory, response time, formal verification
+\end{IEEEkeywords}
+
+\section{Three readings of one sensor}
+
+Consider a controller that reads a sensor at $10$, $1{,}005$ and $2{,}000\us$. All three readings are high. Counting two nominal intervals of $1{,}000\us$ suggests that a $2{,}000\us$ delay has expired. Subtracting timestamps gives $1{,}990\us$. The controller must wait for another observation. If that reading is high, when can the result reach the output?
+
+The minimum evidence and the maximum wait are separate requirements. This \cw{} fragment specifies both in microseconds.
+\begin{flushleft}\small\ttfamily
+clock jitter 10\\
+delay stable = present for 2000 within 3115\\
+rise began = stable\\
+fall ended = stable
+\end{flushleft}
+The first high starts the interval. Its observed span must reach $2{,}000\us$. The first qualifying scan must hand off within $3{,}115\us$ if every reading remains high and accepted. A rejection ends the run. Each edge produces a one-scan pulse.
+
+\begin{figure}[t]
+\centering\includegraphics[width=.98\columnwidth]{figures/timer-offsets.pdf}
+\caption{First qualifying reading for a 2 ms threshold, a 1 ms period and offsets of 0 through 10\us. The row gives the first offset and the column the third. The second and fourth offsets cannot change which reading qualifies. The fourth can change the handoff time.}
+\label{fig:grid}
+\end{figure}
+
+\subsection{Relation to earlier work}
+An on-delay block such as \code{TON} starts on a high transition and clears on a low input~\cite{ton}. Hu, Lawford and Wassyng developed an implementability analysis for sustained conditions with timing tolerances, including the case of known sample times~\cite{hu}. Pang et al.\ used PVS to reason about real-time function blocks~\cite{pang}. Fern\'andez Adiego et al.\ compared modelling choices for PLC timing and applied model checking to industrial programs~\cite{plc}.
+
+We specialize to a periodic observation window and a budget for work after the sample. This connects delay thresholds to the phase, freshness and history contracts of \cw{}~\cite{tasci2026clockwing,tasci2026sample}. We claim neither IEC conformance nor priority for verified timers.
+
+\section{Observation model}
+
+Let $P$ be the period, $J$ the program jitter allowance, $j$ the profile limit and $d>0$ the threshold. All quantities are integers with $0\le j\le J<P$. Number the first high observation zero. In local time relative to its nominal release, $t_k=kP+u_k$ with $0\le u_k\le j$. All offset combinations are permitted. Let $a=u_0$.
+
+For a run of accepted highs the first qualifying index is
+\begin{equation}
+ h=\min\{k\ge 0: kP+u_k\ge d+a\}.
+ \label{eq:first}
+\end{equation}
+Work $c_h$ from observation to handoff includes the final transfer and satisfies $0\le c_h\le C$. A budget $W$ requires $hP+u_h+c_h-a\le W$. The clock starts at the first positive snapshot. A physical transition before it and any pulse between readings are unobserved.
+
+\subsection{Bounded representation}
+A direct specification stores the first timestamp. A long-running implementation must then address rollover. Instead, count the number $n$ of preceding high observations and retain the first offset. On the first high use the current offset as $a$, so the elapsed time is zero. On every high test $nP+u-a\ge d$ and save $\min(q,n+1)$, where
+\begin{equation}
+ q=\left\lceil(d+J)/P\right\rceil .
+ \label{eq:cap}
+\end{equation}
+Clear both cells on a low or a reset. As a result the state used for timing depends on the maximum delay and period, independent of the duration of a run.
+
+\begin{theorem}
+The clipped counter gives the same decisions as the unbounded count on every finite sequence of admissible observations and resets. Among caps used with this update and comparison, $q$ is minimal for the program envelope.
+\end{theorem}
+\begin{IEEEproof}
+Relate the two memories by clipping the unbounded count and preserving the offset. Since $q>0$, the zero test is preserved. Clipping commutes with the next update, including reset. For $n\ge q$, even the shortest clipped span satisfies $qP-J\ge d$. Smaller counts agree directly. Induction over the event list proves equality of all decisions.
+
+For any $s<q$ we have $sP<d+J$. Take $q$ preceding highs starting at offset $J$ and a current high at zero offset. The correct decision is true. With cap $s>0$ the comparison fails. With cap zero the timer always observes its first high. This proves minimality within the stated representation.
+\end{IEEEproof}
+
+The implementation checks that $q+1$ and $qP+J$ fit in a signed 32-bit integer. It never multiplies an absolute job number by the period to evaluate a delay. A separate continuity test uses a supervised unsigned job identifier and refuses wrap. A new session resets all state.
+
+\section{The response envelope}
+
+The profile may admit fewer offsets than the program permits. Use $j$ for response analysis and retain $J$ for the representation. Define
+\begin{align}
+ r&=\left\lceil(d+j)/P\right\rceil , \nonumber\\
+ a_*&=\max\{0,(r-1)P+1-d\}.
+ \label{eq:pivot}
+\end{align}
+Here $r$ counts periods from observation zero. A first qualification at $r=3$ occurs on the fourth reading.
+
+\begin{theorem}
+The exact maximum time from the first high observation to handoff of the first qualifying scan is
+\begin{equation}
+ L=rP+j-a_*+C.
+ \label{eq:peak}
+\end{equation}
+\end{theorem}
+\begin{IEEEproof}
+Since $rP\ge d+j$, the condition in~\eqref{eq:first} holds by index $r$ even at offset zero. If $h=r$, its predecessor failed. Thus $(r-1)P<d+a$, forcing $a\ge a_*$ on the integer grid. If $h<r$, then $hP+u_h-a\le (r-1)P+j$. This is no greater than $rP+j-a_*$ because $a_*\le j<P$.
+
+Choose $u_0=a_*$, zero intermediate offsets and $u_r=j$. Observation zero has zero span. Each intermediate index $k$ has $kP<d+a_*$, and $r$ qualifies. Choosing $c_r=C$ gives equality in~\eqref{eq:peak}.
+\end{IEEEproof}
+
+The strict predecessor inequality contributes the one tick in~\eqref{eq:pivot}. Correlations among offsets or costs preserve the upper bound but may rule out its witness.
+
+\subsection{A jump at zero jitter}
+Let $d=mP$ for an integer $m\ge1$. No earlier index can qualify because $j<P$. Index $m$ qualifies exactly when $u_m\ge u_0$, and otherwise $m+1$ qualifies. At $j=0$ the maximum is $mP+C$. At positive $j$ it is $(m+1)P+j-1+C$. The first tick of jitter therefore increases the bound by $P$.
+
+Over all $(j+1)^{m+2}$ sequences through index $m+1$, exactly $j(j+1)/2$ ordered pairs $(u_0,u_m)$ have $u_m<u_0$. Each pair admits $(j+1)^m$ assignments of the other offsets. The fraction deferred is $j/(2(j+1))$. This ratio describes a grid. It estimates no frequency on an actual controller.
+
+\subsection{Inverting a fixed handoff budget}
+For fixed $P,j,C,W$, put $B=\max(0,W-C-j)$. The largest delay allowed by the timing inequality, using zero if no positive duration fits, is
+\begin{equation}
+ d_{\max}=\max\{0,B-\min(P-1,(B\bmod P)+j)\}.
+ \label{eq:inverse}
+\end{equation}
+To see this, assume $W\ge C+j$. For a fixed $a$, the last possible qualifying index is $\lceil(d+a)/P\rceil$. Use zero intervening offsets and final offset $j$. Its handoff fits exactly when $d+a\le P\lfloor(B+a)/P\rfloor$. Subtract $a$ and maximize the remainder of $B+a$ over $0\le a\le j$. The maximum occurs either at the upper endpoint or immediately before a wrap to zero. This yields~\eqref{eq:inverse}. When $W<C+j$ no positive duration can fit and the formula gives zero.
+
+This ceiling assumes unchanged cost. Types and representation limits may further restrict $d$. A diagnostic must preserve the application's required hold time.
+
+\section{From a declaration to a controller}
+
+\subsection{Storage, price and admission}
+The controller samples an input image, stages outputs and state, then either commits the candidate or discards it in full. An accepted task contains at most 256 straight-line slots and at most 16 state cells. A clocked task reserves two cells for continuity. A delay adds two private cells and 20 slots beyond its input expression. Each edge adds one cell and four slots. All blocks share one clock slot. The reference machine uses 1,280 bytes of working storage, excluding its host, stack, read-only program and external buffers.
+
+Let $F$ be a local input-age limit with age zero at observation, $D$ a scan deadline, $b$ fixed preparation cost, $s>0$ the price of one slot, $N$ the number of slots and $z$ the reserved tail. The assumed charge is $C=b+sN+z$. Alongside $C\le F$ and $j+C\le D$, a delay now requires
+\begin{equation}
+ C\le W-(rP+j-a_*).
+ \label{eq:cost}
+\end{equation}
+Take the minimum of all applicable ceilings on $C$, subtract $b+z$ and divide by $s$ with downward rounding. Cap the answer at 256. Communication windows add further constraints for remote inputs. These prices are supplied by the host engineer. Bounding the execution cost of actual machine code remains a separate problem~\cite{wilhelm}.
+
+\subsection{Monitoring the premises}
+At each scan the host supplies a coherent input, the expected local job, the received ticket, an upper age $A$ and offset $u$. After the first accepted job, local identifiers must advance by exactly one without wrap. The host checks any remote generation before assigning the local ticket. An invalid frame, a gap or an offset above $j$ prevents an update.
+
+The controller forms the candidate and the host samples elapsed time $e$ from nominal release. The final gate requires
+\begin{align}
+ u &\le e,\qquad e+z\le D,\qquad e+z-u\le C,\nonumber\\
+ A+e+z-u&\le F .
+ \label{eq:gate}
+\end{align}
+A rejection substitutes the complete fallback and resets retained state. The next accepted high starts again at zero. If the remaining transfer takes at most $z$, the work on an accepted scan is at most $C$. This connects the observed gate to~\eqref{eq:peak}. It supplies no bound on a missing handoff. An independently clocked receiver can handle a missing offer under separate assumptions~\cite{tasci2026guard}.
+
+\subsection{Checking the translation}
+A generated Lean~4~\cite{lean} instance checks addresses, range declarations and equality of the controller words with a separate encoding of the emitted listing. A scan interpreter produces obligations definitionally equal to the generated integer formula. A Z3~\cite{z3} query checks that initialization is feasible before searching for a one-step violation.
+
+For each delay, Lean checks the actual 20-slot slice against a template and evaluates its output and both updated cells for a Boolean operand, timer memory and observed offset. Four-slot proofs cover edge detectors. The general theorems check clipping, first qualification, the tight bound and inverse inequality, the jump at zero jitter, the monitored handoff and a finite history bound.
+
+The direct WebAssembly module has one private page, no loop and no import. A symbolic interpreter compares the actual bytecode to a decoder for the checked words, including fault priority, rollback, output bytes and generation metadata. An independent 33-bit successor test detects wrap. The solver evidence is separate from Lean. The front end, reference decoder, validator and host remain trusted.
+
+\section{Experiments}
+
+\subsection{A delay with two edge outputs}
+The \code{Settle} task uses $P=1{,}000$, $D=180$, $F=150$, $J=j=10$, $d=2{,}000$, $b=z=10$ and $s=2$, all in microseconds except the per-slot price. Its 43 slots include three output writes and three postconditions. This gives $C=106$ and $j+C=116$. Under the two local scan constraints alone, 65 slots fit. With $W=3{,}115$, equation~\eqref{eq:cost} allows exactly 43. Reducing $W$ by one admits at most 42, even though the relative scan deadline still has $64\us$ of slack.
+
+Consider the sequence of offsets $1,0,0,10$. At the third observation the elapsed time since the first is $1{,}999\us$. The fourth observation at $3{,}010\us$ gives a span of $3{,}009\us$. With full work the first qualifying output is handed off at $3{,}116\us$ from the initial nominal release. Relative to the first high observation the result is $3{,}115\us$, attaining the bound. Table~\ref{tab:design} shows the discontinuity that complicates small changes of the timing contract.
+
+\begin{table}[t]
+\centering
+\caption{Timing choices for fixed period and 43 slots. All values in microseconds except the release count $r$.}
+\label{tab:design}
+\small
+\begin{tabular}{rrrrrr}
+\toprule
+$d$ & $j$ & $r$ & $a_*$ & $L$ & $d_{\max}$ at $W=L$\\
+\midrule
+2,000 & 0 & 2 & 0 & 2,106 & 2,000\\
+2,000 & 1 & 3 & 1 & 3,106 & 2,000\\
+1,990 & 10 & 2 & 0 & 2,116 & 1,990\\
+1,991 & 10 & 3 & 10 & 3,106 & 1,991\\
+2,000 & 10 & 3 & 1 & 3,115 & 2,000\\
+2,001 & 10 & 3 & 0 & 3,116 & 2,990\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering\includegraphics[width=.98\columnwidth]{figures/timer-responses.pdf}
+\caption{Counts of schedules by response time with full work. Each bar covers one integer value. The horizontal axis omits the empty interval between the two groups. Eleven schedules attain the upper endpoint.}
+\label{fig:responses}
+\end{figure}
+
+\subsection{Independent checks and deliberate changes}
+We enumerated all $11^4=14{,}641$ offset tuples for the first four highs. A fifth low exercises the falling edge and separates cases. A Python oracle subtracts absolute timestamps with arbitrary-precision integers. Only after each decision does it project the history onto the interpreter's four exposed state cells. We checked status and all 128 output bytes against standalone Rust and two WebAssembly modules, Rust-derived and direct, in Wasmtime~51. V8 repeats the grid on the direct module.
+
+The third reading qualified in 7,986 schedules. In 6,655 a simple period counter would have switched early (Fig.~\ref{fig:grid}). The responses occupy two disjoint intervals (Fig.~\ref{fig:responses}). Eleven schedules reach $3{,}115\us$, differing only in the second offset.
+
+We added 4,202 scans including prolonged highs, false inputs, invalid frames, job gaps, overflow boundaries, deadline and age violations. The resulting 77,407 scans gave 77,384 accepted and 23 rejected results. All comparisons agreed. At a $5\us$ start offset, for example, $e=101$ met the work test and $e=102$ failed it. A separate search exhausted 44 reachable application states and 968 transitions for conforming job sequences, one Boolean input and eleven offsets. The search factors out job identifiers and assumes zero work. It checks scan logic independently of the physical schedule.
+
+The symbolic validator found counterexamples to seven altered direct binaries. We separately changed the jitter cutoff, work cutoff, treatment of wrap, storage and reset of the continuity bit, duration comparison and retained first offset. Each change preserved the controller table and structural path counts. A witness for the tighter jitter cutoff was replayed in Wasmtime. Lean rejected altered block arithmetic, edge polarity, timing witnesses and shortened history certificates. These are sensitivity tests for selected transformations.
+
+\subsection{How far back can a reading matter?}
+Although the retained first offset may be old, the current decision depends on at most $q$ preceding observations and the current one. Two runs with identical last $q$ events have either encountered a common reset or accumulated at least $q$ consecutive highs. In the first case their timer memories agree. In the second the next high necessarily qualifies in both, while a low clears both. This establishes a finite bound on decision influence even though the timer has state feedback.
+
+For clocked controllers the dependency analysis substitutes that window at the matched output slot. Ordinary old-state reads add one scan. Along a path the lags add, and a join takes their maximum. A generated Lean instance checks the matched template and an upper bound per relevant writer, from which the result follows by induction on paths. An unrestricted cycle can still prevent a finite certificate. This is a conservative analysis of value dependencies during successful execution. It does not bound the lifetime of every retained bit or the effects of earlier faults.
+
+The \code{Warm} example consumes every second reading of a $500\us$ producer. The receiver runs at $1{,}000\us$. Producer and receiver phases are 40 and $200\us$, the link takes 20 to $80\us$, each clock has a $3\us$ error allowance and the receiver response from nominal release is at most $90\us$. For receiver job $k$ the selected producer job is $2k$. The maximum current age is $200+90+3-(40-3)=256\us$. The delay contributes at most three earlier receiver periods. Thus the oldest potentially influential reading is bounded by $3{,}256\us$.
+
+When producer job 14 is removed, receiver job 7 sees 13 and rejects it. The next run begins at job 8 and qualifies at 10. Normal jumps by two sender jobs leave the receiver's local continuity intact. This example also illustrates the scope of the contract. The receiver can miss a change sent on an unselected generation. Holding a sampled level locally does not prove that the remote plant remained in that state.
+
+\section{Limits and reproduction}
+
+The bound concerns a sustained run with no rejected scan. Sensor acquisition, transfer beyond the specified handoff and conversion between clocks require additional margins. A false clock reading invalidates the argument even with correct arithmetic.
+
+The versioned distribution~\cite{timerfiles} includes the controller sources, generated checks, input and output hashes and the figure generator. Run \code{tools/build.py} with \code{--verify}, then \code{research/timers.py} with \code{--check}. The interactive grid at \url{https://ox24.github.io/clockwing/timer.html} compiles the program locally and links the selected trace to the editor.
+
+This independent technical note has not undergone peer review. OpenAI Codex assisted with the formulation, literature search, code, experiments, proofs, figures and text. The study involved no real-time kernel, physical deployment, live fieldbus or safety certification.
+
+\bibliographystyle{IEEEtran}
+\bibliography{citation,route-citation,guard-citation,references,timer}
+\end{document}

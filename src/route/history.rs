@@ -1,4 +1,4 @@
-//! Syntactic history of the value reaching an output in uninterrupted,
+//! History of the value reaching an output in uninterrupted,
 //! successful execution. Initial constants have no sample provenance.
 //! Use both arms of a select. Fault, reset and timing decisions are separate.
 use super::model::{select, Clock, Wire};
@@ -7,10 +7,14 @@ use clockwing_lang::{
     Program,
 };
 
-/// Register dependencies are the current input bit and one bit per old cell.
+/// For clocked tasks use weighted windows. Otherwise register dependencies
+/// are the current input bit and one bit per old cell.
 /// Follow each referenced cell through its writer one scan earlier. A path
 /// past the number of cells contains a cycle, so there is no finite certificate.
 pub fn depth(p: &Program) -> Option<i64> {
+    if p.clock().is_some() {
+        return clockwing_lang::lookback::lookback(p).map(|w| w.depth);
+    }
     let mut regs = Vec::<u32>::new();
     let mut writers = [0_u32; STATES];
     let mut output = 0;
@@ -19,7 +23,7 @@ pub fn depth(p: &Program) -> Option<i64> {
         let deps = match *op {
             Op::Input(_) => 1 << STATES,
             Op::Old(k) => 1 << k,
-            Op::Const(_) | Op::Require(_) | Op::Assert(_) | Op::Ensure(_) => 0,
+            Op::Const(_) | Op::Clock(_) | Op::Require(_) | Op::Assert(_) | Op::Ensure(_) => 0,
             Op::Not(r) => reg(r),
             Op::Binary(_, x, y) => reg(x) | reg(y),
             Op::Select(test, x, y) => reg(test) | reg(x) | reg(y),

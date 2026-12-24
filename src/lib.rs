@@ -22,6 +22,7 @@ pub use smt::{smt, witness};
 mod replay;
 pub use emit::{lean, rust};
 pub use replay::replay;
+pub mod lookback;
 mod reach;
 mod timing;
 pub use compiler::{compile, Program};
