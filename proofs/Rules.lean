@@ -104,6 +104,27 @@ theorem price_ceiling (available price n : Int) (hp : 0 < price) :
     n * price ≤ available ↔ n ≤ available / price := by
   exact (Int.le_ediv_iff_mul_le hp).symm
 
+/-- Advance to the first admissible residue past a single periodic blocker. -/
+def jump (g b length d : Int) :=
+  if d < b then b - d else if g - length < d then g - d + b else 0
+
+def shiftOnce (g d h : Int) :=
+  if d + h < g then d + h else d + h - g
+
+theorem first_gap (g b len d : Int) (p : 0 < b) (q : 0 < len)
+    (room : b + len ≤ g) (dl : 0 ≤ d) (du : d < g) :
+    let j := jump g b len d
+    0 ≤ j ∧ j < g ∧
+      b ≤ shiftOnce g d j ∧ shiftOnce g d j ≤ g - len ∧
+      ∀ h : Int, 0 ≤ h → h < j →
+        (shiftOnce g d h < b ∨ g - len < shiftOnce g d h) := by
+  simp only [jump, shiftOnce]
+  split <;> try split
+  all_goals
+    refine ⟨by omega, by omega, by omega, by omega, ?_⟩
+    intro h h1 h2
+    split <;> omega
+
 /-- Prefix executions also fit the full list price. -/
 theorem sum_price (xs : List Nat) (k : Nat) (h : ∀ a ∈ xs, a ≤ k) :
     xs.sum ≤ xs.length * k := by

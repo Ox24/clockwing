@@ -17,7 +17,7 @@ def run(*args, **kwargs):
     return subprocess.run(list(map(str, args)), check=True, **kwargs)
 
 
-def generate(name, verify):
+def generate(name, verify, arm):
     src = Path("examples") / (name + ".cw")
     profile = Path("profiles") / ("pac.host" if name == "diverter" else "local.host")
     trace = Path("traces") / (name + ".trace")
@@ -49,6 +49,10 @@ def generate(name, verify):
     rlib = base/"libgenerated.rlib"
     run("rustc", *options, "--crate-name=generated", "--crate-type=rlib",
         base/"task.rs", "-o", rlib)
+    if arm:
+        run("rustc", *options, "--target", "thumbv7em-none-eabihf",
+            "--crate-name=generated", "--crate-type=rlib", base/"task.rs",
+            "-o", base/"libgenerated-arm.rlib")
     run("rustc", *options, "tools/runner.rs", "--extern", f"generated={rlib}",
         "-o", base/("runner" + EXE))
     return dict(name=name, source=src.read_text(), profile=profile.read_text(), trace=trace.read_text())
@@ -57,13 +61,15 @@ def generate(name, verify):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--verify", action="store_true", help="Require Lean 4 and z3")
+    parser.add_argument("--arm", action="store_true",
+                        help="Also compile each standalone task for thumbv7em-none-eabihf")
     args = parser.parse_args()
     os.chdir(ROOT)
     run("cargo", "build", "--release", "--locked", "--bin", "clockwing")
     run("cargo", "build", "--locked", "--release", "--target", TRIPLE, "--lib")
     Path("site").mkdir(exist_ok=True)
     shutil.copyfile(f"target/{TRIPLE}/release/clockwing_lang.wasm", "site/compiler.wasm")
-    examples = [generate(p.stem, args.verify) for p in sorted(Path("examples").glob("*.cw"))]
+    examples = [generate(p.stem, args.verify, args.arm) for p in sorted(Path("examples").glob("*.cw"))]
     Path("site/examples.json").write_bytes((json.dumps(examples, indent=2) + "\n").encode())
     run("node", "tools/differential.mjs")
 

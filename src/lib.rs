@@ -8,7 +8,7 @@ pub use audit::audit;
 mod vc;
 pub use vc::vc;
 mod schedule;
-pub use schedule::{schedule, separation};
+pub use schedule::{place, schedule, separation, Placement};
 mod emit;
 mod smt;
 pub use smt::smt;

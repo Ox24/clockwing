@@ -3,11 +3,13 @@
 | Tool | Question | Success | Main limit |
 |---|---|---|---|
 | `check` | Is the source well typed and does this profile fit? | Static interval checks, memory budget, response and selected phase fit | Assertions still execute and can fail |
+| `verify` | Do admission, Z3 and both Lean checks succeed together? | All four checks pass | Requires external checkers on PATH |
 | `prove` | Can a valid input sequence violate an assertion or postcondition? | Exhaustion of the finite reachable graph | Budget exhaustion is inconclusive |
 | `smt` + Z3 | Is there an in-range state and input that violates the scan contract? | `sat` then `unsat` | Over-approximates reachable states |
 | `vc` + Lean | Can Lean prove the emitted scan proposition? | Kernel accepts the proof | Conditional on preconditions and translation |
 | `lean` + Lean | Do these numeric assumptions imply the timing bounds? | Checked instance and general lemmas | No machine timing measurement |
 | `schedule` | Can any two independent reservation windows intersect? | All pairs separated for all releases | Single common clock, one lane, fixed phases |
+| `place` | Where can the first task run around fixed peers? | Earliest possible phase and update ceiling | No rearrangement of existing tasks |
 | `run` | What happens on a given trace? | One result per well-formed row | Samples only |
 | `audit` | Do observations contradict the stage budgets? | No counterexample in the file | Cannot infer upper bounds |
 
@@ -68,6 +70,12 @@ The maximum signed clock margin is reached by clamping the floor midpoint of L a
 ### Independent periodic reservations
 
 For periods P,Q, phases a,b and reserved lengths R,S, start differences have the form `b − a + mQ − nP`. By Bézout's identity these occupy one residue class modulo `g = gcd(P,Q)`. Both release counters can be advanced by whole common periods until nonnegative. Put `d = (b − a) mod g`. The closest starts on either side leave disjoint half-open windows exactly when `d ≥ R` and `g − d ≥ S`. This check is implemented and tested against finite enumeration. It assumes the host reserves each entire response slot, with no arbitrary preemption or release drift.
+
+### Placing a task
+
+Start at the first phase allowed by communication. For each fixed task of length b, find the candidate phase relative to that task modulo the periods' gcd g. If the combined lengths exceed g, the tasks cannot fit. Otherwise an allowed residue is in the inclusive interval from b to g minus the candidate response. Each peer outside that interval gives a minimum forward jump. Take the largest jump and recheck all peers. A peer attaining the maximum rules out every skipped point. Lean checks the individual jump lemma. The composition and binary search are Rust code tested against explicit calendars. Each search can report inconclusive after 100,000 iterations.
+
+The reported ceiling allows the candidate phase to move while all other slots remain fixed. Shortening a candidate weakly relaxes every timing constraint. The implementation uses this monotonicity to binary search the instruction count. The result is a timing ceiling. Every update still needs new program checks.
 
 ## Trust boundary
 

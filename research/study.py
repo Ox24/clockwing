@@ -8,6 +8,7 @@ import itertools
 import json
 import subprocess
 from collections import Counter
+from functools import lru_cache
 from pathlib import Path
 
 OUT = Path("research/results")
@@ -19,6 +20,17 @@ def run(name):
     data = result.stdout.replace(b"\r\n", b"\n")
     (OUT / (name + ".csv")).write_bytes(data)
     return list(csv.DictReader(data.decode().splitlines()))
+
+
+@lru_cache(maxsize=None)
+def clearances(period):
+    # Explicit timeline, independent of the compiler's residue computation.
+    busy = [150 <= t % 10000 < 208 or 330 <= t % 500 < 384 for t in range(20000)]
+    free = [0] * len(busy)
+    for t in reversed(range(len(busy)-1)):
+        if not busy[t]:
+            free[t] = 1 + free[t+1]
+    return [min(free[x:10000:period]) for x in range(period)]
 
 
 def evaluate(row):
@@ -33,6 +45,8 @@ def evaluate(row):
     highest = -1_000_000
     max_count = 0
     best = None
+    available = clearances(t)
+    lane_phase, lane_max = -1, 0
     for x in range(t):
         # Clock shifts later for the arrival, earlier for overwrite and age.
         read = x
@@ -51,13 +65,18 @@ def evaluate(row):
                         (f - skew - last_read - 20) // k,
                         (epoch + f - skew - last_read - 20) // k)
             max_count = max(max_count, min(256, count))
+            lane_count = min(count, (available[x]-j-20)//k, 256)
+            if lane_count >= 17:
+                if lane_phase == -1:
+                    lane_phase = x
+                lane_max = max(lane_count, lane_max)
     if phases:
         assert phases == list(range(row["lower"], row["upper"] + 1))
     else:
         assert row["lower"] > row["upper"]
     expected = dict(work=work, local=int(local), fixed=int(local and 180 in phases),
                     retimed=int(local and bool(phases)), best=best, margin=highest,
-                    capacity=max_count)
+                    capacity=max_count,lane_phase=lane_phase,lane_ceiling=lane_max)
     for key, value in expected.items():
         assert value == row[key], (key, value, row)
     assert bool(row["retimed"]) == (max_count >= 17)
@@ -73,7 +92,8 @@ def evaluate(row):
 
 def totals(rows):
     counts = {key: sum(row[key] for row in rows) for key in ("local", "fixed", "retimed")}
-    return dict(n=len(rows), **counts, recovered=counts["retimed"] - counts["fixed"],
+    return dict(n=len(rows), **counts, placed=sum(r["lane_phase"] >= 0 for r in rows),
+                recovered=counts["retimed"] - counts["fixed"],
                 no_phase=counts["local"] - counts["retimed"])
 
 

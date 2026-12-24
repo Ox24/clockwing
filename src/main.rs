@@ -1,9 +1,13 @@
 use clockwing_lang::{analyze, compile, prove, replay, rust, Check, Profile};
+use std::io::Write;
+use std::process::{Command, Stdio};
 use std::{env, fs, process::ExitCode};
 const HELP: &str = "Clockwing 0.1.0   times in microseconds
   clockwing check TASK HOST
+  clockwing verify TASK HOST   (requires lean and z3 on PATH)
   clockwing audit TASK HOST OBSERVATIONS.csv
   clockwing schedule TASK HOST [TASK HOST ...]
+  clockwing place TASK HOST [FIXED_TASK FIXED_HOST ...]
   clockwing prove TASK [maximum transitions, default 100000]
   clockwing run TASK HOST TRACE
   clockwing ir TASK
@@ -15,6 +19,59 @@ const HELP: &str = "Clockwing 0.1.0   times in microseconds
 fn read(path: &str) -> Check<String> {
     fs::read_to_string(path).map_err(|e| format!("{path} — {e}"))
 }
+fn checker(tool: &str, args: &[&str], input: String) -> Check<String> {
+    let mut child = Command::new(tool)
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("could not start {tool} on PATH — {e}"))?;
+    let sent = child.stdin.take().unwrap().write_all(input.as_bytes());
+    let out = child
+        .wait_with_output()
+        .map_err(|e| format!("{tool} failed — {e}"))?;
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    if sent.is_err()
+        || !out.status.success()
+        || stdout.contains("sorryAx")
+        || stdout.contains("error:")
+    {
+        return Err(format!(
+            "{tool} did not verify this obligation\n{stdout}{stderr}"
+        ));
+    }
+    Ok(stdout.into_owned())
+}
+
+fn verify(p: &clockwing_lang::Program, h: &Profile) -> Check<String> {
+    let report = analyze(p, h);
+    report.require()?;
+    let smt = checker("z3", &["-T:20", "-in"], clockwing_lang::smt(p))?;
+    match smt.split_whitespace().collect::<Vec<_>>().as_slice() {
+        ["sat", "unsat"] => (),
+        ["unsat", _] => return Err("empty precondition domain".into()),
+        ["sat", "sat"] => {
+            return Err("counterexample in the declared input and state ranges".into())
+        }
+        _ => return Err(format!("inconclusive solver response — {smt}")),
+    }
+    let scan = checker("lean", &["--stdin"], clockwing_lang::vc(p))?;
+    let timing = checker("lean", &["--stdin"], clockwing_lang::lean(p, h)?)?;
+    if !scan.contains("Scan.correct")
+        || !scan.contains("Scan.bridge")
+        || !timing.contains("Instance.deadline")
+        || !timing.contains(if h.links.is_empty() {
+            "Instance.fresh"
+        } else {
+            "Instance.frontier"
+        })
+    {
+        return Err("missing expected Lean declarations".into());
+    }
+    Ok(format!("{}Z3 · nonempty domain, no one-step violation\nLean · scan and timing obligations checked\nThese results depend on the IR translation and supplied host bounds.\n{scan}{timing}",report.display(p,h)))
+}
 fn run(a: &[String]) -> Check<String> {
     if a.is_empty() || a == ["--help"] || a == ["-h"] {
         return Ok(HELP.into());
@@ -25,7 +82,7 @@ fn run(a: &[String]) -> Check<String> {
     if a.len() < 2 {
         return Err(HELP.into());
     }
-    if a[0] == "schedule" {
+    if matches!(a[0].as_str(), "schedule" | "place") {
         if a.len().is_multiple_of(2) || a.len() > 257 {
             return Err(HELP.into());
         }
@@ -38,11 +95,16 @@ fn run(a: &[String]) -> Check<String> {
                 ))
             })
             .collect::<Check<Vec<_>>>()?;
+        if a[0] == "place" {
+            let fit = clockwing_lang::place(&pairs)?;
+            return Ok(format!("{} · first phase {} us\nTiming ceiling {} instructions at phase {} us with fixed peers",pairs[0].0.name,fit.phase,fit.ceiling,fit.phase_at_ceiling));
+        }
         return clockwing_lang::schedule(&pairs);
     }
     let p = compile(&read(&a[1])?)?;
     let host = || Profile::parse(&read(&a[2])?);
     match (a[0].as_str(), a.len()) {
+        ("verify", 3) => verify(&p, &host()?),
         ("check", 3) => {
             let h = host()?;
             let r = analyze(&p, &h);

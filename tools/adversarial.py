@@ -42,6 +42,8 @@ def main():
             return execute(["z3", "-T:20", str(path)]).split()
 
         src = Path("examples/limit.cw")
+        host = "profiles/local.host"
+        assert "obligations checked" in execute([exe, "verify", str(src), host])
         scan = execute([exe, "vc", str(src)])
         lean(scan, True)
         lean(replace(scan, ".binary .min 2 5", ".binary .max 2 5"), False, "error:")
@@ -53,11 +55,13 @@ def main():
                                 "ensures low < result(command)").encode())
         assert smt(src) == ["sat", "unsat"]
         assert smt(bad) == ["sat", "sat"]
+        assert "counterexample" in execute([exe, "verify", str(bad), host], False)
         lean(execute([exe, "vc", str(bad)]), False, "error:")
         print("Lean failed and Z3 found a witness for an overstrong postcondition")
 
         bad.write_bytes(replace(src.read_text(), "requires low <= high", "requires false").encode())
         assert smt(bad) == ["unsat", "unsat"]
+        assert "empty precondition" in execute([exe, "verify", str(bad), host], False)
         print("Detected vacuity before interpreting the second SMT result")
 
         t = execute([exe, "lean", "examples/diverter.cw", "profiles/pac.host"])

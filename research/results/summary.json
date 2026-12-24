@@ -4,6 +4,7 @@
     "local": 6240,
     "n": 7680,
     "no_phase": 3278,
+    "placed": 1809,
     "recovered": 1401,
     "retimed": 2962
   },
@@ -23,6 +24,7 @@
       "local": 1560,
       "n": 1920,
       "no_phase": 359,
+      "placed": 975,
       "recovered": 514,
       "retimed": 1201
     },
@@ -31,6 +33,7 @@
       "local": 1560,
       "n": 1920,
       "no_phase": 1454,
+      "placed": 4,
       "recovered": 82,
       "retimed": 106
     },
@@ -39,6 +42,7 @@
       "local": 1560,
       "n": 1920,
       "no_phase": 873,
+      "placed": 351,
       "recovered": 346,
       "retimed": 687
     },
@@ -47,17 +51,19 @@
       "local": 1560,
       "n": 1920,
       "no_phase": 592,
+      "placed": 479,
       "recovered": 459,
       "retimed": 968
     }
   },
-  "grid_sha256": "571b42f22a1aa105b6fa0c9b56b5405518b5a5a447745a3464f755808816af7c",
+  "grid_sha256": "833eebf106f17e0a73b8a22b0f11493e313e409baa60f73ac2ec64ceef50d77d",
   "jitter": {
     "0": {
       "fixed": 602,
       "local": 1920,
       "n": 1920,
       "no_phase": 816,
+      "placed": 736,
       "recovered": 502,
       "retimed": 1104
     },
@@ -66,6 +72,7 @@
       "local": 960,
       "n": 1920,
       "no_phase": 693,
+      "placed": 120,
       "recovered": 155,
       "retimed": 267
     },
@@ -74,6 +81,7 @@
       "local": 1920,
       "n": 1920,
       "no_phase": 934,
+      "placed": 626,
       "recovered": 460,
       "retimed": 986
     },
@@ -82,6 +90,7 @@
       "local": 1440,
       "n": 1920,
       "no_phase": 835,
+      "placed": 327,
       "recovered": 284,
       "retimed": 605
     }
@@ -92,6 +101,7 @@
       "local": 3120,
       "n": 3840,
       "no_phase": 1354,
+      "placed": 1256,
       "recovered": 803,
       "retimed": 1766
     },
@@ -100,6 +110,7 @@
       "local": 3120,
       "n": 3840,
       "no_phase": 1924,
+      "placed": 553,
       "recovered": 598,
       "retimed": 1196
     }
@@ -118,6 +129,7 @@
       "local": 2080,
       "n": 2560,
       "no_phase": 849,
+      "placed": 715,
       "recovered": 587,
       "retimed": 1231
     },
@@ -126,6 +138,7 @@
       "local": 2080,
       "n": 2560,
       "no_phase": 1044,
+      "placed": 623,
       "recovered": 502,
       "retimed": 1036
     },
@@ -134,6 +147,7 @@
       "local": 2080,
       "n": 2560,
       "no_phase": 1385,
+      "placed": 471,
       "recovered": 312,
       "retimed": 695
     }
@@ -144,6 +158,7 @@
       "local": 1920,
       "n": 1920,
       "no_phase": 928,
+      "placed": 663,
       "recovered": 474,
       "retimed": 992
     },
@@ -152,6 +167,7 @@
       "local": 1920,
       "n": 1920,
       "no_phase": 1001,
+      "placed": 602,
       "recovered": 437,
       "retimed": 919
     },
@@ -160,6 +176,7 @@
       "local": 1440,
       "n": 1920,
       "no_phase": 753,
+      "placed": 424,
       "recovered": 323,
       "retimed": 687
     },
@@ -168,6 +185,7 @@
       "local": 960,
       "n": 1920,
       "no_phase": 596,
+      "placed": 120,
       "recovered": 167,
       "retimed": 364
     }

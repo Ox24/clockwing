@@ -185,7 +185,10 @@ impl Report {
 }
 
 pub fn analyze(p: &Program, h: &Profile) -> Report {
-    let cost = h.fixed as i64 + h.step as i64 * p.code.len() as i64 + h.commit as i64;
+    analyze_count(p, h, p.code.len())
+}
+pub(crate) fn analyze_count(p: &Program, h: &Profile, count: usize) -> Report {
+    let cost = h.fixed as i64 + h.step as i64 * count as i64 + h.commit as i64;
     let j = h.jitter as i64;
     let response = j + cost;
     let mut errors = vec![];

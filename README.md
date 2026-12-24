@@ -29,7 +29,7 @@ ensures low <= result(command) && result(command) <= high
 ensures request < low || request > high || result(command) == request
 ```
 
-Install Rust 1.90 or later, or use the Windows CLI from the release. The compiler and kernel have no external crate dependencies. All time fields use integer microseconds.
+Install Rust 1.90 or later, or use the Windows or Linux CLI from the release. The compiler and kernel have no external crate dependencies. All time fields use integer microseconds.
 
 ```sh
 cargo run -- check examples/limit.cw profiles/local.host
@@ -53,6 +53,12 @@ cargo run -- schedule examples/level.cw profiles/local.host examples/diverter.cw
 
 The [simulation](examples/line.rs) maps packed bits from two producers, checks generation and age, and packs a command byte. For distributed scheduling the model assumes periodic sources, a single latest-value mailbox per source, bounded relative clock error and a designated generation. For independent local tasks, `schedule` checks all periodic reservations on a common lane.
 
+To find a start time around existing tasks, use `place`. Only the first task can move. This example reserves two neighbouring slots. The earliest start is 208 µs and the timing ceiling drops from 70 to 41 instructions.
+
+```sh
+cargo run -- place examples/diverter.cw profiles/pac.host examples/thermal.cw profiles/thermal-slot.host examples/level.cw profiles/level-slot.host
+```
+
 ### Can this desktop meet the example assumptions?
 
 The [Windows observations](research/results/desktop/observations.json) contradict them. The 20 µs wake-up allowance failed on 14,934 of 15,000 releases. Use the first command below to see a failing audit. It exits with a nonzero status. The second runs a new local experiment for about 15 seconds without changing thread priority.
@@ -63,6 +69,8 @@ python research/probe.py
 ```
 
 ## Check the proofs
+
+With Lean and Z3 on PATH, `cargo run -- verify examples/diverter.cw profiles/pac.host` runs the admission, solver, scan and timing checks together. The finite explorer is separate. To inspect individual files, generate them first.
 
 ```sh
 cargo run -q -- lean examples/diverter.cw profiles/pac.host > Timing.lean
@@ -80,10 +88,15 @@ Use UTF-8 redirection, for example Bash or PowerShell 7. Lean 4.19 checks the [t
 ```sh
 rustup target add wasm32-unknown-unknown
 python tools/build.py --verify
+python tools/adversarial.py
 python research/study.py
+python research/audit.py
+python tools/site.py
 ```
 
-The full build uses Python 3.10+, Node 20+, Lean and Z3. It emits native and Wasm targets, replays 50,000 scans against an independent oracle and checks generated proofs. The timing study independently checks 7,680 synthetic configurations by enumerating 4.8 million phases. Moving the phase admits 1,401 additional configurations on this grid. [Reproduction and limitations](research/README.md) · [Design decisions](docs/design.md) · [Brand files](brand)
+The full build uses Python 3.10+, Node 20+, Lean and Z3. It emits native and Wasm targets, replays 50,000 scans against an independent oracle and checks generated proofs. Open `dist/offline/index.html` to try the workbench without a server. For a compile-only bare-metal ARM check, install `rustup target add thumbv7em-none-eabihf` and add `--arm` to the build command.
+
+The timing study independently checks 7,680 synthetic configurations by enumerating 4.8 million phases. Moving the phase admits 1,401 additional configurations on this grid. [Reproduction and limitations](research/README.md) · [Paper and figures](paper/README.md) · [Design decisions](docs/design.md) · [Brand files](brand)
 
 ![A swallow reaches a timing edge over a factory riverbank.](brand/swallow.png)
 

@@ -1,0 +1,426 @@
+\documentclass[conference,10pt,letterpaper]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb}
+\usepackage{newtxtext,newtxmath}
+\usepackage{graphicx,booktabs,array,microtype,url}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={How Much Code Still Fits? Clockwing Contracts for Periodic Control Under Clock Uncertainty},pdfauthor={Timur Tasci},pdfsubject={Independent research preprint, version 0.1.0},pdfkeywords={real-time systems, data age, synchronous programming, Lean, WebAssembly, industrial control}}
+\urlstyle{same}
+\makeatletter
+\let\inputrows\@@input
+\makeatother
+\newcommand{\cw}{\textsc{Clockwing}}
+\newcommand{\us}{\ensuremath{\,\mu\mathrm{s}}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{corollary}{Corollary}
+\setlength{\emergencystretch}{1.2em}
+\setlength{\textfloatsep}{10pt plus 2pt minus 1pt}
+\setlength{\dbltextfloatsep}{11pt plus 2pt minus 1pt}
+\setlength{\floatsep}{8pt plus 2pt minus 1pt}
+\pagestyle{plain}
+\raggedbottom
+\title{How Much Code Still Fits?\\[3pt]
+\large Clockwing Contracts for Periodic Control Under Clock Uncertainty}
+\author{\IEEEauthorblockN{Timur Tasci}
+\IEEEauthorblockA{Independent Researcher\\
+Preprint 0.1.0 \enspace$\cdot$\enspace 24 December 2026}}
+\begin{document}
+\maketitle
+\thispagestyle{plain}
+
+\begin{abstract}
+A controller can finish before its deadline and still act on the wrong generation of sensor data. How much work can a software update add before this becomes possible? We consider a periodic consumer that reads the latest value from each of several periodic producers. For a common period, bounded delivery times, bounded relative clock error and a designated generation per producer, we derive the exact interval of feasible integer phases. Eliminating the phase gives a closed-form bound on the permitted work. When arrival and age are the active constraints, one additional tick of symmetric clock uncertainty removes two ticks of execution budget. We implement these checks in \cw{}, a synchronous language with a fixed-memory scan kernel. Lean checks the timing results and functional obligations over a register program. Across 7,680 synthetic configurations, 6,240 pass the local deadline check, 1,561 satisfy all constraints at a fixed phase, and 2,962 admit some phase. An independent enumerator agrees over 4.8 million phases. In a separate desktop experiment, 14,934 of 15,000 releases exceed an assumed 20\us{} wake-up allowance. The analysis is conditional on target bounds, and the desktop experiment demonstrates how to disprove them.
+\end{abstract}
+
+\begin{IEEEkeywords}
+synchronous programming, data age, timing contracts, distributed control, formal verification
+\end{IEEEkeywords}
+
+\section{Introduction}
+
+A diverter on a conveyor reads a photoelectric sensor and the status of an axis controller. A new diagnostic adds a few instructions to the task. Its deadline still has ample slack. The diagnostic can nevertheless invalidate the control decision if the oldest sample expires between the read and the output handoff. Moving the read earlier may expose a previous generation of the sensor message. Moving it later makes the age problem worse.
+
+This example separates three events that matter to an update. A message must arrive before the read, its successor must arrive after the read, and the resulting command must arrive before the sample becomes too old. Each constraint can come from a different producer. In Fig.~\ref{fig:window} the sensor determines the earliest read and the axis determines the latest. Checking only the slowest communication path would miss this combination.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=.98\columnwidth]{figures/window.pdf}
+\caption{Admissible phases for the diverter. The ranges already include $\pm15$\us{} clock error and 20\us{} start jitter. The intersection is $[115,291]$\us{}. All phases shown cost the same amount of local processor time.}
+\label{fig:window}
+\end{figure}
+
+Distributing control software across services makes the question particularly concrete. Prior work on container-based control separated message transport, hardware access, task offsets and supervision~\cite{walker,tasci}. If a service changes while its neighbours keep their timing agreements, the engineer needs a local decision about the new program and an explanation when the decision is negative. The same issue arises in a timer-driven embedded controller consuming samples from independent peripheral buffers.
+
+We study three questions. First, what phase interval guarantees that a periodic consumer reads the intended messages and hands off a fresh output? Second, after allowing the phase to move, what bound on the size of an update remains? Third, which parts of such a result can a developer check without a real-time kernel?
+
+Our scope is one consuming task and a fixed association between its invocations and the generations it should consume. The central result eliminates the phase variable from this model. The implementation turns the result into a check on a concrete instruction list, exposes the limiting links and separates the timing proof from tests of the host. A finite design study measures how often the conditions disagree. A negative experiment deliberately tries an optimistic host profile on an ordinary desktop.
+
+\section{Related Work and Design Choices}
+\label{sec:related}
+
+\subsection{Synchronous programs and timed communication}
+
+Lustre describes reactive systems as synchronous flows~\cite{lustre}. Giotto separates timed interactions from platform scheduling~\cite{giotto}. Our language uses a synchronous state update and an explicit host interface. The actual snapshot and handoff may vary within bounded windows. We require every such snapshot to identify a specified generation.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=.97\textwidth]{figures/architecture.pdf}
+\caption{The development host constructs an immutable task. The periodic host uses the bounded kernel and an independent time source. No solver or proof search runs in the scan. Verification covers the emitted logical model. The diagram does not imply a verified compiler or device driver.}
+\label{fig:architecture}
+\end{figure*}
+
+End-to-end timing analysis considers data age and reaction time across distributed cause-effect chains, including systems without synchronized activation~\cite{age}. Wang et al.\ optimize virtual offsets and deadlines under flexible logical execution time~\cite{optlet}. We ask a narrower inverse question. With one shared period and a prescribed generation at a fan-in, how large a task can the consumer accept as the clock bound changes? This restriction lets us express the answer using three extrema. We make no claim to solve unrestricted chain scheduling, mixed-rate data association or the age of all historical state.
+
+\subsection{Contracts and executable code}
+
+The Vélus work connects synchronous source semantics to generated assembly through verified compilation~\cite{velus}. Rattle expresses contracts in AnTT, a proof assistant based on cubical type theory, and verifies backends against an intermediate representation~\cite{rattle}. Its threat model explicitly excludes time and memory consumption. Functional refinement alone would leave the delivery and age assumptions of the diverter unanswered.
+
+\cw{} borrows the practice of writing a contract near the program and checking obligations on an intermediate representation. We use Lean~\cite{lean} for integer theorems and per-program obligations. Z3~\cite{z3} supplies a separate way to search for counterexamples. A small domain checker provides immediate diagnostics. This choice lets a user run a task with only the compiler installed. There is no claim of equivalence between AnTT and Lean or of comparable backend assurance.
+
+\subsection{Execution-time evidence}
+
+Processor pipelines, caches and shared resources complicate worst-case execution-time analysis~\cite{wilhelm}. The restriction to straight-line scans yields a bound on instruction visits. Converting that count to time requires a target model. In particular, a portable bytecode does not assign a physical duration to an operation. The Wasm-WCET work studies timing analysis for WebAssembly on resource-constrained devices~\cite{wasm}. Our WebAssembly experiment checks functional agreement and memory limits. The per-instruction price used below remains a host assumption.
+
+\section{A Language for One Bounded Scan}
+\label{sec:language}
+
+\subsection{State, inputs and outputs}
+
+A task declares a period $T$, relative deadline $D$ and maximum input age $F$. All quantities in the timing model are integers in one clock unit. The prototype uses microseconds and requires $0<D\le T$. At each release the host supplies one input image. Ordinary references to retained cells denote their old values. An assignment to \code{next} stages the value for the next invocation. An output assignment stages a value in a separate image. Exactly one statement writes each cell and output.
+
+Fig.~\ref{lst:limit} gives a limiter with a precondition on the joint input domain. The second postcondition detects implementations that always return an endpoint. Range preservation by itself would allow such a bug. The example uses no communication links.
+
+\begin{figure}[t]
+\hrule
+\vspace{4pt}
+\begingroup\scriptsize
+\begin{verbatim}
+task Limit period 250 deadline 120 fresh 120
+input req : int[-32768, 32767] at 0
+input low : int[-2000, 0] at 4
+input high : int[-100, 2000] at 8
+output cmd : int[-2000, 2000] at 0 fallback 0
+requires low <= high
+write cmd = min(high, max(low, req))
+ensures low <= result(cmd) && result(cmd) <= high
+ensures req < low || req > high || result(cmd) == req
+\end{verbatim}
+\endgroup
+\hrule
+\caption{Limiter with abbreviated identifiers. Input and output offsets address separate images. A precondition failure requests the declared fallback.}
+\label{lst:limit}
+\end{figure}
+
+Types are Booleans and inclusive subranges of signed 32-bit integers. The compiler checks the range of each expression by interval propagation. For products it tests all four endpoint pairs. For division, a divisor interval containing zero causes rejection. On each remaining sign region, real division has extrema at corners and truncation toward zero is monotone. All endpoint arithmetic fits a signed 64-bit intermediate for the available operators. Out-of-range results are rejected, including division of the least representable integer by $-1$.
+
+Selection and Boolean operations evaluate their operands eagerly. An invalid expression in an unselected arm is still an error. The checker uses the interval hull of the arms and does not exploit arbitrary correlations. It may reject a safe expression such as $x-x$ assigned to a singleton interval. This loss of precision keeps the initial check independent of proof search.
+
+\subsection{Execution and fault semantics}
+
+The compiler emits an acyclic register program. Each operand references an earlier slot. Constants, reads, arithmetic, writes and monitors occupy slots. A name can alias a computed value without adding an instruction. There are no user loops, recursion, dynamic storage or external calls within a scan. The longest path visits at most the length $N$ of the listing. An error may terminate the scan sooner.
+
+The kernel stores 256 four-byte registers, two banks of 16 four-byte state cells and one 128-byte output image. Together these occupy 1,280 bytes in the reference layout. The workspace budget applies to this object only. A deployment must also budget for immutable code, the input image, adaptation, the stack, interrupt contexts and any execution engine.
+
+Let $u$ denote the actual snapshot time relative to the nominal release, $e$ the elapsed time measured before the final gate, $H$ a reserved handoff duration and $g$ a conservative age of the oldest current sample at the snapshot. The host may publish the candidate only if the status, generation, input bounds and program guards pass and
+\begin{equation}
+  u\le e,\qquad e+H\le D,\qquad g+(e-u)+H\le F.
+  \label{eq:gate}
+\end{equation}
+Otherwise the kernel returns the full fallback image and restores the initial state. The supervisor must determine whether the application can rearm automatically. A literal fallback value carries no intrinsic safety meaning.
+
+The two-phase Rust API gives a pending result exclusive access to the machine until the final gate. The host measures time after preparation. If the time from the read to actual handoff is at most $H$, Eq.~\eqref{eq:gate} bounds completion and age of an accepted command. The handoff is a logical interface. The kernel cannot undo a failing external write or guarantee that a stalled host will publish a fallback.
+
+\section{Timing Model}
+\label{sec:model}
+
+\subsection{Local response}
+
+Suppose a snapshot is ready within $J$ ticks of nominal release. Fixed post-snapshot overhead costs at most $B$, including staging, checks, uncovered interference and time reads. Let $K>0$ bound the cost of each instruction and $H$ cover the tail in Eq.~\eqref{eq:gate}. Define
+\begin{equation}
+       C=B+NK+H,\qquad R=J+C.
+       \label{eq:cost}
+\end{equation}
+A local pass requires $R\le D$. For a local sample taken at the snapshot, age at handoff is bounded by $C$. A single uniform $K$ can be pessimistic. The proof uses only the fact that the sum of at most $N$ nonnegative charges, each at most $K$, is at most $NK$. The host must account for exceptional paths as well as successful scans.
+
+\subsection{Generation and delivery}
+
+Consider a nonempty finite set of producers indexed by $i$. All share period $T$ with the consumer. Subtract $kT$ from the event times for consumer cycle $k$. The intended sample from producer $i$ has nominal epoch $s_i$, which may be negative. Its actual epoch is $s_i+\delta_i$, with $-r\le\delta_i\le r$. The message arrives between $a_i$ and $b_i$ ticks after sampling, with $0\le a_i\le b_i$. The next intended sample has nominal epoch $s_i+T$. A single mailbox always contains the latest publication. Generation numbers are independently checked. A simultaneous read and publication exposes the new message.
+
+Choose a nominal phase $x$ with $0\le x<T$. The read occurs at $x+u$, $0\le u\le J$. The host takes at most $C$ further ticks to hand off the output. The required age bound $F$ refers to the current source stamps at this handoff. Prior samples embedded in a filter's retained state can be older.
+
+The model allows all endpoint combinations. It assumes lossless delivery in order, stable snapshots and a common reference for the time intervals. The runtime treats missing, invalid or misidentified frames as faults. The analysis does not provide a delivery guarantee for a faulty network. The formal single-link statement uses one relative offset across adjacent releases. Allowing independent bounded offsets for the next release leaves the extrema below unchanged, since the early endpoint is attainable in either case.
+
+\section{Phase and Update Capacity}
+\label{sec:theorem}
+
+For the chosen generation assignment, define
+\begin{align}
+  L &= \max_i(s_i+b_i),\nonumber\\
+  V &= \min_i(s_i+T+a_i-J-1),\nonumber\\
+  A &= \min_i(s_i+F-J),\qquad U=\min(V,A-C).
+  \label{eq:extrema}
+\end{align}
+The three extrema describe latest arrival, earliest overwrite and earliest expiry. They can be accumulated in one pass over the links, retaining the contributing indices.
+
+\begin{theorem}[Exact integer phase window]\label{th:window}
+Given the local budget, every snapshot reads the intended generation on every link and every handoff meets the specified age bound for all modeled event times if and only if
+\begin{equation}
+  \max(0,L+r)\ \le\ x\ \le\ \min(T-1,U-r).
+  \label{eq:window}
+\end{equation}
+\end{theorem}
+
+\begin{IEEEproof}
+Fix a link. Its latest current publication occurs at $s_i+r+b_i$. The earliest snapshot is $x$. To see this publication it is necessary and sufficient that $s_i+r+b_i\le x$. The earliest next publication is at $s_i-r+T+a_i$. The latest read is $x+J$. Overwrite avoidance requires
+\[
+  x+J<s_i-r+T+a_i.
+\]
+At equality the reader would already see the next message. This accounts for the subtraction of one tick in $V$.
+
+The maximum age is attained by taking the earliest current timestamp, latest read and longest work. Thus
+\[
+  x+J+C-(s_i-r)\le F.
+\]
+Each endpoint choice is permitted. A violation of any one inequality therefore has a witness, even if the witnesses for different inequalities are different executions. Conversely, satisfying all three inequalities covers every intermediate choice. Intersect the link intervals and the allowed period of phases to obtain Eq.~\eqref{eq:window}.
+\end{IEEEproof}
+
+If the intersection is empty, the greatest lower endpoint and the least upper endpoint supply an explanation involving at most two links or a period boundary. This follows directly by choosing witnesses for the extrema. No set cover or search over subsets is necessary.
+
+\subsection{Maximum clock tolerance}
+
+For fixed work define the signed margin
+\begin{equation}
+ m(x)=\min(x-L,U-x).
+\end{equation}
+A phase with $m(x)<0$ fails even with exact clocks. Let $\operatorname{clip}(z)=\max(0,\min(T-1,z))$.
+
+\begin{corollary}\label{cor:center}
+An optimal phase is
+\begin{equation}
+ x^\star=\operatorname{clip}\bigl(L+\lfloor(U-L)/2\rfloor\bigr).
+\end{equation}
+A phase exists for radius $r\ge0$ precisely when $r\le m(x^\star)$, subject to the local budget.
+\end{corollary}
+\begin{IEEEproof}
+The first argument of the minimum increases by one each tick and the second decreases by one. The smaller of the two rises until the crossing and falls after it, with a possible two-point plateau. Clipping a floor midpoint to the permitted domain therefore maximizes the minimum. The equivalence follows from Theorem~\ref{th:window}.
+\end{IEEEproof}
+
+\subsection{How many instructions fit?}
+
+The phase maximizing tolerance at a given cost need not be the best choice when adding work at a given tolerance. For an update, hold the host assumptions, producer contracts, memory layout and period fixed. Let $q=\max(0,L+r)$.
+
+\begin{theorem}[Capacity with a movable phase]\label{th:capacity}
+If $q>T-1$ or $q+r>V$, no phase suffices. Otherwise the largest permissible work bound is
+\begin{equation}
+ C_{\max}(r)=\min(D-J,A-q-r).
+ \label{eq:capacity}
+\end{equation}
+For $C_{\max}\ge B+H$, the timing ceiling on instruction count is
+\begin{equation}
+  N_{\max}=\left\lfloor\frac{C_{\max}-B-H}{K}\right\rfloor .
+ \label{eq:price}
+\end{equation}
+The implementation caps the count at 256 slots and reports zero when no positive count is possible.
+\end{theorem}
+\begin{IEEEproof}
+Arrival forces $x\ge q$. Both upper constraints tighten monotonically with $x$, so if a phase works then $q$ works. Substituting it into $x+r\le V$, $x+r+C\le A$ and $J+C\le D$ gives the feasibility tests and Eq.~\eqref{eq:capacity}. Subtracting the fixed and tail budgets and dividing by the positive price gives Eq.~\eqref{eq:price}.
+\end{IEEEproof}
+
+Whenever $q=L+r$ and freshness is the active upper constraint, $C_{\max}=A-L-2r$. One tick of added uncertainty makes the latest arrival one tick later and the oldest permitted timestamp one tick earlier. The resulting two-tick change applies while both constraints remain active. When the local deadline binds, capacity is constant. When $q=0$ and freshness binds, its slope is $-1$. The instruction ceiling also has discrete rounding steps. It measures room for execution under a fixed price model. The utility of an update cannot be inferred from its instruction count.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=.98\columnwidth]{figures/frontier.pdf}
+\caption{Instruction ceiling for the diverter as the assumed clock error radius grows. Up to 50\us{}, the local deadline limits the update to 70 instructions. Beyond that point each extra microsecond costs one instruction at the assumed price of 2\us{}. The 17-instruction task ceases to fit above 103\us{}.}
+\label{fig:frontier}
+\end{figure}
+
+\subsection{Worked example}
+
+The diverter requires two consecutive valid samples before it opens. The inputs are detection, readiness and blockage. One Boolean state cell stores whether the previous sample qualified. The output command and its complement use distinct bytes. A final assertion forbids opening when blocked or unready. The listing contains 17 instructions.
+
+For $T=1000$, $D=180$, $F=420$, $J=20$, $B=H=10$ and $K=2$, Eq.~\eqref{eq:cost} gives $C=54$ and $R=74$. All times are in microseconds. The eye sensor has $(s,a,b)=(0,42,100)$ and the axis $(-40,65,130)$. Their latest nominal arrivals are 100 and 90. The axis gives the smaller expiry bound. Consequently $L=100$, $V=1004$, $A=360$ and $U=306$. At radius 15 the phase interval is $[115,291]$. At phase 180 the worst axis age is $180+74+40+15=309$. The maximum radius over phases is 103, attained at phase 203.
+
+Here $C_{\max}=\min(160,260-2r)$. At radius 15, the compiler reports 70 slots, 53 more than the current listing. At radius 100, only 20 slots fit. Fig.~\ref{fig:frontier} shows why a local estimate of 106\us{} remaining slack can be misleading. A change to the message layout, input count or driver could also change $B$, $H$ or the delivery windows. Such an update requires new assumptions.
+
+\section{Verification and Implementation}
+
+\subsection{Checking functional obligations}
+
+The compiler emits a concrete register list for a Lean model and independently emits a formula with one binding per computed value. The model interprets decoded inputs and old state as functions from indices to integers. It accumulates domain restrictions and proof obligations in instruction order. Each write denotes the value staged for its destination. Boolean operators use 0 and 1, and integer division uses sign and magnitude to truncate toward zero.
+
+The generated \code{shape} theorem checks instruction count, backward references and starting indices. The \code{bridge} theorem requires the interpretation and the formula to be definitionally equal in Lean. In the five examples reflexivity suffices. The \code{correct} theorem then proves the implication from declared ranges and preconditions to arithmetic bounds, state and output ranges, assertions and postconditions. This checks an actual proposition over the emitted list. It does not show that the list is a correct translation of the original source or that packed bytes implement the decoded values.
+
+A separate generator translates the instructions to SMT-LIB over mathematical integers with explicit overflow obligations. The first Z3 query tests the domain for satisfiability. The second asks whether any admissible tuple violates a goal. A satisfiable first query and unsatisfiable second query support the one-step property. Reversing the order risks overlooking a vacuous implication. One admissible tuple need not imply progress from every reachable state.
+
+For small domains a breadth-first explorer starts from the initial state and enumerates each input tuple at every new state. It requires a permitted input from each reachable state. A precondition refusal returns to initialization. A failing assertion yields a shortest trace in scan count. Budget exhaustion is reported as inconclusive. This check can distinguish unreachable counterexamples from reachable faults. The limiter, by contrast, has $65{,}536\times 2{,}001\times 2{,}101$ input tuples before filtering. Its symbolic constraints are short despite the size of the box.
+
+\subsection{Checking time and composition}
+
+Lean proofs in \code{Rules.lean} establish the interval equivalence for one link and for a finite collection with witnessed extrema, the clipped optimum, phase elimination, the active-region slope and the floor conversion. They also establish a bound on execution prefixes, an abstract rollback rule and the final handoff implication. The generated deadline theorem takes a list of actual instruction costs bounded in length by the emitted program. A concrete instance checks its numeric assumptions, the configured phase and, for distributed profiles, the optimal skew frontier. The general theorems and per-program proofs use the Lean standard library.
+
+For independent tasks on one nonpreemptive lane the compiler can additionally check pairwise reservations. Let two periods be $P,Q$, phases $a,b$ and reserved lengths $R,S$. Put $g=\gcd(P,Q)$ and $d=(b-a)\bmod g$. By B\'ezout's identity, possible start differences form one residue class modulo $g$. Any integer solution can be advanced by whole common periods until both release counts are nonnegative. The half-open windows stay disjoint exactly when $d\ge R$ and $g-d\ge S$. This checker assumes common time and fixed reservations. We test it by enumeration. It is separate from the Lean communication result.
+
+\subsection{Placement among fixed reservations}
+
+When an update shares a processor with fixed tasks, Eq.~\eqref{eq:capacity} gives an upper bound. The communication interval may contain holes created by the other reservations. Rather than expand a potentially large common period, we can skip entire forbidden intervals.
+
+Let a fixed peer start at phase $a$ and reserve $b$ ticks. For a candidate of length $R$ at phase $x$, write $d=(x-a)\bmod g$, using the greatest common divisor of their periods as above. If $b+R>g$, the pair cannot fit. Otherwise define
+\begin{equation}
+ h(d)=
+ \begin{cases}
+ b-d & d<b,\\
+ g-d+b & d>g-R,\\
+ 0 & \text{otherwise.}
+ \end{cases}
+ \label{eq:jump}
+\end{equation}
+This advances to the first admissible residue for that peer. The first case moves past its current slot, the second past the next slot, and the third permits the current phase. The Lean lemma \code{first\_gap} checks the one-peer step and exclusion of every smaller nonnegative displacement.
+
+Start at the lower end of Eq.~\eqref{eq:window}. Take the maximum prescribed advance over all peers. If it is zero, every peer admits the candidate. Otherwise a peer attaining the maximum excludes every earlier point in that step. Recompute the residues after each advance. By induction the search skips no feasible phase and returns the earliest one or passes the upper endpoint. The implementation returns an inconclusive result after 100,000 iterations. Shortening a candidate weakly relaxes all constraints. Binary search over the bounded instruction count therefore yields the largest feasible length. This argument assumes fixed peer phases and unchanged per-instruction costs.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=.98\columnwidth]{figures/lane.pdf}
+\caption{A phase range and three execution slots. The first row shows legal start times for the original task. The next two rows show reserved time. The fourth row is the longest replacement slot, including jitter, compatible with the fixed tasks and the communication constraints.}
+\label{fig:lane}
+\end{figure}
+
+In Fig.~\ref{fig:lane} the thermal controller occupies $[150,208)$ every 10,000\us{} and the filter occupies $[330,384)$ every 500\us{}. The original 74\us{} slot cannot fit between the first permitted start at 115 and the thermal release at 150. It can start at 208. The next reservation leaves 122\us{}, including 20\us{} jitter and 20\us{} combined fixed and tail costs. This gives 41 instructions. At that size the worst axis age is $208+122+40+15=385$\us{}, within the 420\us{} limit. A 42nd instruction would extend into the filter's slot. Starting after the filter cannot meet the age limit.
+
+\subsection{Target execution}
+
+The compiler and scan kernel are written in Rust. The kernel uses \code{no\_std} with no allocator. Code generation packages the immutable listing, constants and kernel into a standalone Rust crate. For WebAssembly the crate exports byte accessors, \code{begin} and \code{finish}. Its caller supplies status and time. The tested guest modules have zero imports and two 64\,KiB pages of linear memory with equal minimum and maximum. The instance is single-threaded. A separate allocating WebAssembly module runs the compiler and simulator in a web browser.
+
+For programmable automation controllers, a process-image adapter reads packed bits and little-endian 16- or 32-bit signed words from immutable host frames. The oldest reported age controls the gate. The host must supply an independent expected generation and trustworthy health indications. The simulation includes one delayed generation, one stale sample, one invalid driver status and one late decision in twelve invocations. Each of these four faults produces the fallback command. A physical bus, its distributed clock and device latch are outside this experiment.
+
+\section{Evaluation}
+\label{sec:eval}
+
+\subsection{Design and comparison criteria}
+
+We keep three evidence sources separate. A factorial calculation tests the timing inequalities. A differential experiment tests implementations of the scans. An observational experiment asks whether an ordinary desktop satisfies the assumed host budget. The repository includes inputs, raw rows and scripts~\cite{release}.
+
+The timing study holds the diverter's 17 instructions, deadline 180, fixed cost 10, tail 10, phase 180, eye contract and axis minimum delay 65 constant. Table~\ref{tab:grid} gives the Cartesian product. Values were chosen to include short and long periods, both active age and active overwrite constraints, and operating points on both sides of the local deadline. All runs use ample kernel workspace.
+
+\begin{table}[t]
+\centering
+\caption{Timing design. Times are in microseconds.}
+\label{tab:grid}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Parameter & Levels\\
+\midrule
+Period $T$ & 250, 1000\\
+Age limit $F$ & 240, 360, 420, 1200\\
+Jitter $J$ & 0, 20, 60, 120\\
+Price $K$ & 1, 2, 4, 8\\
+Axis epoch $s$ & $-160,-80,-40,0,40$\\
+Axis latest delay $b$ & 100, 160, 220, 280\\
+Clock error $r$ & 0, 15, 40\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The local criterion tests $R\le D$. The fixed-phase criterion adds Eq.~\eqref{eq:window} at $x=180$. The movable-phase criterion asks whether any integer phase satisfies all constraints. An independent Python implementation enumerates $x=0,\ldots,T-1$ and evaluates event order and age at adverse endpoints. It also recomputes the instruction ceiling by taking the maximum over eligible phases. Enumeration avoids using the closed-form phase optimizer. Both implementations share the same model assumptions. A smaller regression test additionally enumerates intermediate event times, including simultaneous reads and writes.
+
+\subsection{Which conflicts can a phase change resolve?}
+
+The two implementations agree on all 7,680 configurations, encompassing 4,800,000 tested phases. The local criterion admits 6,240 configurations. Of these, 1,561 satisfy all constraints at phase 180 and 2,962 admit some phase. Retiming therefore recovers 1,401 cases, or 29.9\% of the 4,679 local passes that failed at the original phase. The remaining 3,278 have no common phase.
+
+Of the 4,679 fixed-phase rejections among local passes, 1,547 fail only arrival, 1,187 fail only age and 365 fail only overwrite. A further 1,580 fail two or more conditions. A checker that only tests for stale data would overlook an early read that sees the previous generation. A checker that only waits for arrival would overlook the age of an already delivered message.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=.98\columnwidth]{figures/grid.pdf}
+\caption{Local passes grouped by maximum age. At 240\us{}, only 24 cases fit the original phase and 82 more can be recovered. At 1,200\us{}, 359 still have no common phase because relaxing age cannot remove every arrival or overwrite conflict.}
+\label{fig:grid}
+\end{figure}
+
+Fig.~\ref{fig:grid} separates the effect of age from that of the local deadline. At each age level the same 1,560 configurations pass the local criterion. Increasing the limit from 240 to 1,200 raises movable-phase passes from 106 to 1,201. Reducing the period from 1,000 to 250 leaves 3,120 local passes in each group but drops movable-phase passes from 1,766 to 1,196. With fewer ticks before the next publication, the overwrite constraint matters more.
+
+The design also lets us vary clock uncertainty independently of the local deadline. For radii 0, 15 and 40 the numbers of feasible configurations are respectively 1,231, 1,036 and 695 out of 2,080 local passes each. These counts describe the selected design exactly. They cannot be extrapolated to a population of control systems. In particular, changing the baseline phase changes the number recovered by retiming.
+
+\subsection{Holding two neighbouring tasks fixed}
+
+For each grid point we added the two reservations in Fig.~\ref{fig:lane} and allowed the diverter to move. The comparator expands their schedules into a Boolean occupancy calendar. For every candidate phase it takes the least time until a blocked tick across all its releases in 10,000\us{}, including wrap across the boundary. This covers the common period because both candidate periods divide 10,000. It checks the earliest feasible phase and, for admitted tasks, the maximum instruction count. There were no disagreements or search cutoffs.
+
+The fixed reservations leave 1,809 feasible configurations out of the 2,962 with a free communication phase. For period 250, the count falls from 1,196 to 553. For period 1,000 it falls from 1,766 to 1,256. These differences arise from one selected background schedule. The comparator does not move the other tasks or search for a globally optimal allocation.
+
+\subsection{Functional checks and negative controls}
+
+Lean 4.19.0 accepted both generated files for all five example programs. Z3 4.15.3 returned a satisfiable domain and no violation in each case. The finite explorer visited two states and 16 transitions for the diverter. Replacing its assertion by a prohibition on all opening produced a two-scan counterexample. Both rows have detection and readiness set, with blockage clear. The first sets the state and the second opens the gate.
+
+The negative controls also changed an emitted minimum to a maximum, inserted a forward register reference, reduced the asserted listing length, lowered the claimed deadline to 73\us{} and raised the claimed frontier to 104\us{}. The corresponding Lean files failed. Tightening the limiter's inclusive lower bound to a strict inequality failed in Lean and produced a satisfiable counterexample query in Z3. Replacing its precondition by false made both SMT queries unsatisfiable, illustrating the importance of inspecting the first answer.
+
+\begin{table}[t]
+\centering
+\caption{Scan outcomes in the differential test. Other includes invalid status, sequence, input, clock and precondition failures.}
+\label{tab:diff}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Task & Accepted & Late & Stale & Other\\
+\midrule
+\inputrows scans.tex
+\bottomrule
+\end{tabular}
+\end{table}
+
+We tested the generated Rust and WebAssembly controllers on the same sequences against independently written JavaScript equations. Each sequence comprises 10,000 rows driven by a deterministic generator. The input generator includes counter wrap, malformed inputs, reversed limits, invalid status, age and deadline boundaries, clock reversal and large unsigned values. The test compares the fault code and every byte of the 128-byte output for every row. Each implementation maintains its own state through the sequence. We did not compare internal state byte for byte.
+
+All 50,000 rows agreed. Table~\ref{tab:diff} reports the mix of outcomes. Both compiled targets share the Rust kernel. The independent equations can reveal common mistakes in that kernel, subject to the quality of the oracle and the chosen inputs. The comparison provides regression evidence and leaves untested programs and behaviours open.
+
+\subsection{A desktop test of host assumptions}
+
+We used an ordinary Windows x86-64 process with Rust 1.90.0 release code, without requesting real-time scheduling. Three runs each targeted 5,000 absolute releases spaced 1\,ms apart. The worker sleeps for the remaining interval and catches up without skipping targets. A constant, fresh in-memory input isolates the host and the kernel from external transport. The probe records monotonic time at wake-up, immediately before the final guard and after exposing the in-memory output. It buffers observations until the run ends.
+
+\begin{table}[t]
+\centering
+\caption{Observed wake delay in microseconds and scan counts. Percentiles use nearest ranks. The last column counts late rejections.}
+\label{tab:wake}
+\setlength{\tabcolsep}{3.6pt}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Run & Median & 99th & Maximum & $>20$\us{} & Late\\
+\midrule
+\inputrows desktop.tex
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=.98\columnwidth]{figures/wake.pdf}
+\caption{Fraction of releases with wake delay above each threshold. The dashed lines mark the assumed 20\us{} start allowance and the 170\us{} latest guard time. Wake-up alone exhausted the latter on 9,306 of 15,000 releases.}
+\label{fig:wake}
+\end{figure}
+
+Table~\ref{tab:wake} and Fig.~\ref{fig:wake} show why a fast scan cannot establish the host assumptions. Median preparation took 0.5\us{}, yet median wake delay was 247.6\us{}. Wake delay exceeded 20\us{} in 14,934 cases. Preparation exceeded the combined 44\us{} fixed and instruction allowance five times. One observed tail took 20.5\us{}, violating the 10\us{} reservation. The host therefore failed all three stage bounds at least once.
+
+The guard rejected 9,373 scans as late. Measured completion exceeded 180\us{} on 8,759 iterations, all of which had been rejected. The counts differ because the guard reserves the entire tail even if the actual return is faster. An accepted command can still miss a deadline if its actual tail exceeds the reservation. In the single observed tail violation, the guard read occurred only 47.9\us{} after release, leaving enough time on that occasion.
+
+Measurements include instrumentation and scheduling interruptions. Adjacent wake delays are dependent because a long delay can make several releases overdue. Power states and competing work were uncontrolled. The record establishes counterexamples on one host. It cannot provide a general operating-system comparison or a worst-case bound. There was no live fieldbus, interprocess transport or actuator in this test.
+
+\section{Limits and Deployment Implications}
+
+The most important assumption is the designated generation. A mailbox that discards old messages, a queue that preserves all messages and a sampler allowed to use either of two generations pose different questions. Our interval is exact for a single latest-value mailbox with the prescribed assignment. A different rate or a requirement to choose the freshest \emph{available} generation would require a new association analysis. Shared clocks can correlate endpoint choices, making the independent box conservative.
+
+The 1,280-byte workspace does not bound total memory. The two-page Wasm configuration bounds guest linear memory for the tested modules. The execution engine, the host and the stack still need independent analysis. No measured latency calibrates $K$. A new instruction mix, compiler, processor or deployment can invalidate that bound even at the same listing length.
+
+The trust boundary includes source parsing and lowering, the encoding of the listing for Lean, the host's byte layout, Rust execution, the compilation toolchain and the target. The conversion check constrains the formula for a given list. Two translations could agree on an incorrect list. A future validation step could decode the deployed representation independently and connect its execution to the register model. A separate target analysis must supply upper costs and bounds on scheduler interference.
+
+A programmable automation controller would also need coherent process images, trustworthy timestamps and session identities, checks on network health, a bounded driver tail and an independent watchdog. If the required endpoint is physical actuation, the host must budget through the device latch. A fallback computed by a late thread may itself be late. Testing the path from communication loss to a physical safe state remains an engineering task.
+
+\section{Conclusion}
+
+A local deadline tells an engineer how much elapsed time is left. For a periodic consumer, the arrival of the last required message and the expiry of the oldest sample also constrain a software update. In the stated common-period model three extrema determine the phase interval. Its earliest feasible point gives the largest admissible work budget. In the diverter example the same deadline permits 70 instructions at 15\us{} clock uncertainty and only 20 at 100\us{}. The desktop probe demonstrates why these conditional conclusions need an explicit way to reject a deployment profile.
+
+\section*{Availability and disclosure}
+The source, generated proof examples, instructions for reproduction and recorded results accompany the versioned release~\cite{release}. A browser workbench is available at \url{https://ox24.github.io/clockwing/}. This independent preprint has not undergone peer review. OpenAI Codex assisted with the design, source review, implementation, proofs, experiments, figures and manuscript. The automated checks described above do not constitute independent scientific review or safety certification.
+
+\newpage
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+\end{document}

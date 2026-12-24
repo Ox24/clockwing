@@ -42,6 +42,9 @@ The compiled diverter costs 17 instructions. Freeze that program, its 180 µs de
 | All conditions at some phase | 2,962 |
 | Recovered by phase change | 1,401 |
 | Local pass with no usable phase | 3,278 |
+| Usable phase around two fixed peers | 1,809 |
+
+The final comparison inserts the consumer into a calendar with two fixed reservations. A thermal controller occupies [150,208) every 10,000 µs, and a filter occupies [330,384) every 500 µs. The independent Python implementation marks busy ticks over two calendar periods, then checks every phase and the next busy tick across a common period. In the CSV, −1 denotes no placement for the 17-instruction task. The lane ceiling is recorded only for admitted candidates and uses zero as a sentinel otherwise.
 
 The grid weights its factors uniformly by design. Counts describe the chosen levels. They are neither field failure rates nor samples drawn from a plant population. No inferential test is applied.
 
