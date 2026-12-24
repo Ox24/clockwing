@@ -17,7 +17,7 @@ import review
 
 
 def prepare():
-    run = subprocess.run(["lake", "build", "ReviewInput", "Contract"], cwd=review.ROOT,
+    run = subprocess.run(["lake", "build", "ReviewInput", "Contract", "Intervals"], cwd=review.ROOT,
                          capture_output=True, timeout=600)
     if run.returncode:
         raise review.Rejected((run.stdout + run.stderr).decode("utf-8", "replace")[-2000:])

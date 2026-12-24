@@ -1,0 +1,238 @@
+use super::*;
+
+impl Builder<'_> {
+    pub(super) fn bin(&mut self, op: Bin, x: Atom, y: Atom, line: usize) -> Check<Atom> {
+        let ty = x.ty.binary(op, y.ty)?;
+        if let (Source::Const(l), Source::Const(r)) = (x.source, y.source) {
+            return Ok(Atom::literal(
+                op.apply(l, r).ok_or("invalid constant arithmetic")?,
+                ty.bit,
+            ));
+        }
+        let a = self.slot(x, line)?;
+        let b = self.slot(y, line)?;
+        self.emit(Op::Binary(op, a, b), ty, line)
+    }
+    pub(super) fn invert(&mut self, x: Atom, line: usize) -> Check<Atom> {
+        x.boolean()?;
+        match x.source {
+            Source::Const(v) => Ok(Atom::literal(1 - v, true)),
+            Source::Reg(i) => self.emit(Op::Not(i), BOOL, line),
+        }
+    }
+    pub(super) fn conditions(
+        &mut self,
+        guard: Atom,
+        pred: Atom,
+        line: usize,
+    ) -> Check<(Atom, Atom)> {
+        pred.boolean()?;
+        let no = self.invert(pred, line)?;
+        if guard == truth() {
+            return Ok((pred, no));
+        }
+        Ok((
+            self.bin(Bin::And, guard, pred, line)?,
+            self.bin(Bin::And, guard, no, line)?,
+        ))
+    }
+    pub(super) fn choose(&mut self, c: Atom, a: &Data, b: &Data, line: usize) -> Check<Data> {
+        c.boolean()?;
+        if !a.is_like(b) {
+            return Err("different types on conditional paths".into());
+        }
+        if a == b || c.source == Source::Const(1) {
+            return Ok(a.clone());
+        }
+        if c.source == Source::Const(0) {
+            return Ok(b.clone());
+        }
+        match (a, b) {
+            (Data::One(x), Data::One(y)) => {
+                let ty = Ty {
+                    bit: x.ty.bit,
+                    lo: x.ty.lo.min(y.ty.lo),
+                    hi: x.ty.hi.max(y.ty.hi),
+                };
+                let pred = self.slot(c, line)?;
+                let yes = self.slot(*x, line)?;
+                let no = self.slot(*y, line)?;
+                Ok(Data::One(self.emit(Op::Select(pred, yes, no), ty, line)?))
+            }
+            (Data::Array(a), Data::Array(b)) => Ok(Data::Array(
+                a.iter()
+                    .zip(b)
+                    .map(|(x, y)| self.choose(c, x, y, line))
+                    .collect::<Check<_>>()?,
+            )),
+            (Data::Record(n, a), Data::Record(_, b)) => {
+                let fields = a
+                    .iter()
+                    .zip(b)
+                    .map(|((name, x), (_, y))| Ok((name.clone(), self.choose(c, x, y, line)?)))
+                    .collect::<Check<_>>()?;
+                Ok(Data::Record(n.clone(), fields))
+            }
+            _ => Err("incompatible branches".into()),
+        }
+    }
+    pub(super) fn bounds(&self, idx: Atom, n: usize) -> Check<()> {
+        if idx.integer()?.ty.lo < 0 || idx.ty.hi >= n as i32 {
+            Err(format!(
+                "index range [{}..={}] escapes array of length {n}",
+                idx.ty.lo, idx.ty.hi
+            ))
+        } else {
+            Ok(())
+        }
+    }
+    fn indexed(&mut self, data: Data, idx: Atom, line: usize) -> Check<Data> {
+        let Data::Array(xs) = data else {
+            return Err("indexing requires an array".into());
+        };
+        self.bounds(idx, xs.len())?;
+        if let Source::Const(i) = idx.source {
+            return Ok(xs[i as usize].clone());
+        }
+        let mut v = xs[0].clone();
+        for (i, x) in xs.into_iter().enumerate().skip(1) {
+            let test = self.bin(Bin::Eq, idx, Atom::literal(i as i32, false), line)?;
+            v = self.choose(test, &x, &v, line)?;
+        }
+        Ok(v)
+    }
+    pub(super) fn expr(&mut self, x: &Expr, env: &Env, guard: Atom) -> Check<Data> {
+        self.spend()?;
+        self.level += 1;
+        if self.level > 64 {
+            return Err("nested expressions across calls exceed 64 levels".into());
+        }
+        let v = self.term(x, env, guard).map_err(|why| located(x.line, why));
+        self.level -= 1;
+        v
+    }
+    fn term(&mut self, x: &Expr, env: &Env, guard: Atom) -> Check<Data> {
+        let line = x.line;
+        let v = match &x.node {
+            Node::Const(v) => v.clone(),
+            Node::Name(n) => env
+                .get(n)
+                .or_else(|| self.module.constants.get(n))
+                .cloned()
+                .ok_or_else(|| format!("unknown value '{n}'"))?,
+            Node::Array(xs) => {
+                let mut out = vec![];
+                let mut count = 0;
+                for child in xs {
+                    let val = self.expr(child, env, guard)?;
+                    count += val.size();
+                    if count > MAX_AGGREGATE {
+                        return Err("array exceeds 128 scalar fields".into());
+                    }
+                    out.push(val)
+                }
+                Data::array(out)?
+            }
+            Node::Repeat(item, n) => self.expr(item, env, guard)?.repeat(*n)?,
+            Node::Record(name, fields) => {
+                let mut pairs = vec![];
+                let mut count = 0;
+                for (k, e) in fields {
+                    let val = self.expr(e, env, guard)?;
+                    count += val.size();
+                    if count > MAX_AGGREGATE {
+                        return Err("record exceeds 128 scalar fields".into());
+                    }
+                    pairs.push((k.clone(), val));
+                }
+                Data::record(&self.module.types[name], pairs)?
+            }
+            Node::Access(obj, member) => {
+                let a = self.expr(obj, env, guard)?;
+                match member.as_ref() {
+                    Member::Field(f) => a.field(f)?.clone(),
+                    Member::Index(i) => {
+                        let idx = self.expr(i, env, guard)?.scalar()?;
+                        self.indexed(a, idx, line)?
+                    }
+                }
+            }
+            Node::Neg(a) => {
+                let value = self.expr(a, env, guard)?.scalar()?.integer()?;
+                Data::One(self.bin(Bin::Sub, Atom::literal(0, false), value, line)?)
+            }
+            Node::Not(a) => {
+                let value = self.expr(a, env, guard)?.scalar()?;
+                Data::One(self.invert(value, line)?)
+            }
+            Node::Binary(op, a, b) => {
+                let left = self.expr(a, env, guard)?.scalar()?;
+                let right = self.expr(b, env, guard)?.scalar()?;
+                Data::One(self.bin(*op, left, right, line)?)
+            }
+            Node::Choice(c, a, b) => {
+                let test = self.expr(c, env, guard)?.scalar()?.boolean()?;
+                let (yes, no) = self.conditions(guard, test, line)?;
+                let left = self.expr(a, env, yes)?;
+                let right = self.expr(b, env, no)?;
+                self.choose(test, &left, &right, line)?
+            }
+            Node::Call(n, args) if n == "after" => {
+                let [Expr {
+                    node: Node::Name(key),
+                    ..
+                }] = args.as_slice()
+                else {
+                    return Err("after needs a state name".into());
+                };
+                env.get(&format!("after.{key}"))
+                    .cloned()
+                    .ok_or("after requires a state cell in a postcondition")?
+            }
+            Node::Call(name, args) => {
+                let mut values = vec![];
+                let mut count = 0;
+                for arg in args {
+                    let val = self.expr(arg, env, guard)?;
+                    count += val.size();
+                    if count > MAX_AGGREGATE {
+                        return Err("call exceeds 128 scalar arguments".into());
+                    }
+                    values.push(val);
+                }
+                match (name.as_str(), values.as_slice()) {
+                    ("min" | "max", [a, b]) => {
+                        let op = if name == "min" { Bin::Min } else { Bin::Max };
+                        Data::One(self.bin(op, a.scalar()?, b.scalar()?, line)?)
+                    }
+                    ("len", [Data::Array(xs)]) => Data::int(xs.len() as i32),
+                    ("clamp", [x, a, b]) => {
+                        let (lo, hi) = (a.scalar()?.integer()?, b.scalar()?.integer()?);
+                        if lo.ty.hi > hi.ty.lo {
+                            return Err("clamp bounds can be reversed".into());
+                        }
+                        let bottom = self.bin(Bin::Max, x.scalar()?, lo, line)?;
+                        Data::One(self.bin(Bin::Min, bottom, hi, line)?)
+                    }
+                    ("abs", [x]) => {
+                        let a = x.scalar()?.integer()?;
+                        let z = Atom::literal(0, false);
+                        let neg = self.bin(Bin::Sub, z, a, line)?;
+                        let max = self.bin(Bin::Max, a, neg, line)?;
+                        Data::One(self.bin(Bin::Max, z, max, line)?)
+                    }
+                    ("min" | "max" | "clamp" | "len" | "abs", _) => {
+                        return Err(format!("invalid arguments to '{name}'"))
+                    }
+                    _ => {
+                        let id=self.module.functions[..self.index].iter().position(|f|f.name==*name)
+                            .ok_or_else(||format!("unknown function '{name}' — declare it before use, recursion is forbidden"))?;
+                        self.call(id, values, guard, line, false)
+                            .map_err(|why| format!("calling '{name}' — {why}"))?
+                    }
+                }
+            }
+        };
+        Ok(v)
+    }
+}

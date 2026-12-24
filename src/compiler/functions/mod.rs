@@ -1,0 +1,179 @@
+//! Structured programs share the register and value semantics with the
+//! original task language. No function call, loop or pointer reaches the guest.
+use super::{empty, Program, Ty, BOOL};
+use crate::{core::*, Check};
+use std::collections::{BTreeMap, BTreeSet};
+
+mod execute;
+mod lower;
+mod parse;
+mod value;
+pub use execute::evaluate;
+pub use lower::compile;
+use value::{Atom, Data, Source, Type};
+
+const MAX_AGGREGATE: usize = 128;
+const MAX_DEPTH: usize = 32;
+const MAX_REPEAT: usize = 128;
+const MAX_FRAMES: usize = 12;
+const MAX_STEPS: usize = 8192;
+
+/// A callback carries a per-invocation bound only. A periodic schedule and
+/// a minimum interarrival contract are distinct even for equal intervals.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Release {
+    Call,
+    Every,
+    Sporadic,
+}
+
+#[derive(Debug)]
+pub struct FunctionCost {
+    pub name: String,
+    pub line: usize,
+    pub start: usize,
+    pub end: usize,
+    pub budget: Option<usize>,
+}
+
+#[derive(Default)]
+struct Module {
+    types: BTreeMap<String, Type>,
+    constants: BTreeMap<String, Data>,
+    functions: Vec<Function>,
+    entry: Option<Entry>,
+}
+
+struct Entry {
+    name: String,
+    release: Release,
+    separation: u32,
+    deadline: u32,
+    fresh: u32,
+    fallback: Data,
+}
+
+struct Function {
+    name: String,
+    params: Vec<(String, Type)>,
+    output: Type,
+    budget: Option<usize>,
+    requires: Vec<Expr>,
+    ensures: Vec<Expr>,
+    cells: Vec<(String, Type, Data, usize)>,
+    code: Vec<Line>,
+    line: usize,
+}
+
+struct Line {
+    line: usize,
+    action: Action,
+}
+
+enum Action {
+    Bind(String, bool, Option<Type>, Expr),
+    Set(String, Vec<Member>, Option<Bin>, Expr),
+    Check(Expr),
+    For(String, Expr, Option<Expr>, Vec<Line>),
+    If(Expr, Vec<Line>, Vec<Line>),
+    Return(Expr),
+}
+
+enum Member {
+    Index(Expr),
+    Field(String),
+}
+
+struct Expr {
+    line: usize,
+    depth: usize,
+    node: Node,
+}
+
+enum Node {
+    Const(Data),
+    Name(String),
+    Record(String, Vec<(String, Expr)>),
+    Array(Vec<Expr>),
+    Repeat(Box<Expr>, usize),
+    Access(Box<Expr>, Box<Member>),
+    Call(String, Vec<Expr>),
+    Neg(Box<Expr>),
+    Not(Box<Expr>),
+    Binary(Bin, Box<Expr>, Box<Expr>),
+    Choice(Box<Expr>, Box<Expr>, Box<Expr>),
+}
+
+impl Expr {
+    fn new(line: usize, node: Node) -> Check<Self> {
+        use Node::*;
+        let depth = 1 + match &node {
+            Const(_) | Name(_) => 0,
+            Record(_, fields) => fields.iter().map(|(_, x)| x.depth).max().unwrap_or(0),
+            Array(items) | Call(_, items) => items.iter().map(|x| x.depth).max().unwrap_or(0),
+            Repeat(x, _) | Neg(x) | Not(x) => x.depth,
+            Binary(_, a, b) => a.depth.max(b.depth),
+            Choice(c, a, b) => a.depth.max(b.depth).max(c.depth),
+            Access(x, m) => x.depth.max(match m.as_ref() {
+                Member::Index(i) => i.depth,
+                Member::Field(_) => 0,
+            }),
+        };
+        if depth > MAX_DEPTH {
+            return Err(format!(
+                "line {line} — expression nesting exceeds {MAX_DEPTH}"
+            ));
+        }
+        Ok(Self { line, depth, node })
+    }
+}
+
+/// A non-deployed function uses a private analysis image. The zero timing
+/// fields cannot satisfy host admission. No deadline is inferred from them.
+pub(crate) fn definitions(src: &str) -> Check<Vec<Program>> {
+    let m = parse::program(src)?;
+    if let Some(e) = &m.entry {
+        if !m.functions.iter().any(|f| f.name == e.name) {
+            return Err(format!("unknown entry '{}'", e.name));
+        }
+    }
+    m.functions
+        .iter()
+        .map(|f| {
+            let local = Entry {
+                name: f.name.clone(),
+                release: Release::Call,
+                separation: 0,
+                deadline: 0,
+                fresh: 0,
+                fallback: f.output.zero(),
+            };
+            let entry = m
+                .entry
+                .as_ref()
+                .filter(|e| e.name == f.name)
+                .unwrap_or(&local);
+            lower::expand(&m, entry).map_err(|why| format!("{} · {why}", f.name))
+        })
+        .collect()
+}
+
+pub fn check_definitions(src: &str) -> Check<String> {
+    use std::fmt::Write;
+    let programs = definitions(src)?;
+    let mut report = String::new();
+    for p in &programs {
+        writeln!(
+            report,
+            "{} · {} operations · {} parameters after expansion · {} results · {} persistent cells",
+            p.name,
+            p.code.len(),
+            p.inputs.len(),
+            p.outputs.len(),
+            p.states.len()
+        )
+        .unwrap();
+    }
+    report.push_str("Types, ranges, bounded control flow and storage checked for every definition. No contract or timing proof.");
+    Ok(report)
+}

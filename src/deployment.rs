@@ -14,7 +14,7 @@ fn text(path: &Path, limit: usize) -> Check<String> {
     let s = path.to_str().ok_or("expected a UTF-8 path")?;
     String::from_utf8(delivery::binary(s, limit)?).map_err(|_| format!("{s}: expected UTF-8"))
 }
-fn put(dir: &Path, name: &str, data: &[u8]) -> Check<()> {
+pub(super) fn put(dir: &Path, name: &str, data: &[u8]) -> Check<()> {
     let path = dir.join(name);
     let mut f = fs::OpenOptions::new()
         .write(true)

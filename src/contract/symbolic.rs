@@ -188,6 +188,15 @@ pub fn analyze(
     })
 }
 
+pub(super) fn initial_witness(
+    p: &Program,
+    solve: &mut impl FnMut(String) -> Check<String>,
+) -> Check<Vec<i32>> {
+    Ok(ask(p, Scope::Transition, true, false, solve)?
+        .ok_or("no admissible first invocation")?
+        .context)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

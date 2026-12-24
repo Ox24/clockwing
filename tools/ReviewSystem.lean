@@ -3,6 +3,7 @@
    re-evaluates both sides of the claimed one-nanosecond boundary. -/
 import FirstScan
 import ReviewInput
+import Intervals
 set_option autoImplicit false
 set_option maxHeartbeats 32000000
 set_option maxRecDepth 50000

@@ -29,7 +29,9 @@ pub mod lookback;
 mod reach;
 pub mod refine;
 mod timing;
-pub use compiler::{compile, Instance, Program};
+pub use compiler::{
+    check_definitions, compile, evaluate, FunctionCost, Instance, Program, Release,
+};
 pub use reach::{prove, Coverage};
 pub use timing::{analyze, capacity, Link, Profile, Report, Window};
 

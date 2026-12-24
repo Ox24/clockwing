@@ -19,6 +19,11 @@ pub(crate) fn timing(p: &Program, h: &Profile, shared: bool) -> Check<String> {
     let (t, d, f, n) = (p.period, p.deadline, p.fresh, p.code.len());
     let (j, k, b, z, c) = (h.jitter, h.step, h.fixed, h.commit, report.cost);
     let limit = crate::capacity(p, h);
+    let wait = if p.release == crate::Release::Every {
+        0
+    } else {
+        j
+    };
     let mut reactions = String::new();
     for block in &p.blocks {
         if let (Some(budget), Some(latency)) = (block.within, block.latency(t, j)) {
@@ -123,11 +128,11 @@ theorem ceiling (n : Int) (hn : 0 ≤ n) :
     } else {
         writeln!(
             s,
-            "theorem fresh : ({c} : Nat) ≤ {f} := by decide
+            "theorem fresh : ({wait} + {c} : Nat) ≤ {f} := by decide
 #print axioms fresh
 
 theorem ceiling (n : Int) :
-    (n ≤ 256{reactions} ∧ {j} + ({b} + {k} * n + {z}) ≤ {d} ∧ {b} + {k} * n + {z} ≤ {f})
+    (n ≤ 256{reactions} ∧ {j} + ({b} + {k} * n + {z}) ≤ {d} ∧ {wait} + {b} + {k} * n + {z} ≤ {f})
       ↔ n ≤ {limit} := by omega"
         )
         .unwrap();

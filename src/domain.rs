@@ -36,6 +36,7 @@ pub struct Domain<'a> {
 
 impl<'a> Domain<'a> {
     pub fn parse(p: &'a Program, h: &'a Profile, text: &str) -> Check<Self> {
+        p.require_periodic()?;
         if text.len() > 32 * 1024 {
             return Err("domain layout exceeds 32 KiB".into());
         }

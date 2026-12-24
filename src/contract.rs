@@ -10,6 +10,8 @@ pub use finite::{cases, explore};
 #[cfg(not(target_arch = "wasm32"))]
 mod proof;
 #[cfg(not(target_arch = "wasm32"))]
+pub use proof::library;
+#[cfg(not(target_arch = "wasm32"))]
 mod symbolic;
 #[cfg(not(target_arch = "wasm32"))]
 pub use symbolic::{analyze, query};

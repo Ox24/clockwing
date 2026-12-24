@@ -218,12 +218,18 @@ end ClockwingFront
 
 namespace ClockwingFront
 
+/-- A periodic activation, a minimum interarrival bound or an isolated call.
+    The latter carries its deadline in the ABI's unused period field. -/
+inductive Activation | periodic | sporadic | call
+deriving DecidableEq
+
 structure Header where
   name : Nat
   period : Nat
   deadline : Nat
   fresh : Nat
   jitter : Option Nat
+  activation : Activation
 deriving DecidableEq
 
 abbrev Body := List Statement
@@ -259,8 +265,8 @@ def sections (defs : Library) (block : Option Nat) (rev : Body) : Text → Optio
         if let [a,b,.num j] :: rest := rows then
           if a == kw "clock" && b == kw "jitter" then
             guard (j < deadline && j ≤ 2147483647)
-            return ⟨⟨name,per,deadline,fresh,some j⟩,defs.reverse,← rest.mapM statement⟩
-        return ⟨⟨name,per,deadline,fresh,none⟩,defs.reverse,← rows.mapM statement⟩
+            return ⟨⟨name,per,deadline,fresh,some j,.periodic⟩,defs.reverse,← rest.mapM statement⟩
+        return ⟨⟨name,per,deadline,fresh,none,.periodic⟩,defs.reverse,← rows.mapM statement⟩
       | _ => none
 
 end Grammar

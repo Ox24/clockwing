@@ -1,0 +1,316 @@
+//! Value-based lowering. Both arms are total, pure computations. Predicates
+//! guard assertions and a join selects each live result. Arrays and records
+//! disappear before code generation.
+use super::*;
+
+mod expression;
+mod statements;
+
+#[derive(Clone)]
+struct Binding {
+    name: String,
+    writable: bool,
+    limit: Option<Type>,
+    value: Data,
+}
+
+#[derive(Clone, Default)]
+struct Env(Vec<Binding>);
+
+impl Env {
+    fn bind(&mut self, name: &str, value: Data, writable: bool, limit: Option<&Type>) -> Check<()> {
+        if self.0.len() >= 256 {
+            return Err("more than 256 local bindings".into());
+        }
+        if self.0.iter().any(|b| b.name == name) {
+            return Err(format!("duplicate binding '{name}'"));
+        }
+        if let Some(t) = limit {
+            t.accepts(&value)
+                .map_err(|why| format!("binding '{name}' — {why}"))?
+        }
+        self.0.push(Binding {
+            name: name.to_owned(),
+            writable,
+            limit: limit.cloned(),
+            value,
+        });
+        Ok(())
+    }
+    fn get(&self, name: &str) -> Option<&Data> {
+        self.0.iter().find(|b| b.name == name).map(|b| &b.value)
+    }
+}
+
+struct Builder<'m> {
+    module: &'m Module,
+    p: Program,
+    index: usize,
+    steps: usize,
+    stack: usize,
+    level: usize,
+    blocks: usize,
+}
+
+fn located(line: usize, why: String) -> String {
+    if why.starts_with("line ") {
+        why
+    } else {
+        format!("line {line} — {why}")
+    }
+}
+fn port(ty: Ty, at: &mut usize) -> Check<Port> {
+    let start = *at;
+    *at += if ty.bit { 1 } else { 4 };
+    if *at > 128 {
+        return Err("argument or result exceeds 128 bytes".into());
+    }
+    Ok(Port {
+        low: ty.lo,
+        high: ty.hi,
+        bit: ty.bit,
+        at: start as u8,
+    })
+}
+fn truth() -> Atom {
+    Atom::literal(1, true)
+}
+
+impl Builder<'_> {
+    fn spend(&mut self) -> Check<()> {
+        self.steps += 1;
+        if self.steps > MAX_STEPS {
+            Err("function expansion exceeded 8,192 steps".into())
+        } else {
+            Ok(())
+        }
+    }
+    fn emit(&mut self, op: Op, ty: Ty, line: usize) -> Check<Atom> {
+        let id = self
+            .p
+            .code
+            .len()
+            .try_into()
+            .map_err(|_| format!("line {line} — expanded program exceeds 256 instructions"))?;
+        self.p.code.push(op);
+        self.p.lines.push(line);
+        Ok(Atom {
+            ty,
+            source: Source::Reg(id),
+        })
+    }
+    fn slot(&mut self, a: Atom, line: usize) -> Check<u8> {
+        match a.source {
+            Source::Reg(i) => Ok(i),
+            Source::Const(k) => {
+                let i = self.p.code.len() as u8;
+                self.emit(Op::Const(k), a.ty, line)?;
+                Ok(i)
+            }
+        }
+    }
+    fn compile(&mut self, entry: &Entry) -> Check<()> {
+        let (index, f) = self
+            .module
+            .functions
+            .iter()
+            .enumerate()
+            .find(|(_, f)| f.name == entry.name)
+            .ok_or_else(|| format!("unknown entry '{}'", entry.name))?;
+        f.output
+            .accepts(&entry.fallback)
+            .map_err(|why| format!("invalid fallback — {why}"))?;
+        self.p.name = f.name.clone();
+        self.p.period = entry.separation;
+        self.p.release = entry.release;
+        self.p.deadline = entry.deadline;
+        self.p.fresh = entry.fresh;
+        let mut offset = 0;
+        let mut args = vec![];
+        for (name, t) in &f.params {
+            let value = t.instantiate(name, &mut |key, ty| {
+                let q = port(ty, &mut offset)?;
+                self.p.inputs.push((key.to_owned(), q));
+                self.emit(Op::Input(q), ty, f.line)
+            })?;
+            args.push(value);
+        }
+        let mut offset = 0;
+        let mut fallback = entry.fallback.atoms().into_iter();
+        f.output.instantiate("result", &mut |key, ty| {
+            let q = port(ty, &mut offset)?;
+            self.p.outputs.push((key.to_owned(), q));
+            let x = fallback.next().ok_or("missing fallback")?;
+            q.write(&mut self.p.fallback, x.number()?);
+            Ok(x)
+        })?;
+        self.call(index, args, truth(), f.line, true)?;
+        Ok(())
+    }
+    fn state(&mut self, f: &Function, env: &mut Env) -> Check<()> {
+        for (name, ty, init, line) in &f.cells {
+            let mut initial = init.atoms().into_iter();
+            let current = ty.instantiate(name, &mut |key, ty| {
+                let k = self.p.states.len();
+                if k >= STATES {
+                    return Err("persistent state exceeds 16 scalar cells".into());
+                }
+                self.p.states.push(key.to_owned());
+                self.p.state_ranges.push((ty.lo, ty.hi));
+                self.p.initial[k] = initial.next().ok_or("missing initial value")?.number()?;
+                self.emit(Op::Old(k as u8), ty, *line)
+            })?;
+            env.bind(name, current, true, Some(ty))?;
+        }
+        Ok(())
+    }
+    fn publish(
+        &mut self,
+        f: &Function,
+        after: &Env,
+        checks: &mut Env,
+        value: &Data,
+        line: usize,
+    ) -> Check<Data> {
+        let mut old_index = 0;
+        for (name, ty, _, _) in &f.cells {
+            let mut items = after
+                .get(name)
+                .ok_or("lost a state binding")?
+                .atoms()
+                .into_iter();
+            let staged = ty.instantiate(name, &mut |_, ty| {
+                let a = items.next().ok_or("missing next-state value")?;
+                let reg = self.slot(a, line)?;
+                let k = old_index;
+                old_index += 1;
+                self.emit(Op::Next(k, reg), ty, line)
+            })?;
+            checks.bind(&format!("after.{name}"), staged, false, None)?;
+        }
+        let mut items = value.atoms().into_iter().enumerate();
+        f.output.instantiate("result", &mut |_, ty| {
+            let (j, a) = items.next().ok_or("missing return value")?;
+            let reg = self.slot(a, line)?;
+            self.emit(Op::Write(self.p.outputs[j].1, reg), ty, line)
+        })
+    }
+    fn call(
+        &mut self,
+        index: usize,
+        args: Vec<Data>,
+        guard: Atom,
+        line: usize,
+        root: bool,
+    ) -> Check<Data> {
+        if self.stack >= MAX_FRAMES || self.p.functions.len() >= 128 {
+            return Err("expansion exceeds 12 nested calls or 128 total calls".into());
+        }
+        let f = &self.module.functions[index];
+        if !root && !f.cells.is_empty() {
+            return Err(format!("'{}' owns state and must be an entry", f.name));
+        }
+        let start = if root { 0 } else { self.p.code.len() };
+        let record = self.p.functions.len();
+        self.p.functions.push(FunctionCost {
+            name: f.name.clone(),
+            line,
+            start,
+            end: start,
+            budget: f.budget,
+        });
+        let previous = self.index;
+        self.index = index;
+        self.stack += 1;
+        let mut scope = Env::default();
+        if args.len() != f.params.len() {
+            return Err(format!("'{}' expects {} arguments", f.name, f.params.len()));
+        }
+        for ((key, ty), val) in f.params.iter().zip(args) {
+            scope.bind(key, val, false, Some(ty))?;
+        }
+        if root {
+            self.state(f, &mut scope)?
+        }
+        for x in &f.requires {
+            let claim = self.expr(x, &scope, guard)?.scalar()?.boolean()?;
+            self.obligation(
+                claim,
+                guard,
+                x.line,
+                if root { Op::Require } else { Op::Assert },
+            )?;
+        }
+        let mut checks = scope.clone();
+        let data = self
+            .block(&f.code, &mut scope, guard, true)?
+            .ok_or_else(|| format!("function '{}' needs a return on every path", f.name))?;
+        f.output
+            .accepts(&data)
+            .map_err(|why| format!("return from '{}' — {why}", f.name))?;
+        let result = if root {
+            let at = f.code.last().map_or(f.line, |s| s.line);
+            self.publish(f, &scope, &mut checks, &data, at)?
+        } else {
+            data
+        };
+        checks.bind("result", result.clone(), false, None)?;
+        for x in &f.ensures {
+            let claim = self.expr(x, &checks, guard)?.scalar()?.boolean()?;
+            self.obligation(
+                claim,
+                guard,
+                x.line,
+                if root { Op::Ensure } else { Op::Assert },
+            )?;
+        }
+        let end = self.p.code.len();
+        self.p.functions[record].end = end;
+        if let Some(cap) = f.budget {
+            if end - start > cap {
+                return Err(format!(
+                    "'{}' uses {} operations, over its budget of {cap}",
+                    f.name,
+                    end - start
+                ));
+            }
+        }
+        self.stack -= 1;
+        self.index = previous;
+        Ok(result)
+    }
+    fn obligation(&mut self, claim: Atom, guard: Atom, line: usize, op: fn(u8) -> Op) -> Check<()> {
+        let check = match guard.source {
+            Source::Const(1) => claim,
+            Source::Const(_) => truth(),
+            _ => {
+                let inactive = self.invert(guard, line)?;
+                self.bin(Bin::Or, inactive, claim, line)?
+            }
+        };
+        let reg = self.slot(check, line)?;
+        self.emit(op(reg), BOOL, line)?;
+        Ok(())
+    }
+}
+
+pub(super) fn expand(module: &Module, entry: &Entry) -> Check<Program> {
+    let mut b = Builder {
+        module,
+        p: empty().p,
+        index: 0,
+        steps: 0,
+        stack: 0,
+        level: 0,
+        blocks: 0,
+    };
+    b.compile(entry)?;
+    Ok(b.p)
+}
+
+pub fn compile(src: &str) -> Check<Program> {
+    let module = parse::program(src)?;
+    let entry=module.entry.as_ref().ok_or(
+        "this is a function library — use 'clockwing eval' to call a function or add an entry with a deadline and fallback")?;
+    expand(&module, entry)
+}

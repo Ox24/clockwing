@@ -59,6 +59,34 @@ impl Program {
     /// The intermediate representation with source and storage locations.
     pub fn listing(&self) -> String {
         let mut s = String::new();
+        if !self.functions.is_empty() {
+            writeln!(
+                s,
+                "{} · {:?} · deadline {} us",
+                self.name, self.release, self.deadline
+            )
+            .unwrap();
+            for c in &self.functions {
+                let cap = c.budget.map_or(String::new(), |n| format!(" / {n}"));
+                writeln!(
+                    s,
+                    "fn {}  line {}  slots {}..{}  {}{} ops",
+                    c.name,
+                    c.line,
+                    c.start,
+                    c.end,
+                    c.end - c.start,
+                    cap
+                )
+                .unwrap();
+            }
+            for (name, q) in &self.inputs {
+                writeln!(s, "argument {name}  offset {}", q.at).unwrap()
+            }
+            for (name, q) in &self.outputs {
+                writeln!(s, "return {name}  offset {}", q.at).unwrap()
+            }
+        }
         for call in &self.instances {
             let ports = |pairs: &[(String, u8)]| {
                 pairs
@@ -80,7 +108,7 @@ impl Program {
             )
             .unwrap();
         }
-        if !self.instances.is_empty() {
+        if !self.instances.is_empty() || !self.functions.is_empty() {
             for (i, name) in self.states.iter().enumerate() {
                 writeln!(s, "cell {i}  {name} = {}", self.initial[i]).unwrap();
             }

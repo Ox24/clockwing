@@ -11,10 +11,12 @@ const HELP: &str = concat!(
     "Clockwing ",
     env!("CARGO_PKG_VERSION"),
     "   times in microseconds
-  clockwing check TASK HOST
+  clockwing eval FILE 'function(args)' [...]
+  clockwing check FILE [HOST]
   clockwing guard TASK HOST [--rtl | --lean | --verify | --replay TRACE]
   clockwing guard TASK HOST --limits MAX_OFFER_GAP MAX_HELD_AGE
-  clockwing verify TASK HOST   (requires lean and z3 on PATH)
+  clockwing verify FILE [--lean | --check Library.lean]
+  clockwing verify FILE HOST [--emit NEW_DIR]   (requires lean and z3 on PATH)
   clockwing audit TASK HOST OBSERVATIONS.csv
   clockwing schedule TASK HOST [TASK HOST ...]
   clockwing system FILE.cws [--verify | --lean | --emit NEW_DIR | --check DIR]
@@ -113,7 +115,7 @@ fn verify(p: &clockwing_lang::Program, h: &Profile) -> Check<String> {
     {
         return Err("missing expected Lean declarations".into());
     }
-    Ok(format!("{}Z3 · feasible initialization, no one-step violation\nLean · layout, controller image, scan and timing obligations checked\nThese results depend on the IR translation and supplied host bounds.\n{scan}{timing}",report.display(p,h)))
+    Ok(format!("{}Z3 · feasible initialization, no one-step violation\nLean · layout, executable image, functional and timing obligations checked\nThese results depend on the IR translation and supplied host bounds.\n{scan}{timing}",report.display(p,h)))
 }
 fn run(a: &[String]) -> Check<String> {
     if a.is_empty() || a == ["--help"] || a == ["-h"] {
@@ -124,6 +126,9 @@ fn run(a: &[String]) -> Check<String> {
     }
     if a.len() < 2 {
         return Err(HELP.into());
+    }
+    if a[0] == "eval" {
+        return clockwing_lang::evaluate(&read(&a[1])?, &a[2..]);
     }
     if a[0] == "system" {
         return deployment::run(&a[1..]);
@@ -151,11 +156,21 @@ fn run(a: &[String]) -> Check<String> {
         return clockwing_lang::schedule(&pairs);
     }
     let source = read(&a[1])?;
+    if a[0] == "check" && a.len() == 2 {
+        return clockwing_lang::check_definitions(&source);
+    }
+    if a[0] == "verify" && (a.len() == 2 || a[2] == "--lean" || a[2] == "--check") {
+        return delivery::functions(&source, &a[2..]);
+    }
     let p = compile(&source)?;
     let host = || Profile::parse(&read(&a[2])?);
     match (a[0].as_str(), a.len()) {
         ("contract", _) => contracts::run(&p, &source, &a[2..]),
-        ("verify", 3) => verify(&p, &host()?),
+        ("verify", 3) if p.functions.is_empty() => verify(&p, &host()?),
+        ("verify", 3 | 5) => {
+            let profile = read(&a[2])?;
+            delivery::compiled(&p, &source, &profile, &a[3..])
+        }
         ("expand", 3..=5) | ("attest", 4..=6) => {
             let profile = read(&a[2])?;
             let h = Profile::parse(&profile)?;

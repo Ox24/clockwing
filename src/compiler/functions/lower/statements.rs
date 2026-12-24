@@ -1,0 +1,206 @@
+use super::*;
+
+enum Key<'a> {
+    Field(&'a str),
+    Index(Atom),
+}
+
+impl Builder<'_> {
+    fn updated(
+        &mut self,
+        old: &Data,
+        keys: &[Key<'_>],
+        op: Option<Bin>,
+        rhs: &Data,
+        line: usize,
+    ) -> Check<Data> {
+        let Some((head, tail)) = keys.split_first() else {
+            if let Some(bin) = op {
+                return Ok(Data::One(self.bin(
+                    bin,
+                    old.scalar()?,
+                    rhs.scalar()?,
+                    line,
+                )?));
+            }
+            if !old.is_like(rhs) {
+                return Err("assignment changes the type or shape".into());
+            }
+            return Ok(rhs.clone());
+        };
+        match (head, old) {
+            (Key::Field(k), Data::Record(name, fields)) => {
+                let mut values = fields.clone();
+                let (_, v) = values
+                    .iter_mut()
+                    .find(|(name, _)| name == k)
+                    .ok_or_else(|| format!("unknown field '{k}'"))?;
+                *v = self.updated(v, tail, op, rhs, line)?;
+                let updated = Data::Record(name.clone(), values);
+                self.module.types[name].accepts(&updated)?;
+                Ok(updated)
+            }
+            (Key::Index(idx), Data::Array(xs)) => {
+                self.bounds(*idx, xs.len())?;
+                let mut result = xs.clone();
+                if let Source::Const(k) = idx.source {
+                    result[k as usize] = self.updated(&xs[k as usize], tail, op, rhs, line)?;
+                } else {
+                    for (i, item) in xs.iter().enumerate() {
+                        let c = self.bin(Bin::Eq, *idx, Atom::literal(i as i32, false), line)?;
+                        let new = self.updated(item, tail, op, rhs, line)?;
+                        result[i] = self.choose(c, &new, item, line)?;
+                    }
+                }
+                Ok(Data::Array(result))
+            }
+            _ => Err("assignment path does not match the value".into()),
+        }
+    }
+
+    pub(super) fn block(
+        &mut self,
+        lines: &[Line],
+        env: &mut Env,
+        guard: Atom,
+        may_return: bool,
+    ) -> Check<Option<Data>> {
+        self.blocks += 1;
+        if self.blocks > 32 {
+            return Err("nested blocks and continuations exceed 32 levels".into());
+        }
+        let initial = env.0.len();
+        for (i, s) in lines.iter().enumerate() {
+            self.spend()?;
+            let result = self
+                .statement(s, env, guard, may_return, &lines[i + 1..])
+                .map_err(|why| located(s.line, why))?;
+            if result.is_some() {
+                env.0.truncate(initial);
+                self.blocks -= 1;
+                return Ok(result);
+            }
+        }
+        env.0.truncate(initial);
+        self.blocks -= 1;
+        Ok(None)
+    }
+    fn join(&mut self, c: Atom, env: &mut Env, a: &Env, b: &Env, line: usize) -> Check<()> {
+        for ((slot, x), y) in env.0.iter_mut().zip(&a.0).zip(&b.0) {
+            if slot.writable {
+                slot.value = self.choose(c, &x.value, &y.value, line)?;
+            }
+        }
+        Ok(())
+    }
+    fn statement(
+        &mut self,
+        s: &Line,
+        env: &mut Env,
+        guard: Atom,
+        may_return: bool,
+        tail: &[Line],
+    ) -> Check<Option<Data>> {
+        let line = s.line;
+        match &s.action {
+            Action::Bind(n, writable, ty, x) => {
+                let value = self.expr(x, env, guard)?;
+                env.bind(n, value, *writable, ty.as_ref())?;
+            }
+            Action::Set(n, path, op, x) => {
+                let mut keys = vec![];
+                for m in path {
+                    keys.push(match m {
+                        Member::Field(f) => Key::Field(f),
+                        Member::Index(i) => Key::Index(self.expr(i, env, guard)?.scalar()?),
+                    })
+                }
+                let rhs = self.expr(x, env, guard)?;
+                let slot = env
+                    .0
+                    .iter_mut()
+                    .find(|b| b.name == *n)
+                    .ok_or_else(|| format!("unknown local '{n}'"))?;
+                if !slot.writable {
+                    return Err(format!(
+                        "'{n}' is immutable — declare a mutable local with 'var'"
+                    ));
+                }
+                let value = self.updated(&slot.value, &keys, *op, &rhs, line)?;
+                if let Some(t) = &slot.limit {
+                    t.accepts(&value)?
+                }
+                slot.value = value;
+            }
+            Action::Check(x) => {
+                let c = self.expr(x, env, guard)?.scalar()?.boolean()?;
+                self.obligation(c, guard, line, Op::Assert)?;
+            }
+            Action::For(k, x, end, body) => {
+                let data = self.expr(x, env, guard)?;
+                let items = if let Some(y) = end {
+                    let from = data
+                        .scalar()?
+                        .integer()?
+                        .number()
+                        .map_err(|_| "loop start must be constant")?;
+                    let to = self
+                        .expr(y, env, guard)?
+                        .scalar()?
+                        .integer()?
+                        .number()
+                        .map_err(|_| "loop end must be constant")?;
+                    if to <= from || i64::from(to) - i64::from(from) > MAX_REPEAT as i64 {
+                        return Err("loop needs 1 to 128 fixed iterations".into());
+                    }
+                    (from..to).map(Data::int).collect()
+                } else {
+                    let Data::Array(xs) = data else {
+                        return Err("for expects an array or a constant range".into());
+                    };
+                    xs
+                };
+                for v in items {
+                    self.spend()?;
+                    env.bind(k, v, false, None)?;
+                    self.block(body, env, guard, false)?;
+                    env.0.pop();
+                }
+            }
+            Action::Return(x) => {
+                if !may_return {
+                    return Err("return cannot exit a fixed loop".into());
+                }
+                return Ok(Some(self.expr(x, env, guard)?));
+            }
+            Action::If(test, yes, no) => {
+                let c = self.expr(test, env, guard)?.scalar()?.boolean()?;
+                let (on, off) = self.conditions(guard, c, line)?;
+                let (mut a, mut b) = (env.clone(), env.clone());
+                let mut left = self.block(yes, &mut a, on, may_return)?;
+                let mut right = self.block(no, &mut b, off, may_return)?;
+                // A return in exactly one arm makes the suffix run only
+                // under the opposite predicate. Values are still total.
+                if left.is_some() && right.is_none() {
+                    right = self.block(tail, &mut b, off, may_return)?;
+                } else if right.is_some() && left.is_none() {
+                    left = self.block(tail, &mut a, on, may_return)?;
+                } else if left.is_some() && !tail.is_empty() {
+                    return Err("unreachable statements after a returning conditional".into());
+                }
+                self.join(c, env, &a, &b, line)?;
+                match (left, right) {
+                    (Some(x), Some(y)) => return Ok(Some(self.choose(c, &x, &y, line)?)),
+                    (None, None) => (),
+                    _ => {
+                        return Err(
+                            "conditional must return on both paths or continue on both paths"
+                                .into(),
+                        )
+                    }
+                }
+            }
+        }
+        Ok(None)
+    }
+}

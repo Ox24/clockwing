@@ -161,6 +161,7 @@ end GuardInstance"#
 
 impl<'a> Guard<'a> {
     pub fn new(task: &'a Program, host: &Profile) -> Check<Self> {
+        task.require_periodic()?;
         let report = analyze(task, host);
         report.require()?;
         let due = u32::try_from(report.response).map_err(|_| "invalid guard response")?;

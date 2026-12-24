@@ -1,0 +1,152 @@
+/- Reference semantics for a function body. Each branch has its own
+   immutable environment. Both sides are charged. Only a selected path
+   can require an assertion or contribute a result or a state update. -/
+import FunctionValues
+set_option autoImplicit false
+namespace ClockwingFront.Functions
+open ClockwingIR
+
+abbrev Invoke := Nat → List Data → Atom → Emit Data
+
+def callBuiltin (call : Invoke) (n : Nat) (args : List Data) (g : Atom) : Emit Data := do
+  if n == key "min" || n == key "max" then
+    let [x,y] := args | failure
+    let k := if n == key "min" then Binary.min else Binary.max
+    return .one (← binaryOp k (← scalar x) (← scalar y))
+  if n == key "len" then
+    let [.array xs] := args | failure
+    return .one (lit xs.length)
+  if n == key "abs" then
+    let [.one x] := args | failure
+    let neg ← binaryOp .sub (lit 0) x
+    let top ← binaryOp .max x neg
+    return .one (← binaryOp .max (lit 0) top)
+  if n == key "clamp" then
+    let [.one x,.one l,.one h] := args | failure
+    guard (l.ty.hi ≤ h.ty.lo)
+    let low ← binaryOp .max x l
+    return .one (← binaryOp .min low h)
+  call n args g
+
+def eval (m : Table) (call : Invoke) (env : Scope) : Nat → Atom → Term → Emit Data
+  | 0, _, _ => failure
+  | n+1, g, t => do
+    spend
+    let run := eval m call env n g
+    match t with
+    | .val x => return .one x
+    | .read id => need (lookup env id <|> m.consts.lookup id)
+    | .op k x y =>
+      let a ← scalar (← run x)
+      let b ← scalar (← run y)
+      return .one (← binaryOp k a b)
+    | .invert x => return .one (← invert (← scalar (← run x)))
+    | .neg x => return .one (← binaryOp .sub (lit 0) (← scalar (← run x)))
+    | .pick c x y =>
+      let test ← scalar (← run c)
+      let (yes,no) ← paths g test
+      let left ← eval m call env n yes x
+      let right ← eval m call env n no y
+      choose test left right
+    | .member x k => need (field (← run x) k)
+    | .index x i =>
+      let data ← run x
+      indexed data (← scalar (← run i))
+    | .invoke id args =>
+      if id == key "after" then
+        let [.read k] := args | failure
+        return ← need (lookup env (staged k))
+      let values ← args.mapM run
+      guard ((← need (values.mapM atoms)).flatten.length ≤ 128)
+      callBuiltin call id values g
+    | .many x k => need (copies (← run x) k)
+    | .vec xs => need (array (← xs.mapM run))
+    | .record ty fs =>
+      let vals ← fs.mapM fun (k,x) => do return (k,← run x)
+      need (record ty vals)
+
+abbrev Evaluation := Scope → Atom → Term → Emit Data
+abbrev Result := Scope × Option Data
+abbrev RunBody := Scope → Atom → Bool → Commands → Emit Result
+
+def steps (run : Term → Emit Data) (a : Term) (b : Option Term) : Emit (List Data) := do
+  let data ← run a
+  if let some y := b then
+    let start ← need (integral data)
+    let last ← need (integral (← run y))
+    guard (start < last && last-start ≤ 128)
+    return (List.range (last-start).toNat).map fun i => .one (lit (start+Int.ofNat i))
+  let .array xs := data | failure
+  return xs
+
+def assign (m : Table) (run : Term → Emit Data) (env : Scope)
+    (id : Nat) (path : List Part) (op : Option Binary) (x : Term) : Emit Scope := do
+  let positions ← path.mapM fun k => do
+    match k with
+    | .index i => return Position.index (← scalar (← run i))
+    | .field n => return Position.field n
+  let v ← run x
+  guard ((lookup env id).isSome)
+  env.mapM fun b => do
+    if b.id != id then return b
+    guard b.writable
+    let current ← updated m op v positions b.value
+    if let some ty := b.ty then guard (conforms ty current)
+    return {b with value := current}
+
+/-- A returning arm consumes the remainder of the block on the other
+    path only. Locals end at block exit. Nones mean normal fall-through. -/
+def branches (go : RunBody) (env : Scope) (g : Atom) (allow : Bool)
+    (c : Atom) (a b tail : Commands) : Emit Result := do
+  let (on,off) ← paths g c
+  let left ← go env on allow a
+  let right ← go env off allow b
+  let (x,y) ← match left.2,right.2 with
+    | some _, none => do pure (left, ← go right.1 off allow tail)
+    | none, some _ => do pure (← go left.1 on allow tail,right)
+    | some _, some _ => do guard tail.isEmpty; pure (left,right)
+    | none, none => pure (left,right)
+  let common ← join c x.1 y.1
+  match x.2,y.2 with
+  | none,none => return (common,none)
+  | some l,some r => return (common,some (← choose c l r))
+  | _,_ => failure
+
+def execute (m : Table) (ev : Evaluation) (go : RunBody) (g : Atom)
+    (allow : Bool) (env : Scope) (cmd : Command) (tail : Commands) : Emit Result := do
+  spend
+  let run := ev env g
+  match cmd with
+  | .bind k w ty x => return (← insert env k (← run x) w ty,none)
+  | .assign id path op x => return (← assign m run env id path op x,none)
+  | .test x =>
+    obligation .check g (← scalar (← run x))
+    return (env,none)
+  | .loop k a b code =>
+    let items ← steps run a b
+    let vars ← items.foldlM (fun acc item => do
+      spend
+      let frame ← insert acc k item false none
+      let (next,none) ← go frame g false code | failure
+      return next.take acc.length) env
+    return (vars,none)
+  | .exit x =>
+    guard allow
+    return (env,some (← run x))
+  | .branch test a b => branches go env g allow (← scalar (← run test)) a b tail
+
+def sequence (m : Table) (ev : Evaluation) (go : RunBody) (g : Atom)
+    (allow : Bool) (env : Scope) : Commands → Emit Result
+  | [] => pure (env,none)
+  | cmd::tail => do
+    let (next,result) ← execute m ev go g allow env cmd tail
+    if result.isSome then return (next,result)
+    sequence m ev go g allow next tail
+
+def block (m : Table) (ev : Evaluation) : Nat → RunBody
+  | 0 => fun _ _ _ _ => failure
+  | n+1 => fun env g allow code => do
+    let (vars,v) ← sequence m ev (block m ev n) g allow env code
+    return (vars.take env.length,v)
+
+end ClockwingFront.Functions

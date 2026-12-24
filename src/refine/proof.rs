@@ -1,7 +1,7 @@
 //! Standalone artifacts use only Std. The generic prefix is identical for
 //! every program, so batch checking can share it without trusting object files.
 use super::{Bounds, Offer, MAX_BINARY};
-use crate::{analyze, vc, Check, Profile, Program};
+use crate::{analyze, Check, Profile, Program};
 use std::fmt::Write;
 
 const IR: &str = include_str!("../../proofs/IR.lean");
@@ -28,6 +28,7 @@ const MODULES: &[&str] = &[
     include_str!("../../proofs/Clockwing/Refinement.lean"),
     include_str!("../../proofs/Clockwing/Binary.lean"),
     include_str!("../../proofs/Clockwing/Semantics.lean"),
+    include_str!("../../proofs/Intervals.lean"),
     include_str!("../../proofs/Clockwing/Logic.lean"),
     include_str!("../../proofs/Clockwing/Bits.lean"),
     include_str!("../../proofs/Clockwing/IntegerOps.lean"),
@@ -81,7 +82,7 @@ pub(super) fn script(p: &Program, h: &Profile, bytes: &[u8], with_source: bool) 
         return Err("supply a nonempty direct WebAssembly file of at most 64 KiB".into());
     }
     let b = Bounds::new(p, h)?;
-    let scan = vc(p);
+    let scan = crate::vc::build(p, false);
     let timing = crate::emit::timing(p, h, with_source)?;
     let mut s = library();
     if with_source {

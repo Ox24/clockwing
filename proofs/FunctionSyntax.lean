@@ -1,0 +1,219 @@
+/- Structured statements, lexical declarations, contracts and activation.
+   Parse function bodies without executing them. Scopes are checked by the
+   interpreter when an entry calls a definition. -/
+import FunctionExpr
+set_option autoImplicit false
+namespace ClockwingFront.Functions
+open ClockwingIR
+
+inductive Part where
+  | index (x : Term)
+  | field (n : Nat)
+
+inductive Command where
+  | bind (n : Nat) (writable : Bool) (ty : Option Data) (x : Term)
+  | assign (n : Nat) (path : List Part) (op : Option Binary) (x : Term)
+  | test (x : Term)
+  | loop (n : Nat) (a : Term) (b : Option Term) (body : List Command)
+  | branch (c : Term) (yes no : List Command)
+  | exit (x : Term)
+
+abbrev Commands := List Command
+abbrev BlockReader := Seq → Option Commands
+
+structure Function where
+  id : Nat
+  args : Bind
+  out : Data
+  cap : Option Nat
+  pre : List Term
+  post : List Term
+  cells : List (Nat × Data × Data)
+  code : Commands
+
+structure Module where
+  table : Table := {}
+  functions : List Function := []
+  names : List Nat := []
+
+def semicolon : Seq → Option Seq
+  | t::ts => if same (sym ";") t then some ts else none
+  | [] => none
+
+def rhs (m : Table) (xs : Seq) : Option (Term × Seq) := do
+  let (t,rest) ← expr m xs
+  return (t,← semicolon rest)
+
+def initializer (m : Table) (xs : Seq) : Option (Data × Seq) := do
+  let eq :: tail := xs | none
+  guard (same (sym "=") eq)
+  let (x,rest) ← initial m tail
+  return (x,← semicolon rest)
+
+def lhs (m : Table) (rev : List Part) : Seq → Option (List Part × Option Binary × Seq)
+  | [] => none
+  | .arr i :: tail => do lhs m (.index (← closed (expr m) i)::rev) tail
+  | t :: ts => do
+    if same (sym ".") t then
+      let k :: tail := ts | none
+      lhs m (.field (← name k)::rev) tail
+    else
+      guard (rev.length ≤ 8)
+      if same (sym "=") t then return (rev.reverse,none,ts)
+      let op ← if same (sym "+=") t then some Binary.add
+        else if same (sym "-=") t then some .sub
+        else if same (sym "*=") t then some .mul
+        else if same (sym "/=") t then some .div
+        else none
+      return (rev.reverse,some op,ts)
+
+def branch (m : Table) (parse : BlockReader) : Nat → Seq → Option (Command × Seq)
+  | 0, _ => none
+  | n+1, xs => do
+    let (c,.body yes::tail) ← expr m xs | none
+    let a ← parse yes
+    if let e::y::rest := tail then
+      if same (kw "else") e then
+        if let .body no := y then return (.branch c a (← parse no),rest)
+        guard (same (kw "if") y)
+        let (b,ys) ← branch m parse n rest
+        return (.branch c a [b],ys)
+    return (.branch c a [],tail)
+
+def command (m : Table) (parse : BlockReader) (t : Tree) (xs : Seq) : Option (Command × Seq) := do
+  if same (kw "if") t then return ← branch m parse 17 xs
+  if same (kw "for") t then
+    let k :: i :: ys := xs | none
+    guard (same (kw "in") i)
+    let id ← name k
+    let (a,tok::ts) ← expr m ys | none
+    if let .body loop := tok then return (.loop id a none (← parse loop),ts)
+    guard (same (sym "..") tok)
+    let (b,.body loop::rest) ← expr m ts | none
+    return (.loop id a (some b) (← parse loop),rest)
+  if same (kw "assert") t || same (kw "return") t then
+    let (e,rest) ← rhs m xs
+    if same (kw "assert") t then return (.test e,rest)
+    guard rest.isEmpty
+    return (.exit e,[])
+  if same (kw "let") t || same (kw "var") t then
+    let k :: tail := xs | none
+    let (ty,eq::ts) ← annotation m tail | none
+    guard (same (sym "=") eq)
+    let (e,ys) ← rhs m ts
+    return (.bind (← name k) (same (kw "var") t) ty e,ys)
+  let id ← name t
+  let (path,op,ys) ← lhs m [] xs
+  let (e,tail) ← rhs m ys
+  return (.assign id path op e,tail)
+
+def many (m : Table) (parse : BlockReader) : Nat → Commands → BlockReader
+  | _, rev, [] => some rev.reverse
+  | 0, _, _ => none
+  | n+1, rev, t :: xs => do
+    let (x,tail) ← command m parse t xs
+    many m parse n (x::rev) tail
+
+def body (m : Table) : Nat → BlockReader
+  | 0 => fun _ => none
+  | n+1 => fun xs => many m (body m n) xs.length [] xs
+
+def stateRows (m : Table) : Nat → List (Nat × Data × Data) → Seq →
+    Option (List (Nat × Data × Data) × Seq)
+  | 0, _, _ => none
+  | n+1, rev, tag::k::col::ts => do
+    if !same (kw "state") tag then return (rev.reverse,tag::k::col::ts)
+    guard (same (sym ":") col)
+    let (ty,r) ← typeOf m 8 ts
+    let (v,rest) ← initializer m r
+    guard (conforms ty v)
+    stateRows m n ((← name k,ty,v)::rev) rest
+  | _+1, rev, ts => some (rev.reverse,ts)
+
+def conditions (m : Table) (tag : Token) (rev : List Term) : Seq → Option (List Term × Seq)
+  | k :: .body xs :: rest => do
+    if !same tag k then return (rev.reverse,k::.body xs::rest)
+    conditions m tag ((← closed (expr m) xs)::rev) rest
+  | ts => some (rev.reverse,ts)
+
+def function (m : Table) (id : Nat) (xs : Seq) : Option (Function × Seq) := do
+  let .par args :: arrow :: ys := xs | none
+  guard (same (sym "->") arrow)
+  let params ← typed m args
+  let (out,tail) ← typeOf m 8 ys
+  let readCap := fun (ts : Seq) => do
+    if let k :: n :: u :: rest := ts then
+      if same (kw "budget") k then
+        guard (same (kw "ops") u)
+        return (some (← uint m n),rest)
+    return (none,ts)
+  let (cap,ts) ← readCap tail
+  let (pre,rs) ← conditions m (kw "requires") [] ts
+  let (post,.body items::rest) ← conditions m (kw "ensures") [] rs | none
+  let (cells,actions) ← stateRows m (items.length+1) [] items
+  return (⟨id,params,out,cap,pre,post,cells,← body m 17 actions⟩,rest)
+
+def duration (m : Table) : Seq → Option (Nat × Seq)
+  | k :: unit :: tail => do
+    let n ← uint m k
+    let scale := if same (kw "us") unit then 1 else if same (kw "ms") unit then 1000
+      else if same (kw "s") unit then 1000000 else 0
+    guard (n > 0 && scale > 0 && n * scale ≤ 4294967295)
+    return (n * scale,tail)
+  | _ => none
+
+def activation (m : Table) (id : Nat) (xs : Seq) : Option (Header × Data) := do
+  let x :: tail := xs | none
+  let policy : Activation :=
+    if same (kw "every") x then .periodic else if same (kw "sporadic") x then .sporadic else .call
+  let (gap,k::ys) ← if policy == .call then some (0,xs) else duration m tail | none
+  guard (same (kw "deadline") k)
+  let (deadline,t::rs) ← duration m ys | none
+  let sep := if policy == .call then deadline else gap
+  guard (deadline ≤ sep)
+  let (age,f::zs) ← if same (kw "fresh") t then duration m rs else some (deadline,t::rs) | none
+  guard (same (kw "fallback") f)
+  let (v,r) ← initial m zs
+  let [] ← semicolon r | none
+  return (⟨id,sep,deadline,age,none,policy⟩,v)
+
+def moduleItem (doc : Module) (tag : Tree) (id : Nat) (xs : Seq) : Option (Module × Seq) := do
+  guard (!doc.names.contains id)
+  let next := {doc with names := id::doc.names}
+  let m := doc.table
+  if same (kw "fn") tag then
+    let (f,tail) ← function m id xs
+    return ({next with functions := f :: doc.functions},tail)
+  if same (kw "type") tag then
+    let eq :: ys := xs | none
+    guard (same (sym "=") eq)
+    let (t,r) ← typeOf m 8 ys
+    return ({next with table := {m with types := (id,t)::m.types}},← semicolon r)
+  if same (kw "struct") tag then
+    let .body fs :: ys := xs | none
+    let t ← bounded (.record id (← typed m fs))
+    return ({next with table := {m with types := (id,t)::m.types}},ys)
+  guard (same (kw "const") tag)
+  let (limit,ts) ← annotation m xs
+  let (v,rest) ← initializer m ts
+  if let some ty := limit then guard (conforms ty v)
+  return ({next with table := {m with consts := (id,v)::m.consts}},rest)
+
+def declarations : Nat → Module → Seq → Option (Module × Option (Header × Data))
+  | _, doc, [] => if doc.functions.isEmpty then none else some (doc,none)
+  | 0, _, _ => none
+  | n+1, doc, t :: k :: xs => do
+    let id ← name k
+    if same (kw "entry") t then
+      let (header,fallback) ← activation doc.table id xs
+      return (doc,some (header,fallback))
+    let (next,tail) ← moduleItem doc t id xs
+    declarations n next tail
+  | _, _, _ => none
+
+def document (raw : List Nat) := Scan.read raw >>= declarations 128 {}
+def parse (raw : List Nat) : Option (Module × Header × Data) := do
+  let (m,some e) ← document raw | none
+  return (m,e)
+
+end ClockwingFront.Functions

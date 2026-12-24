@@ -73,6 +73,20 @@ fn execute(mode: u32, source: &[u8], metrics: &mut Vec<i64>) -> Check<String> {
     }
     let mut parts = s.splitn(4, '\0');
     let source = parts.next().unwrap();
+    if mode == 32 {
+        return check_definitions(source);
+    }
+    if mode == 31 {
+        let calls = parts
+            .next()
+            .unwrap_or("")
+            .lines()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned)
+            .collect::<Vec<_>>();
+        return crate::evaluate(source, &calls);
+    }
     let p = compile(source)?;
     if mode == 1 {
         let c = prove(&p, 50_000)?;

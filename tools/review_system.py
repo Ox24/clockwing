@@ -29,7 +29,7 @@ def template(n):
         parts += [f"namespace J{i}",core.replace("#clockwing_input",f"#clockwing_job {i}"),f"""
 noncomputable def record := proposal {i} source profile binary image host limits
 theorem ready : ClockwingSystem.Ready settings.target record :=
-  ClockwingSystem.ready _ _ image host result.1 code config rfl rfl
+  ClockwingSystem.ready _ _ image host result.1 code config (by decide +kernel) rfl rfl
     (by decide +kernel) (by decide +kernel)
 #print axioms ready
 end J{i}

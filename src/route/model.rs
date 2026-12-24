@@ -77,6 +77,7 @@ impl Route {
                         }
                     };
                     let p = compile(&read(&root.join(cw))?)?;
+                    p.require_periodic()?;
                     let h = Profile::parse(&read(&root.join(host))?)?;
                     let r = analyze(&p, &h);
                     r.require().map_err(|e| format!("{} — {e}", p.name))?;

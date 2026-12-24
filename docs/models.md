@@ -1,0 +1,38 @@
+# What belongs in a real-time programming language?
+
+An application may transform a buffer, search a set of ready jobs, decode an event or retain a filter history. What those computations share is a limit on resources and an obligation to complete in time. A period, a network connector and a port map are separate choices.
+
+## Design criteria
+
+1. A function over ordinary data must run in a unit test with no clock, device or scheduler. It must be possible to reuse it in another function and to change its release policy without rewriting its body.
+2. The caller must be able to bound work, persistent storage, temporary storage and blocking. An optimistic average for one common input cannot justify a hard deadline.
+3. An obligation names its origin and endpoint. Arrival, dispatch, returning a value, publishing a message and physical actuation are different events. A latency proof needs a statement about one of them.
+4. A failure must have observable semantics. A stale input, an invalid argument and losing the processor are distinct. A program that never runs cannot publish its own fallback.
+5. The proof should identify the exact program, configuration and executable. It should make visible which assumptions still belong to the target.
+
+## Evidence that informed the design
+
+| System or model | What it makes explicit | Consequence for Clockwing |
+|---|---|---|
+| [Rattle guide](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/GUIDE.md) and [threat model](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/THREAT_MODEL.md) | Function contracts and what a proof of the intermediate representation assumes about the compiler. | Attach contracts to typed function signatures. Distinguish conformance, independence from underspecification, executable identity and time. |
+| [SPARK and Ravenscar](https://docs.adacore.com/spark2014-docs/html/ug/en/source/concurrency.html) and [RTIC](https://rtic.rs/2/book/en/) | Restrictions on task lifetimes, shared resources and synchronization make interference analyzable. | Give each running instance private state and bounded value transfers. Do not silently include arbitrary callbacks, locking or allocation in a guaranteed path. |
+| [Timed C](https://people.kth.se/~dbro/papers/natarajan-broman-2018-timed-c.pdf) and [Lingua Franca](https://www.lf-lang.org/docs/0.6.0/writing-reactors/deadlines/) | Different timing points carry different meanings. A constraint on reaction invocation says little about its completion cost. | Define a release-relative completion obligation. Include all failure and publication steps. |
+| [Linux deadline scheduling](https://docs.kernel.org/scheduler/sched-deadline.html) and [Prosa](https://prosa.mpi-sws.org/results.html) | Periodic and sporadic releases have different arrival assumptions. Schedulability is a property of a workload and a service model. | Keep activation policy outside the computation. A lower bound on spacing gives no upper bound on the next arrival. |
+| [seL4 scheduling contexts](https://docs.sel4.systems/Tutorials/mcs.html) | Budget availability depends on replenishment. | Specify the service needed in each relevant time window. A utilization percentage alone cannot justify a short response deadline. |
+| [JACK callback rules](https://jackaudio.org/api/group__ClientCallbacks.html), [CMSIS-DSP filters](https://arm-software.github.io/CMSIS-DSP/v1.17.1/group__FIR.html) and [fixed-capacity collections](https://docs.rs/heapless/latest/heapless/) | Buffer boundaries, state size and operations that may block matter in applications well beyond machine control. | Make fixed arrays, iteration and private history direct language concepts. Ordinary blocking I/O stays in the host. |
+
+## Comparing implementation strategies
+
+| Design | Expressing an algorithm | Establishing a bound | Cost of review |
+|---|---|---|---|
+| General Rust or C language subset with a real-time annotation | Existing libraries and idioms | Must account for each selected library path, allocator, stack frame, system call and target instruction | Depends on a large front end, backend and execution environment |
+| A synchronous equation language as the only interface | Concise for periodic feedback, awkward for local algorithms, indexed updates and early decisions | Acyclic graphs admit direct work and storage accounting | Small semantic core |
+| Typed functions lowered to a bounded register program | Ordinary calls, local variables, fixed data structures and bounded loops | Expansion charges each iteration, conditional arm and contract. Timing uses the resulting program and an explicit processor model. | Two readers must agree on source meaning. The existing instruction semantics and binary proof can be reused. |
+
+Clockwing takes the third approach. The old equation syntax remains useful for existing blocks and proofs. A real-time job binds a function to a release policy, a relative deadline and a fallback. A deployment chooses the clock, memory reservation and execution platform. No bus, device, timer or periodic thread is inherent in calling a function.
+
+## Criteria for accepting an implementation
+
+Use unrelated algorithms with different data layouts and release patterns. Test the same function without a deployment, with fixed releases and with irregular arrivals. Vary inputs that change branch outcomes, loop lengths at compile time, state updates, invalid arguments and overload. Compare to independent algorithms. Reject an unsound time or memory budget even if the ordinary test inputs still appear to work.
+
+A source proof and a measured response distribution answer different questions. Verify exact finite properties with exhaustive tables or checked theorems where possible. Measure a physical deployment separately, document the service premise and attack it with adverse loads. An observed overrun refutes a proposed upper bound. An observed maximum does not establish one.

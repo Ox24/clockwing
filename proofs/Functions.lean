@@ -1,0 +1,117 @@
+/- Turn a selected function and its activation contract into an Image.
+   Layout, operation order, lexical scope, arithmetic bounds, state and
+   the fallback all follow from source bytes alone. -/
+import FunctionCode
+set_option autoImplicit false
+namespace ClockwingFront
+namespace Functions
+open ClockwingIR
+
+def port (fs : List Field) (ty : Ty) (seed : Int) : Option Field := do
+  let addr := match fs with
+    | [] => 0
+    | f :: _ => f.addr + f.width
+  let width := if ty.bit then 1 else 4
+  guard (addr + width ≤ 128)
+  return ⟨addr,width,ty.lo,ty.hi,seed⟩
+
+def input (t _ : Atom) : Emit Atom := do
+  let g ← get
+  let f ← need (port g.inputs t.ty 0)
+  set {g with inputs := f::g.inputs}
+  emit t.ty (.input f.addr f.low f.high t.ty.bit)
+
+def output (t init : Atom) : Emit Atom := do
+  let g ← get
+  let seed ← need (number init)
+  let f ← need (port g.outputs t.ty seed)
+  set {g with outputs := f::g.outputs}
+  return init
+
+def saved (h : Header) (t init : Atom) : Emit Atom := do
+  let g ← get
+  let seed ← need (number init)
+  let k ← cell h ⟨[],g.cells.length,0⟩ t.ty seed
+  emit t.ty (.old k t.ty.lo t.ty.hi seed)
+
+def nextCell (t a : Atom) : Emit Atom := do
+  let g ← get
+  set {g with nextIndex := g.nextIndex+1}
+  emit t.ty (.next g.nextIndex (← slot a) t.ty.lo t.ty.hi)
+
+def publish (t a : Atom) : Emit Atom := do
+  let g ← get
+  let f ← need g.outputs.reverse[g.outIndex]?
+  set {g with outIndex := g.outIndex+1}
+  emit t.ty (.write f.addr (← slot a) t.ty.lo t.ty.hi t.ty.bit f.seed)
+
+def initCells (h : Header) (f : Function) (scope : Scope) : Emit Scope :=
+  f.cells.foldlM (fun env (k,t,v) => do
+    let current ← zipData (saved h) 8 t v
+    insert env k current true (some t)) scope
+
+def writes (f : Function) (env checks : Scope) (v : Data) : Emit (Scope × Data) := do
+  let next ← f.cells.foldlM (fun vars (k,t,_) => do
+    let x ← need (lookup env k)
+    let after ← zipData nextCell 8 t x
+    insert vars (staged k) after false none) checks
+  return (next, ← zipData publish 8 f.out v)
+
+/-- Resolving a name discards all later declarations and the callee
+    itself. The body can only invoke strictly earlier definitions. -/
+def resolve (id : Nat) : List Function → Option (Function × List Function)
+  | [] => none
+  | f :: fs => if f.id == id then some (f,fs) else resolve id fs
+
+def applyFunction (m : Table) (h : Header) (call : Invoke) (f : Function)
+    (args : List Data) (g : Atom) (root : Bool) : Emit Data := do
+  let before ← get
+  guard (before.invoked < 128 && (root || f.cells.isEmpty))
+  set {before with invoked := before.invoked + 1}
+  let start := if root then 0 else before.size
+  guard (args.length == f.args.length)
+  let frame ← (f.args.zip args).foldlM (fun acc ((k,ty),v) =>
+    insert acc k v false (some ty)) []
+  let scope ← initCells h f frame
+  let ev : Evaluation := fun env => eval m call env 64
+  for x in f.pre do
+    let c ← scalar (← ev scope g x)
+    obligation (if root then .require else .check) g c
+  let (vars,some v) ← block m ev 32 scope g true f.code | failure
+  guard (conforms f.out v)
+  let (old,res) ← if root then writes f vars scope v else pure (scope,v)
+  let post ← insert old (key "result") res false none
+  for x in f.post do
+    let c ← scalar (← ev post g x)
+    obligation (if root then .ensure else .check) g c
+  if let some cap := f.cap then guard ((← get).size - start ≤ cap)
+  return res
+
+def invoke (m : Table) (h : Header) : Nat → List Function → Invoke
+  | 0 => fun _ _ _ _ => failure
+  | n+1 => fun fs id args g => do
+    let (f,earlier) ← need (resolve id fs)
+    applyFunction m h (invoke m h n earlier) f args g false
+
+def run (doc : Module) (h : Header) (fallback : Data) : Emit Unit := do
+  let (f,fs) ← need (resolve h.name doc.functions)
+  guard (conforms f.out fallback)
+  let args ← f.args.mapM fun (_,ty) => zipData input 8 ty ty
+  let _ ← zipData output 8 f.out fallback
+  let _ ← applyFunction doc.table h (invoke doc.table h 11 fs) f args truth true
+  let state ← get
+  guard (state.outIndex == state.outputs.length && state.nextIndex == state.cells.length)
+
+def elaborate (doc : Module) (h : Header) (fallback : Data) : Option Image := do
+  let (_,g) ← (run doc h fallback).run {}
+  return ⟨h,g.ops.reverse,g.inputs.reverse,g.outputs.reverse,g.cells.reverse,
+          g.owners.reverse,[],[]⟩
+
+def read (source : List Nat) : Option Image := do
+  let (doc,h,fallback) ← parse source
+  elaborate doc h fallback
+
+end Functions
+
+def read (source : List Nat) : Option Image := readTask source <|> Functions.read source
+end ClockwingFront

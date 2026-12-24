@@ -1,6 +1,10 @@
 use crate::{core::*, Check};
 use std::collections::{BTreeMap, BTreeSet};
+mod functions;
 mod instances;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use functions::definitions;
+pub use functions::{check_definitions, evaluate, FunctionCost, Release};
 mod temporal;
 pub use instances::Instance;
 use instances::{Definitions, Destination, Interface};
@@ -10,6 +14,8 @@ pub(crate) use temporal::{Block, Kind};
 pub struct Program {
     pub name: String,
     pub period: u32,
+    pub release: Release,
+    pub functions: Vec<FunctionCost>,
     pub deadline: u32,
     pub fresh: u32,
     pub code: Vec<Op>,
@@ -25,6 +31,18 @@ pub struct Program {
 }
 
 impl Program {
+    /// Reject attempts to infer a periodic service from a minimum spacing.
+    pub fn require_periodic(&self) -> Check<()> {
+        if self.release == Release::Every {
+            Ok(())
+        } else {
+            Err(format!(
+                "{} is a call or sporadic entry. This operation requires a periodic release.",
+                self.name
+            ))
+        }
+    }
+
     pub fn clock(&self) -> Option<u32> {
         match self.code.first() {
             Some(Op::Clock(j)) => Some(*j),
@@ -548,6 +566,8 @@ fn empty<'s>() -> Parser<'s> {
         p: Program {
             name: String::new(),
             period: 0,
+            release: Release::Every,
+            functions: vec![],
             deadline: 0,
             fresh: 0,
             code: vec![],
@@ -564,4 +584,18 @@ fn empty<'s>() -> Parser<'s> {
     }
 }
 
-pub use instances::compile;
+pub fn compile(source: &str) -> Check<Program> {
+    let head = source
+        .lines()
+        .map(str::trim_start)
+        .find(|line| !line.is_empty() && !line.starts_with('#') && !line.starts_with("//"))
+        .unwrap_or("");
+    if matches!(
+        head.split_whitespace().next(),
+        Some("task" | "block") | None
+    ) {
+        instances::compile(source)
+    } else {
+        functions::compile(source)
+    }
+}

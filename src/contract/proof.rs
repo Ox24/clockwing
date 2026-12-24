@@ -29,12 +29,13 @@ impl Analysis<'_> {
         let incl = self.scope == Scope::Transition;
         let mut s = crate::vc(p);
         origin::prelude(&mut s, false);
-        for module in [
-            include_str!("../../proofs/Clockwing/Semantics.lean"),
-            include_str!("../../proofs/Contract.lean"),
-        ] {
-            origin::library(&mut s, module);
+        if p.functions.is_empty() {
+            origin::library(
+                &mut s,
+                include_str!("../../proofs/Clockwing/Semantics.lean"),
+            );
         }
+        origin::library(&mut s, include_str!("../../proofs/Contract.lean"));
         s.push_str(
             "
 namespace Determinacy
@@ -108,4 +109,100 @@ theorem determined : Decided source {incl} :=
         s.push_str("end Determinacy\n");
         s
     }
+}
+
+/// A proof against the submitted module bytes, including functions that
+/// have no entry. The solver supplies example values for initialization.
+/// Lean checks them and proves every obligation for all legal arguments.
+pub fn library(
+    source: &str,
+    mut solve: impl FnMut(String) -> Check<String>,
+    mut conformance: impl FnMut(&Program) -> Check<()>,
+) -> Check<(String, String)> {
+    let programs = crate::compiler::definitions(source)?;
+    let ir = include_str!("../../proofs/IR.lean");
+    let mut s = ir.to_string();
+    origin::prelude(&mut s, false);
+    for text in [
+        include_str!("../../proofs/Clockwing/Semantics.lean"),
+        include_str!("../../proofs/Intervals.lean"),
+        include_str!("../../proofs/Contract.lean"),
+        include_str!("../../proofs/Library.lean"),
+    ] {
+        origin::library(&mut s, text);
+    }
+    s.push_str(
+        "
+namespace LibraryProof
+open ClockwingFront ClockwingContract ClockwingIR ClockwingLower.Logic
+set_option autoImplicit false
+set_option maxHeartbeats 32000000
+set_option maxRecDepth 50000
+set_option Elab.async false
+",
+    );
+    origin::bytes(&mut s, "source", source.as_bytes());
+    let mut summary = String::new();
+    let mut names = vec![];
+    for (i, p) in programs.iter().enumerate() {
+        conformance(p).map_err(|why| format!("{} · {why}", p.name))?;
+        let initial = super::symbolic::initial_witness(p, &mut solve)?;
+        writeln!(s, "namespace Definition{i}").unwrap();
+        let body = crate::vc::build(p, false);
+        s.push_str(
+            body.strip_prefix(ir)
+                .ok_or("internal error assembling functional proof")?,
+        );
+        origin::image(&mut s, p);
+        values(&mut s, p, &initial, "arg", "image");
+        values(&mut s, p, &initial, "old", "old");
+        writeln!(
+            s,
+            "
+theorem first : seeded old Scan.program ∧ domain arg old 0 [] Scan.program := by decide +kernel
+theorem sound : Functions.Sound expected :=
+  ⟨isolation expected (by decide +kernel),Scan.layout,Scan.correct,arg,old,first⟩
+#print axioms sound
+end Definition{i}"
+        )
+        .unwrap();
+        names.push(format!("Definition{i}.expected"));
+        writeln!(
+            summary,
+            "{} · {} operations · {} persistent cells",
+            p.name,
+            p.code.len(),
+            p.states.len()
+        )
+        .unwrap();
+    }
+    writeln!(
+        s,
+        "
+theorem expanded : Functions.units source = some [{}] := by decide +kernel
+theorem verified : Functions.Checked source := by
+  refine ⟨_,expanded,by simp,?_⟩
+  intro i mem
+  simp only [List.mem_cons,List.not_mem_nil,or_false] at mem",
+        names.join(", ")
+    )
+    .unwrap();
+    for i in 0..programs.len() - 1 {
+        writeln!(
+            s,
+            "  rcases mem with eq | mem\n  · subst i\n    exact Definition{i}.sound"
+        )
+        .unwrap();
+    }
+    writeln!(
+        s,
+        "  subst i
+  exact Definition{}.sound
+#print axioms expanded
+#print axioms verified
+end LibraryProof",
+        programs.len() - 1
+    )
+    .unwrap();
+    Ok((s, summary))
 }

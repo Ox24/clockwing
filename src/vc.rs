@@ -109,6 +109,42 @@ fn conjunction(items: Vec<String>) -> String {
 }
 
 pub fn vc(p: &Program) -> String {
+    build(p, true)
+}
+
+pub(crate) fn build(p: &Program, embed: bool) -> String {
+    let mut prefix = String::from(include_str!("../proofs/IR.lean"));
+    let methods = if p.functions.is_empty() {
+        "  rw [bridge]
+  unfold contract
+  first
+  | simp [truncDiv] <;> omega
+  | simp only [truncDiv, true_and] <;> omega"
+    } else {
+        if embed {
+            for source in [
+                include_str!("../proofs/Clockwing/Semantics.lean"),
+                include_str!("../proofs/Intervals.lean"),
+            ] {
+                crate::refine::origin::library(&mut prefix, source);
+            }
+        }
+        "  first
+  | apply ClockwingBounds.safe
+    · decide +kernel
+    · first
+      | exact fun _ => ClockwingBounds.plain _ _ _ _ _ (by decide +kernel)
+      | simp only [program,ClockwingBounds.Checks,ClockwingBounds.explicit,ClockwingLower.Logic.domain,
+          ClockwingLower.Logic.value,ClockwingLower.Logic.readReg,ClockwingLower.Logic.asks,
+          calculate,List.getD,List.getElem?_cons_zero,List.getElem?_cons_succ,
+          Option.getD,Nat.reduceAdd,Nat.sub_zero,Nat.reduceSub,true_and,and_true]
+        all_goals first | simp [truncDiv, fits] <;> omega | simp only [truncDiv,fits,true_and] <;> omega | omega
+  | rw [bridge]
+    unfold contract
+    first
+    | simp [truncDiv] <;> omega
+    | simp only [truncDiv, true_and] <;> omega"
+    };
     let mut defs = String::new();
     let mut domains = vec![];
     let mut goals = vec![];
@@ -162,11 +198,11 @@ pub fn vc(p: &Program) -> String {
         }
     }
     format!(
-        "{}
+        "{prefix}
 namespace Scan
 open ClockwingIR
 set_option linter.unusedVariables false
-set_option maxHeartbeats 4000000
+set_option maxHeartbeats 32000000
 set_option maxRecDepth 8192
 
 {}
@@ -179,17 +215,12 @@ theorem bridge (image state : Nat → Int) :
     Safe program image state ↔ contract image state := Iff.rfl
 
 theorem correct (image state : Nat → Int) : Safe program image state := by
-  rw [bridge]
-  unfold contract
-  first
-  | simp [truncDiv] <;> omega
-  | simp only [truncDiv, true_and] <;> omega
+{methods}
 #print axioms shape
 #print axioms bridge
 #print axioms correct
 end Scan
 ",
-        include_str!("../proofs/IR.lean"),
         listing(p),
         conjunction(domains),
         conjunction(goals)

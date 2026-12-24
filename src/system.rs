@@ -263,6 +263,7 @@ impl System {
             let source = read(src)?;
             let profile = read(config)?;
             let program = compile(&source).map_err(|e| format!("{src}: {e}"))?;
+            program.require_periodic()?;
             let host = Profile::parse(&profile).map_err(|e| format!("{config}: {e}"))?;
             let limits = manifest
                 .target
@@ -393,7 +394,7 @@ impl System {
     Job{i}.Delivery.published, ⟨{},{},{}⟩, ⟨{},{},{}⟩⟩
 theorem ready{i} : Ready settings.target entry{i} :=
   ready _ _ Job{i}.Origin.expected Job{i}.Origin.host Job{i}.Origin.from_source
-    Job{i}.Origin.expansion Job{i}.Origin.configuration rfl rfl (by decide +kernel) (by decide +kernel)
+    Job{i}.Origin.expansion Job{i}.Origin.configuration rfl rfl rfl (by decide +kernel) (by decide +kernel)
 #print axioms ready{i}
 ",slot.period,slot.phase,slot.length,cap.reachable_begin,cap.finish,cap.paired));
         }

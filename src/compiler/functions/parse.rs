@@ -1,0 +1,724 @@
+//! A token stream with source locations. Newlines have no grammatical role.
+use super::*;
+
+struct Token<'a> {
+    word: &'a str,
+    line: usize,
+    column: usize,
+}
+struct Reader<'a> {
+    words: Vec<Token<'a>>,
+    index: usize,
+    module: Module,
+    limits: usize,
+}
+
+fn lex(text: &str) -> Check<Vec<Token<'_>>> {
+    if text.len() > 65536 {
+        return Err("source exceeds 64 KiB".into());
+    }
+    let mut tokens = vec![];
+    for (row, line) in text.lines().enumerate() {
+        let mut i = 0;
+        while i < line.len() {
+            let rest = &line[i..];
+            let c = rest.as_bytes()[0];
+            if rest.starts_with("//") {
+                break;
+            }
+            if c.is_ascii_whitespace() {
+                i += 1;
+                continue;
+            }
+            let n = if c.is_ascii_alphabetic() {
+                let n = rest
+                    .bytes()
+                    .take_while(|x| x.is_ascii_alphanumeric() || *x == b'_')
+                    .count();
+                if n > 48 {
+                    return Err(format!("line {} — name exceeds 48 characters", row + 1));
+                }
+                n
+            } else if c.is_ascii_digit() {
+                rest.bytes().take_while(u8::is_ascii_digit).count()
+            } else if !c.is_ascii_graphic() || c == b'_' {
+                return Err(format!(
+                    "line {} column {} — unexpected character",
+                    row + 1,
+                    i + 1
+                ));
+            } else if rest.starts_with("..=") {
+                3
+            } else if [
+                "..", "->", "==", "!=", "<=", ">=", "&&", "||", "+=", "-=", "*=", "/=",
+            ]
+            .iter()
+            .any(|op| rest.starts_with(op))
+            {
+                2
+            } else {
+                1
+            };
+            tokens.push(Token {
+                word: &rest[..n],
+                line: row + 1,
+                column: i + 1,
+            });
+            if tokens.len() > 16384 {
+                return Err("source has more than 16,384 tokens".into());
+            }
+            i += n;
+        }
+    }
+    Ok(tokens)
+}
+
+fn infix(t: &str) -> Option<(u8, Bin)> {
+    Some(match t {
+        "||" => (1, Bin::Or),
+        "&&" => (2, Bin::And),
+        "==" => (3, Bin::Eq),
+        "!=" => (3, Bin::Ne),
+        "<" => (4, Bin::Lt),
+        "<=" => (4, Bin::Le),
+        ">" => (4, Bin::Gt),
+        ">=" => (4, Bin::Ge),
+        "+" => (5, Bin::Add),
+        "-" => (5, Bin::Sub),
+        "*" => (6, Bin::Mul),
+        "/" => (6, Bin::Div),
+        _ => return None,
+    })
+}
+
+pub(super) fn program(src: &str) -> Check<Module> {
+    let mut r = Reader {
+        words: lex(src)?,
+        index: 0,
+        module: Module::default(),
+        limits: 0,
+    };
+    r.items().map_err(|why| r.locate(why))?;
+    Ok(r.module)
+}
+
+pub(super) fn invocation(m: &Module, text: &str) -> Check<(String, Vec<Data>)> {
+    let mut r = Reader {
+        words: lex(text)?,
+        index: 0,
+        module: Module {
+            constants: m.constants.clone(),
+            types: m.types.clone(),
+            ..Module::default()
+        },
+        limits: 0,
+    };
+    let name = r.name()?;
+    r.want("(")?;
+    let args = r.list(")", 0)?;
+    if !r.peek().is_empty() {
+        return Err("unexpected text after function call".into());
+    }
+    Ok((
+        name,
+        args.iter().map(|x| r.literal(x)).collect::<Check<_>>()?,
+    ))
+}
+
+impl<'a> Reader<'a> {
+    fn locate(&self, why: String) -> String {
+        if why.starts_with("line ") {
+            return why;
+        }
+        let at = self.words.get(self.index).or_else(|| self.words.last());
+        match at {
+            Some(t) => format!("line {} column {} — {why}", t.line, t.column),
+            None => why,
+        }
+    }
+    fn line(&self) -> usize {
+        self.words.get(self.index).map_or(1, |t| t.line)
+    }
+    fn peek(&self) -> &'a str {
+        self.words.get(self.index).map_or("", |t| t.word)
+    }
+    fn take(&mut self) -> Check<&'a str> {
+        let t = self.peek();
+        if t.is_empty() {
+            return Err("unexpected end of source".into());
+        }
+        self.index += 1;
+        Ok(t)
+    }
+    fn eat(&mut self, t: &str) -> bool {
+        if self.peek() == t {
+            self.index += 1;
+            true
+        } else {
+            false
+        }
+    }
+    fn want(&mut self, t: &str) -> Check<()> {
+        if self.eat(t) {
+            Ok(())
+        } else {
+            Err(format!("expected '{t}', found '{}'", self.peek()))
+        }
+    }
+    fn name(&mut self) -> Check<String> {
+        let word = self.peek();
+        if word.is_empty()
+            || !word.as_bytes()[0].is_ascii_alphabetic()
+            || matches!(
+                word,
+                "if" | "else"
+                    | "true"
+                    | "false"
+                    | "let"
+                    | "var"
+                    | "state"
+                    | "fn"
+                    | "const"
+                    | "type"
+                    | "struct"
+                    | "entry"
+                    | "for"
+                    | "while"
+                    | "loop"
+                    | "break"
+                    | "continue"
+                    | "in"
+                    | "return"
+                    | "requires"
+                    | "ensures"
+                    | "assert"
+                    | "result"
+                    | "after"
+                    | "int"
+                    | "min"
+                    | "max"
+                    | "clamp"
+                    | "abs"
+                    | "len"
+            )
+            || Type::from_name(word).is_some()
+        {
+            return Err(format!("expected a name, found '{word}'"));
+        }
+        Ok(self.take()?.to_owned())
+    }
+    fn decl(&mut self) -> Check<String> {
+        let name = self.name()?;
+        if self.module.types.contains_key(&name)
+            || self.module.constants.contains_key(&name)
+            || self.module.functions.iter().any(|f| f.name == name)
+        {
+            return Err(format!("duplicate declaration '{name}'"));
+        }
+        Ok(name)
+    }
+    fn nat(&mut self) -> Check<u32> {
+        let word = self.take()?;
+        if let Some(Data::One(a)) = self.module.constants.get(word) {
+            return a
+                .integer()?
+                .number()?
+                .try_into()
+                .map_err(|_| "expected a nonnegative constant".into());
+        }
+        word.parse()
+            .map_err(|_| format!("expected an unsigned 32-bit constant, found '{word}'"))
+    }
+    fn signed(&mut self) -> Check<i32> {
+        let neg = self.eat("-");
+        let v = i64::from(self.nat()?);
+        i32::try_from(if neg { -v } else { v })
+            .map_err(|_| "literal outside signed 32-bit range".into())
+    }
+    fn duration(&mut self) -> Check<u32> {
+        let n = self.nat()?;
+        let scale = match self.take()? {
+            "us" => 1,
+            "ms" => 1000,
+            "s" => 1_000_000,
+            _ => return Err("time needs a us, ms or s suffix".into()),
+        };
+        n.checked_mul(scale)
+            .filter(|x| *x != 0)
+            .ok_or("duration must be 1 to 4,294,967,295 us".into())
+    }
+    fn ty(&mut self, depth: usize) -> Check<Type> {
+        if depth >= 8 {
+            return Err("type exceeds eight levels".into());
+        }
+        if self.eat("[") {
+            let t = self.ty(depth + 1)?;
+            self.want(";")?;
+            let n = self.nat()? as usize;
+            if n == 0 || n > MAX_AGGREGATE {
+                return Err("array length must be 1 to 128".into());
+            }
+            self.want("]")?;
+            return Type::Array(n, Box::new(t)).bounded();
+        }
+        if self.eat("int") {
+            self.want("[")?;
+            let a = self.signed()?;
+            self.want("..=")?;
+            let b = self.signed()?;
+            self.want("]")?;
+            return Ok(Type::Scalar(Ty::int(a.into(), b.into())?));
+        }
+        let n = self.take()?;
+        if let Some(t) = Type::from_name(n) {
+            return Ok(t);
+        }
+        self.module
+            .types
+            .get(n)
+            .cloned()
+            .ok_or_else(|| format!("unknown type '{n}'"))
+    }
+    fn typed_names(&mut self, end: &str) -> Check<Vec<(String, Type)>> {
+        let mut fields = vec![];
+        let mut names = BTreeSet::new();
+        let mut size = 0;
+        while !self.eat(end) {
+            let name = self.name()?;
+            if !names.insert(name.clone()) {
+                return Err(format!("duplicate parameter or field '{name}'"));
+            }
+            self.want(":")?;
+            let t = self.ty(0)?;
+            size += t.size();
+            if size > MAX_AGGREGATE {
+                return Err("too many scalar fields".into());
+            }
+            fields.push((name, t));
+            if !self.eat(",") {
+                self.want(end)?;
+                break;
+            }
+        }
+        Ok(fields)
+    }
+    fn items(&mut self) -> Check<()> {
+        let mut count = 0;
+        while !self.peek().is_empty() {
+            count += 1;
+            if count > 128 {
+                return Err("module exceeds 128 top-level declarations".into());
+            }
+            let line = self.line();
+            match self.take()? {
+                "type" => {
+                    let n = self.decl()?;
+                    self.want("=")?;
+                    let t = self.ty(0)?;
+                    self.want(";")?;
+                    self.module.types.insert(n, t);
+                }
+                "const" => {
+                    let n = self.decl()?;
+                    let ty = if self.eat(":") {
+                        Some(self.ty(0)?)
+                    } else {
+                        None
+                    };
+                    self.want("=")?;
+                    let v = self.initial()?;
+                    if let Some(t) = ty {
+                        t.accepts(&v)?
+                    }
+                    self.want(";")?;
+                    self.module.constants.insert(n, v);
+                }
+                "struct" => {
+                    let n = self.decl()?;
+                    self.want("{")?;
+                    let fields = self.typed_names("}")?;
+                    let ty = Type::Record(n.clone(), fields).bounded()?;
+                    self.module.types.insert(n, ty);
+                }
+                "fn" => {
+                    let f = self.function(line)?;
+                    self.module.functions.push(f);
+                }
+                "entry" => {
+                    let name = self.name()?;
+                    let (release, period) = if self.eat("every") {
+                        (Release::Every, Some(self.duration()?))
+                    } else if self.eat("sporadic") {
+                        (Release::Sporadic, Some(self.duration()?))
+                    } else {
+                        (Release::Call, None)
+                    };
+                    self.want("deadline")?;
+                    let deadline = self.duration()?;
+                    let separation = period.unwrap_or(deadline);
+                    if deadline > separation {
+                        return Err("deadline exceeds the period or minimum separation".into());
+                    }
+                    let fresh = if self.eat("fresh") {
+                        self.duration()?
+                    } else {
+                        deadline
+                    };
+                    self.want("fallback")?;
+                    let fallback = self.initial()?;
+                    self.want(";")?;
+                    self.module.entry = Some(Entry {
+                        name,
+                        release,
+                        separation,
+                        deadline,
+                        fresh,
+                        fallback,
+                    });
+                    if !self.peek().is_empty() {
+                        return Err("entry must be the last declaration".into());
+                    }
+                }
+                "pub" => return Err("declare a function with 'fn' and bind it with 'entry'".into()),
+                other => {
+                    return Err(format!(
+                        "expected a type, const, struct, fn or entry, found '{other}'"
+                    ))
+                }
+            }
+        }
+        if self.module.functions.is_empty() {
+            return Err("the module needs a function".into());
+        }
+        Ok(())
+    }
+    fn function(&mut self, line: usize) -> Check<Function> {
+        let name = self.decl()?;
+        self.want("(")?;
+        let params = self.typed_names(")")?;
+        self.want("->")?;
+        let output = self.ty(0)?;
+        let budget = if self.eat("budget") {
+            let n = self.nat()? as usize;
+            self.want("ops")?;
+            Some(n)
+        } else {
+            None
+        };
+        let (mut requires, mut ensures) = (vec![], vec![]);
+        while self.eat("requires") {
+            requires.push(self.braced(0)?)
+        }
+        while self.eat("ensures") {
+            ensures.push(self.braced(0)?)
+        }
+        self.want("{")?;
+        let mut cells = vec![];
+        while self.peek() == "state" {
+            let at = self.line();
+            self.take()?;
+            let n = self.name()?;
+            self.want(":")?;
+            let t = self.ty(0)?;
+            self.want("=")?;
+            let init = self.initial()?;
+            self.want(";")?;
+            t.accepts(&init)?;
+            cells.push((n, t, init, at));
+        }
+        let code = self.statements(0)?;
+        Ok(Function {
+            name,
+            params,
+            output,
+            budget,
+            requires,
+            ensures,
+            cells,
+            code,
+            line,
+        })
+    }
+    fn braced(&mut self, d: usize) -> Check<Expr> {
+        self.want("{")?;
+        let e = self.expr(0, d + 1)?;
+        self.want("}")?;
+        Ok(e)
+    }
+    fn body(&mut self, d: usize) -> Check<Vec<Line>> {
+        self.want("{")?;
+        self.statements(d + 1)
+    }
+    fn statements(&mut self, d: usize) -> Check<Vec<Line>> {
+        if d > 16 {
+            return Err("block nesting exceeds 16".into());
+        }
+        let mut body = vec![];
+        while !self.eat("}") {
+            let line = self.line();
+            let action = match self.peek() {
+                "let" | "var" => {
+                    let writable = self.take()? == "var";
+                    let n = self.name()?;
+                    let t = if self.eat(":") {
+                        Some(self.ty(0)?)
+                    } else {
+                        None
+                    };
+                    self.want("=")?;
+                    let e = self.expr(0, 0)?;
+                    self.want(";")?;
+                    Action::Bind(n, writable, t, e)
+                }
+                "if" => self.branch(d)?,
+                "for" => {
+                    self.take()?;
+                    let n = self.name()?;
+                    self.want("in")?;
+                    let from = self.expr(0, 0)?;
+                    let end = if self.eat("..") {
+                        Some(self.expr(0, 0)?)
+                    } else {
+                        None
+                    };
+                    Action::For(n, from, end, self.body(d)?)
+                }
+                "assert" => {
+                    self.take()?;
+                    let e = self.expr(0, 0)?;
+                    self.want(";")?;
+                    Action::Check(e)
+                }
+                "return" => {
+                    self.take()?;
+                    let e = self.expr(0, 0)?;
+                    self.want(";")?;
+                    if self.peek() != "}" {
+                        return Err("unreachable statements after return".into());
+                    }
+                    Action::Return(e)
+                }
+                "loop" | "while" => {
+                    return Err(
+                        "unbounded loop — use for over an array or a constant half-open range"
+                            .into(),
+                    )
+                }
+                "state" => return Err("state must be declared at function start".into()),
+                _ => {
+                    let n = self.name()?;
+                    let mut path = vec![];
+                    while let Some(m) = self.member(0)? {
+                        path.push(m);
+                        if path.len() > 8 {
+                            return Err("assignment path exceeds eight levels".into());
+                        }
+                    }
+                    let op = match self.take()? {
+                        "=" => None,
+                        "+=" => Some(Bin::Add),
+                        "-=" => Some(Bin::Sub),
+                        "*=" => Some(Bin::Mul),
+                        "/=" => Some(Bin::Div),
+                        _ => return Err("expected assignment or an explicit return".into()),
+                    };
+                    let e = self.expr(0, 0)?;
+                    self.want(";")?;
+                    Action::Set(n, path, op, e)
+                }
+            };
+            body.push(Line { line, action });
+        }
+        Ok(body)
+    }
+    fn branch(&mut self, d: usize) -> Check<Action> {
+        if d > 16 {
+            return Err("block nesting exceeds 16".into());
+        }
+        self.want("if")?;
+        let c = self.expr(0, 0)?;
+        let a = self.body(d)?;
+        let b = if self.eat("else") {
+            if self.peek() == "if" {
+                vec![Line {
+                    line: self.line(),
+                    action: self.branch(d + 1)?,
+                }]
+            } else {
+                self.body(d)?
+            }
+        } else {
+            vec![]
+        };
+        Ok(Action::If(c, a, b))
+    }
+    fn member(&mut self, d: usize) -> Check<Option<Member>> {
+        if self.eat(".") {
+            return Ok(Some(Member::Field(self.name()?)));
+        }
+        if self.eat("[") {
+            let i = self.expr(0, d + 1)?;
+            self.want("]")?;
+            return Ok(Some(Member::Index(i)));
+        }
+        Ok(None)
+    }
+    fn list(&mut self, end: &str, d: usize) -> Check<Vec<Expr>> {
+        let mut terms = vec![];
+        while !self.eat(end) {
+            terms.push(self.expr(0, d + 1)?);
+            if terms.len() > MAX_AGGREGATE {
+                return Err("too many arguments".into());
+            }
+            if !self.eat(",") {
+                self.want(end)?;
+                break;
+            }
+        }
+        Ok(terms)
+    }
+    fn expr(&mut self, min: u8, d: usize) -> Check<Expr> {
+        if d > MAX_DEPTH {
+            return Err("expression nesting exceeds 32".into());
+        }
+        self.limits += 1;
+        if self.limits > 8192 {
+            return Err("too many expressions".into());
+        }
+        let line = self.line();
+        let word = self.peek();
+        let left = match word {
+            "true" | "false" => {
+                self.take()?;
+                Node::Const(Data::bool(word == "true"))
+            }
+            "!" => {
+                self.take()?;
+                Node::Not(Box::new(self.expr(7, d + 1)?))
+            }
+            "-" if !self
+                .words
+                .get(self.index + 1)
+                .is_some_and(|t| t.word.as_bytes()[0].is_ascii_digit()) =>
+            {
+                self.take()?;
+                Node::Neg(Box::new(self.expr(7, d + 1)?))
+            }
+            "-" => Node::Const(Data::int(self.signed()?)),
+            "(" => {
+                self.take()?;
+                let x = self.expr(0, d + 1)?;
+                self.want(")")?;
+                x.node
+            }
+            "[" => {
+                self.take()?;
+                let x = self.expr(0, d + 1)?;
+                if self.eat(";") {
+                    let n = self.nat()? as usize;
+                    self.want("]")?;
+                    Node::Repeat(Box::new(x), n)
+                } else {
+                    let mut xs = vec![x];
+                    if self.eat(",") {
+                        xs.extend(self.list("]", d + 1)?)
+                    } else {
+                        self.want("]")?
+                    }
+                    Node::Array(xs)
+                }
+            }
+            "if" => {
+                self.take()?;
+                let c = self.expr(0, d + 1)?;
+                let a = self.braced(d)?;
+                self.want("else")?;
+                let b = self.braced(d)?;
+                Node::Choice(Box::new(c), Box::new(a), Box::new(b))
+            }
+            w if w.as_bytes().first().is_some_and(u8::is_ascii_digit) => {
+                Node::Const(Data::int(self.signed()?))
+            }
+            _ => {
+                let name = if matches!(
+                    word,
+                    "min" | "max" | "clamp" | "abs" | "len" | "result" | "after"
+                ) {
+                    self.take()?.to_owned()
+                } else {
+                    self.name()?
+                };
+                if self.eat("(") {
+                    Node::Call(name, self.list(")", d)?)
+                } else if matches!(self.module.types.get(&name), Some(Type::Record(..)))
+                    && self.eat("{")
+                {
+                    let mut fields = vec![];
+                    while !self.eat("}") {
+                        let key = self.name()?;
+                        let v = if self.eat(":") {
+                            self.expr(0, d + 1)?
+                        } else {
+                            Expr::new(line, Node::Name(key.clone()))?
+                        };
+                        fields.push((key, v));
+                        if fields.len() > MAX_AGGREGATE {
+                            return Err("too many record fields".into());
+                        }
+                        if !self.eat(",") {
+                            self.want("}")?;
+                            break;
+                        }
+                    }
+                    Node::Record(name, fields)
+                } else {
+                    Node::Name(name)
+                }
+            }
+        };
+        let mut x = Expr::new(line, left)?;
+        loop {
+            if let Some(m) = self.member(d)? {
+                x = Expr::new(line, Node::Access(Box::new(x), Box::new(m)))?;
+                continue;
+            }
+            let Some((rank, op)) = infix(self.peek()) else {
+                break;
+            };
+            if rank < min {
+                break;
+            }
+            self.take()?;
+            let y = self.expr(rank + 1, d + 1)?;
+            x = Expr::new(line, Node::Binary(op, Box::new(x), Box::new(y)))?;
+        }
+        Ok(x)
+    }
+    fn initial(&mut self) -> Check<Data> {
+        let x = self.expr(0, 0)?;
+        self.literal(&x)
+    }
+    fn literal(&self, x: &Expr) -> Check<Data> {
+        match &x.node {
+            Node::Const(v) => Ok(v.clone()),
+            Node::Name(n) => self
+                .module
+                .constants
+                .get(n)
+                .cloned()
+                .ok_or_else(|| format!("expected a literal or constant, found '{n}'")),
+            Node::Array(xs) => {
+                Data::array(xs.iter().map(|x| self.literal(x)).collect::<Check<_>>()?)
+            }
+            Node::Repeat(x, n) => self.literal(x)?.repeat(*n),
+            Node::Record(name, items) => Data::record(
+                &self.module.types[name],
+                items
+                    .iter()
+                    .map(|(k, x)| Ok((k.clone(), self.literal(x)?)))
+                    .collect::<Check<_>>()?,
+            ),
+            _ => Err("expected a literal, constant, array or record initializer".into()),
+        }
+    }
+}

@@ -138,6 +138,12 @@ pub fn capacity(p: &Program, h: &Profile) -> usize {
     let j = h.jitter as i64;
     let r = h.skew as i64;
     let mut ceiling = p.deadline as i64 - j;
+    if p.release != crate::Release::Every {
+        if !h.links.is_empty() || h.phase != 0 || h.skew != 0 {
+            return 0;
+        }
+        ceiling = ceiling.min(i64::from(p.fresh) - j);
+    }
     if h.links.is_empty() {
         ceiling = ceiling.min(p.fresh as i64);
     } else {
@@ -212,10 +218,14 @@ impl Report {
             };
             s.push_str(&format!("Phase {} us · allowed {band} us at ±{} us\nBest phase {x} us · signed margin {m} us\nLimits from {} and {}\n",h.phase,h.skew,w.left,w.right));
         }
-        s.push_str(&format!(
-            "Timing ceiling with free phase · {} instructions\n",
-            capacity(p, h)
-        ));
+        match p.release{
+            crate::Release::Every=>{
+                if !p.functions.is_empty(){ s.push_str(&format!("Periodic release every {} us.\n",p.period)) }
+                s.push_str(&format!("Timing ceiling with free phase · {} instructions\n",capacity(p,h)));
+            }
+            crate::Release::Call=>s.push_str("One invocation. The deadline runs from the call to handoff. No arrival or service rate is implied.\n"),
+            crate::Release::Sporadic=>s.push_str(&format!("Sporadic input · at least {} us between arrivals. Include dispatch and interference in the jitter bound.\n",p.period)),
+        }
         for e in &self.errors {
             s.push_str(&format!("! {e}\n"));
         }
@@ -231,6 +241,16 @@ pub(crate) fn analyze_count(p: &Program, h: &Profile, count: usize) -> Report {
     let j = h.jitter as i64;
     let response = j + cost;
     let mut errors = vec![];
+    if p.release != crate::Release::Every {
+        if !h.links.is_empty() || h.phase != 0 || h.skew != 0 {
+            errors.push(
+                "a call or sporadic entry needs zero phase, zero skew and no periodic links".into(),
+            );
+        }
+        if response > i64::from(p.fresh) {
+            errors.push("argument age from invocation exceeds the freshness bound".into());
+        }
+    }
     if let Some(limit) = p.clock().filter(|&j| h.jitter > j) {
         errors.push(format!(
             "host jitter {} us exceeds the task clock limit {limit} us",

@@ -57,6 +57,7 @@ def Ready (m : ClockwingDispatch.Target) (e : Entry) : Prop :=
     let p := build i h
     read e.source = some i ∧ Host.read e.profile = some h ∧
     ClockwingLower.Decode.read e.guest = some b ∧
+    i.header.activation = .periodic ∧
     e.slot.period = p.period*1000 ∧ e.slot.phase = p.phase*1000 ∧
     e.slot.length ≤ deadline p ∧ deadline p ≤ e.slot.period ∧
     Boundary m p e.caps e.slot.length ∧ Reliable m p b e.slot.length
@@ -64,6 +65,7 @@ def Ready (m : ClockwingDispatch.Target) (e : Entry) : Prop :=
 theorem ready (m : ClockwingDispatch.Target) (e : Entry) (i : Image) (h : Host)
     (file : Delivered e.source e.profile e.guest e.caps)
     (prog : read e.source = some i) (conf : Host.read e.profile = some h)
+    (policy : i.header.activation = .periodic)
     (period : e.slot.period = (build i h).period*1000)
     (phase : e.slot.phase = (build i h).phase*1000)
     (check : Accepts m (build i h) e.caps e.slot.length)
@@ -77,7 +79,7 @@ theorem ready (m : ClockwingDispatch.Target) (e : Entry) (i : Image) (h : Host)
   cases config
   have times := reliable m (build i h) b e.caps e.slot.length svc check
   obtain ⟨pos,_,_,_,_,met,deadlineOK,_,_,total⟩ := check
-  exact ⟨i,h,b,prog,conf,parsed,period,phase,met,by rw [period]; exact deadlineOK,
+  exact ⟨i,h,b,prog,conf,parsed,policy,period,phase,met,by rw [period]; exact deadlineOK,
     ⟨(criterion _ _ _ _ pos).mpr total,fun earlier =>
       Nat.not_le_of_lt tight ((criterion _ _ _ _ pos).mp earlier)⟩,times⟩
 

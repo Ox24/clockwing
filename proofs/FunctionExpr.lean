@@ -1,0 +1,124 @@
+/- At each precedence level, fold a list of operator/operand pairs from
+   the left. Delimited subexpressions are already balanced. -/
+import FunctionData
+set_option autoImplicit false
+namespace ClockwingFront.Functions
+open ClockwingIR
+
+inductive Term where
+  | val (a : Atom)
+  | read (name : Nat)
+  | op (k : Binary) (a b : Term)
+  | invert (a : Term)
+  | neg (a : Term)
+  | pick (c a b : Term)
+  | member (a : Term) (k : Nat)
+  | index (a i : Term)
+  | invoke (n : Nat) (args : List Term)
+  | many (a : Term) (n : Nat)
+  | vec (xs : List Term)
+  | record (t : Data) (fields : List (Nat × Term))
+
+abbrev Parser := Seq → Option (Term × Seq)
+
+def closed (parse : Parser) (xs : Seq) : Option Term := do
+  let (t,[]) ← parse xs | none
+  return t
+
+def members (parse : Parser) : Nat → Term → Parser
+  | 0, _, _ => none
+  | n+1, x, .arr i :: rest => do members parse n (.index x (← closed parse i)) rest
+  | n+1, x, .tok dot :: k :: rest => do
+    if dot == sym "." then members parse n (.member x (← name k)) rest
+    else return (x,.tok dot::k::rest)
+  | _+1, x, rest => some (x,rest)
+
+def pairValue (parse : Parser) (xs : Seq) : Option (Nat × Term) := do
+  let k :: tail := xs | none
+  let f ← name k
+  if tail.isEmpty then return (f,.read f)
+  let colon :: ys := tail | none
+  guard (same (sym ":") colon)
+  return (f,← closed parse ys)
+
+def primary (m : Table) (parse unary : Parser) : Parser := fun input => do
+  let first :: xs := input | none
+  match first with
+  | .par body => return (← closed parse body,xs)
+  | .arr items =>
+    if let some (x,tail) := cut (sym ";") [] items then
+      let [n] := tail | none
+      return (.many (← closed parse x) (← uint m n), xs)
+    guard (!items.isEmpty)
+    return (.vec (← (← pieces items).mapM (closed parse)),xs)
+  | .body _ => none
+  | .tok (.num n) =>
+    guard (n ≤ 2147483647)
+    return (.val (lit n),xs)
+  | .tok (.word n) =>
+    if n == key "true" || n == key "false" then
+      return (.val (lit (if n == key "true" then 1 else 0) true),xs)
+    if n == key "if" then
+      let (c, .body a :: e :: .body b :: rest) ← parse xs | none
+      guard (same (kw "else") e)
+      return (.pick c (← closed parse a) (← closed parse b),rest)
+    guard ((name first).isSome || (["min","max","clamp","len","abs","result","after"].map key).contains n)
+    if let .par args :: tail := xs then
+      return (.invoke n (← (← pieces args).mapM (closed parse)),tail)
+    if let .body fs :: tail := xs then
+      if let some t := m.types.lookup n then
+        if let .record _ _ := t then
+          return (.record t (← (← pieces fs).mapM (pairValue parse)),tail)
+    return (.read n,xs)
+  | .tok x =>
+    guard (x == sym "!" || x == sym "-")
+    if x == sym "-" then
+      if let .tok (.num n) :: rest := xs then
+        guard (n ≤ 2147483648)
+        return (.val (lit (-(Int.ofNat n))),rest)
+    let (a,tail) ← unary xs
+    return (if x == sym "!" then .invert a else .neg a,tail)
+
+def binary (sub : Parser) (level : Nat) : Nat → Term → Parser
+  | 0, _, _ => none
+  | n+1, x, .tok op :: xs => do
+    if let some (prec,k) := Grammar.infixOp op then
+      if prec == level then
+        let (y,rest) ← sub xs
+        return ← binary sub level n (.op k x y) rest
+    return (x,.tok op :: xs)
+  | _+1, x, xs => some (x,xs)
+
+def layers (sub : Parser) : Nat → Parser
+  | 0 => sub
+  | n+1 => fun xs => do
+    let tighter := layers sub n
+    let (x,rest) ← tighter xs
+    binary tighter (6-n) 33 x rest
+
+def terms (m : Table) : Nat → Bool → Parser
+  | 0 => fun _ _ => none
+  | n+1 => fun simple =>
+    let full := terms m n false
+    let sub := fun xs => do
+      let (a,rest) ← primary m full (terms m n true) xs
+      members full 33 a rest
+    if simple then sub else layers sub 6
+
+def expr (m : Table) : Parser := terms m 33 false
+
+def literal (m : Table) : Nat → Term → Option Data
+  | 0, _ => none
+  | _+1, .val x => some (.one x)
+  | _+1, .read k => m.consts.lookup k
+  | n+1, .vec xs => do array (← xs.mapM (literal m n))
+  | n+1, .many x k => do copies (← literal m n x) k
+  | n+1, .record t fs => do
+    record t (← fs.mapM fun (k,x) => do return (k,← literal m n x))
+  | _, _ => none
+
+def initial (m : Table) (xs : Seq) : Option (Data × Seq) := do
+  let (e,tail) ← expr m xs
+  return (← literal m 8 e,tail)
+
+end ClockwingFront.Functions

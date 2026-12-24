@@ -179,6 +179,16 @@ pub(super) fn run(
     if let Some(path) = supplied {
         compare(path, &script)?;
     }
+    validate(p, h, texts, &bytes, script)
+}
+
+fn validate(
+    p: &Program,
+    h: &Profile,
+    texts: Option<(&str, &str)>,
+    bytes: &[u8],
+    script: String,
+) -> Check<String> {
     let bounds = Bounds::new(p, h)?;
     feasible(p)?;
     let log = checker("lean", &["--tstack=65536", "--stdin"], script)?;
@@ -209,4 +219,65 @@ pub(super) fn price(p: &Program, h: &Profile, args: &[String]) -> Check<String> 
         return Ok(format!("Checked the direct build, transfer costs and price ceiling with Z3 and Lean\n{summary}Conditional on the opcode price, stamp rules and other host work.\n{log}"));
     }
     refine::price(p, h, &words)
+}
+
+pub(super) fn functions(source: &str, options: &[String]) -> Check<String> {
+    let (script, summary) = clockwing_lang::contract::library(
+        source,
+        |q| checker("z3", &["-T:20", "-in"], q),
+        feasible,
+    )?;
+    match options {
+        [] => (),
+        [flag] if flag == "--lean" => return Ok(script),
+        [flag, path] if flag == "--check" => compare(path, &script)?,
+        _ => return Err(HELP.into()),
+    }
+    let log = checker("lean", &["--tstack=65536", "--stdin"], script)?;
+    let checked = declarations(&log)?;
+    for item in ["LibraryProof.expanded", "LibraryProof.verified"] {
+        if !checked.contains(item) {
+            return Err(format!("missing checked theorem {item}"));
+        }
+    }
+    Ok(format!("{summary}Lean checked all function bodies against the source, including initial feasibility, range safety and contracts.\nTheorem LibraryProof.verified · no host or timing claim."))
+}
+
+pub(super) fn compiled(
+    p: &Program,
+    source: &str,
+    profile: &str,
+    options: &[String],
+) -> Check<String> {
+    let dir = match options {
+        [] => None,
+        [flag, path] if flag == "--emit" => Some(std::path::Path::new(path)),
+        _ => return Err(HELP.into()),
+    };
+    let h = Profile::parse(profile)?;
+    let report = clockwing_lang::analyze(p, &h);
+    report.require()?;
+    let bytes = clockwing_lang::wasm(p, &h)?;
+    let script = refine::attest(p, &h, source, profile, &bytes)?;
+    let text = validate(p, &h, Some((source, profile)), &bytes, script.clone())?;
+    let mut result = format!("{}{}", report.display(p, &h), text);
+    if let Some(dir) = dir {
+        use super::deployment::put;
+        std::fs::create_dir(dir)
+            .map_err(|why| format!("expected a new directory at {}: {why}", dir.display()))?;
+        for (name, data) in [
+            ("program.cw", source.as_bytes()),
+            ("profile.host", profile.as_bytes()),
+            ("program.wasm", &bytes),
+            ("Origin.lean", script.as_bytes()),
+            ("report.txt", result.as_bytes()),
+        ] {
+            put(dir, name, data)?;
+        }
+        result.push_str(&format!(
+            "\nWrote source, host assumptions, guest, proof and report to {}.",
+            dir.display()
+        ));
+    }
+    Ok(result)
 }

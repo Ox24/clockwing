@@ -102,6 +102,10 @@ structure Graph where
   owners : List Owner := []
   calls : List Call := []
   delays : List Delay := []
+  steps : Nat := 0
+  invoked : Nat := 0
+  nextIndex : Nat := 0
+  outIndex : Nat := 0
 
 abbrev Emit := StateT Graph Option
 
@@ -332,6 +336,6 @@ def elaborate (doc : Document) : Option Image := do
   return ⟨doc.header,g.ops.reverse,g.inputs.reverse,g.outputs.reverse,g.cells.reverse,
           g.owners.reverse,g.calls.reverse,g.delays.reverse⟩
 
-def read (source : List Nat) : Option Image := lex source >>= parse >>= elaborate
+def readTask (source : List Nat) : Option Image := lex source >>= parse >>= elaborate
 
 end ClockwingFront

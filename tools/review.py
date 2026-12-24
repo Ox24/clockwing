@@ -27,7 +27,7 @@ class Rejected(Exception):
 def prepare():
     # Build only the local Lean modules. There is no invocation of Cargo,
     # Clockwing, an SMT solver or a WebAssembly runtime.
-    p = subprocess.run(["lake", "build", "FirstScan", "ReviewInput"], cwd=ROOT,
+    p = subprocess.run(["lake", "build", "FirstScan", "ReviewInput", "Intervals"], cwd=ROOT,
                        capture_output=True, timeout=600)
     if p.returncode:
         raise Rejected((p.stdout+p.stderr).decode("utf-8", "replace")[-2000:])

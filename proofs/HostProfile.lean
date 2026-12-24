@@ -132,7 +132,9 @@ def passes (h : Host) (i : Image) : Bool :=
   decide (h.jitter + h.fixed + i.code.length*h.step + h.commit ≤ i.header.deadline ∧
     1280 ≤ h.memory ∧ h.phase < i.header.period ∧
     h.jitter ≤ i.header.jitter.getD h.jitter ∧
-    (h.links = [] → cost h i ≤ i.header.fresh)) &&
+    (h.links = [] → cost h i ≤ i.header.fresh) ∧
+    (i.header.activation ≠ .periodic →
+     h.phase = 0 ∧ h.skew = 0 ∧ h.links = [] ∧ h.jitter + cost h i ≤ i.header.fresh)) &&
   h.links.all (endpoints h i) &&
   i.delays.all (timerOK i.header.period h.jitter (cost h i))
 
@@ -143,12 +145,14 @@ def Admitted (h : Host) (i : Image) : Prop :=
   (h.links = [] → cost h i ≤ i.header.fresh) ∧
   (∀ l ∈ h.links, Clockwing.Observes (link l) i.header.period h.jitter
     (cost h i) i.header.fresh h.phase h.skew) ∧
-  (∀ d ∈ i.delays, Responsive i.header.period h.jitter (cost h i) d)
+  (∀ d ∈ i.delays, Responsive i.header.period h.jitter (cost h i) d) ∧
+  (i.header.activation ≠ .periodic →
+   h.phase = 0 ∧ h.skew = 0 ∧ h.links = [] ∧ h.jitter + cost h i ≤ i.header.fresh)
 
 theorem admission (h : Host) (i : Image) (ok : passes h i = true) : Admitted h i := by
   simp only [passes,Bool.and_eq_true,decide_eq_true_eq,List.all_eq_true] at ok
-  obtain ⟨⟨⟨deadline,mem,phase,jitter,localAge⟩,links⟩,timers⟩ := ok
-  refine ⟨?_,mem,phase,jitter,localAge,?_,?_⟩
+  obtain ⟨⟨⟨deadline,mem,phase,jitter,localAge,events⟩,links⟩,timers⟩ := ok
+  refine ⟨?_,mem,phase,jitter,localAge,?_,?_,events⟩
   · intro xs n price
     exact Clockwing.response xs _ _ _ _ _ _ n price deadline
   · intro l hl

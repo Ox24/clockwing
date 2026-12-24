@@ -77,12 +77,17 @@ fn postorder(p: &Program) -> Vec<&Instance> {
 pub(crate) fn image(s: &mut String, p: &Program) {
     writeln!(
         s,
-        "def taskHeader : Header := ⟨{},{},{},{},{}⟩",
+        "def taskHeader : Header := ⟨{},{},{},{},{},.{}⟩",
         key(&p.name),
         p.period,
         p.deadline,
         p.fresh,
-        optional(p.clock())
+        optional(p.clock()),
+        match p.release {
+            crate::Release::Every => "periodic",
+            crate::Release::Call => "call",
+            crate::Release::Sporadic => "sporadic",
+        }
     )
     .unwrap();
     let mut owners: Vec<_> = p.states.iter().map(|name| (name.as_str(), 0)).collect();
@@ -105,7 +110,11 @@ pub(crate) fn image(s: &mut String, p: &Program) {
     }
     let owners = owners
         .iter()
-        .map(|(name, role)| {
+        .enumerate()
+        .map(|(i, (name, role))| {
+            if !p.functions.is_empty() {
+                return format!("⟨[],{i},0⟩");
+            }
             let (prefix, n) = scope(name);
             format!("⟨{},{},{role}⟩", path(prefix), key(n))
         })
@@ -173,6 +182,13 @@ pub(crate) fn prelude(s: &mut String, full: bool) {
         include_str!("../../proofs/Lexer.lean"),
         include_str!("../../proofs/Syntax.lean"),
         include_str!("../../proofs/Expansion.lean"),
+        include_str!("../../proofs/FunctionTree.lean"),
+        include_str!("../../proofs/FunctionData.lean"),
+        include_str!("../../proofs/FunctionExpr.lean"),
+        include_str!("../../proofs/FunctionSyntax.lean"),
+        include_str!("../../proofs/FunctionValues.lean"),
+        include_str!("../../proofs/FunctionCode.lean"),
+        include_str!("../../proofs/Functions.lean"),
         include_str!("../../proofs/Isolation.lean"),
         include_str!("../../proofs/HostProfile.lean"),
     ] {

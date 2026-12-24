@@ -1,7 +1,7 @@
 /- A concrete isolation condition on the finished instruction list. An
    enclosing call may consume an exported value from a child. It may never
    read or write a storage cell of that child directly. -/
-import Expansion
+import Functions
 
 namespace ClockwingFront
 open ClockwingIR

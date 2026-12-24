@@ -43,6 +43,7 @@ fn first(mut x: i64, hi: i64, length: i64, peers: &[(i64, i64, i64)]) -> Check<O
 /// Move only the first task. Hold all other phases and lengths fixed.
 pub fn place(tasks: &[(Program, Profile)]) -> Check<Placement> {
     let ((p, h), rest) = tasks.split_first().ok_or("expected a task")?;
+    p.require_periodic()?;
     if !rest.is_empty() {
         schedule(rest)?;
     }
@@ -118,6 +119,7 @@ pub fn schedule(tasks: &[(Program, Profile)]) -> Check<String> {
     let mut placed = Vec::new();
     let mut s = String::new();
     for (p, h) in tasks {
+        p.require_periodic()?;
         let r = analyze(p, h);
         r.require().map_err(|e| format!("{} — {e}", p.name))?;
         let slot = (p.period, h.phase, r.response as u32);

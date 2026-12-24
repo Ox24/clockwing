@@ -1,0 +1,255 @@
+/- An independently checked arithmetic bound for every live register.
+   The compiler supplies no interval trace. Lean reconstructs it from the
+   instruction list. User assertions are a separate obligation. -/
+import Clockwing.Semantics
+set_option autoImplicit false
+namespace ClockwingBounds
+open ClockwingIR ClockwingLower.Logic
+
+structure Box where
+  lo : Int
+  hi : Int
+
+def Has (b : Box) (x : Int) := b.lo ≤ x ∧ x ≤ b.hi
+def Both (x a b : Int) := min a b ≤ x ∧ x ≤ max a b
+def point (x : Int) : Box := ⟨x,x⟩
+def span (a b : Box) : Box := ⟨min a.lo b.lo,max a.hi b.hi⟩
+def endpoints (a b : Int) : Box := ⟨min a b,max a b⟩
+
+def corners (f : Int → Int → Int) (a b : Box) : Box :=
+  span (endpoints (f a.lo b.lo) (f a.lo b.hi))
+       (endpoints (f a.hi b.lo) (f a.hi b.hi))
+
+theorem enclose (f : Int → Int → Int) (a b : Box) (x y : Int)
+    (col : Both (f x y) (f a.lo y) (f a.hi y))
+    (rows : ∀ z, Both (f z y) (f z b.lo) (f z b.hi)) :
+    Has (corners f a b) (f x y) := by
+  have l := rows a.lo
+  have h := rows a.hi
+  simp only [Both, Has, corners, span, endpoints] at l h col ⊢
+  omega
+
+theorem product_edge {a : Box} {x : Int} (ok : Has a x) (y : Int) :
+    Both (x*y) (a.lo*y) (a.hi*y) := by
+  unfold Both
+  by_cases pos : 0 ≤ y
+  · have l := Int.mul_le_mul_of_nonneg_right ok.1 pos
+    have h := Int.mul_le_mul_of_nonneg_right ok.2 pos
+    omega
+  · have l := Int.mul_le_mul_of_nonpos_right ok.1 (by omega : y ≤ 0)
+    have h := Int.mul_le_mul_of_nonpos_right ok.2 (by omega : y ≤ 0)
+    omega
+
+theorem product {a b : Box} {x y : Int} (ax : Has a x) (byy : Has b y) :
+    Has (corners (· * ·) a b) (x*y) := by
+  refine enclose (· * ·) a b x y (product_edge ax y) ?_
+  intro z
+  simpa only [Int.mul_comm y z, Int.mul_comm b.lo z, Int.mul_comm b.hi z]
+    using product_edge byy z
+
+theorem quotient_eq (x y : Int) : truncDiv x y = x.tdiv y := by
+  unfold truncDiv
+  by_cases neg : x < 0
+  · have n : 0 ≤ -x := by omega
+    by_cases sign : y < 0
+    · rw [if_pos neg,if_pos sign,← Int.tdiv_eq_ediv_of_nonneg n,Int.neg_tdiv_neg]
+    · rw [if_pos neg,if_neg sign,← Int.tdiv_eq_ediv_of_nonneg n,Int.neg_tdiv]; simp
+  · have n : 0 ≤ x := by omega
+    by_cases sign : y < 0
+    · rw [if_neg neg,if_pos sign,← Int.tdiv_eq_ediv_of_nonneg n,Int.tdiv_neg]; simp
+    · rw [if_neg neg,if_neg sign,Int.tdiv_eq_ediv_of_nonneg n]
+
+theorem smaller_quotient {n a b : Int} (pos : 0 ≤ n) (ha : 0 < a) (ord : a ≤ b) :
+    n.tdiv b ≤ n.tdiv a := by
+  have hb : 0 < b := by omega
+  rw [Int.tdiv_eq_ediv_of_nonneg pos,Int.tdiv_eq_ediv_of_nonneg pos]
+  apply Int.le_ediv_of_mul_le ha
+  exact Int.le_trans (Int.mul_le_mul_of_nonneg_left ord (Int.ediv_nonneg pos (by omega : 0 ≤ b)))
+    (Int.ediv_mul_le n (by omega : b ≠ 0))
+
+theorem denominator_pos (n : Int) {l y h : Int} (hl : 0 < l) (lo : l ≤ y) (hi : y ≤ h) :
+    Both (n.tdiv y) (n.tdiv l) (n.tdiv h) := by
+  unfold Both
+  have pos : 0 < y := by omega
+  by_cases hp : 0 ≤ n
+  · have a := smaller_quotient hp hl lo
+    have b := smaller_quotient hp pos hi
+    omega
+  · have a := smaller_quotient (by omega : 0 ≤ -n) hl lo
+    have b := smaller_quotient (by omega : 0 ≤ -n) pos hi
+    simp only [Int.neg_tdiv] at a b
+    omega
+
+theorem quotient {a b : Box} {x y : Int} (ax : Has a x) (byy : Has b y)
+    (nz : b.hi < 0 ∨ 0 < b.lo) : Has (corners truncDiv a b) (truncDiv x y) := by
+  apply enclose truncDiv a b x y
+  · simp only [quotient_eq,Both]
+    by_cases pos : 0 < y
+    · have l := Int.tdiv_le_tdiv pos ax.1
+      have h := Int.tdiv_le_tdiv pos ax.2
+      omega
+    · have ne : 0 < -y := by unfold Has at byy; omega
+      have l := Int.tdiv_le_tdiv ne ax.1
+      have h := Int.tdiv_le_tdiv ne ax.2
+      simp only [Int.tdiv_neg] at l h
+      omega
+  · intro z
+    simp only [quotient_eq]
+    rcases nz with neg|pos
+    · unfold Has at byy
+      have flip := denominator_pos z (by omega : 0 < -b.hi)
+        (by omega : -b.hi ≤ -y) (by omega : -y ≤ -b.lo)
+      simp only [Int.tdiv_neg,Both] at flip ⊢
+      omega
+    · exact denominator_pos z pos byy.1 byy.2
+
+def arithmetic (op : Binary) (a b : Box) : Box :=
+  match op with
+  | .add => ⟨a.lo+b.lo,a.hi+b.hi⟩
+  | .sub => ⟨a.lo-b.hi,a.hi-b.lo⟩
+  | .mul => corners (· * ·) a b
+  | .div => corners truncDiv a b
+  | .min | .and => ⟨min a.lo b.lo,min a.hi b.hi⟩
+  | .max | .or => ⟨max a.lo b.lo,max a.hi b.hi⟩
+  | _ => ⟨0,1⟩
+
+def allowed (op : Binary) (d : Box) : Prop :=
+  match op with
+  | .div => d.hi < 0 ∨ 0 < d.lo
+  | _ => True
+
+theorem arithmetic_ok (op : Binary) {a b : Box} {x y : Int}
+    (ax : Has a x) (byy : Has b y) (ok : allowed op b) :
+    Has (arithmetic op a b) (calculate op x y) := by
+  cases op
+  case mul => exact product ax byy
+  case div => exact quotient ax byy ok
+  all_goals simp only [arithmetic,calculate,Has] at ax byy ⊢
+  all_goals first | omega | split <;> omega
+
+abbrev Ranges := Nat → Box
+
+def boxOf (r : Ranges) : Instr → Box
+  | .input _ a b _ | .old _ a b _ => ⟨a,b⟩
+  | .clock j => ⟨0,j⟩
+  | .literal v => point v
+  | .binary op i j => arithmetic op (r i) (r j)
+  | .inv i => ⟨1-(r i).hi,1-(r i).lo⟩
+  | .select _ i j => span (r i) (r j)
+  | .next _ i _ _ | .write _ i _ _ _ _ => r i
+  | _ => point 0
+
+def inside (b : Box) (a c : Int) : Bool := decide (a ≤ b.lo ∧ b.hi ≤ c)
+
+def ok (r : Ranges) (op : Instr) : Bool :=
+  let v := boxOf r op
+  let fits32 := inside v (-2147483648) 2147483647
+  match op with
+  | .binary .div _ j => decide ((r j).hi < 0 ∨ 0 < (r j).lo) && fits32
+  | .inv _ | .select _ _ _ | .binary _ _ _ => fits32
+  | .next _ _ a b | .write _ _ a b _ _ => inside v a b
+  | _ => true
+
+def explicit (r : Values) : Instr → Prop
+  | .check i | .ensure i => r i = 1
+  | _ => True
+
+theorem included {v : Int} {b : Box} {a c : Int} (h : Has b v)
+    (sub : inside b a c = true) : a ≤ v ∧ v ≤ c := by
+  simp only [inside,decide_eq_true_eq] at sub
+  exact ⟨Int.le_trans sub.1 h.1, Int.le_trans h.2 sub.2⟩
+
+theorem step (image state vals : Values) (r : Ranges) (op : Instr)
+    (cov : ∀ i, Has (r i) (vals i)) (good : ok r op = true)
+    (pre : asks image state vals op) (valid : explicit vals op) :
+    Has (boxOf r op) (value image state vals op) ∧
+    promises vals (value image state vals op) op := by
+  cases op with
+  | binary k i j =>
+    have allow : allowed k (r j) := by
+      cases k <;> simp [allowed,ok] at good ⊢
+      exact good.1
+    have result := arithmetic_ok k (cov i) (cov j) allow
+    refine ⟨result,?_⟩
+    cases k
+    case div =>
+      have q := cov j
+      simp only [ok,Bool.and_eq_true] at good
+      exact ⟨by unfold allowed at allow; unfold Has at q; omega, included result good.2⟩
+    all_goals exact included result good
+  | inv i =>
+    have q := cov i
+    have v : Has (boxOf r (.inv i)) (1-vals i) := by
+      simp only [Has,boxOf] at q ⊢
+      omega
+    exact ⟨v,included v good⟩
+  | select k i j =>
+    have l := cov i
+    have h := cov j
+    have v : Has (span (r i) (r j)) (if vals k = 1 then vals i else vals j) := by
+      simp only [Has,span] at l h ⊢
+      split <;> omega
+    exact ⟨v,included v good⟩
+  | next _ i _ _ | write _ i _ _ _ _ => exact ⟨cov i, included (cov i) good⟩
+  | input | old | clock => exact ⟨pre,True.intro⟩
+  | literal | require | ensure | check => exact ⟨⟨Int.le_refl _,Int.le_refl _⟩,valid⟩
+
+def Valid (n : Nat) (bs : List Box) : List Instr → Bool
+  | [] => true
+  | op :: os =>
+    let r := fun j => bs.getD (n-1-j) (point 0)
+    ok r op && Valid (n+1) (boxOf r op :: bs) os
+
+def Checks (image state : Values) (n : Nat) (rs : List Int) : List Instr → Prop
+  | [] => True
+  | op :: os =>
+    let r := readReg n rs
+    explicit r op ∧ Checks image state (n+1) (value image state r op :: rs) os
+
+def implicitOnly : Instr → Bool
+  | .check _ | .ensure _ => false
+  | _ => true
+
+theorem plain (image state : Values) (n : Nat) (rs : List Int) (code : List Instr)
+    (h : code.all implicitOnly = true) : Checks image state n rs code := by
+  induction code generalizing n rs with
+  | nil => exact True.intro
+  | cons op os ih =>
+    rw [List.all_cons,Bool.and_eq_true] at h
+    exact ⟨by cases op <;> simp [implicitOnly, explicit] at h ⊢, ih _ _ h.2⟩
+
+def Covers (bs : List Box) (rs : List Int) :=
+  ∀ i, Has (bs.getD i (point 0)) (rs.getD i 0)
+
+theorem extend {rs : List Int} {bs : List Box} {b : Box} {v : Int}
+    (h : Covers bs rs) (p : Has b v) : Covers (b::bs) (v::rs) := by
+  intro i
+  cases i with
+  | zero => exact p
+  | succ i => exact h i
+
+theorem sound (image state : Values) (code : List Instr) (n : Nat) (bs : List Box)
+    (rs : List Int) (cov : Covers bs rs) (bounds : Valid n bs code = true)
+    (pre : domain image state n rs code) (checked : Checks image state n rs code) :
+    goals image state n rs code := by
+  induction code generalizing n bs rs with
+  | nil => exact True.intro
+  | cons op os ih =>
+    rw [Valid, Bool.and_eq_true] at bounds
+    rw [domain] at pre
+    rw [Checks] at checked
+    have res := step image state (readReg n rs) (fun j => bs.getD (n-1-j) (point 0))
+      op (fun i => cov (n-1-i)) bounds.1 pre.1 checked.1
+    exact ⟨res.2,ih _ _ _ (extend cov res.1) bounds.2 pre.2 checked.2⟩
+
+theorem safe (code : List Instr) (image state : Values)
+    (bounds : Valid 0 [] code = true)
+    (check : domain image state 0 [] code → Checks image state 0 [] code) :
+    Safe code image state := by
+  apply (contract _ _ _ _ _ _ _).mpr
+  intro h
+  exact ⟨True.intro,sound _ _ _ _ _ _ (fun _ => ⟨Int.le_refl _, Int.le_refl _⟩)
+    bounds h.2 (check h.2)⟩
+
+#print axioms safe
+end ClockwingBounds

@@ -9,6 +9,7 @@ open Lean Lean.Elab Lean.Elab.Command
 deriving instance ToExpr for ClockwingIR.Binary
 deriving instance ToExpr for ClockwingIR.Instr
 deriving instance ToExpr for ClockwingIR.Field
+deriving instance ToExpr for ClockwingFront.Activation
 deriving instance ToExpr for ClockwingFront.Header
 deriving instance ToExpr for ClockwingFront.Owner
 deriving instance ToExpr for ClockwingFront.Call

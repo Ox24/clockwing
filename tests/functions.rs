@@ -1,0 +1,265 @@
+use clockwing_lang::{
+    analyze, compile,
+    core::{Fault, Machine, Stamp},
+    evaluate, schedule, Profile, Release,
+};
+
+const FRAMES: &str = include_str!("../programs/frames.cw");
+const FILTER: &str = include_str!("../programs/filter.cw");
+const PACKETS: &str = include_str!("../programs/packets.cw");
+const LIB: &str = include_str!("../programs/library.cw");
+const DISPATCH: &str = include_str!("../programs/dispatch.cw");
+const BLEND: &str = include_str!("../programs/blend.cw");
+
+fn eval(text: &str, calls: &[&str]) -> String {
+    evaluate(
+        text,
+        &calls.iter().map(|x| x.to_string()).collect::<Vec<_>>(),
+    )
+    .unwrap()
+}
+fn host() -> Profile {
+    Profile::parse(include_str!("../profiles/local.host")).unwrap()
+}
+fn rejects(text: &str, reason: &str) {
+    let error = compile(text).unwrap_err();
+    assert!(error.contains(reason), "expected {reason}, got {error}");
+}
+
+#[test]
+fn pure_functions_run_without_deadlines_io_or_a_host() {
+    assert_eq!(
+        eval(
+            LIB,
+            &[
+                "taxi(Point {x: 1, y: 3}, Point {x: 4, y: -3})",
+                "nearest(Point {x:0,y:0},Point{x:3,y:9},Point{x:2,y:-2})",
+                "taxi(Point {y: 32767,x: -32768}, Point {x: 32767,y: -32768})"
+            ]
+        ),
+        "9\nPoint { x: 2, y: -2 }\n131070"
+    );
+    rejects(LIB, "function library");
+    assert!(evaluate(LIB, &["taxi(1,2)".into()]).is_err());
+    assert!(evaluate(LIB, &["taxi(Point{x:0,x:0},Point{x:1,y:2})".into()]).is_err());
+}
+
+#[test]
+fn release_contracts_are_separate_from_computation() {
+    let p = compile(FRAMES).unwrap();
+    assert_eq!(p.release, Release::Every);
+    for (mode, release, sep) in [
+        ("", Release::Call, 200),
+        ("every 1ms", Release::Every, 1000),
+        ("sporadic 2ms", Release::Sporadic, 2000),
+    ] {
+        let text = FRAMES.replace("every 1ms", mode);
+        let q = compile(&text).unwrap();
+        assert_eq!(p.code, q.code);
+        assert_eq!((q.release, q.period), (release, sep));
+        assert_eq!(q.fresh, 200);
+        assert_eq!(
+            eval(&text, &["summarize([-4, 6, 8, 1])"]),
+            "Stats { low: -4, high: 8, mean: 2 }"
+        );
+        assert_eq!(schedule(&[(q, host())]).is_ok(), release == Release::Every);
+    }
+    let h = host();
+    let response = analyze(&p, &h).response;
+    assert!(analyze(
+        &compile(&FRAMES.replace("200us", &format!("{response}us"))).unwrap(),
+        &h
+    )
+    .require()
+    .is_ok());
+    assert!(analyze(
+        &compile(&FRAMES.replace("200us", &format!("{}us", response - 1))).unwrap(),
+        &h
+    )
+    .require()
+    .is_err());
+    for trigger in ["every 100us", "sporadic 199us"] {
+        rejects(&FRAMES.replace("every 1ms", trigger), "deadline exceeds");
+    }
+    rejects(&FRAMES.replace("1ms", "5000s"), "duration");
+    rejects(&FRAMES.replace("1ms", "1"), "time needs");
+    let mut shifted = host();
+    shifted.phase = 15;
+    assert!(analyze(&compile(PACKETS).unwrap(), &shifted)
+        .require()
+        .is_err());
+    assert!(analyze(
+        &compile(&PACKETS.replace("160us", "160us fresh 125us")).unwrap(),
+        &h
+    )
+    .require()
+    .is_err());
+}
+
+#[test]
+fn arrays_records_and_data_dependent_indices() {
+    let src = "route(Packet{tag:2, urgent:false, bytes:64}, [1,2,64,5])";
+    assert_eq!(eval(PACKETS,&[src,&src.replace("64,5","63,5"),&src.replace("false","true")]),
+               "Decision { queue: 4, accepted: true }\nDecision { queue: 0, accepted: false }\nDecision { queue: 1, accepted: true }");
+    let dyn_write = "fn store(xs: [u8; 3], index: int[0..=2], x: u8) -> [u8; 3] {
+        var ys = xs;
+        ys[index] = x;
+        return ys;
+    } entry store deadline 50us fallback [0; 3];";
+    assert_eq!(
+        eval(dyn_write, &["store([1,2,3],0,4)", "store([1,2,3],2,5)"]),
+        "[4, 2, 3]\n[1, 2, 5]"
+    );
+    rejects(&dyn_write.replace("0..=2", "0..=3"), "index range");
+    rejects(&PACKETS.replace("0..=3", "-1..=3"), "index range");
+    rejects(
+        &PACKETS.replace("accepted: false", "bad: false"),
+        "missing field",
+    );
+    assert_eq!(
+        eval(
+            BLEND,
+            &[
+                "blend([1,2,3,4],[4,3,2,1],255)",
+                "blend([1,2,3,4],[4,3,2,1],0)"
+            ]
+        ),
+        "[1, 2, 3, 4]\n[4, 3, 2, 1]"
+    );
+    assert_eq!(
+        eval(
+            DISPATCH,
+            &[
+                "choose([Job{ready:true, due:65535};4])",
+                "choose([Job{ready:false,due:3};4])"
+            ]
+        ),
+        "0\n4"
+    );
+}
+
+#[test]
+fn persistent_arrays_call_budget_and_transaction_rollback() {
+    assert_eq!(
+        eval(
+            FILTER,
+            &[
+                "filter(8)",
+                "filter(0)",
+                "filter(0)",
+                "filter(0)",
+                "filter(0)"
+            ]
+        ),
+        "1\n3\n3\n1\n0"
+    );
+    let p = compile(FILTER).unwrap();
+    let helper = p.functions.iter().find(|f| f.name == "smooth").unwrap();
+    let used = helper.end - helper.start;
+    assert!(used > 0 && used <= 24);
+    compile(&FILTER.replace("24 ops", &format!("{used} ops"))).unwrap();
+    rejects(
+        &FILTER.replace("24 ops", &format!("{} ops", used - 1)),
+        "over its budget",
+    );
+    let t = p.bind(&host()).unwrap();
+    let mut m = Machine::new(&t);
+    let sample = p.image(&[8]).unwrap();
+    assert_eq!(
+        m.prepare(&t, &sample, Stamp::default()).finish(20).fault,
+        Fault::Ok
+    );
+    assert_eq!(&m.state()[..4], &[8, 0, 0, 0]);
+    let frame = m.prepare(&t, &sample, Stamp::default()).finish(p.deadline);
+    assert_eq!(frame.fault, Fault::Late);
+    assert_eq!(p.outputs[0].1.read(frame.output), 0);
+    assert_eq!(&m.state()[..4], &[0, 0, 0, 0]);
+}
+
+const BRANCH: &str = "fn positive(x: i16) -> i16 requires { x > 0 } ensures { result > 0 } {
+    return x;
+}
+fn gate(x: i16, useIt: bool) -> i16 {
+    state last: i16 = 5;
+    if !useIt { return last; }
+    last = positive(x);
+    return last;
+}
+entry gate sporadic 5ms deadline 300us fallback -1;";
+
+#[test]
+fn guarded_calls_and_early_returns_are_transactional() {
+    let p = compile(BRANCH).unwrap();
+    assert_eq!(
+        eval(
+            BRANCH,
+            &["gate(-2,false)", "gate(7,true)", "gate(-2,false)"]
+        ),
+        "5\n7\n7"
+    );
+    let t = p.task(0);
+    let mut m = Machine::new(&t);
+    let image = p.image(&[-2, 1]).unwrap();
+    let r = m.prepare(&t, &image, Stamp::default()).finish(0);
+    assert_eq!(r.fault, Fault::Assertion);
+    assert_eq!(p.outputs[0].1.read(r.output), -1);
+    assert_eq!(m.state()[0], 5);
+    let guarded = BRANCH.replace(
+        "last = positive(x);",
+        "last = if x > 0 { positive(x) } else { 0 };",
+    );
+    assert_eq!(eval(&guarded, &["gate(-2,true)", "gate(1,true)"]), "0\n1");
+}
+
+#[test]
+fn malformed_programs_and_non_total_computations_are_rejected() {
+    let entry = "entry test deadline 1ms fallback 0;";
+    let base = |body: &str| format!("fn test(x: u8) -> i32 {{ {body} }} {entry}");
+    for (body, diagnostic) in [
+        ("let n = 0; n += x; return n;", "immutable"),
+        (
+            "return if x > 0 { 10/x } else { 0 };",
+            "divisor may be zero",
+        ),
+        ("while x > 0 { } return x;", "unbounded"),
+        (
+            "var n = 0; for i in 0..x { n += i; } return n;",
+            "loop end must be constant",
+        ),
+        ("for i in 0..129 { } return 0;", "128 fixed"),
+        ("for i in 0..2 { return i; } return 0;", "cannot exit"),
+        (
+            "var n = x; for i in 0..128 { n += x + 1; } return n;",
+            "256 instructions",
+        ),
+        (
+            "for i in 0..100 {for j in 0..100 {}} return x;",
+            "8,192 steps",
+        ),
+        ("for i in 0..4 {let n = i;} return n;", "unknown value"),
+        ("return test(x);", "recursion"),
+        ("var n: u8 = x; n += 1; return n;", "escapes"),
+        ("let v = [x; 4000000000];return v[0];", "array exceeds"),
+        ("return 2147483647 + x;", "overflow"),
+        ("if x > 0 {return 2;}", "both paths"),
+        ("state x: u8 = 0; return x;", "duplicate"),
+        ("let y = x;", "needs a return"),
+        ("return true;", "mismatch"),
+        ("return if true { x } else { false };", "different types"),
+        ("return 42; assert false;", "unreachable"),
+    ] {
+        rejects(&base(body), diagnostic)
+    }
+    rejects(
+        &format!("fn test(x:[i16;33])->i16 {{return x[0];}} {entry}"),
+        "128 bytes",
+    );
+    rejects(
+        &base("state history:[u8;17] = [0;17];return x;"),
+        "16 scalar cells",
+    );
+    rejects(
+        &base(&format!("return {}x{};", "(".repeat(60), ")".repeat(60))),
+        "nesting",
+    );
+}

@@ -1,0 +1,247 @@
+//! Values have a static shape. A leaf is a known literal or the result
+//! of an earlier instruction. Record order is always declaration order.
+use super::*;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Type {
+    Scalar(Ty),
+    Array(usize, Box<Type>),
+    Record(String, Vec<(String, Type)>),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Source {
+    Const(i32),
+    Reg(u8),
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Atom {
+    pub ty: Ty,
+    pub source: Source,
+}
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Data {
+    One(Atom),
+    Array(Vec<Data>),
+    Record(String, Vec<(String, Data)>),
+}
+
+impl Type {
+    pub fn from_name(name: &str) -> Option<Self> {
+        let (lo, hi) = match name {
+            "bool" => return Some(Self::Scalar(BOOL)),
+            "i8" => (-128, 127),
+            "u8" => (0, 255),
+            "i16" => (-32768, 32767),
+            "u16" => (0, 65535),
+            "i32" => (i32::MIN, i32::MAX),
+            _ => return None,
+        };
+        Some(Self::Scalar(Ty { bit: false, lo, hi }))
+    }
+    fn depth(&self) -> usize {
+        match self {
+            Self::Scalar(_) => 1,
+            Self::Array(_, x) => 1 + x.depth(),
+            Self::Record(_, fields) => 1 + fields.iter().map(|(_, x)| x.depth()).max().unwrap_or(0),
+        }
+    }
+    pub fn size(&self) -> usize {
+        match self {
+            Self::Scalar(_) => 1,
+            Self::Array(n, x) => n * x.size(),
+            Self::Record(_, fields) => fields.iter().map(|(_, x)| x.size()).sum(),
+        }
+    }
+    pub fn bounded(self) -> Check<Self> {
+        if self.size() == 0 || self.size() > MAX_AGGREGATE || self.depth() > 8 {
+            Err("a type needs 1 to 128 scalar fields and at most eight levels".into())
+        } else {
+            Ok(self)
+        }
+    }
+    pub fn zero(&self) -> Data {
+        match self {
+            Self::Scalar(ty) => Data::One(Atom::literal(0.clamp(ty.lo, ty.hi), ty.bit)),
+            Self::Array(n, x) => Data::Array(vec![x.zero(); *n]),
+            Self::Record(name, x) => Data::Record(
+                name.clone(),
+                x.iter().map(|(k, t)| (k.clone(), t.zero())).collect(),
+            ),
+        }
+    }
+    pub fn instantiate(
+        &self,
+        name: &str,
+        f: &mut impl FnMut(&str, Ty) -> Check<Atom>,
+    ) -> Check<Data> {
+        match self {
+            Self::Scalar(ty) => Ok(Data::One(f(name, *ty)?)),
+            Self::Array(n, t) => Ok(Data::Array(
+                (0..*n)
+                    .map(|i| t.instantiate(&format!("{name}[{i}]"), f))
+                    .collect::<Check<_>>()?,
+            )),
+            Self::Record(ty, fields) => Ok(Data::Record(
+                ty.clone(),
+                fields
+                    .iter()
+                    .map(|(k, t)| Ok((k.clone(), t.instantiate(&format!("{name}.{k}"), f)?)))
+                    .collect::<Check<_>>()?,
+            )),
+        }
+    }
+    pub fn accepts(&self, value: &Data) -> Check<()> {
+        match (self, value) {
+            (Self::Scalar(ty), Data::One(a)) => a.ty.fits(*ty),
+            (Self::Array(n, t), Data::Array(xs)) if *n == xs.len() => {
+                xs.iter().try_for_each(|x| t.accepts(x))
+            }
+            (Self::Record(name, fields), Data::Record(tag, values))
+                if name == tag && fields.len() == values.len() =>
+            {
+                for ((key, ty), (k, x)) in fields.iter().zip(values) {
+                    if k != key {
+                        return Err(format!("expected field {key} in {name}"));
+                    }
+                    ty.accepts(x)
+                        .map_err(|why| format!("field {key} — {why}"))?;
+                }
+                Ok(())
+            }
+            _ => Err("incompatible value type, record or array length".into()),
+        }
+    }
+}
+
+impl Atom {
+    pub fn literal(n: i32, bit: bool) -> Self {
+        Self {
+            ty: if bit {
+                BOOL
+            } else {
+                Ty {
+                    bit: false,
+                    lo: n,
+                    hi: n,
+                }
+            },
+            source: Source::Const(n),
+        }
+    }
+    pub fn number(self) -> Check<i32> {
+        if let Source::Const(x) = self.source {
+            Ok(x)
+        } else {
+            Err("expected a constant".into())
+        }
+    }
+    pub fn integer(self) -> Check<Self> {
+        if self.ty.bit {
+            Err("expected an integer".into())
+        } else {
+            Ok(self)
+        }
+    }
+    pub fn boolean(self) -> Check<Self> {
+        self.ty.fits(BOOL)?;
+        Ok(self)
+    }
+}
+
+impl Data {
+    pub fn int(n: i32) -> Self {
+        Self::One(Atom::literal(n, false))
+    }
+    pub fn bool(b: bool) -> Self {
+        Self::One(Atom::literal(b as i32, true))
+    }
+    pub fn scalar(&self) -> Check<Atom> {
+        if let Self::One(x) = self {
+            Ok(*x)
+        } else {
+            Err("expected a scalar".into())
+        }
+    }
+    pub fn is_like(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::One(x), Self::One(y)) => x.ty.bit == y.ty.bit,
+            (Self::Array(x), Self::Array(y)) => x.len() == y.len() && x[0].is_like(&y[0]),
+            (Self::Record(x, _), Self::Record(y, _)) => x == y,
+            _ => false,
+        }
+    }
+    pub fn record(ty: &Type, mut pairs: Vec<(String, Self)>) -> Check<Self> {
+        let Type::Record(name, fields) = ty else {
+            return Err("expected a record type".into());
+        };
+        if fields.len() != pairs.len() {
+            return Err(format!("expected {} fields in {name}", fields.len()));
+        }
+        let mut values = vec![];
+        for (k, t) in fields {
+            let at = pairs
+                .iter()
+                .position(|(key, _)| key == k)
+                .ok_or_else(|| format!("missing field {k} in {name}"))?;
+            let (key, v) = pairs.remove(at);
+            t.accepts(&v)
+                .map_err(|why| format!("field {key} — {why}"))?;
+            values.push((key, v));
+        }
+        Ok(Self::Record(name.clone(), values))
+    }
+    pub fn field(&self, name: &str) -> Check<&Self> {
+        if let Self::Record(_, fields) = self {
+            if let Some((_, v)) = fields.iter().find(|(k, _)| k == name) {
+                return Ok(v);
+            }
+        }
+        Err(format!("unknown record field '{name}'"))
+    }
+    pub fn size(&self) -> usize {
+        match self {
+            Self::One(_) => 1,
+            Self::Array(xs) => xs.len() * xs[0].size(),
+            Self::Record(_, fields) => fields.iter().map(|(_, v)| v.size()).sum(),
+        }
+    }
+    fn depth(&self) -> usize {
+        match self {
+            Self::One(_) => 1,
+            Self::Array(xs) => 1 + xs[0].depth(),
+            Self::Record(_, fields) => 1 + fields.iter().map(|(_, v)| v.depth()).max().unwrap_or(0),
+        }
+    }
+    pub fn array(xs: Vec<Self>) -> Check<Self> {
+        if xs.is_empty()
+            || xs.len() > MAX_AGGREGATE
+            || xs[0].depth() >= 8
+            || xs.len() * xs[0].size() > MAX_AGGREGATE
+        {
+            return Err("array needs 1 to 128 scalar fields and at most eight levels".into());
+        }
+        if !xs.iter().all(|v| v.is_like(&xs[0])) {
+            return Err("array elements differ in type".into());
+        }
+        Ok(Self::Array(xs))
+    }
+    pub fn repeat(self, n: usize) -> Check<Self> {
+        if n > MAX_AGGREGATE || n * self.size() > MAX_AGGREGATE {
+            return Err("array exceeds 128 scalar fields".into());
+        }
+        Self::array(vec![self; n])
+    }
+    pub fn atoms(&self) -> Vec<Atom> {
+        let mut out = vec![];
+        self.flatten(&mut out);
+        out
+    }
+    fn flatten(&self, out: &mut Vec<Atom>) {
+        match self {
+            Self::One(a) => out.push(*a),
+            Self::Array(xs) => xs.iter().for_each(|x| x.flatten(out)),
+            Self::Record(_, xs) => xs.iter().for_each(|(_, v)| v.flatten(out)),
+        }
+    }
+}
