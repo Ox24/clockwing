@@ -170,11 +170,23 @@ pub fn witness(p: &Program) -> String {
                     label.push('.');
                     label.push_str(&call.path);
                 }
+                // One source check may be expanded once per iteration or
+                // call. Keep the first label and distinguish later slots.
+                if names.contains(&label) {
+                    label.push_str(&format!(".slot{i}"));
+                }
                 writeln!(query, "(define-fun {label} () Int v{a})").unwrap();
                 names.push(label);
                 continue;
             }
             _ => continue,
+        };
+        // Source names are bounded ASCII identifiers. Brackets in a
+        // flattened array path require an SMT-LIB quoted symbol.
+        let name = if name.contains('[') {
+            format!("|{name}|")
+        } else {
+            name
         };
         writeln!(query, "(define-fun {name} () Int v{i})").unwrap();
         names.push(name);

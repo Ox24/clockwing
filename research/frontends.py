@@ -68,6 +68,13 @@ def variants():
         assert old in src
         yield title, src.replace(old, new), False
     for title, body, valid in [
+        ("bounded while","var y=x; while y>0 limit 3 {y-=1;} return y;",True),
+        ("loop checks inactive arm","var i=0; while i<x limit 4 { assert i < x; i+=1; } return i;",True),
+        ("missing loop limit","while x>0 {assert false;} return x;",False),
+        ("negative loop limit","while x>0 limit -1 {} return x;",False),
+        ("nonconstant limit","while x>0 limit x {} return x;",False),
+        ("oversize loop limit","while x>0 limit 129 {} return x;",False),
+        ("while needs bool","while x limit 1 {} return x;",False),
         ("guarded early exit", "if x == 0 {return 1;} return x;", True),
         ("dynamic update", "var a = [0; 4]; a[x] = 3; return a[x];", True),
         ("compound update", "var a = [1; 4]; a[x] += x; return a[2];", True),

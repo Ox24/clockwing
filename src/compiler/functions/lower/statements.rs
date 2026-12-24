@@ -167,9 +167,30 @@ impl Builder<'_> {
                     env.0.pop();
                 }
             }
+            Action::While(test, limit, body) => {
+                // Inactive iterations preserve every mutable binding. Tests
+                // are pure. A true final test is a failed proof obligation,
+                // never a silent truncation to the requested bound.
+                for _ in 0..*limit {
+                    self.spend()?;
+                    let c = self.expr(test, env, guard)?.scalar()?.boolean()?;
+                    let active = if guard == truth() {
+                        c
+                    } else {
+                        self.bin(Bin::And, guard, c, line)?
+                    };
+                    let old = env.clone();
+                    let mut next = old.clone();
+                    self.block(body, &mut next, active, false)?;
+                    self.join(c, env, &next, &old, line)?;
+                }
+                let more = self.expr(test, env, guard)?.scalar()?.boolean()?;
+                let done = self.invert(more, line)?;
+                self.obligation(done, guard, line, Op::Assert)?;
+            }
             Action::Return(x) => {
                 if !may_return {
-                    return Err("return cannot exit a fixed loop".into());
+                    return Err("return cannot exit a fixed loop or a bounded while".into());
                 }
                 return Ok(Some(self.expr(x, env, guard)?));
             }

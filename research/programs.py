@@ -29,6 +29,7 @@ SPEC = {
     "dispatch": ("Bi" * 4, "i", 250, (4,), 2),
     "blend": ("9i", "4i", 300, (0, 0, 0, 0), 256),
     "stream": ("ii", "i", 210, (2,), 3),
+    "varint": ("i", "4i", 300, (0,0,0,1), 65536),
 }
 
 
@@ -43,6 +44,9 @@ def stimulus(name, index, state, draw):
         if index < 16:
             return [endpoints[index >> i & 1] for i in range(4)]
         return [draw(8191) - 4095 for _ in range(4)]
+    if name == "varint":
+        edges = [0,1,126,127,128,129,16382,16383,16384,16385,65534,65535]
+        return [edges[index] if index < len(edges) else draw(65536)]
     if name == "filter":
         return [[-2047, 0, 2047, 0][pos] if pos < 4 else draw(4095)-2047]
     if name == "packets":
@@ -73,6 +77,11 @@ def stimulus(name, index, state, draw):
 def oracle(name, xs, state):
     if name == "frames":
         return [min(xs), max(xs), signed_divide(sum(xs), 4)]
+    if name == "varint":
+        x = xs[0]
+        used = max(1,(x.bit_length()+6)//7)
+        data = [((x>>(7*k))&127) | (128 if k+1<used else 0) for k in range(3)]
+        return [*data,used]
     if name == "filter":
         state.insert(0, xs[0])
         del state[4:]

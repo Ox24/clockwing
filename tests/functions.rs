@@ -372,3 +372,56 @@ fn whole_module_checks_include_definitions_outside_the_selected_entry() {
         clockwing_lang::check_definitions(&mixed.replace("entry id", "entry missing")).is_err()
     );
 }
+
+#[test]
+fn loop_bound_is_an_obligation_not_a_silent_truncation() {
+    let source = include_str!("../programs/varint.cw");
+    let p = compile(source).unwrap();
+    let task = p.task(0);
+    let mut m = Machine::new(&task);
+    for value in 0..=65535i32 {
+        let input = p.image(&[value]).unwrap();
+        let reply = m.prepare(&task, &input, Stamp::default()).finish(0);
+        assert_eq!(reply.fault, Fault::Ok);
+        let at = |i: usize| p.outputs[i].1.read(reply.output);
+        let size = at(3) as usize;
+        assert_eq!(
+            size,
+            if value < 128 {
+                1
+            } else if value < 16384 {
+                2
+            } else {
+                3
+            }
+        );
+        let mut decoded = 0;
+        for i in 0..3 {
+            let x = at(i);
+            assert_eq!(x >= 128, i + 1 < size);
+            if i >= size {
+                assert_eq!(x, 0)
+            }
+            decoded |= (x & 127) << (7 * i);
+        }
+        assert_eq!(decoded, value);
+    }
+    let short = source.replace("limit 2", "limit 1");
+    assert_eq!(
+        eval(&short, &["encode(16383)"]),
+        "Encoded { bytes: [255, 127, 0], used: 2 }"
+    );
+    let err = evaluate(&short, &["encode(16384)".into()]).unwrap_err();
+    assert!(err.contains("Assertion"), "{err}");
+    rejects(&short.replace("limit 1", "limit 0"), "while limit");
+    rejects(&short.replace("limit 1", ""), "unbounded");
+    let inactive = "fn f(n: u8) -> i32 {
+        var i=0;
+        if n<4 { while i<n limit 3 { assert i<n; i+=1; } }
+        return i;
+    }";
+    assert_eq!(
+        eval(inactive, &["f(0)", "f(2)", "f(3)", "f(255)"]),
+        "0\n2\n3\n0"
+    );
+}

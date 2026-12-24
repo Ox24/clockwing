@@ -15,6 +15,7 @@ inductive Command where
   | assign (n : Nat) (path : List Part) (op : Option Binary) (x : Term)
   | test (x : Term)
   | loop (n : Nat) (a : Term) (b : Option Term) (body : List Command)
+  | bounded (c : Term) (limit : Nat) (body : List Command)
   | branch (c : Term) (yes no : List Command)
   | exit (x : Term)
 
@@ -82,6 +83,12 @@ def branch (m : Table) (parse : BlockReader) : Nat → Seq → Option (Command �
 
 def command (m : Table) (parse : BlockReader) (t : Tree) (xs : Seq) : Option (Command × Seq) := do
   if same (kw "if") t then return ← branch m parse 17 xs
+  if same (kw "while") t then
+    let (c,k::count::.body loop::rest) ← expr m xs | none
+    guard (same (kw "limit") k)
+    let n ← uint m count
+    guard (1 ≤ n && n ≤ 128)
+    return (.bounded c n (← parse loop),rest)
   if same (kw "for") t then
     let k :: i :: ys := xs | none
     guard (same (kw "in") i)

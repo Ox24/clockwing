@@ -527,7 +527,19 @@ impl<'a> Reader<'a> {
                     }
                     Action::Return(e)
                 }
-                "loop" | "while" => {
+                "while" => {
+                    self.take()?;
+                    let test = self.expr(0, 0)?;
+                    if !self.eat("limit") {
+                        return Err("unbounded loop — add 'limit N' before the body".into());
+                    }
+                    let n = self.nat()? as usize;
+                    if !(1..=MAX_REPEAT).contains(&n) {
+                        return Err("while limit must be a constant from 1 to 128".into());
+                    }
+                    Action::While(test, n, self.body(d)?)
+                }
+                "loop" => {
                     return Err(
                         "unbounded loop — use for over an array or a constant half-open range"
                             .into(),

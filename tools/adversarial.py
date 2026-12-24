@@ -80,6 +80,20 @@ write lamp = armed
         assert "at initialization" in execute([exe,"verify",str(bad),host],False)
         print("Detected vacuity before interpreting the second SMT result")
 
+        original=Path("programs/varint.cw").read_text(encoding="utf-8")
+        bad.write_bytes(original.replace("limit 2","limit 1").encode())
+        diagnostic=execute([exe,"verify",str(bad),host],False)
+        assert all(w in diagnostic for w in ["counterexample","input_value","output_result.bytes[0]","check_line_"])
+        bad.write_bytes(b"""fn fail(xs: [u8; 3]) -> u8 {
+            for x in xs { assert x > 0; }
+            return xs[0];
+        }
+        entry fail deadline 300us fallback 0;
+        """)
+        diagnostic=execute([exe,"verify",str(bad),host],False)
+        assert "input_xs[1]" in diagnostic and "check_line_2.slot" in diagnostic
+        print("Explained a short loop bound and repeated checks over array elements")
+
         t = execute([exe, "lean", "examples/diverter.cw", "profiles/pac.host"])
         lean(t, True)
         lean(t.replace("≤ 180 :=", "≤ 73 :=").replace("10 180 (by rw", "10 73 (by rw"), False, "error:")

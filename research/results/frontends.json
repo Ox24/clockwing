@@ -1,6 +1,6 @@
 {
-  "rejected": 45,
-  "accepted": 20,
+  "rejected": 50,
+  "accepted": 23,
   "cases": [
     {
       "case": "blend",
@@ -29,6 +29,10 @@
     {
       "case": "stream",
       "result": "accept 65"
+    },
+    {
+      "case": "varint",
+      "result": "accept 108"
     },
     {
       "case": "single invocation",
@@ -180,6 +184,34 @@
     },
     {
       "case": "clipped result",
+      "result": "reject"
+    },
+    {
+      "case": "bounded while",
+      "result": "accept 21"
+    },
+    {
+      "case": "loop checks inactive arm",
+      "result": "accept 39"
+    },
+    {
+      "case": "missing loop limit",
+      "result": "reject"
+    },
+    {
+      "case": "negative loop limit",
+      "result": "reject"
+    },
+    {
+      "case": "nonconstant limit",
+      "result": "reject"
+    },
+    {
+      "case": "oversize loop limit",
+      "result": "reject"
+    },
+    {
+      "case": "while needs bool",
       "result": "reject"
     },
     {

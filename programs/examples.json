@@ -89,6 +89,16 @@
       "2"
     ]
   },
+  "varint": {
+    "name": "Variable-length encoding",
+    "about": "Encode an unsigned 16-bit integer. Try values 127, 128 and 16384, then change the loop limit to 1.",
+    "calls": ["encode(0)", "encode(300)", "encode(65535)"],
+    "results": [
+      "Encoded { bytes: [0, 0, 0], used: 1 }",
+      "Encoded { bytes: [172, 2, 0], used: 2 }",
+      "Encoded { bytes: [255, 255, 3], used: 3 }"
+    ]
+  },
   "blend": {
     "name": "Pixel blending",
     "about": "Blend two rows with an 8-bit coverage value. Use 0 and 255 to recover the original rows.",

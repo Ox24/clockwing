@@ -291,6 +291,11 @@ end ClockwingPredicates
     Keep the raw formula as a fallback for division or range arguments. -/
 macro "clockwing_predicates" : tactic => `(tactic|
   first
+  | (intro pre
+     simp only [ClockwingIR.truncDiv]
+     simp [ClockwingIR.fits]
+     repeat' first | contradiction | (split <;> simp_all) | omega
+     done)
   | simp only [ne_eq,ClockwingPredicates.if_eq,ClockwingPredicates.max_eq,ClockwingPredicates.min_eq,
     ClockwingPredicates.sub_eq,ClockwingPredicates.upper,ClockwingPredicates.lower,ClockwingPredicates.one_le,ClockwingPredicates.le_zero,
     ClockwingPredicates.le_min,ClockwingPredicates.max_le,ClockwingPredicates.min_le,ClockwingPredicates.le_max,ClockwingPredicates.one_sub,

@@ -75,6 +75,7 @@ enum Action {
     Set(String, Vec<Member>, Option<Bin>, Expr),
     Check(Expr),
     For(String, Expr, Option<Expr>, Vec<Line>),
+    While(Expr, usize, Vec<Line>),
     If(Expr, Vec<Line>, Vec<Line>),
     Return(Expr),
 }

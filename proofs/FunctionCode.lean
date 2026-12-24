@@ -142,6 +142,17 @@ def execute (m : Table) (ev : Evaluation) (go : RunBody) (g : Atom)
       let (next,none) ← go frame g false code | failure
       return next.take acc.length) env
     return (vars,none)
+  | .bounded test limit code =>
+    let vars ← (List.range limit).foldlM (fun acc _ => do
+      spend
+      let c ← scalar (← ev acc g test)
+      bool c
+      let on ← if g == truth then pure c else binaryOp .and g c
+      let (next, none) ← go acc on false code | failure
+      join c next acc) env
+    let more ← scalar (← ev vars g test)
+    obligation .check g (← invert more)
+    return (vars,none)
   | .exit x =>
     guard allow
     return (env,some (← run x))
