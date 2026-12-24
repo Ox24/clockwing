@@ -11,6 +11,7 @@ cargo test --workspace --locked
 cargo clippy --workspace --all-targets -- -D warnings
 lean proofs/Rules.lean
 python tools/build.py --verify
+python tools/adversarial.py
 python research/study.py
 git diff --exit-code -- research/results site/examples.json
 ```
@@ -51,3 +52,13 @@ The grid weights its factors uniformly by design. Counts describe the chosen lev
 The [independent JavaScript oracle](../tools/differential.mjs) implements the intended equations for five tasks. Seed `0x4517f00d` drives a fixed linear congruential generator. Each task receives 10,000 sequential rows including generation wrap, stale reads, invalid status, out-of-range values and deadline boundary cases. Compare the fault number and every output byte with a separately built Rust target and an import-free, fixed-memory Wasm target. Later scans can expose divergent persistent state. Internal state is not compared byte for byte. The two targets share the Rust kernel and are not independent compilers.
 
 The same test compares the native and WebAssembly development tools' reports, proof files, listings, replay and generated code for each example. [Result counts](results/differential.json) record only completed runs. The script aborts on a mismatch. The test corpus is a regression test rather than a proof of semantic equivalence.
+
+## Desktop timing observations
+
+The [probe](../examples/probe.rs) uses an ordinary Windows x86-64 process, a release build, monotonic timestamps, absolute 1 ms release targets and a sleep for the remaining time. It catches up without skipping overdue targets. A constant, fresh in-memory input isolates scheduling and scan overhead from transport. It takes three measurements per cycle, buffers all rows before printing, and makes no real-time scheduling requests. The columns measure from nominal release to wake, wake to the final gate timestamp, and gate timestamp to the return of a mock handoff. The intervals include instrumentation. The host workload and power settings were uncontrolled.
+
+Run `python research/probe.py` for three new 5,000-cycle series in `tmp/probe`. The [archived traces](results/desktop) remain unchanged. The summary uses nearest-rank percentiles. Catch-up creates dependence between adjacent observations. No observed maximum is treated as an upper bound.
+
+The example's 20 µs wake bound failed 14,934 times. Preparation exceeded its 44 µs allowance five times and the 10 µs tail was exceeded once. The gate rejected 9,373 candidates because it reserves the full tail. Measured completion passed the 180 µs deadline on 6,241 iterations, including some fallback computations. The longest observed wake delay was 15,599.4 µs. These are desktop observations, with no fieldbus or actuator. A scan that returns late may also deliver a fallback too late.
+
+Run `clockwing audit examples/diverter.cw profiles/pac.host research/results/desktop/run3.csv` to see the contradicted assumptions and first violating cycles. The expected exit status is 1. A file with no violation leaves the assumptions unproven.

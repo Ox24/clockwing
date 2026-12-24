@@ -5,16 +5,20 @@ use std::fmt::Write;
 pub fn lean(p: &Program, h: &Profile) -> Check<String> {
     let report = analyze(p, h);
     report.require()?;
-    let mut s = String::from(include_str!("../proofs/Rules.lean"));
+    let mut s = String::from(include_str!("../proofs/IR.lean"));
+    s.push_str(&include_str!("../proofs/Rules.lean").replacen("import Std", "", 1));
+    let listing = crate::vc::listing(p);
     let (t, d, f, n) = (p.period, p.deadline, p.fresh, p.code.len());
     let (j, k, b, z, c) = (h.jitter, h.step, h.fixed, h.commit, report.cost);
     writeln!(
         s,
         "\nnamespace Instance\nopen Clockwing
-theorem deadline (xs : List Nat) (len : xs.length ≤ {n})
+set_option maxRecDepth 8192
+{listing}
+theorem deadline (xs : List Nat) (len : xs.length ≤ program.length)
     (prices : ∀ a ∈ xs, a ≤ {k}) :
     {j} + {b} + xs.sum + {z} ≤ {d} :=
-  response xs {n} {k} {j} {b} {z} {d} len prices (by decide)
+  response xs {n} {k} {j} {b} {z} {d} (by rw [shape.2] at len; exact len) prices (by decide)
 
 theorem workspace : {} ≤ ({} : Nat) := by decide
 #print axioms deadline

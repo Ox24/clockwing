@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fbf8ef">
+  <meta name="description" content="Write bounded real-time tasks, test a controller in WebAssembly and check timing and freshness contracts with Lean.">
+  <link rel="canonical" href="https://ox24.github.io/clockwing/">
+  <meta property="og:image" content="https://ox24.github.io/clockwing/brand/swallow.png">
+  <meta property="og:title" content="Clockwing · A language for real-time tasks">
+  <meta property="og:description" content="A controller can finish on time and still act on an old sample. Explore the phase window, run programs and check the proofs.">
+  <link rel="icon" href="brand/icon.svg">
+  <link rel="stylesheet" href="style.css">
+  <title>Clockwing · A language for real-time tasks</title>
+  <script defer src="engine.js"></script>
+  <script defer src="timing.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><nav class="wrap"><a href="index.html" class="brand"><img src="brand/clockwing.svg" alt="Clockwing" width="193" height="38"></a>
+<div><a href="#timing">Timing</a><a href="lab.html">Workbench</a><a href="#paper">Paper</a><a href="https://github.com/Ox24/clockwing">GitHub ↗</a></div></nav></header>
+<main id="main">
+<section class="hero wrap">
+  <div>
+    <p class="eyebrow"><span class="dot"></span> Research preview · 0.1.0</p>
+    <h1>On time, with<br>fresh data.</h1>
+    <p class="intro">Clockwing is a small language for real-time tasks. Set a deadline, bound the age of your inputs and check both before a controller runs.</p>
+    <div class="actions"><a class="button" href="lab.html">Run a program <span>→</span></a><a class="under" href="clockwing.pdf">Read the paper ↗</a></div>
+  </div>
+  <figure><img src="brand/swallow.png" width="1536" height="1024" alt="A fork-tailed swallow reaches a timing mark over a factory and a river."></figure>
+</section>
+<section class="section wrap" id="timing">
+  <p class="eyebrow">01 &nbsp; / &nbsp; Timing experiment</p>
+  <h2>When should the scan start?</h2>
+  <p class="deck">A diverter waits for a sensor and an axis controller. Start too early and one message may still be in flight. Start too late and a sample may expire before the output arrives.</p>
+  <div class="time-lab">
+    <div class="controls">
+      <label for="phase">Start phase <output id="phaseValue" for="phase">180 µs</output></label>
+      <input id="phase" type="range" min="0" max="999" value="180">
+      <label for="skew">Clock uncertainty <output id="skewValue" for="skew">±15 µs</output></label>
+      <input id="skew" type="range" min="0" max="125" value="15">
+      <label for="step">Time per instruction <output id="stepValue" for="step">2 µs</output></label>
+      <input id="step" type="range" min="1" max="11" value="2">
+      <div class="small-actions"><button class="secondary" id="best" disabled>Use best phase</button><button class="link" id="reset">Reset</button></div>
+    </div>
+    <div class="plot">
+      <div id="verdict" role="status">Loading the compiler…</div>
+      <div class="chart" aria-hidden="true">
+        <div class="pointer" id="pointer"><span id="pointerText"></span></div>
+        <div class="axis"><div class="band" id="band"></div></div>
+        <div class="ticks"><span>0</span><span>250</span><span>500</span><span>750</span><span>1,000 µs</span></div>
+      </div>
+      <div class="map-key"><span>Admissible phases</span><span>Selected phase</span></div>
+      <dl class="stats">
+        <div><dt>Response bound</dt><dd id="response">—</dd></div>
+        <div><dt>Phase window</dt><dd id="window">—</dd></div>
+        <div><dt>Instruction limit</dt><dd id="ceiling">—</dd></div>
+      </dl>
+      <p class="note" id="why">The model uses a 1,000 µs period, a 180 µs deadline and a maximum age of 420 µs.</p>
+    </div>
+  </div>
+  <div class="row"><p class="note">These profiles are hypothetical. The instruction limit allows the phase to move.</p><a id="transfer" href="lab.html" class="under">Edit this example →</a></div>
+</section>
+<section class="section wrap" id="language">
+  <p class="eyebrow">02 &nbsp; / &nbsp; Language</p>
+  <div class="split">
+    <div>
+      <h2>One scan at a time.</h2>
+      <p>Every task reads one snapshot. It stages the next state and outputs together. A failed check resets the state and substitutes the declared fallback.</p>
+      <p>In this controller, the fan turns on at 65 and stays on until the reading drops to 55. The postcondition checks what the program actually wrote.</p>
+      <div class="actions"><a class="button" href="lab.html?task=thermal">Try the controller →</a><a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/language.md">Language guide ↗</a></div>
+    </div>
+    <div class="codebox"><div>thermal.cw <span>Clockwing</span></div>
+<pre><code><b>task</b> Thermal period 10000 deadline 200 fresh 220
+<b>input</b> temp : int[-40, 125] at 0
+<b>state</b> on : bool = false
+<b>output</b> fan : bool at 0 fallback true
+
+<b>let</b> run = temp &gt;= 65 || (on &amp;&amp; temp &gt; 55)
+<b>next</b> on = run
+<b>write</b> fan = run
+<b>ensures</b> temp &lt; 65 || result(fan)</code></pre></div>
+  </div>
+</section>
+<section class="section wrap" id="paper">
+  <p class="eyebrow">03 &nbsp; / &nbsp; Research</p>
+  <div class="split study">
+    <div>
+      <h2>How much code still fits?</h2>
+      <p class="byline">Timur Tasci · Independent preprint · 24 December 2026</p>
+      <p>The paper derives the shared phase window for a periodic task that consumes messages from several producers. It asks how much room is left for a software update as clock uncertainty grows.</p>
+      <p>Of 7,680 synthetic configurations, 6,240 met the local deadline. Moving the phase recovered 1,401 that failed at the original start time.</p>
+      <div class="actions"><a href="clockwing.pdf" class="button">Read the paper ↗</a><a class="under" href="https://github.com/Ox24/clockwing/tree/main/research">Reproduce the study ↗</a></div>
+    </div>
+    <figure class="counts"><figcaption>Among the 6,240 local deadline passes</figcaption>
+      <div class="countbar"><div></div><div></div><div></div></div>
+      <dl><div><dt>Fit at the original phase</dt><dd>1,561</dd></div><div><dt>Recovered by moving the phase</dt><dd>1,401</dd></div><div><dt>No common phase</dt><dd>3,278</dd></div></dl>
+      <p class="note">The counts describe the selected timing grid. They do not predict failure rates on a production line.</p>
+    </figure>
+  </div>
+</section>
+<section class="section wrap">
+  <p class="eyebrow">04 &nbsp; / &nbsp; Get started</p><h2>Take the tools offline.</h2>
+  <p class="deck">The release includes a Windows command-line tool, example programs, replay traces, standalone WebAssembly modules and proof files. The Rust workspace has no external crate dependencies.</p>
+  <div class="actions"><a class="button" href="https://github.com/Ox24/clockwing/releases/tag/v0.1.0">Get Clockwing 0.1.0 ↗</a><a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/verification.md">Verification guide ↗</a><a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/hosts.md">PLC and PAC integration ↗</a></div>
+  <aside class="notice"><strong>Research use only.</strong> The results depend on supplied timing bounds. Live EtherCAT, hard real-time performance and machine safety have not been validated.</aside>
+</section>
+</main>
+<footer><div class="wrap row"><a href="https://ox24.github.io/">← Timur Tasci · Independent research</a><span>Clockwing 0.1.0</span></div></footer>
+</body></html>

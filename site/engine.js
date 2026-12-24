@@ -1,0 +1,27 @@
+"use strict";
+const byId=id=>document.getElementById(id);
+async function loadEngine(){
+  const local=window.clockwingOffline;
+  const [wasm, examples]=local ? [Uint8Array.from(atob(local.wasm),c=>c.charCodeAt(0)),local.examples] :
+    await Promise.all([fetch("compiler.wasm").then(r=>r.arrayBuffer()),fetch("examples.json").then(r=>r.json())]);
+  const {instance}=await WebAssembly.instantiate(wasm,{});
+  const api=instance.exports, enc=new TextEncoder(),dec=new TextDecoder();
+  function evaluate(mode,source,profile="",trace=""){
+    if([source,profile,trace].some(s=>s.includes("\0")))return {ok:false,text:"Embedded zero byte",metrics:[]};
+    const bytes=enc.encode([source,profile,trace].join("\0"));
+    const ptr=api.reserve(bytes.length);
+    if(!ptr)return {ok:false,text:"Editor limit is 256 KiB",metrics:[]};
+    new Uint8Array(api.memory.buffer,ptr,bytes.length).set(bytes);
+    const ok=api.evaluate(mode)===0;
+    const text=dec.decode(new Uint8Array(api.memory.buffer,api.result_ptr(),api.result_len()));
+    return {ok,text,metrics:Array.from({length:16},(_,i)=>api.metric(i))};
+  }
+  return {examples,evaluate};
+}
+function retime(profile,values){
+  for(const key of ["phase","skew","step"]){
+    if(!/^[0-9]{1,6}$/.test(values[key]))continue;
+    profile=profile.replace(new RegExp("^"+key+" +[0-9]+","m"),key+" "+values[key]);
+  }
+  return profile;
+}

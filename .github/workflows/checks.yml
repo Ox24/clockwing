@@ -1,0 +1,39 @@
+name: Check compiler, controllers and proofs
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Install pinned tools
+        run: |
+          rustup toolchain install 1.90.0 --profile minimal --component rustfmt,clippy --target wasm32-unknown-unknown
+          rustup override set 1.90.0
+          sudo apt-get update -qq
+          sudo apt-get install -y elan
+          elan toolchain install "$(cat lean-toolchain)"
+          python3 -m venv "$RUNNER_TEMP/solver"
+          "$RUNNER_TEMP/solver/bin/pip" install z3-solver==4.15.3.0
+          echo "$RUNNER_TEMP/solver/bin" >> "$GITHUB_PATH"
+      - name: Test compiler and fixed-memory kernel
+        run: |
+          cargo fmt --all -- --check
+          cargo clippy --workspace --all-targets --locked -- -D warnings
+          cargo test --workspace --locked
+          lean proofs/IR.lean
+          lean proofs/Rules.lean
+      - name: Check Lean, Z3, native and WebAssembly targets
+        run: |
+          python3 tools/build.py --verify
+          python3 tools/adversarial.py
+      - name: Reproduce the timing study
+        run: |
+          python3 research/study.py
+          git diff --exit-code -- research/results site/examples.json

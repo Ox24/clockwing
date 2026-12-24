@@ -53,6 +53,15 @@ cargo run -- schedule examples/level.cw profiles/local.host examples/diverter.cw
 
 The [simulation](examples/line.rs) maps packed bits from two producers, checks generation and age, and packs a command byte. For distributed scheduling the model assumes periodic sources, a single latest-value mailbox per source, bounded relative clock error and a designated generation. For independent local tasks, `schedule` checks all periodic reservations on a common lane.
 
+### Can this desktop meet the example assumptions?
+
+The [Windows observations](research/results/desktop/observations.json) contradict them. The 20 µs wake-up allowance failed on 14,934 of 15,000 releases. Use the first command below to see a failing audit. It exits with a nonzero status. The second runs a new local experiment for about 15 seconds without changing thread priority.
+
+```sh
+cargo run -- audit examples/diverter.cw profiles/pac.host research/results/desktop/run3.csv
+python research/probe.py
+```
+
 ## Check the proofs
 
 ```sh

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#fbf8ef">
+<meta name="description" content="Edit a Clockwing real-time task, check its timing assumptions and replay a trace in your browser.">
+<title>Workbench · Clockwing</title>
+<link rel="canonical" href="https://ox24.github.io/clockwing/lab.html">
+<link rel="icon" href="brand/icon.svg">
+<link rel="stylesheet" href="style.css">
+<script defer src="engine.js"></script><script defer src="lab.js"></script>
+</head>
+<body class="lab-page">
+<a class="skip" href="#main">Skip to editor</a>
+<header><nav class="wrap"><a class="brand" href="index.html"><img src="brand/clockwing.svg" alt="Clockwing" width="193" height="38"></a>
+<div><a href="index.html#timing">Timing</a><a href="lab.html" aria-current="page">Workbench</a><a href="clockwing.pdf">Paper</a><a href="https://github.com/Ox24/clockwing">GitHub ↗</a></div></nav></header>
+<main id="main" class="wrap lab">
+  <div class="row heading"><div><p class="eyebrow">Clockwing &nbsp; / &nbsp; 0.1.0</p><h1>Scan workbench</h1></div>
+    <div class="pick"><label for="example">Example</label><select id="example" disabled></select><button class="link" id="reset" disabled>Reset</button></div>
+  </div>
+  <p id="context" class="note">Loading the local compiler…</p>
+  <section class="bench" aria-label="Interactive compiler">
+    <div class="editor">
+      <div class="tabs" role="group" aria-label="Active file"><button data-file="source" aria-pressed="true">Program</button><button data-file="profile" aria-pressed="false">Host</button><button data-file="trace" aria-pressed="false">Trace</button></div>
+      <textarea id="source" aria-label="Program source" wrap="off" spellcheck="false" autocapitalize="off" maxlength="65536"></textarea>
+      <textarea id="profile" aria-label="Host assumptions" wrap="off" spellcheck="false" autocapitalize="off" maxlength="16384" hidden></textarea>
+      <textarea id="trace" aria-label="Input trace" wrap="off" spellcheck="false" autocapitalize="off" maxlength="65536" hidden></textarea>
+      <div class="file-meta"><span id="filename">Clockwing file</span><button class="link" id="save" disabled>Save this file ↓</button></div>
+    </div>
+    <div class="console">
+      <div class="console-controls"><button id="check" class="button" disabled>Check timing</button><button id="run" class="secondary" disabled>Run trace</button><button id="prove" class="secondary" disabled>Explore states</button></div>
+      <div class="result" aria-live="polite">
+        <h2 id="status">Starting WebAssembly</h2>
+        <pre id="report" tabindex="0"></pre>
+        <div id="rows" tabindex="0" hidden></div>
+        <p id="hint" class="note"></p>
+      </div>
+      <div class="exports">
+        <label for="artifact">Generate a file</label>
+        <div><select id="artifact">
+          <option value="6">Timing proof · Lean</option>
+          <option value="3">Scan proof · Lean</option>
+          <option value="2">Solver queries · SMT-LIB</option>
+          <option value="4">Instructions · Text</option>
+          <option value="7">Standalone task · Rust</option>
+        </select><button id="export" class="secondary" disabled>Download ↓</button></div>
+      </div>
+    </div>
+  </section>
+  <p class="note">Runs locally. Edits stay in this tab until you reset, reload or change examples. Save your changes before leaving.</p>
+  <section class="help">
+    <h2>Reading the result</h2>
+    <details open><summary>What does a timing pass mean?</summary>
+      <p>The configured deadline and freshness limits hold under the editable host assumptions. Each instruction is charged the same upper price. The example prices are hypothetical. The workspace covers the kernel Machine only. Clockwing has no access to real devices from this page.</p></details>
+    <details><summary>How do I test a fault?</summary>
+      <p>Open Trace. Each row gives the expected and received generation, valid flag, sample age, start and elapsed time, then the input values. All times are in microseconds. Change the valid flag to zero and run again. A fault resets state and publishes all fallback values together. Columns starting with @ show retained state.</p></details>
+    <details><summary>Which checks run in the browser?</summary>
+      <p>Check timing performs compilation and profile admission. Run trace simulates rows. Explore states searches for assertion failures through at most 50,000 transitions. An incomplete search cannot certify a program. Try the diverter first. For large integer domains, download the solver queries.</p></details>
+    <details><summary>How do I check a downloaded proof?</summary>
+      <p>The compiler emits an obligation. Run <code>lean Timing.lean</code> or <code>lean Scan.lean</code> with Lean 4.19.0. Use <code>z3 scan.smt2</code> for the independent queries. Expect <code>sat</code> then <code>unsat</code>. A proof file still needs to pass its checker. Review the generated statement and assumptions.</p></details>
+    <div class="actions"><a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/language.md">Language reference ↗</a><a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/verification.md">Verification scope ↗</a></div>
+  </section>
+</main>
+<footer><div class="wrap row"><a href="index.html">← About Clockwing</a><span>Research preview · Offline experiments only</span></div></footer>
+</body></html>

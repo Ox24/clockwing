@@ -22,21 +22,65 @@ fn term(op: Bin, l: u8, r: u8) -> String {
     }
 }
 
+pub(crate) fn listing(p: &Program) -> String {
+    let mut s = String::from("def program : List ClockwingIR.Instr := [\n");
+    for (i, &op) in p.code.iter().enumerate() {
+        let line = match op {
+            Op::Input(q) => format!(".input {} ({}) ({})", q.at, q.low, q.high),
+            Op::Old(k) => {
+                let (lo, hi) = p.state_ranges[k as usize];
+                format!(".old {k} ({lo}) ({hi})")
+            }
+            Op::Const(n) => format!(".literal ({n})"),
+            Op::Not(k) => format!(".inv {k}"),
+            Op::Binary(b, l, r) => format!(".binary .{b:?} {l} {r}").to_lowercase(),
+            Op::Select(c, t, f) => format!(".select {c} {t} {f}"),
+            Op::Write(q, k) => format!(".write {} {k} ({}) ({})", q.at, q.low, q.high),
+            Op::Next(a, k) => {
+                let (lo, hi) = p.state_ranges[a as usize];
+                format!(".next {a} {k} ({lo}) ({hi})")
+            }
+            Op::Require(k) => format!(".require {k}"),
+            Op::Assert(k) => format!(".check {k}"),
+            Op::Ensure(k) => format!(".ensure {k}"),
+        };
+        writeln!(
+            s,
+            "  {line}{} -- slot {i}",
+            if i + 1 == p.code.len() { "" } else { "," }
+        )
+        .unwrap();
+    }
+    writeln!(
+        s,
+        "]\ntheorem shape : ClockwingIR.refs 0 program = true ∧ program.length = {} := by decide",
+        p.code.len()
+    )
+    .unwrap();
+    s
+}
+
+fn conjunction(items: Vec<String>) -> String {
+    items
+        .into_iter()
+        .fold("True".into(), |s, t| format!("({s} ∧\n      {t})"))
+}
+
 pub fn vc(p: &Program) -> String {
-    let mut args = String::new();
-    let mut values = String::new();
     let mut defs = String::new();
     let mut domains = vec![];
     let mut goals = vec![];
     for (i, &op) in p.code.iter().enumerate() {
         let var = match op {
-            Op::Input(q) => Some((q.low, q.high)),
-            Op::Old(k) => Some(p.state_ranges[k as usize]),
+            Op::Input(q) => Some((q.low, q.high, format!("image {}", q.at))),
+            Op::Old(k) => {
+                let (lo, hi) = p.state_ranges[k as usize];
+                Some((lo, hi, format!("state {k}")))
+            }
             _ => None,
         };
-        if let Some((lo, hi)) = var {
-            write!(args, " (v{i} : Int)").unwrap();
-            write!(values, " v{i}").unwrap();
+        if let Some((lo, hi, symbol)) = var {
+            writeln!(defs, "  let v{i} : Int := {symbol}").unwrap();
             domains.push(format!("({lo} ≤ v{i} ∧ v{i} ≤ {hi})"));
             continue;
         }
@@ -74,30 +118,35 @@ pub fn vc(p: &Program) -> String {
             goals.push(format!("(-2147483648 ≤ v{i} ∧ v{i} ≤ 2147483647)"));
         }
     }
-    if domains.is_empty() {
-        domains.push("True".into())
-    }
     format!(
-        "import Std
+        "{}
 namespace Scan
+open ClockwingIR
 set_option linter.unusedVariables false
 set_option maxHeartbeats 4000000
+set_option maxRecDepth 8192
 
-def truncDiv (a b : Int) : Int :=
-  if a < 0 then (if b < 0 then (-a) / (-b) else -((-a) / b))
-  else (if b < 0 then -(a / (-b)) else a / b)
+{}
 
-def contract{args} : Prop :=
+def contract (image state : Nat → Int) : Prop :=
 {defs}  ({}) →
     {}
 
-theorem correct{args} : contract{values} := by
+theorem bridge (image state : Nat → Int) :
+    Safe program image state ↔ contract image state := Iff.rfl
+
+theorem correct (image state : Nat → Int) : Safe program image state := by
+  rw [bridge]
   unfold contract
-  simp only [truncDiv] <;> omega
+  simp only [truncDiv, true_and] <;> omega
+#print axioms shape
+#print axioms bridge
 #print axioms correct
 end Scan
 ",
-        domains.join(" ∧ "),
-        goals.join(" ∧\n    ")
+        include_str!("../proofs/IR.lean"),
+        listing(p),
+        conjunction(domains),
+        conjunction(goals)
     )
 }

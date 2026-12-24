@@ -1,0 +1,99 @@
+{
+  "system": "Windows",
+  "machine": "AMD64",
+  "rust": "rustc 1.90.0 (1159e78c4 2025-09-14)",
+  "runs": [
+    {
+      "cycles": 5000,
+      "beyond_jitter": 4950,
+      "late": 3104,
+      "beyond_deadline": 3045,
+      "above_tail": 0,
+      "accepted_beyond_deadline": 0,
+      "wake_ns": {
+        "median": 247700,
+        "p99": 3354800,
+        "maximum": 13533300
+      },
+      "prepare_ns": {
+        "median": 500,
+        "p99": 2200,
+        "maximum": 149600
+      },
+      "finish_ns": {
+        "median": 100,
+        "p99": 400,
+        "maximum": 7700
+      }
+    },
+    {
+      "cycles": 5000,
+      "beyond_jitter": 4997,
+      "late": 3498,
+      "beyond_deadline": 3046,
+      "above_tail": 0,
+      "accepted_beyond_deadline": 0,
+      "wake_ns": {
+        "median": 309200,
+        "p99": 601600,
+        "maximum": 5836800
+      },
+      "prepare_ns": {
+        "median": 500,
+        "p99": 1400,
+        "maximum": 158900
+      },
+      "finish_ns": {
+        "median": 100,
+        "p99": 300,
+        "maximum": 7700
+      }
+    },
+    {
+      "cycles": 5000,
+      "beyond_jitter": 4987,
+      "late": 2771,
+      "beyond_deadline": 2668,
+      "above_tail": 1,
+      "accepted_beyond_deadline": 0,
+      "wake_ns": {
+        "median": 207200,
+        "p99": 916000,
+        "maximum": 15599400
+      },
+      "prepare_ns": {
+        "median": 400,
+        "p99": 1600,
+        "maximum": 60900
+      },
+      "finish_ns": {
+        "median": 100,
+        "p99": 500,
+        "maximum": 20500
+      }
+    }
+  ],
+  "pooled": {
+    "cycles": 15000,
+    "beyond_jitter": 14934,
+    "late": 9373,
+    "beyond_deadline": 8759,
+    "above_tail": 1,
+    "accepted_beyond_deadline": 0,
+    "wake_ns": {
+      "median": 247600,
+      "p99": 1285000,
+      "maximum": 15599400
+    },
+    "prepare_ns": {
+      "median": 500,
+      "p99": 1800,
+      "maximum": 158900
+    },
+    "finish_ns": {
+      "median": 100,
+      "p99": 400,
+      "maximum": 20500
+    }
+  }
+}

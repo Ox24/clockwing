@@ -9,6 +9,7 @@
 | `lean` + Lean | Do these numeric assumptions imply the timing bounds? | Checked instance and general lemmas | No machine timing measurement |
 | `schedule` | Can any two independent reservation windows intersect? | All pairs separated for all releases | Single common clock, one lane, fixed phases |
 | `run` | What happens on a given trace? | One result per well-formed row | Samples only |
+| `audit` | Do observations contradict the stage budgets? | No counterexample in the file | Cannot infer upper bounds |
 
 `build` requires admission. It does not silently invoke Lean or Z3. All runtime guards stay in the target. For a release, run the proof checks separately against the exact task, profile and compiler revision. An edited theorem proves only the edited statement.
 
@@ -20,7 +21,9 @@ The explorer starts at initialization, enumerates every tuple in the input box a
 
 The SMT and functional Lean generators separately translate the instruction list into mathematical integer constraints. Comparisons produce 0 or 1. Boolean conjunction and disjunction are minimum and maximum on that domain. Division uses sign and magnitude to model truncation toward zero. Obligations include assertions, postconditions, destination ranges and intermediate bounds. Z3 first checks whether the range and precondition domain has any witness. It then seeks a counterexample. An `unsat` first response flags a vacuous domain. A second `sat` may describe an unreachable old state. Add `(get-model)` after a satisfiable query to inspect the numbered registers. `unknown`, solver errors and timeouts provide no proof.
 
-Lean's `Scan.correct` is an implication. Also run a domain check to exclude vacuity. The generated proof tactic handles the examples, but arbitrary nonlinear arithmetic or complicated conditions can defeat automation. A failed tactic does not establish a bug. Inspect the emitted statement before supplying another proof. `#print axioms` makes dependencies visible. The checked examples use Lean's standard foundations and no proof holes.
+The [Lean IR model](../proofs/IR.lean) interprets the concrete list over decoded integer inputs and state. `Scan.shape` checks earlier register references, slot count and starting indices. `Scan.bridge` checks definitional equality between that interpretation and the separately generated formula. `Scan.correct` proves the resulting conditional obligations. This model checks facts about staged values. It abstracts byte packing, destination wiring and transport.
+
+Also run a domain check to exclude vacuity. The generated proof tactic handles the examples, but arbitrary nonlinear arithmetic or complicated conditions can defeat automation. A failed tactic does not establish a bug. Inspect the emitted statement before supplying another proof. `#print axioms` makes dependencies visible. The checked examples use Lean's standard foundations and no proof holes. Run `python tools/adversarial.py` after the release build to try false postconditions, changed instructions and invalid numeric certificates.
 
 ## Timing assumptions
 

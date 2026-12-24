@@ -1,0 +1,97 @@
+"use strict";
+const labels={
+  diverter:["Diverter · distributed PAC","Receive two consecutive good samples before diverting. Run the trace to see a repeated generation, a stale sample and a late handoff."],
+  level:["Level · low-pass filter","Filter an integer measurement. Try changing the divisor from 4 to 3, then check the inferred range."],
+  thermal:["Thermal · hysteresis","Switch a fan on at 65 and off at 55. The state between those temperatures depends on the previous scan."],
+  envelope:["Envelope · peak detector","Track the magnitude of signed samples with a fixed decay. The trace starts at the smallest signed 16-bit value."],
+  limit:["Limit · contracts","Clip a command to a pair of limits. A reversed pair fails the precondition and selects the fallback."]
+};
+const files=["source","profile","trace"];
+const values=()=>files.map(k=>byId(k).value);
+const options=new URLSearchParams(location.search);
+const example=byId("example");
+let current="source";
+function selectFile(name){
+  current=name;
+  for(const k of files)byId(k).hidden=k!==name;
+  document.querySelectorAll("[data-file]").forEach(b=>b.setAttribute("aria-pressed",String(name===b.dataset.file)));
+  byId("filename").textContent=example.value+"."+({source:"cw",profile:"host",trace:"trace"}[name]);
+}
+function save(name,data){
+  const link=document.createElement("a");
+  link.href=URL.createObjectURL(new Blob([data.trimEnd()+"\n"],{type:"text/plain;charset=utf-8"}));
+  link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+}
+function report(status,style,text,hint){
+  byId("rows").hidden=true;
+  byId("report").hidden=false;
+  byId("status").className=style;
+  byId("status").textContent=status;
+  byId("report").textContent=text.trimEnd();
+  byId("hint").textContent=hint;
+}
+function showTrace(text){
+  const rows=text.trimEnd().split("\n");
+  if(rows.length>101)return;
+  const table=document.createElement("table");
+  table.setAttribute("aria-label","Scan results");
+  rows.forEach((row,i)=>{
+    const tr=table.insertRow();
+    row.split(" ").forEach((value,k)=>{
+      const cell=document.createElement(i===0?"th":"td");
+      if(i===0)cell.scope="col";
+      if(i&&k===1)cell.className=value==="Ok"?"ok":"fault";
+      cell.textContent=value;
+      tr.appendChild(cell);
+    });
+  });
+  byId("rows").replaceChildren(table);
+  byId("report").hidden=true;
+  byId("rows").hidden=false;
+}
+loadEngine().then(({examples,evaluate})=>{
+  for(const item of examples)example.add(new Option(labels[item.name][0],item.name));
+  example.value=examples.some(item=>item.name===options.get("task"))?options.get("task"):"diverter";
+  function act(mode){
+    const {ok,text}=evaluate(mode,...values());
+    if(!ok){
+      report(text.startsWith("INCONCLUSIVE")?"Search limit reached":"Check failed","fail",text,
+        text.startsWith("INCONCLUSIVE")?"Use the solver queries for a larger domain.":"Inspect the source, host assumptions and trace format.");
+    }else if(mode===0){
+      report("Timing fits the profile","pass",text,"The bounds depend on this host model. Use Run trace to exercise the runtime guards.");
+    }else if(mode===5){
+      const faults=text.trim().split("\n").slice(1).filter(row=>row.split(" ")[1]!=="Ok").length;
+      report(faults?faults+" rejected scan"+(faults===1?"":"s"):"All scans accepted",faults?"fail":"pass",text,
+        "Rejected scans select the fallback. State columns start with @.");
+      showTrace(text);
+    }else if(mode===1){
+      report("Reachable states checked","pass",text,"All reachable states had at least one permitted input. The explorer uses valid zero-time snapshots.");
+    }else{
+      const names={2:"scan.smt2",3:"Scan.lean",4:"listing.txt",6:"Timing.lean",7:"task.rs"};
+      save(names[mode],text);
+      report("Generated "+names[mode],"pass",text,
+        "Generation alone does not verify a file. See the checking instructions below.");
+    }
+  }
+  function load(preservePhase){
+    const item=examples.find(e=>e.name===example.value);
+    files.forEach(k=>byId(k).value=item[k]);
+    if(preservePhase&&item.name==="diverter")byId("profile").value=retime(item.profile,Object.fromEntries(options));
+    byId("context").textContent=labels[item.name][1];
+    selectFile("source");act(0);
+  }
+  for(const id of ["example","save","reset","check","prove","run","export"])byId(id).disabled=false;
+  document.querySelectorAll("[data-file]").forEach(b=>b.onclick=()=>selectFile(b.dataset.file));
+  example.onchange=()=>load(false);
+  byId("reset").onclick=()=>load(false);
+  byId("save").onclick=()=>save(byId("filename").textContent,byId(current).value);
+  byId("check").onclick=()=>act(0);
+  byId("run").onclick=()=>act(5);
+  byId("prove").onclick=()=>act(1);
+  byId("export").onclick=()=>act(Number(byId("artifact").value));
+  files.forEach(k=>byId(k).oninput=()=>report("Edited","", "Run a check to update this result.",""));
+  load(true);
+}).catch(()=>{
+  byId("context").textContent="The compiler could not load.";
+  report("Compiler unavailable","fail","Reload the page or open the workbench from the offline kit.","");
+});

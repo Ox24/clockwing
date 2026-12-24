@@ -1,8 +1,10 @@
 //! Clockwing compiler, verifier and offline host.
 pub use clockwing_core as core;
+mod audit;
 #[cfg(target_arch = "wasm32")]
 mod browser;
 mod compiler;
+pub use audit::audit;
 mod vc;
 pub use vc::vc;
 mod schedule;

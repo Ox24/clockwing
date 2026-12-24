@@ -2,6 +2,7 @@ use clockwing_lang::{analyze, compile, prove, replay, rust, Check, Profile};
 use std::{env, fs, process::ExitCode};
 const HELP: &str = "Clockwing 0.1.0   times in microseconds
   clockwing check TASK HOST
+  clockwing audit TASK HOST OBSERVATIONS.csv
   clockwing schedule TASK HOST [TASK HOST ...]
   clockwing prove TASK [maximum transitions, default 100000]
   clockwing run TASK HOST TRACE
@@ -72,6 +73,7 @@ fn run(a: &[String]) -> Check<String> {
             .map(|(i, (op, l))| format!("{i:3}  line {l:3}  {op:?}\n"))
             .collect()),
         ("run", 4) => replay(&p, &host()?, &read(&a[3])?),
+        ("audit", 4) => clockwing_lang::audit(&p, &host()?, &read(&a[3])?),
         ("build", 3) => rust(&p, &host()?),
         ("smt", 2) => Ok(clockwing_lang::smt(&p)),
         ("vc", 2) => Ok(clockwing_lang::vc(&p)),
