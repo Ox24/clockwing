@@ -41,7 +41,7 @@ assert(sha(proof.text)===sha(read(folder+"/System.lean")));
 assert(!project(base,files).ok);
 assert(!events(base,files,"0 1\n749999 1").ok);
 assert(!events(base,files,"0 1 3001 1").ok);
-assert(!events(base,files,"0 1 1000 23133").ok);
+assert(!events(base,files,"0 1 1000 23013").ok);
 // Count service ticks one at a time, independently of the compiler's
 // closed form. The maximum outage begins at the start of each window.
 function elapsed(demand,loss){
@@ -55,7 +55,7 @@ function elapsed(demand,loss){
 const costs=loss=>review.tasks.map(t=>elapsed(6000+1500+4*(12*128+t.opcodes.joint+6*128),loss));
 const service=costs(1000);
 const deadline=[160000,210000],gap=[500000,750000];
-const extreme=base.replace("fifo 3000","fifo 5934");
+const extreme=base.replace("fifo 3000","fifo 5994");
 assert(events(extreme,files).ok);
 const bad=events(extreme.replace("entry 6000","entry 6001"),files);
 assert(!bad.ok && bad.text.includes("deficit 1 ns"),bad.text);
@@ -130,7 +130,7 @@ try {
       server=finish;
       maxPending=Math.max(maxPending,queue.length);
       maxResponse=Math.max(maxResponse,response);
-      if(response===52144)atBound++;
+      if(response===51960)atBound++;
       expected.push([release,i,queue.length,start,finish,response,deadline[i]-response].join(" "));
       calls++;
     }
@@ -150,7 +150,7 @@ try {
   rmdirSync(scratch);
 }
 assert.equal(maxPending,2);
-assert.equal(maxResponse,52144);
+assert.equal(maxResponse,51960);
 const report={service,grid,timeline:{calls,maxPending,maxResponse,atBound,simultaneous,sha256:digest.digest("hex")}};
 const file="research/results/events.json";
 if(process.argv.includes("--check"))assert.deepEqual(report,JSON.parse(read(file)));

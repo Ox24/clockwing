@@ -16,7 +16,15 @@ def emit (ty : Ty) (op : Instr) : Emit Atom := do
 
 def slot (a : Atom) : Emit Nat :=
   match a.ref with
-  | .lit v => push (.literal v)
+  | .lit v => do
+    -- Keys here are already-checked integer representations. A previously
+    -- materialized literal occupies an immutable earlier register.
+    let g ← get
+    if let some i := g.literals.lookup v then return i
+    let i ← push (.literal v)
+    let next ← get
+    set {next with literals := (v,i)::g.literals}
+    return i
   | .reg i => pure i
   | .blank => failure
 

@@ -8,6 +8,7 @@ import argparse
 from collections import Counter
 import hashlib
 import json
+import re
 from pathlib import Path
 import struct
 import subprocess
@@ -24,6 +25,8 @@ ROWS = 10_000
 # name → (arguments, results, deadline, fallback, malformed first component).
 SPEC = {
     "maximum": ("4i", "i", 120, (0,), 32768),
+    "search": ("5i", "Bi", 250, (0,0), 8),
+    "batch": ("4i", "i", 400, (0,), 256),
     "motion": ("2i", "2i", 150, (0, 0), 32768),
     "frames": ("4i", "3i", 200, (0, 0, 0), -4096),
     "filter": ("i", "i", 125, (0,), 2048),
@@ -42,6 +45,18 @@ def signed_divide(v, n):
 
 def stimulus(name, index, state, draw):
     pos = index % 16
+    if name == "search":
+        xs = [draw(8) for _ in range(4)]
+        key = draw(8)
+        if pos < 4:
+            xs[pos] = key
+            xs[3] = key
+        return [*xs, key]
+    if name == "batch":
+        values = [0,1,254,255]
+        if index < 256:
+            return [values[index >> (2*i) & 3] for i in range(4)]
+        return [[0,255,draw(256),draw(256)][draw(4)] for _ in range(4)]
     if name == "motion":
         if index < 4:
             return [-32768, 32767] if index%2==0 else [32767, -32768]
@@ -94,6 +109,12 @@ def stimulus(name, index, state, draw):
 
 
 def oracle(name, xs, state):
+    if name == "search":
+        data, key = xs[:-1], xs[-1]
+        return [1, data.index(key)] if key in data else [0, 0]
+    if name == "batch":
+        prefix = xs[:xs.index(0)] if 0 in xs else xs
+        return [sum(x for x in prefix if x != 255)]
     if name == "motion":
         previous = state[:2]
         state[:2] = xs
@@ -210,7 +231,15 @@ def experiment(name, engine, driver, folder, kit):
         subprocess.run(["node", "research/programs.mjs", folder, work, name,
                         "kit" if kit else "source"], check=True, timeout=120)
     source = Path("programs") / f"{name}.cw"
-    return dict(rows=ROWS, status=stats, input_sha256=digest(rows), output_sha256=digest(expected),
+    listing = (folder/"listing.txt").read_text(encoding="utf-8")
+    fields = re.search(r"Reused literal loads · (\d+)\nfn \w+  line \d+  slots 0\.\.(\d+) ",listing)
+    reused, cost = map(int, fields.groups())
+    report = (folder/"report.txt").read_text(encoding="utf-8")
+    response, deadline = map(int, re.search(r"jitter = (\d+) us / (\d+) us deadline", report).groups())
+    assert response == 30 + 2*cost and response <= deadline == SPEC[name][2]
+    return dict(rows=ROWS, status=stats, slots=cost, reused=reused, response_us=response,
+                deadline_us=deadline, guest_bytes=(folder/"direct.wasm").stat().st_size,
+                input_sha256=digest(rows), output_sha256=digest(expected),
                 source_sha256=digest(source.read_bytes()), direct_sha256=digest((folder/"direct.wasm").read_bytes()))
 
 

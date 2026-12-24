@@ -32,7 +32,7 @@ fn job(release: u64, handler: usize) -> Arrival {
 fn legal_simultaneous_releases_in_both_orders() {
     let events = build(STREAMS).unwrap();
     let mut fifo = events.fifo().unwrap();
-    assert_eq!(fifo.burst(), 52144);
+    assert_eq!(fifo.burst(), 51960);
     let orders = [[0, 1], [1, 0]];
     for (n, [a, b]) in orders.into_iter().cycle().take(4000).enumerate() {
         let t = 750000 * n as u64;
@@ -42,7 +42,7 @@ fn legal_simultaneous_releases_in_both_orders() {
         let last = fifo.push(job(t, b)).unwrap();
         assert_eq!(last.pending, 2);
         assert_eq!(last.start, d.finish + 3000);
-        assert_eq!(last.response, 52144);
+        assert_eq!(last.response, 51960);
         assert_eq!(
             last.margin,
             events.jobs[b].limits.deadline_ns - fifo.burst()
@@ -55,7 +55,7 @@ fn equality_reuses_capacity_and_failed_calls_do_not_advance_the_model() {
     let events = build(STREAMS).unwrap();
     let mut fifo = events.fifo().unwrap();
     let d = fifo.push(job(100, 0)).unwrap();
-    assert_eq!(d.finish, 26112);
+    assert_eq!(d.finish, 26048);
     for a in [
         job(500099, 0),
         job(99, 1),
@@ -71,7 +71,7 @@ fn equality_reuses_capacity_and_failed_calls_do_not_advance_the_model() {
         Arrival {
             actual: Some(Run {
                 setup: 0,
-                service: 23133,
+                service: 23013,
             }),
             ..job(40000, 1)
         },
@@ -83,20 +83,20 @@ fn equality_reuses_capacity_and_failed_calls_do_not_advance_the_model() {
             setup: 0,
             service: 10000,
         }),
-        ..job(26112, 1)
+        ..job(26048, 1)
     };
     assert_eq!(
         fifo.push(next).unwrap(),
         Dispatch {
             pending: 1,
-            start: 26112,
-            finish: 36112,
+            start: 26048,
+            finish: 36048,
             response: 10000,
             margin: 200000
         }
     );
     assert!(fifo.push(job(500100, 0)).is_ok());
-    assert!(fifo.push(job(776112, 1)).is_ok());
+    assert!(fifo.push(job(776048, 1)).is_ok());
     assert!(fifo
         .push(job(u64::MAX - 3000, 0))
         .unwrap_err()
@@ -105,7 +105,7 @@ fn equality_reuses_capacity_and_failed_calls_do_not_advance_the_model() {
 
 #[test]
 fn one_ns_over_jitter_breaks_the_shared_guarantee() {
-    let tight = STREAMS.replace("fifo 3000", "fifo 5934");
+    let tight = STREAMS.replace("fifo 3000", "fifo 5994");
     let e = build(&tight).unwrap();
     let mut fifo = e.fifo().unwrap();
     fifo.push(job(0, 1)).unwrap();
@@ -167,8 +167,8 @@ fn repeated_file_labels_are_distinct_flows() {
     let raw = STREAMS.replace("../programs/stream.cw", "../programs/packets.cw");
     let e = build(&raw).unwrap();
     let mut fifo = e.fifo().unwrap();
-    assert_eq!(fifo.push(job(0, 0)).unwrap().response, 26012);
-    assert_eq!(fifo.push(job(0, 1)).unwrap().response, 52024);
+    assert_eq!(fifo.push(job(0, 0)).unwrap().response, 25948);
+    assert_eq!(fifo.push(job(0, 1)).unwrap().response, 51896);
     let timeline = e
         .simulate("0 1\n0 0\n500000 0 0 0 # instantaneous")
         .unwrap();
@@ -198,5 +198,5 @@ fn human_trace_errors_report_lines() {
         .simulate(include_str!("../events/arrivals.txt"))
         .unwrap();
     assert_eq!(replay.lines().count(), 9);
-    assert!(replay.contains("1500000 0 2 1529132 1552144 52144 107856"));
+    assert!(replay.contains("1500000 0 2 1529012 1551960 51960 108040"));
 }

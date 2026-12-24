@@ -20,7 +20,7 @@
     },
     {
       "name": "keyword.control.clockwing",
-      "match": "\\b(?:if|else|match|for|while|in|limit|return|end)\\b"
+      "match": "\\b(?:if|else|match|for|while|in|limit|break|continue|return|end)\\b"
     },
     {
       "name": "keyword.other.contract.clockwing",

@@ -108,6 +108,10 @@ fn conjunction(items: Vec<String>) -> String {
         .fold("True".into(), |s, t| format!("({s} ∧\n      {t})"))
 }
 
+// The generated proofs use Lean's bundled case analysis tactic API.
+// Keep the primitive IR prefix unchanged for older, task-only proofs.
+pub(crate) const TACTICS: &str = "import Lean.Meta.Tactic.Cases\nimport Lean.Elab.Tactic.Basic\n";
+
 pub fn vc(p: &Program) -> String {
     build(p, true)
 }
@@ -122,6 +126,7 @@ pub(crate) fn build(p: &Program, embed: bool) -> String {
   | simp only [truncDiv, true_and] <;> omega"
     } else {
         if embed {
+            prefix.insert_str(0, TACTICS);
             for source in [
                 include_str!("../proofs/Clockwing/Semantics.lean"),
                 include_str!("../proofs/Intervals.lean"),

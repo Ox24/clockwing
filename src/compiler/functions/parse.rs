@@ -543,7 +543,7 @@ impl<'a> Reader<'a> {
             t.accepts(&init)?;
             cells.push((n, t, init, at));
         }
-        let code = self.statements(0)?;
+        let code = flow::lower(self.statements(0)?, &output, line)?;
         Ok(Function {
             name,
             params,
@@ -619,6 +619,14 @@ impl<'a> Reader<'a> {
                     let e = self.expr(0, 0)?;
                     self.want(";")?;
                     Action::Check(e)
+                }
+                "break" | "continue" => {
+                    let stop = self.take()? == "break";
+                    self.want(";")?;
+                    if self.peek() != "}" {
+                        return Err("unreachable statements after a loop transfer".into());
+                    }
+                    Action::Jump(stop)
                 }
                 "return" => {
                     self.take()?;

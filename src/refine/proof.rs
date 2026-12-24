@@ -1,4 +1,4 @@
-//! Standalone artifacts use only Std. The generic prefix is identical for
+//! Standalone artifacts use only the Lean distribution. The generic prefix is identical for
 //! every program, so batch checking can share it without trusting object files.
 use super::{Bounds, Offer, MAX_BINARY};
 use crate::{analyze, Check, Profile, Program};
@@ -57,6 +57,7 @@ const MODULES: &[&str] = &[
 
 fn library() -> String {
     let mut out = String::with_capacity(IR.len() + MODULES.iter().map(|s| s.len()).sum::<usize>());
+    out.push_str(crate::vc::TACTICS);
     out.push_str(IR);
     for source in MODULES {
         out.push_str("\nsection\n");

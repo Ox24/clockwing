@@ -88,12 +88,12 @@ fn release_contracts_are_separate_from_computation() {
     assert!(analyze(&compile(PACKETS).unwrap(), &shifted)
         .require()
         .is_err());
-    assert!(analyze(
-        &compile(&PACKETS.replace("160us", "160us fresh 125us")).unwrap(),
-        &h
-    )
-    .require()
-    .is_err());
+    for age in [115, 116, 125] {
+        let p = compile(&PACKETS.replace("160us", &format!("160us fresh {age}us"))).unwrap();
+        let report = analyze(&p, &h);
+        assert_eq!(report.response, 116);
+        assert_eq!(report.require().is_ok(), age >= 116);
+    }
 }
 
 #[test]
@@ -227,7 +227,7 @@ fn malformed_programs_and_non_total_computations_are_rejected() {
             "loop end must be constant",
         ),
         ("for i in 0..129 { } return 0;", "128 fixed"),
-        ("for i in 0..2 { return i; } return 0;", "cannot exit"),
+        ("for i in 0..2 { return i; }", "loop fallthrough"),
         (
             "var n = x; for i in 0..128 { n += x + 1; } return n;",
             "256 instructions",

@@ -66,6 +66,7 @@ impl Program {
                 self.name, self.release, self.deadline
             )
             .unwrap();
+            writeln!(s, "Reused literal loads · {}", self.shared_literals).unwrap();
             for c in &self.functions {
                 let cap = c.budget.map_or(String::new(), |n| format!(" / {n}"));
                 writeln!(

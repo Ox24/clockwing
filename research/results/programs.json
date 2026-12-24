@@ -1,5 +1,5 @@
 {
-  "executions": 500000,
+  "executions": 600000,
   "paths": [
     "native",
     "V8 direct",
@@ -8,11 +8,37 @@
     "Wasmtime portable"
   ],
   "programs": {
+    "batch": {
+      "deadline_us": 400,
+      "direct_sha256": "fca70119271d06ccd22ef5d9247c588892e995077b2415479a39d8916f1d16c2",
+      "guest_bytes": 4967,
+      "input_sha256": "17bec00076be23992a72ae9f907929d155078a5c2a47a215a50b22e805a1519a",
+      "output_sha256": "9104e1071d91eb2e9ce1371b87f0be84c838b4c71a5012767e8dc544648f5045",
+      "response_us": 328,
+      "reused": 72,
+      "rows": 10000,
+      "slots": 149,
+      "source_sha256": "89ec5edb01bb68485bdd0844360438d138cbe6a536451b0b2e63dcfdb4c21e30",
+      "status": {
+        "0": 9279,
+        "1": 103,
+        "2": 103,
+        "3": 103,
+        "6": 103,
+        "7": 103,
+        "8": 206
+      }
+    },
     "blend": {
-      "direct_sha256": "443dd0a8df33269b113b317987e3e30092d46c197cab8cd90f86062f2ca1eaa5",
+      "deadline_us": 300,
+      "direct_sha256": "f4266d9c4c3f0ed237c3a8ff09385fd3b4304e634e88c46f1e93eb7b5bfef761",
+      "guest_bytes": 3476,
       "input_sha256": "fcf9bf3d71eb47fadb6e79a3f4c075860fbde77401c5747dacd366298a99a767",
       "output_sha256": "27cb3d35dab1c75ecb4e30ba13059ba06cfb218aef2de53f47c49baf6a5cd0aa",
+      "response_us": 128,
+      "reused": 8,
       "rows": 10000,
+      "slots": 49,
       "source_sha256": "2188dfb36455f8f1db9b20bba363db71096098bac41b59e924a23efea3372145",
       "status": {
         "0": 9279,
@@ -25,10 +51,15 @@
       }
     },
     "channel": {
-      "direct_sha256": "260a15d76154b4a100b6c4e7b9e597b01abfcaaaab0dd27edb59a7aa71324a47",
+      "deadline_us": 300,
+      "direct_sha256": "e2b50937c83fce55d52dfd91c562ab932a1672d6db9f993a0c5e2366e9ee18e3",
+      "guest_bytes": 3212,
       "input_sha256": "0b0f1318a3195b9f4809ceeafdc6f4ef55f769f623823bde3d60f94ac152a436",
       "output_sha256": "8d685422dc4e5bee71f3fd0a15cf8a94a14c6090138de6d0b99213e828f732a8",
+      "response_us": 186,
+      "reused": 19,
       "rows": 10000,
+      "slots": 78,
       "source_sha256": "bfb8a1fcb9418b3ef7f2303a03eb88ee0aeef74502d08bf890dcaacf214b4029",
       "status": {
         "0": 9279,
@@ -41,10 +72,15 @@
       }
     },
     "dispatch": {
-      "direct_sha256": "e904f05f23fbb18525cca9043e258f1e831f2e05bc9ab72564fc18f8019f0ba3",
+      "deadline_us": 250,
+      "direct_sha256": "52a2f4f3f295705a55a3c34a5f91c7ba74f3b28472958cae8f4e9d66645b4a63",
+      "guest_bytes": 3326,
       "input_sha256": "2c4d2bb3a82ce96238e24d8d866f1e95e71e7ad1588a2919e57f1e787641def8",
       "output_sha256": "d52d6539e717427c56f5e533b3f7c67c8f9cdc12a3e110e23db0f718845484d4",
+      "response_us": 214,
+      "reused": 6,
       "rows": 10000,
+      "slots": 92,
       "source_sha256": "f74be295bb3f91f72e08d17cbe88554e2686150933374268c38dee4ca1517bbb",
       "status": {
         "0": 9279,
@@ -57,10 +93,15 @@
       }
     },
     "filter": {
-      "direct_sha256": "326fcca2e6783b9b544a53ac8d74cf4df15fb1b098903f239da5ce454677d373",
+      "deadline_us": 125,
+      "direct_sha256": "3a33ec8efd71daf54ab79f5e9f85012871b2f5f87e20d3b2b6b3a6c0e83fe09b",
+      "guest_bytes": 2736,
       "input_sha256": "043f07556253ff4534047957698481f26de1dd910cfcae69a509ac62db4dd2e5",
       "output_sha256": "420c4c17123ede9a90cf4d917dfcf4b7ca0bcca783755c2b364f48a87af06315",
+      "response_us": 114,
+      "reused": 2,
       "rows": 10000,
+      "slots": 42,
       "source_sha256": "fa8d1f3b2e9c0cc5411daa63b85da26497843053c6a4017a4998848713d90e09",
       "status": {
         "0": 9279,
@@ -73,10 +114,15 @@
       }
     },
     "frames": {
-      "direct_sha256": "df30eee5c9bbaf693e035a0006d3b48189abd68facd07180570898b8a4af9b2a",
+      "deadline_us": 200,
+      "direct_sha256": "45b0f4f402dc9ea5c695ee22018440e3f93cf967d75f1d489d1c97289c79ae7c",
+      "guest_bytes": 3112,
       "input_sha256": "ae7f3f7214516aa777802e6957c6e313ad1044d706547c0fe3f308714638a8bc",
       "output_sha256": "337a37a9077fb5045db75765ad88370393386e97b57a1732ef82bdd9fa0ac236",
+      "response_us": 158,
+      "reused": 1,
       "rows": 10000,
+      "slots": 64,
       "source_sha256": "b639822fc1f7c3c59167d6cbcc25d695d16591c7d74a5c6ca59388ac827166da",
       "status": {
         "0": 9279,
@@ -89,10 +135,15 @@
       }
     },
     "maximum": {
+      "deadline_us": 120,
       "direct_sha256": "1bcceaeb4edadec50477344ac9c13b7b36a1675e81d715349ab8fd27d68cdd72",
+      "guest_bytes": 1866,
       "input_sha256": "3cff6d45ced0ae4d61fb0b0271418f552b67f9b805105eb5cc65150598f371c2",
       "output_sha256": "24fe5dc79cd3efc44159c27f813764643106caec229f06c1e0d5022f9e4b688e",
+      "response_us": 94,
+      "reused": 0,
       "rows": 10000,
+      "slots": 32,
       "source_sha256": "8c1a90836f9ff0ba9dd3215b8278e4076003213f6fd2c911b535039fee105cae",
       "status": {
         "0": 9279,
@@ -105,10 +156,15 @@
       }
     },
     "motion": {
+      "deadline_us": 150,
       "direct_sha256": "a35df281b720711d6033a1f25c53f5e711fd00fe5fa9cd903e94b1aee00bae8f",
+      "guest_bytes": 1897,
       "input_sha256": "da2544a036bd0e9a879005f65e743ef8d0cdc095bc64d59502640b408b56890d",
       "output_sha256": "b2624395b915984a53c9452220dd11a81075cd958ad726e756b00a2d5943b6ee",
+      "response_us": 78,
+      "reused": 0,
       "rows": 10000,
+      "slots": 24,
       "source_sha256": "5064f3e3650e0009ec1ced89afc9632d6f87e21a6035efba5fcd61fcf6173e99",
       "status": {
         "0": 9279,
@@ -121,10 +177,15 @@
       }
     },
     "packets": {
-      "direct_sha256": "6e98f6ef9b4dd3a84beb3c2b656113c1e884f3148dca413e1b3725c6ca5aa896",
+      "deadline_us": 160,
+      "direct_sha256": "ad782b659d6e04e0ff40c3b41bb98f3ba7b759b406c0a1d8fdb01424a1ed65ee",
+      "guest_bytes": 2267,
       "input_sha256": "14f9a795535b6938858d99ca3152685e25c5b15d2e0d8104a5590c91bc6566b4",
       "output_sha256": "9373c4137450e43d34b8face9f3fbff74e37dfb9a0931e375c3d324ab7990ec8",
+      "response_us": 116,
+      "reused": 8,
       "rows": 10000,
+      "slots": 43,
       "source_sha256": "429c7f93d6a8d561dd3a5249cd37aad7204ad53c6e3559ef742bf3dbc2424889",
       "status": {
         "0": 9177,
@@ -137,11 +198,37 @@
         "9": 102
       }
     },
+    "search": {
+      "deadline_us": 250,
+      "direct_sha256": "5d46b5ef57e0e6ab34b09917c846ba6a07d90477720d4ccd7d2514e4637d6508",
+      "guest_bytes": 3455,
+      "input_sha256": "5d5b109d0248fbd7d9be9ab0570da0c66640f2cfd50b922482bbad71f71d6406",
+      "output_sha256": "c34fcbd0623a141f6155ad9d95b831c8e625d2bc149d6d8967d7ec5bff14d768",
+      "response_us": 224,
+      "reused": 35,
+      "rows": 10000,
+      "slots": 97,
+      "source_sha256": "34dd7238ae30bf655cb50efa1d6495ede1fa6e972e40877ba800c5a7db74d532",
+      "status": {
+        "0": 9279,
+        "1": 103,
+        "2": 103,
+        "3": 103,
+        "6": 103,
+        "7": 103,
+        "8": 206
+      }
+    },
     "stream": {
-      "direct_sha256": "78caf107c8be9c1982187bc20017d2e9fc5a47c77ed0fc09c868d4ad35bc9253",
+      "deadline_us": 210,
+      "direct_sha256": "2e8973401ae4f98bc9bc696e1b36ac4be08b07d0ea3f46f8c40535c1d395567e",
+      "guest_bytes": 2406,
       "input_sha256": "cb8e9b89199a21a0acb7659ebe4fc8766bb404261a875a03e52653366878a6a3",
       "output_sha256": "8144f9f1aa271267b4ef931483acbe0c2ac7e35e63862e657fe48853ab1bac13",
+      "response_us": 134,
+      "reused": 15,
       "rows": 10000,
+      "slots": 52,
       "source_sha256": "3174f29961dfca2f63a282fc9e71daf54a73c68039b4c34767b3f46f00788ee1",
       "status": {
         "0": 9279,
@@ -154,10 +241,15 @@
       }
     },
     "varint": {
-      "direct_sha256": "07aa371fa84719d2bde5ce6e46ebbab552f31ced6404abe01f8424a55f228fb6",
+      "deadline_us": 300,
+      "direct_sha256": "ff41563626ff4e4314d660863d05115b9d5d3d677f58056990d448fec15b7776",
+      "guest_bytes": 3781,
       "input_sha256": "6f8c550e8a9ced5d39b2b1a845a78ea0aad86376546426f1d586bce54a8a1969",
       "output_sha256": "7f96e1b1d73d5375c7a8463194b6afbc5b45027fd3054b36e274edfb2c8b2a16",
+      "response_us": 190,
+      "reused": 36,
       "rows": 10000,
+      "slots": 80,
       "source_sha256": "e53ce069ceb618ae13bc4335dce4ca7d98ceb8a80c11e7a905420647bd480ad1",
       "status": {
         "0": 9279,
@@ -170,5 +262,5 @@
       }
     }
   },
-  "rows": 100000
+  "rows": 120000
 }

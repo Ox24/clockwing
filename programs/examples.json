@@ -5,6 +5,18 @@
     "calls": ["maximum([8, -3, 5, 2])", "maximum([-8, -3, -5, -2])"],
     "results": ["8", "-2"]
   },
+  "search": {
+    "name": "First matching index",
+    "about": "Return the first matching position as an optional value. Try a duplicate key, a miss and a match at index zero.",
+    "calls": ["find([5, 1, 2, 1], 1)", "find([5, 1, 2, 1], 7)", "find([0; 4], 0)"],
+    "results": ["some(1)", "none", "some(0)"]
+  },
+  "batch": {
+    "name": "Batch descriptors",
+    "about": "Count pending bytes in a batch. Skip vacant slots marked 255 and stop at the first zero. Move a large descriptor beyond the end marker.",
+    "calls": ["pending([80, 255, 7, 0])", "pending([13, 0, 0, 255])", "pending([254; 4])"],
+    "results": ["87", "13", "1016"]
+  },
   "frames": {
     "name": "Buffer statistics",
     "about": "Reduce a fixed buffer to a record. Change one sample or edit a postcondition.",

@@ -2,6 +2,8 @@
    The compiler supplies no interval trace. Lean reconstructs it from the
    instruction list. User assertions are a separate obligation. -/
 import Clockwing.Semantics
+import Lean.Meta.Tactic.Cases
+import Lean.Elab.Tactic.Basic
 set_option autoImplicit false
 namespace ClockwingBounds
 open ClockwingIR ClockwingLower.Logic
@@ -347,10 +349,79 @@ macro "clockwing_joins" : tactic => `(tactic|
        (first | omega | (simp_all [le_max,max_le,min_le,le_min] <;> omega))
    done))
 
+/- A decision on a single input can occur many times after expanding a
+   bounded loop. Split on the underlying equality once per path. The
+   elaborator selects an existing test and applies Lean's byCases. It
+   supplies no facts about the program. Every branch still needs a proof. -/
+namespace ClockwingDiscriminants
+open Lean Lean.Elab.Tactic
+
+private def decision (c : Expr) : Bool := Id.run do
+  if !(c.isAppOfArity ``Eq 3 || c.isAppOfArity ``Ne 3) then return false
+  let x := c.getArg! 1
+  let y := c.getArg! 2
+  return (x.getAppFn.isFVar && (y.getAppFn.isFVar || !y.hasFVar)) ||
+         (y.getAppFn.isFVar && !x.hasFVar)
+
+elab "clockwing_branch" : tactic => liftMetaTactic fun g => do
+  let some e := (← g.getType).find? decision
+    | throwError "no direct comparison of scalar inputs"
+  let (yes,no) ← g.byCases e
+  pure [yes.mvarId,no.mvarId]
+
+end ClockwingDiscriminants
+
+namespace ClockwingPredicates
+
+theorem flag_and (p q : Prop) [Decidable p] [Decidable q] :
+    min (flag p) (flag q) = flag (p ∧ q) := by
+  by_cases hp : p <;> by_cases hq : q <;> simp [flag,hp,hq] <;> decide
+theorem flag_or (p q : Prop) [Decidable p] [Decidable q] :
+    max (flag p) (flag q) = flag (p ∨ q) := by
+  by_cases hp : p <;> by_cases hq : q <;> simp [flag,hp,hq] <;> decide
+theorem flag_or_zero (p : Prop) [Decidable p] : max 0 (flag p) = flag p := by
+  by_cases hp : p <;> simp [flag,hp] <;> decide
+theorem flag_or_one (p : Prop) [Decidable p] : max 1 (flag p) = 1 := by
+  by_cases hp : p <;> simp [flag,hp] <;> decide
+theorem flag_and_left (p : Prop) [Decidable p] : min 1 (flag p) = flag p := by
+  by_cases hp : p <;> simp [flag,hp] <;> decide
+theorem flag_and_right (p : Prop) [Decidable p] : min (flag p) 1 = flag p := by
+  by_cases hp : p <;> simp [flag,hp] <;> decide
+theorem clip_lo (x n : Int) (a : n-1 ≤ x) (b : ¬ x = n-1) : max x n = x := by omega
+theorem clip_hi (x n : Int) (a : x ≤ n+1) (b : ¬ x = n+1) : min x n = x := by omega
+theorem clip_zero (x : Int) : max x 1 = 0 ↔ False := by rw [Int.max_def]; split <;> simp only [iff_false] <;> omega
+end ClockwingPredicates
+
+open ClockwingPredicates in
+macro "clockwing_decision" : tactic => `(tactic|
+  (clockwing_branch <;>
+   simp only [*,ne_eq,flag_true,flag_false,Int.reduceEq,Int.reduceLE,Int.reduceLT,ite_self,
+    if_true,if_false,not_true,not_false_eq_true,and_true,true_and,false_and,and_false,
+    Int.reduceAdd,Int.reduceSub,Int.zero_add,Int.add_zero,clip_lo,clip_hi,clip_zero,eq_self]))
+
+/- Normalize integer flags before deciding the tests in a guarded
+    continuation. Use at most eight case splits along any path. -/
+open ClockwingPredicates in
+macro "clockwing_paths" : tactic => `(tactic|
+  (intro env
+   try simp only [ne_eq,ClockwingPredicates.pack,is_on,flag_and,flag_or,flag_or_zero,flag_or_one,
+       flag_and_left,flag_and_right,flag_true,flag_false,and_true,true_and,
+       or_false,false_or,true_or,or_true,false_and,and_false,not_true,not_false_eq_true]
+   try simp only [clip_zero]
+   clockwing_decision
+   iterate 7
+     all_goals try clockwing_decision
+   all_goals try simp only [flag,Int.max_def,Int.min_def, *,Int.reduceEq,Int.reduceLE,Int.reduceLT,
+       ite_self,if_true,if_false,not_true,not_false_eq_true,and_true,true_and,
+       or_false,false_or,or_true,true_or]
+   all_goals omega
+   done))
+
 /-- Solve independent checks separately. An assertion used to refine a
     later path still has to hold in the original environment. -/
 macro "clockwing_predicates" : tactic => `(tactic|
   first
+  | clockwing_paths
   | clockwing_joins
   | (intro env
      repeat' apply And.intro

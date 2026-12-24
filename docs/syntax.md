@@ -49,6 +49,7 @@ statement   = ("let" | "var") name [ ":" type ] "=" expression ";"
             | conditional
             | "for" binder block
             | "while" expression "limit" count block
+            | ("break" | "continue") ";"
             | "assert" expression ";"
             | "return" expression ";"
 conditional = "if" expression block [ "else" (block | conditional) ]
@@ -59,7 +60,7 @@ selector    = "." name | "[" expression "]"
 
 No local may shadow another live local, parameter or state binding. A step introduces a private child by the name on the left. It must occur once, at function-body level, before a possible early return. A function with explicit state or child steps cannot be called as a pure expression. A bare call has no statement form. Bind the value or use it directly in an expression.
 
-The two forms of a binder iterate over a nonempty fixed array or a nonempty half-open interval. A range must evaluate to constant endpoints. The compiler snapshots the array expression before the loop. A loop body cannot return from its enclosing function.
+The two forms of a binder iterate over a nonempty fixed array or a nonempty half-open interval. A range must evaluate to constant endpoints. The compiler snapshots the array expression before the loop. Inside a loop, `continue;` advances to the next iteration and `break;` exits the innermost loop. A `return` ends the whole function. The checker still requires a return on the path after a loop, even when a programmer knows the body always returns. A statement immediately following an unconditional transfer in the same block is unreachable and rejected. A `while` condition must be false after the permitted iterations unless `break` or `return` has already ended the loop.
 
 ## Expressions
 

@@ -104,6 +104,7 @@ structure Graph where
   delays : List Delay := []
   steps : Nat := 0
   invoked : Nat := 0
+  literals : List (Int × Nat) := []
   nextIndex : Nat := 0
   outIndex : Nat := 0
 

@@ -4,39 +4,39 @@
     {
       "example": "0,0,1,0,0,0,0,0",
       "opcodes": {
-        "begin": 272,
+        "begin": 256,
         "finish": 52,
-        "joint": 324
+        "joint": 308
       },
       "profile": "events.host",
       "sha256": {
-        "binary": "6e98f6ef9b4dd3a84beb3c2b656113c1e884f3148dca413e1b3725c6ca5aa896",
+        "binary": "ad782b659d6e04e0ff40c3b41bb98f3ba7b759b406c0a1d8fdb01424a1ed65ee",
         "profile": "7d3ae579e1eeb5546f4433de6675b8adda2962c39b477871cc0095f5dc18ab3e",
         "source": "429c7f93d6a8d561dd3a5249cd37aad7204ad53c6e3559ef742bf3dbc2424889"
       },
       "sizes": [
         682,
         129,
-        2427
+        2267
       ],
       "source": "../programs/packets.cw"
     },
     {
       "opcodes": {
-        "begin": 299,
+        "begin": 269,
         "finish": 55,
-        "joint": 354
+        "joint": 324
       },
       "profile": "events.host",
       "sha256": {
-        "binary": "78caf107c8be9c1982187bc20017d2e9fc5a47c77ed0fc09c868d4ad35bc9253",
+        "binary": "2e8973401ae4f98bc9bc696e1b36ac4be08b07d0ea3f46f8c40535c1d395567e",
         "profile": "7d3ae579e1eeb5546f4433de6675b8adda2962c39b477871cc0095f5dc18ab3e",
         "source": "3174f29961dfca2f63a282fc9e71daf54a73c68039b4c34767b3f46f00788ee1"
       },
       "sizes": [
         935,
         129,
-        2708
+        2406
       ],
       "source": "../programs/stream.cw"
     }

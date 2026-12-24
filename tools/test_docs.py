@@ -58,6 +58,14 @@ class Examples(unittest.TestCase):
                             demo.write_bytes(source.replace("xs[0]","0").encode())
                             run("check",demo)
                             self.assertIn("Postcondition",run("test",demo,"programs/maximum.cwt",success=False))
+                        elif "fn find(" in source:
+                            original=(ROOT/"programs/search.cw").read_text(encoding="utf-8")
+                            self.assertTrue(original.endswith(source+"\n"))
+                            self.assertEqual(run("eval",demo,"find([5,1,2,1],1)","find([5,1,2,1],7)").splitlines(),
+                                             ["some(1)","none"])
+                            self.assertIn("224 us / 250 us",run("check",demo,WORK))
+                            self.assertIn("Reused literal loads · 35",run("ir",demo))
+                            self.assertIn("32768",run("explore",demo))
                         elif "fn scaled(" in source:
                             sample="Frame { samples: [8, 2, 4, 6], enabled: true }"
                             self.assertEqual(run("eval",demo,f"scaled({sample}, 0, 2)",f"scaled({sample}, 0, 0)").splitlines(),

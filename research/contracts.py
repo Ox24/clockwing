@@ -81,7 +81,11 @@ def check_lean(scripts):
     bodies = []
     expected = set()
     for name, script, source, unique in scripts:
-        start, end, decision = "\nnamespace Scan\n", "\nend Scan\n", "\nnamespace Determinacy\n"
+        # FunctionTree also has a nested Scan namespace for its lexer.
+        # Delimit the per-instance theorem by its checked opening and closing lines.
+        start = "\nnamespace Scan\nopen ClockwingIR\n"
+        end = "\n#print axioms correct\nend Scan\n"
+        decision = "\nnamespace Determinacy\n"
         if any(script.count(m) != 1 for m in (start, end, decision)):
             raise ValueError("Unexpected proof boundaries")
         base, rest = script.split(start)

@@ -244,9 +244,10 @@ impl Builder<'_> {
                 )?;
                 self.refine(env, test, false)?;
             }
+            Action::Jump(_) => return Err("unnormalized loop transfer".into()),
             Action::Return(x) => {
                 if !may_return {
-                    return Err("return cannot exit a fixed loop or a bounded while".into());
+                    return Err("unnormalized return in a loop".into());
                 }
                 return Ok(Some(self.expr(x, env, guard)?));
             }

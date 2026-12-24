@@ -1,0 +1,7 @@
+test vacant_slots_and_end {
+    expect pending([80, 255, 7, 0]) == 87;
+    expect pending([0, 7, 8, 9]) == 0;
+    expect pending([13, 0, 0, 255]) == 13;
+    expect pending([255; 4]) == 0;
+    expect pending([254; 4]) == 1016;
+}

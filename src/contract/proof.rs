@@ -135,7 +135,7 @@ pub fn library(
 ) -> Check<(String, String)> {
     let programs = crate::compiler::definitions(source)?;
     let ir = include_str!("../../proofs/IR.lean");
-    let mut s = ir.to_string();
+    let mut s = format!("{}{ir}", crate::vc::TACTICS);
     origin::prelude(&mut s, false);
     for text in [
         include_str!("../../proofs/Clockwing/Semantics.lean"),

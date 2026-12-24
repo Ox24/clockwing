@@ -5,6 +5,7 @@ use crate::{core::*, Check};
 use std::collections::{BTreeMap, BTreeSet};
 
 mod execute;
+mod flow;
 mod lower;
 mod parse;
 mod value;
@@ -78,6 +79,7 @@ enum Update {
 }
 
 enum Action {
+    Jump(bool),
     Step(String, Option<Type>, String, Vec<Expr>),
     Bind(String, bool, Option<Type>, Expr),
     Set(String, Vec<Member>, Option<Update>, Expr),

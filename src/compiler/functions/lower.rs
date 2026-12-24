@@ -54,6 +54,9 @@ struct Builder<'m> {
     blocks: usize,
     // Return values made available to the direct caller's postconditions.
     produced: Vec<(String, Data)>,
+    // Only the current function can create or reuse these slots. Type
+    // and enum checks precede this step. The IR stores integer words.
+    literals: BTreeMap<i32, u8>,
     // None is a pure call. An empty path denotes the outermost instance.
     path: Option<String>,
 }
@@ -110,8 +113,13 @@ impl Builder<'_> {
         match a.source {
             Source::Reg(i) => Ok(i),
             Source::Const(k) => {
+                if let Some(&i) = self.literals.get(&k) {
+                    self.p.shared_literals += 1;
+                    return Ok(i);
+                }
                 let i = self.p.code.len() as u8;
                 self.emit(Op::Const(k), a.ty, line)?;
+                self.literals.insert(k, i);
                 Ok(i)
             }
         }
@@ -260,6 +268,7 @@ impl Builder<'_> {
             self.p.instances.len() - 1
         });
         let caller = std::mem::replace(&mut self.path, path);
+        let pool = std::mem::take(&mut self.literals);
         let record = self.p.functions.len();
         self.p.functions.push(FunctionCost {
             name: f.name.clone(),
@@ -346,6 +355,7 @@ impl Builder<'_> {
             self.p.instances[i].slots.end = end;
             self.p.instances[i].cells.end = self.p.states.len();
         }
+        self.literals = pool;
         self.path = caller;
         self.stack -= 1;
         self.index = previous;
@@ -384,6 +394,7 @@ pub(super) fn expand(module: &Module, entry: &Entry) -> Check<Program> {
         level: 0,
         blocks: 0,
         produced: Vec::new(),
+        literals: BTreeMap::new(),
         path: None,
     };
     b.compile(entry)?;

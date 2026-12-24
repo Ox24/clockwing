@@ -122,11 +122,44 @@ The built-ins are `min`, `max`, `abs`, `clamp(x, lo, hi)`, `len`, `get`, `checke
 
 ### Bounded algorithms
 
-- `if` supports an optional `else` in a statement. As an expression it requires both values. An early `return` is valid outside a loop.
+- `if` supports an optional `else` in a statement. As an expression it requires both values. A `return` anywhere in the function, including inside nested loops, ends that call.
 - `for x in xs` visits the elements of the original array value in order. `for i in 0..N` visits zero up to but excluding N. Both bounds must be constant when the body is expanded.
-- `while condition limit N` lets data determine which iterations are active. An additional test must be false after the last permitted iteration. If it is true, the program violates an assertion. It cannot silently return a partial result. Return, break and continue inside loops are unsupported.
+- `while condition limit N` lets data determine which iterations are active. If control reaches the next test after N iterations, the condition must be false. A true condition violates an assertion. A `break` or `return` leaves the loop without another test.
+- `continue;` skips to the next iteration. `break;` leaves the innermost loop. Code after an unconditional transfer in the same block is rejected. Include a return for the case where the loop finishes normally.
 - `all x in xs { predicate }` and `any x in xs { predicate }` are finite conjunction and disjunction. `sum i in 0..N { expression }` adds integers in order. All three forms work over arrays or fixed ranges. The bound name is local. All elements of an active reduction are checked, including the last one. Every partial sum must fit.
 - `&&` and `||` guard the right operand's call obligations. The compiler builds total expressions on both paths and charges both. A test like `i >= 0 && i < len(xs)` can refine the range of a named integer. Use `get` if the checker cannot establish a direct index. A predicate such as `y != 0` can leave two disjoint signed intervals, so `checked_div` is useful.
+
+[First match](../programs/search.cw) shows how the loop and the specification can describe the same computation in different ways. The loop stops at the first match. The contract rules out an earlier match and requires proof of absence before returning `none`.
+
+```clockwing
+type Code = int[0..=7];
+type Index = int[0..=3];
+
+fn find(xs: [Code; 4], key: Code) -> Index?
+    ensures { match result {
+        some(i) => xs[i] == key && all j in 0..4 { j >= i || xs[j] != key },
+        none => all x in xs { x != key },
+    } }
+{
+    for i in 0..len(xs) {
+        if xs[i] == key { return some(i); }
+    }
+    return none(Index);
+}
+
+entry find deadline 250us fallback none(Index);
+```
+
+```sh
+clockwing eval programs/search.cw 'find([5, 1, 2, 1], 1)' 'find([5, 1, 2, 1], 7)'
+clockwing explore programs/search.cw
+clockwing ir programs/search.cw
+clockwing check programs/search.cw profiles/local.host
+```
+
+These calls return `some(1)` and `none`. There are 8⁵ = 32,768 possible inputs. An early exit suppresses later changes and obligations on that path. It gives no discount on the deadline calculation. The compiler expands all four iterations, keeps a control value that guards their effects and checks that the function returns. The listing contains 97 instructions and reports 35 repeated literal loads avoided within the function. At 2 µs per instruction plus 30 µs for release, fixed work and commit, the bound is 224 µs.
+
+The [batch example](../programs/batch.cw) uses both loop transfers. With `pending([80, 255, 7, 0])` the answer is 87. The value 255 marks a vacant slot, so `continue` skips it. A zero ends the batch. The postcondition sums the sizes of all occupied slots before that first zero, independent of how the loop is written.
 
 ### Contracts
 
@@ -134,7 +167,7 @@ Write `budget N ops`, then zero or more `requires { … }` and `ensures { … }`
 
 A precondition restricts arguments and previous state. At a public boundary a false precondition produces a refusal. At an internal call the caller must establish the callee's precondition on every active path. Each `assert expression;` must hold when reached. An active assertion or postcondition failure is a fault. A postcondition sees the arguments, the state **before** the call, the value `result` and any proposed state named by `after(name)`. A direct step’s return is available as `result(alias)`. Ordinary locals stay out of scope.
 
-The cost of a definition includes its expanded callees and contract checks. The budget counts instructions in the checked register program. It is not a time unit. For [the four-tap filter](../programs/filter.cw), the postcondition uses symmetry to state the weighted sum in pairs. In the example profile this gives 44 operations and a 118 µs bound. Expanding the postcondition as four independent products gives 48 operations and a 126 µs bound. The deadline is 125 µs in both cases. The latter is refused. [The regression test](../tests/explore.rs) builds both versions from the same source.
+The cost of a definition includes its expanded callees and contract checks. The budget counts instructions in the checked register program. It is not a time unit. For [the four-tap filter](../programs/filter.cw), the postcondition uses symmetry to state the weighted sum in pairs. In the example profile this gives 42 operations and a 114 µs bound. Expanding the postcondition as four independent products gives 44 operations and a 118 µs bound. At 18 µs of release jitter instead of 10 µs, these bounds rise to 122 µs and 126 µs. Only the first meets the original 125 µs deadline. [The regression test](../tests/explore.rs) builds both versions from the same source.
 
 ### State and composition
 
@@ -246,7 +279,7 @@ A verified project binds the manifest, original files in order and linked bytes.
 | --- | --- |
 | Source or linked module | 64 KiB, 16,384 tokens, 128 declarations, 48 characters per identifier |
 | Types | 128 scalar components, eight levels, 32 cases per enum |
-| Expansion | 12 nested calls and 128 expanded calls per definition, 1 to 128 fixed iterations per loop or reduction, 8,192 expansion steps |
+| Expansion | 12 nested calls and 128 expanded calls per definition, 1 to 128 fixed iterations per loop or reduction, 8,192 expansion steps and at most 32 guarded continuations in one statement list |
 | Executable program | 256 register instructions, including preconditions, assertions and postconditions |
 | Persistent state | 16 scalar cells per structured instance tree |
 | ABI | Separate 128-byte argument and result images. Booleans take one byte. Integers and enum tags take four little-endian bytes. Option tags are Booleans. |

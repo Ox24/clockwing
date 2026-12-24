@@ -44,12 +44,12 @@ For every handler i, require B ≤ minimum gap, B ≤ deadline and B − Cᵢ �
 
 | Handler | Gap | Deadline | Elapsed service | Latest start | Margin to deadline |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| route | 500,000 | 160,000 | 23,012 | 29,132 | 107,856 |
-| receive | 750,000 | 210,000 | 23,132 | 29,012 | 157,856 |
+| route | 500,000 | 160,000 | 22,948 | 29,012 | 108,040 |
+| receive | 750,000 | 210,000 | 23,012 | 28,948 | 158,040 |
 
-All table entries are nanoseconds. Either simultaneous ordering can put its final handoff at the model bound of 52,144 ns when each stage takes its full allowance. The elapsed envelopes are conservative. One shared processor trace need not attain all individual extrema.
+All table entries are nanoseconds. Either simultaneous ordering can put its final handoff at the model bound of 51,960 ns when each stage takes its full allowance. The elapsed envelopes are conservative. One shared processor trace need not attain all individual extrema.
 
-**A boundary test.** With dispatch increased from 3,000 to 5,934 ns, the last router can start exactly 35,000 ns after release. Increase the entry price from 6,000 to 6,001 ns. Both jobs remain locally admissible. The combined check rejects the 35,001 ns requirement. This loses the start guarantee. It does not demonstrate a missed completion deadline on a machine.
+**A boundary test.** With dispatch increased from 3,000 to 5,994 ns, the last router can start exactly 35,000 ns after release. Increase the entry price from 6,000 to 6,001 ns. Both jobs remain locally admissible. The combined check rejects the 35,001 ns requirement. This loses the start guarantee. It does not demonstrate a missed completion deadline on a machine.
 
 ## What the proof uses
 

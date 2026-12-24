@@ -15,6 +15,7 @@ inductive Update where
   | remainder
 
 inductive Command where
+  | jump (stop : Bool)
   | step (alias : Nat) (ty : Option Data) (callee : Nat) (args : List Term)
   | bind (n : Nat) (writable : Bool) (ty : Option Data) (x : Term)
   | assign (n : Nat) (path : List Part) (op : Option Update) (x : Term)
@@ -104,6 +105,9 @@ def command (m : Table) (parse : BlockReader) (t : Tree) (xs : Seq) : Option (Co
     guard (same (sym "..") tok)
     let (b,.body loop::rest) ← expr m ts | none
     return (.loop id a (some b) (← parse loop),rest)
+  if same (kw "break") t || same (kw "continue") t then
+    let [] ← semicolon xs | none
+    return (.jump (same (kw "break") t),[])
   if same (kw "assert") t || same (kw "return") t then
     let (e,rest) ← rhs m xs
     if same (kw "assert") t then return (.test e,rest)

@@ -159,13 +159,18 @@ fn extra_contracts_occupy_real_slots_under_the_same_deadline() {
     let p = compile(source).unwrap();
     let report = analyze(&p, &host);
     report.require().unwrap();
-    assert_eq!((p.code.len(), report.response), (44, 118));
+    assert_eq!((p.code.len(), report.response), (42, 114));
     let other = source.replace("0..2 {", "0..N {").replace(
         "(after(history)[i] + after(history)[3 - i])",
         "after(history)[i]",
     );
     let longer = compile(&other).unwrap();
     let bound = analyze(&longer, &host);
-    assert_eq!((longer.code.len(), bound.response), (48, 126));
-    assert!(bound.require().is_err());
+    assert_eq!((longer.code.len(), bound.response), (44, 118));
+    bound.require().unwrap();
+    let busy = Profile { jitter: 18, ..host };
+    analyze(&p, &busy).require().unwrap();
+    let busy_bound = analyze(&longer, &busy);
+    assert_eq!(busy_bound.response, 126);
+    assert!(busy_bound.require().is_err());
 }

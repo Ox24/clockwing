@@ -2,6 +2,7 @@
    immutable environment. Both sides are charged. Only a selected path
    can require an assertion or contribute a result or a state update. -/
 import FunctionRanges
+import FunctionFlow
 set_option autoImplicit false
 namespace ClockwingFront.Functions
 open ClockwingIR
@@ -247,6 +248,7 @@ def execute (m : Table) (ev : Evaluation) (step : Option Step) (go : RunBody) (g
     let more ← scalar (← ev vars g test)
     obligation .check g (← invert more)
     return (← refinePath m vars test false,none)
+  | .jump _ => failure
   | .exit x =>
     guard allow
     return (env,some (← run x))

@@ -1,7 +1,7 @@
 "use strict";
 // Highlight for display only. All parsing, checking and evaluation use the compiler.
 const ClockwingSyntax = (() => {
-  const kw = new Set("fn type const enum struct let state var if else for in while limit return match step entry every sporadic deadline fresh fallback test source".split(" "));
+  const kw = new Set("fn type const enum struct let state var if else for in while limit break continue return match step entry every sporadic deadline fresh fallback test source".split(" "));
   const spec = new Set("ensures requires assert expect refuse result after budget ops all any sum".split(" "));
   const ty = new Set("i8 i16 i32 u8 u16 int bool".split(" "));
   const re = /\/\/[^\n]*|#[^\n]*|\b[A-Za-z_][A-Za-z0-9_]*\b|\d+(?:us|ms|s)?/g;

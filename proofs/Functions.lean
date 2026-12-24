@@ -83,7 +83,7 @@ def applyFunction (m : Table) (h : Header) (applyEarlier : Apply) (f : Function)
   let before ← get
   let root := path == some []
   guard (before.invoked < 128 && (path.isSome || f.cells.isEmpty))
-  set {before with invoked := before.invoked + 1}
+  set {before with invoked := before.invoked + 1, literals := []}
   let start := if root then 0 else before.size
   guard (args.length == f.args.length)
   let frame ← (f.args.zip args).foldlM (fun acc ((k,ty),v) => do
@@ -98,7 +98,8 @@ def applyFunction (m : Table) (h : Header) (applyEarlier : Apply) (f : Function)
     let c ← scalar (← ev scope g x)
     obligation (if root then .require else .check) g c
   let scope ← f.pre.foldlM (fun acc x => refinePath m acc x true) scope
-  let (vars,some v) ← block m ev step 32 scope g true f.code | failure
+  let code ← need (Flow.lower f)
+  let (vars,some v) ← block m ev step 32 scope g true code | failure
   guard (conforms f.out v)
   let old ← if path.isSome then stage f vars scope before.cells.length else pure scope
   let res ← if root then zipData publish 8 f.out v else pure v
@@ -119,6 +120,8 @@ def applyFunction (m : Table) (h : Header) (applyEarlier : Apply) (f : Function)
     let node : Call := ⟨path.getD [],f.id,before.size,current.size,
       before.cells.length,current.cells.length,[],[]⟩
     set {current with calls := node::current.calls}
+  let last ← get
+  set {last with literals := before.literals}
   return res
 
 def invoke (m : Table) (h : Header) : Nat → List Function → Apply

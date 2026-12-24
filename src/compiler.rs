@@ -18,6 +18,8 @@ pub struct Program {
     pub period: u32,
     pub release: Release,
     pub functions: Vec<FunctionCost>,
+    /// Repeated literal uses that share an immutable register. Diagnostic only.
+    pub shared_literals: usize,
     pub deadline: u32,
     pub fresh: u32,
     pub code: Vec<Op>,
@@ -572,6 +574,7 @@ fn empty<'s>() -> Parser<'s> {
             period: 0,
             release: Release::Every,
             functions: vec![],
+            shared_literals: 0,
             deadline: 0,
             fresh: 0,
             code: vec![],
