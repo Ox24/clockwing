@@ -218,7 +218,7 @@ fn malformed_programs_and_non_total_computations_are_rejected() {
     for (body, diagnostic) in [
         ("let n = 0; n += x; return n;", "immutable"),
         (
-            "return if x > 0 { 10/x } else { 0 };",
+            "return if x >= 0 { 10/x } else { 0 };",
             "divisor may be zero",
         ),
         ("while x > 0 { } return x;", "unbounded"),
@@ -605,4 +605,112 @@ fn test_values_consume_the_whole_option_before_the_next_field() {
     ] {
         assert!(test_program(source, &test.replacen(from, to, 1)).is_err());
     }
+}
+
+#[test]
+fn branches_refine_bounds_without_changing_the_active_value() {
+    let source = "
+    fn lookup(i:i16, xs:[u8;4]) -> u8? {
+        if i < 0 || i >= len(xs) { return none(u8); }
+        return some(xs[i]);
+    }
+    fn ninth(n:u8) -> i32 { return if n == 0 { 0 } else { 9 / n }; }
+    fn smaller(x:i16)->i8 {
+        if -128 <= x && x < 128 { return x; }
+        return 0;
+    }
+    fn successor(x:i32) -> i32 { return if x==2147483647 {x} else {x+1}; }
+    fn predecessor(x:i32) -> i32 { return if x==-2147483648 {x} else {x-1}; }
+    fn mark(i:u8)->u8 requires { i<4 } { return [1,2,3,4][i]; }
+    fn table(i:u8) -> u8 { assert i < 4; return [9,8,7,6][i]; }
+    fn down(n:int[0..=4])->int[0..=0] {
+        var i:u8=n;
+        while i>0 limit 4 { i-=1; }
+        return i;
+    }
+    fn inverse(i:i16) -> i32 {
+        if !(i >= 0) {return 100/i;}
+        return if i>0 { 100/i } else { 0 };
+    }
+    ";
+    clockwing_lang::check_definitions(source).unwrap();
+    assert_eq!(eval(source, &[
+        "lookup(-1,[1,2,3,4])", "lookup(3,[1,2,3,4])","lookup(4,[1,2,3,4])",
+        "ninth(0)","ninth(3)","smaller(-129)","smaller(-128)","smaller(127)","smaller(128)",
+        "successor(2147483647)","successor(-2147483648)","predecessor(-2147483648)","predecessor(0)",
+        "mark(0)","table(3)","down(0)","down(4)","inverse(-20)","inverse(0)","inverse(1)"]),
+        "none\nsome(4)\nnone\n0\n3\n0\n-128\n127\n0\n2147483647\n-2147483647\n-2147483648\n-1\n1\n6\n0\n0\n-5\n0\n100");
+    for (call, why) in [("mark(4)", "Precondition"), ("table(4)", "Assertion")] {
+        assert!(evaluate(source, &[call.into()]).unwrap_err().contains(why));
+    }
+}
+
+#[test]
+fn short_circuit_logic_guards_calls_and_dynamic_access() {
+    let source = "
+    fn active(i:u8) -> bool requires { i > 0 } { return i < 5; }
+    fn all(i:u8) -> bool { return i>0 && active(i); }
+    fn either(i:u8) -> bool { return i==0 || active(i); }
+    fn byte(i:i16, a:[u8;4])->bool { return i>=0 && i<len(a) && a[i] != 0; }
+    fn either_way(i:u8)->bool {return (i == 0 || active(i)) && i<10; }
+    fn must_call(i:u8)->bool {return i==0 && active(i); }
+    fn must_call_too(i:u8)->bool {return i!=0 || active(i); }
+    ";
+    assert_eq!(
+        eval(
+            source,
+            &[
+                "all(0)",
+                "all(1)",
+                "all(5)",
+                "either(0)",
+                "either(5)",
+                "either_way(0)",
+                "byte(-1,[1;4])",
+                "byte(2,[1;4])",
+                "byte(3,[0;4])",
+                "byte(4,[1;4])"
+            ]
+        ),
+        "false\ntrue\nfalse\ntrue\nfalse\ntrue\nfalse\ntrue\nfalse\nfalse"
+    );
+    for expr in ["must_call(0)", "must_call_too(0)"] {
+        assert!(evaluate(source, &[expr.into()])
+            .unwrap_err()
+            .contains("Assertion"));
+    }
+}
+
+#[test]
+fn narrowings_never_escape_their_scope_or_survive_reassignment() {
+    for body in [
+        "if x<3 {let i=x;} return a[x];",
+        "if x<3 || x>4 {return a[x];} return 0;",
+        "if x<=3 {return a[x];} return 0;",
+        "var i=x; if i<3 {i=x;return a[i];}return 0;",
+        "if x>0 && x<3 { return 0; }return a[x];",
+        "if x>=3 {return a[x];}return 0;",
+        "if x==0 {return 1/x;}return 0;",
+        "return if x==0 {a[0]}else{a[x]};",
+    ] {
+        let text = format!("fn f(x:u8)->i32 {{let a=[1,2,3];{body}}}");
+        let err = clockwing_lang::check_definitions(&text).unwrap_err();
+        assert!(
+            err.contains("index range") || err.contains("divisor"),
+            "{body} — {err}"
+        );
+    }
+}
+
+#[test]
+fn literal_arguments_do_not_invalidate_guarded_helpers() {
+    let source = "fn ratio(x:u8)->i32 { return if x==0 {0}else{100/x}; }
+    fn caller(y:u8)->i32 { return ratio(0)+ratio(2)+ratio(y); }
+    fn field(i:i16)->u8 { if i<0 || i>=2 {return 9;} return [4,5][i]; }
+    fn edge(y:u8)->u8 {return field(-1);}";
+    clockwing_lang::check_definitions(source).unwrap();
+    assert_eq!(
+        eval(source, &["caller(0)", "caller(2)", "edge(0)"]),
+        "50\n100\n9"
+    );
 }

@@ -218,6 +218,24 @@ impl Builder<'_> {
                 let value = self.expr(a, env, guard)?.scalar()?;
                 Data::One(self.invert(value, line)?)
             }
+            Node::Binary(op @ (Bin::And | Bin::Or), a, b) => {
+                let left = self.expr(a, env, guard)?.scalar()?.boolean()?;
+                let when = *op == Bin::And;
+                let run = if b.has_call() {
+                    let path = if when { left } else { self.invert(left, line)? };
+                    if guard == truth() {
+                        path
+                    } else {
+                        self.bin(Bin::And, guard, path, line)?
+                    }
+                } else {
+                    guard
+                };
+                let mut rhs = env.clone();
+                self.refine(&mut rhs, a, when)?;
+                let right = self.expr(b, &rhs, run)?.scalar()?.boolean()?;
+                Data::One(self.bin(*op, left, right, line)?)
+            }
             Node::Binary(op, a, b) => {
                 let left = self.expr(a, env, guard)?.scalar()?;
                 let right = self.expr(b, env, guard)?.scalar()?;
@@ -255,8 +273,12 @@ impl Builder<'_> {
             Node::Choice(c, a, b) => {
                 let test = self.expr(c, env, guard)?.scalar()?.boolean()?;
                 let (yes, no) = self.conditions(guard, test, line)?;
-                let left = self.expr(a, env, yes)?;
-                let right = self.expr(b, env, no)?;
+                let mut scope = env.clone();
+                self.refine(&mut scope, c, true)?;
+                let left = self.expr(a, &scope, yes)?;
+                let mut scope = env.clone();
+                self.refine(&mut scope, c, false)?;
+                let right = self.expr(b, &scope, no)?;
                 self.choose(test, &left, &right, line)?
             }
             Node::Call(n, args) if n == "after" => {

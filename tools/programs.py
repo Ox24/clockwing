@@ -17,6 +17,7 @@ FILES = ("program.rs", "direct.wasm", "portable.wasm", "Origin.lean", "listing.t
 def cases():
     examples = json.loads((ROOT / "programs/examples.json").read_bytes())
     assert set(examples) == {p.stem for p in (ROOT / "programs").glob("*.cw")}
+    assert set(examples) == {p.stem for p in (ROOT / "programs").glob("*.cwt")}
     return examples
 
 
@@ -24,7 +25,21 @@ def asset():
     programs = cases()
     for name, item in programs.items():
         item["source"] = (ROOT / "programs" / f"{name}.cw").read_text(encoding="utf-8")
-    bundle = {"programs": programs, "host": (ROOT / HOST).read_text(encoding="utf-8")}
+        item["tests"] = (ROOT / "programs" / f"{name}.cwt").read_text(encoding="utf-8")
+    demo = ROOT / "projects/mailbox"
+    mailbox = {
+        "name": "Message queue",
+        "about": "Share a bounded queue across two deployments. Each test starts empty.",
+        "files": {p.name: p.read_bytes().decode() for p in sorted(demo.glob("*.cw"))},
+        "manifests": {p.stem: p.read_bytes().decode() for p in sorted(demo.glob("*.cwp"))},
+        "tests": (demo / "cases.cwt").read_text(encoding="utf-8"),
+        "calls": ["mailbox(Action.Send, 95)", "mailbox(Action.Take, 0)", "mailbox(Action.Take, 0)"],
+        "results": ["Reply { status: Outcome.Stored, data: none, size: 1 }",
+                    "Reply { status: Outcome.Received, data: some(95), size: 0 }",
+                    "Reply { status: Outcome.Empty, data: none, size: 0 }"]
+    }
+    bundle = {"programs": programs, "mailbox": mailbox,
+              "host": (ROOT / HOST).read_text(encoding="utf-8")}
     return ("window.ClockwingPrograms=" + json.dumps(bundle) + ";\n").encode()
 
 
@@ -77,6 +92,7 @@ def generate(cli, out, verify=False, arm=False, kit=False, full=False):
         actual = run(cli, "eval", src, *spec["calls"]).decode("utf-8").splitlines()
         assert actual == spec["results"], (name, spec["results"], actual)
         run(cli, "check", src)
+        assert b"functional calls only" in run(cli, "test", src, src.with_suffix(".cwt"))
         if verify and (full or spec.get("library") or name == "filter"):
             assert b"LibraryProof.verified" in run(cli, "verify", src)
         if spec.get("library"):

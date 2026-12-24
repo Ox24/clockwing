@@ -31,7 +31,11 @@ async function loadEngine(local=window.clockwingOffline){
     if(typeof trace==="string")return evaluateParts(35,[manifest,trace,...args]);
     return evaluateParts(trace===true?34:33,[manifest,...args]);
   }
-  return {examples,evaluate,project,events};
+  function units(manifest,files,config){
+    const proof=typeof config==="string";
+    return evaluateParts(proof?38:37,[manifest,proof?config:"",...Object.entries(files).flat()]);
+  }
+  return {examples,evaluate,project,events,units};
 }
 function retime(profile,values){
   for(const key of ["phase","skew","step"]){

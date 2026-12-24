@@ -56,6 +56,7 @@ jobs:
         run: |
           python3 research/frontends.py --check
           python3 tools/test_projects.py --full
+          node tools/test_language.cjs
           "$RUNNER_TEMP/solver/bin/python" research/programs.py --check
           node research/events.mjs --check
           python3 tools/test_events_review.py
@@ -147,6 +148,7 @@ jobs:
           python3 tools/systems.py --kit
           python3 tools/programs.py --kit
           python3 tools/test_projects.py --kit
+          node tools/test_language.cjs --kit
           python3 research/frontends.py --kit --check
           "$RUNNER_TEMP/solver/bin/python" research/programs.py --kit --check
           node research/events.mjs --kit --check

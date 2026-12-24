@@ -135,6 +135,7 @@ impl Builder<'_> {
             Action::Check(x) => {
                 let c = self.expr(x, env, guard)?.scalar()?.boolean()?;
                 self.obligation(c, guard, line, Op::Assert)?;
+                self.refine(env, x, true)?;
             }
             Action::For(k, x, end, body) => {
                 let data = self.expr(x, env, guard)?;
@@ -181,12 +182,14 @@ impl Builder<'_> {
                     };
                     let old = env.clone();
                     let mut next = old.clone();
+                    self.refine(&mut next, test, true)?;
                     self.block(body, &mut next, active, false)?;
                     self.join(c, env, &next, &old, line)?;
                 }
                 let more = self.expr(test, env, guard)?.scalar()?.boolean()?;
                 let done = self.invert(more, line)?;
                 self.obligation(done, guard, line, Op::Assert)?;
+                self.refine(env, test, false)?;
             }
             Action::Return(x) => {
                 if !may_return {
@@ -198,6 +201,8 @@ impl Builder<'_> {
                 let c = self.expr(test, env, guard)?.scalar()?.boolean()?;
                 let (on, off) = self.conditions(guard, c, line)?;
                 let (mut a, mut b) = (env.clone(), env.clone());
+                self.refine(&mut a, test, true)?;
+                self.refine(&mut b, test, false)?;
                 let mut left = self.block(yes, &mut a, on, may_return)?;
                 let mut right = self.block(no, &mut b, off, may_return)?;
                 // A return in exactly one arm makes the suffix run only

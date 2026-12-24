@@ -183,3 +183,24 @@ pub fn check_definitions(src: &str) -> Check<String> {
     report.push_str("Types, ranges, bounded control flow and storage checked for every definition. No contract or timing proof.");
     Ok(report)
 }
+
+impl Expr {
+    /// A pure right operand without calls cannot create a path-dependent
+    /// obligation. Avoid charging a redundant predicate in that case.
+    fn has_call(&self) -> bool {
+        use Node::*;
+        match &self.node {
+            Call(..) => true,
+            Const(_) | Name(_) => false,
+            Record(_, fields) => fields.iter().any(|(_, v)| v.has_call()),
+            Array(xs) => xs.iter().any(Expr::has_call),
+            Repeat(x, _) | Neg(x) | Not(x) => x.has_call(),
+            Binary(_, a, b) => a.has_call() || b.has_call(),
+            Match(x, arms) => x.has_call() || arms.iter().any(|(_, v)| v.has_call()),
+            Choice(x, a, b) | Unpack(x, _, a, b) => x.has_call() || a.has_call() || b.has_call(),
+            Access(x, part) => {
+                x.has_call() || matches!(part.as_ref(),Member::Index(i) if i.has_call())
+            }
+        }
+    }
+}

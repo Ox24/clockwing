@@ -20,7 +20,7 @@ fn encode(value: u16) -> Encoded
         n = high;
         at += 1;
     }
-    bytes[at] = min(n, 127);
+    bytes[at] = n;
     return Encoded { bytes, used: at + 1 };
 }
 

@@ -98,7 +98,18 @@ def variants():
         ("signed product", "return (x-2)*(x-1);", True),
         ("safe division", "return (x-2)/(x+1);", True),
         ("dynamic divisor", "return 3/x;", False),
-        ("hidden divisor", "return if x == 0 {1} else {1/x};", False),
+        ("guarded nonzero divisor", "return if x == 0 {1} else {1/x};", True),
+        ("zero included", "return if x >= 0 {1/x} else {1};", False),
+        ("conjunctive bounds", "let a=[3,8]; return if 0<=x && x<len(a) {a[x]} else {0};", True),
+        ("bounds with short circuit", "let a=[3,8]; return if x<len(a) && a[x]>0 {1} else {0};", True),
+        ("negated disjunction", "let a=[3,8]; if x<0 || x>=len(a) {return 1;} return a[x];", True),
+        ("guard lost to mutation", "var y=x; if y<2 {y=x;return [3,8][y];} return 0;",False),
+        ("guard escapes", "let a=[3,8]; if x<len(a) { let j=x; } return a[x];",False),
+        ("accepted assertion","assert x>0;return 20/x;", True),
+        ("unsigned loop","var y:u8=x;while y>0 limit 3 {y-=1;}return y;",True),
+        ("selected arm only","if x==0 {return 1/x;}return 0;",False),
+        ("underflow guard","var y:u8=x;if y!=0 {y-=1;}return y;",True),
+        ("short circuit alternative","return if x==0 || 9/x>0 {1} else {2};", True),
         ("overflow", "return 2147483647+x;", False),
         ("division overflow", "return -2147483648 / -1;", False),
         ("oversize array", "let a=[x;129]; return a[0];", False),
@@ -116,6 +127,18 @@ def variants():
         if title == "state in helper":
             code = "fn sticky(x: u8) -> u8 {state old: u8=0; old=x;return old;} " + code
         yield title, code, valid
+    for label, src, ok in [
+        ("guarded index from requirement","fn get_at(i:i16)->u8 requires { i>=0 && i<4 } {return [1,2,3,4][i];}",True),
+        ("signed divisor spans zero","fn f(x:i16)->i32 {return if x!=0 {1/x}else{0};}",False),
+        ("signed bounds","fn f(x:i16)->i8 {return if -128<=x && x<128 {x}else{0};}",True),
+        ("upper endpoint","fn f(x:i32)->i32 {return if x==2147483647 {x}else{x+1};}",True),
+        ("lower endpoint","fn f(x:i32)->i32 {return if x==-2147483648 {x}else{x-1};}",True),
+        ("lower endpoint bad","fn f(x:i32)->i32 {return if x>=-2147483648 {x-1}else{x};}",False),
+        ("constant argument, dead division","fn g(i:u8)->i32 {return if i==0 {0} else {99/i};} fn f(a:u8)->i32 {return g(0);}",True),
+        ("specialized argument cannot hide invalid body","fn g(i:u8)->i32 {return 1/i;} fn f(a:u8)->i32 {return g(3);}",False),
+        ("short circuit helper","fn g(i:u8)->bool requires {i>0} {return i<5;} fn f(x:u8)->bool {return x==0 || g(x);}",True),
+    ]:
+        yield label,src,ok
 
 
 def main():

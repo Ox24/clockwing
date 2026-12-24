@@ -1,6 +1,6 @@
 {
-  "rejected": 61,
-  "accepted": 29,
+  "rejected": 67,
+  "accepted": 43,
   "cases": [
     {
       "case": "blend",
@@ -8,7 +8,7 @@
     },
     {
       "case": "channel",
-      "result": "accept 49 90"
+      "result": "accept 49 97"
     },
     {
       "case": "dispatch",
@@ -32,11 +32,11 @@
     },
     {
       "case": "stream",
-      "result": "accept 65"
+      "result": "accept 67"
     },
     {
       "case": "varint",
-      "result": "accept 108"
+      "result": "accept 112"
     },
     {
       "case": "single invocation",
@@ -256,11 +256,11 @@
     },
     {
       "case": "bounded while",
-      "result": "accept 21"
+      "result": "accept 28"
     },
     {
       "case": "loop checks inactive arm",
-      "result": "accept 39"
+      "result": "accept 41"
     },
     {
       "case": "missing loop limit",
@@ -284,7 +284,7 @@
     },
     {
       "case": "guarded early exit",
-      "result": "accept 7"
+      "result": "accept 9"
     },
     {
       "case": "dynamic update",
@@ -311,8 +311,52 @@
       "result": "reject"
     },
     {
-      "case": "hidden divisor",
+      "case": "guarded nonzero divisor",
+      "result": "accept 11"
+    },
+    {
+      "case": "zero included",
       "result": "reject"
+    },
+    {
+      "case": "conjunctive bounds",
+      "result": "accept 17"
+    },
+    {
+      "case": "bounds with short circuit",
+      "result": "accept 20"
+    },
+    {
+      "case": "negated disjunction",
+      "result": "accept 18"
+    },
+    {
+      "case": "guard lost to mutation",
+      "result": "reject"
+    },
+    {
+      "case": "guard escapes",
+      "result": "reject"
+    },
+    {
+      "case": "accepted assertion",
+      "result": "accept 9"
+    },
+    {
+      "case": "unsigned loop",
+      "result": "accept 28"
+    },
+    {
+      "case": "selected arm only",
+      "result": "reject"
+    },
+    {
+      "case": "underflow guard",
+      "result": "accept 11"
+    },
+    {
+      "case": "short circuit alternative",
+      "result": "accept 17"
     },
     {
       "case": "overflow",
@@ -361,6 +405,42 @@
     {
       "case": "state in helper",
       "result": "reject"
+    },
+    {
+      "case": "guarded index from requirement",
+      "result": "accept 27"
+    },
+    {
+      "case": "signed divisor spans zero",
+      "result": "reject"
+    },
+    {
+      "case": "signed bounds",
+      "result": "accept 16"
+    },
+    {
+      "case": "upper endpoint",
+      "result": "accept 11"
+    },
+    {
+      "case": "lower endpoint",
+      "result": "accept 11"
+    },
+    {
+      "case": "lower endpoint bad",
+      "result": "reject"
+    },
+    {
+      "case": "constant argument, dead division",
+      "result": "accept 11 12"
+    },
+    {
+      "case": "specialized argument cannot hide invalid body",
+      "result": "reject"
+    },
+    {
+      "case": "short circuit helper",
+      "result": "accept 9 17"
     }
   ]
 }

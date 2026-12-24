@@ -63,6 +63,13 @@ def resolve (id : Nat) : List Function → Option (Function × List Function)
   | [] => none
   | f :: fs => if f.id == id then some (f,fs) else resolve id fs
 
+def parameter (t a : Atom) : Emit Atom := do
+  if t.ty == a.ty then return a
+  match a.ref with
+  | .lit v => emit t.ty (.literal v)
+  | .reg _ => return {a with ty := t.ty}
+  | .blank => failure
+
 def applyFunction (m : Table) (h : Header) (call : Invoke) (f : Function)
     (args : List Data) (g : Atom) (root : Bool) : Emit Data := do
   let before ← get
@@ -70,13 +77,15 @@ def applyFunction (m : Table) (h : Header) (call : Invoke) (f : Function)
   set {before with invoked := before.invoked + 1}
   let start := if root then 0 else before.size
   guard (args.length == f.args.length)
-  let frame ← (f.args.zip args).foldlM (fun acc ((k,ty),v) =>
-    insert acc k v false (some ty)) []
+  let frame ← (f.args.zip args).foldlM (fun acc ((k,ty),v) => do
+    guard (conforms ty v)
+    insert acc k (← zipData parameter 8 ty v) false (some ty)) []
   let scope ← initCells h f frame
   let ev : Evaluation := fun env => eval m call env 64
   for x in f.pre do
     let c ← scalar (← ev scope g x)
     obligation (if root then .require else .check) g c
+  let scope ← f.pre.foldlM (fun acc x => refinePath m acc x true) scope
   let (vars,some v) ← block m ev 32 scope g true f.code | failure
   guard (conforms f.out v)
   let (old,res) ← if root then writes f vars scope v else pure (scope,v)

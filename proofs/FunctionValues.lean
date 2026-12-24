@@ -143,11 +143,11 @@ def insert (env : Scope) (id : Nat) (v : Data) (writable : Bool) (ty : Option Da
   if let some t := ty then guard (conforms t v)
   return env ++ [⟨id,v,writable,ty⟩]
 
-def join (c : Atom) (a b : Scope) : Emit Scope := do
-  guard (a.length == b.length)
-  (a.zip b).mapM fun (l,r) => do
-    guard (l.id == r.id)
-    if !l.writable then return l
+def join (c : Atom) (base a b : Scope) : Emit Scope := do
+  guard (a.length == b.length && base.length == a.length)
+  (base.zip (a.zip b)).mapM fun (original,l,r) => do
+    guard (l.id == r.id && original.id == l.id)
+    if !l.writable then return original
     return {l with value := ← choose c l.value r.value}
 
 /-- A distinct internal key for the value of a state variable after the

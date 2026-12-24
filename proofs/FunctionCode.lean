@@ -1,7 +1,7 @@
 /- Reference semantics for a function body. Each branch has its own
    immutable environment. Both sides are charged. Only a selected path
    can require an assertion or contribute a result or a state update. -/
-import FunctionValues
+import FunctionRanges
 set_option autoImplicit false
 namespace ClockwingFront.Functions
 open ClockwingIR
@@ -99,7 +99,16 @@ def eval (m : Table) (call : Invoke) (env : Scope) : Nat → Atom → Term → E
     | .read id => need (lookup env id <|> m.consts.lookup id)
     | .op k x y =>
       let a ← scalar (← run x)
-      let b ← scalar (← run y)
+      let b ← if k == .and || k == .or then do
+          bool a
+          let yes := k == .and
+          let path ← if hasCall 64 y then do
+              let trigger ← if yes then pure a else invert a
+              if g == truth then pure trigger else binaryOp .and g trigger
+            else pure g
+          let rhs ← refinePath m env x yes
+          scalar (← eval m call rhs n path y)
+        else scalar (← run y)
       return .one (← binaryOp k a b)
     | .invert x => return .one (← invert (← scalar (← run x)))
     | .neg x => return .one (← binaryOp .sub (lit 0) (← scalar (← run x)))
@@ -109,8 +118,8 @@ def eval (m : Table) (call : Invoke) (env : Scope) : Nat → Atom → Term → E
     | .pick c x y =>
       let test ← scalar (← run c)
       let (yes,no) ← paths g test
-      let left ← eval m call env n yes x
-      let right ← eval m call env n no y
+      let left ← eval m call (← refinePath m env c true) n yes x
+      let right ← eval m call (← refinePath m env c false) n no y
       choose test left right
     | .member x k => need (field (← run x) k)
     | .index x i =>
@@ -160,17 +169,19 @@ def assign (m : Table) (run : Term → Emit Data) (env : Scope)
 
 /-- A returning arm consumes the remainder of the block on the other
     path only. Locals end at block exit. Nones mean normal fall-through. -/
-def branches (go : RunBody) (env : Scope) (g : Atom) (allow : Bool)
-    (c : Atom) (a b tail : Commands) : Emit Result := do
+def branches (m : Table) (go : RunBody) (env : Scope) (g : Atom) (allow : Bool)
+    (test : Term) (c : Atom) (a b tail : Commands) : Emit Result := do
   let (on,off) ← paths g c
-  let left ← go env on allow a
-  let right ← go env off allow b
+  let yes ← refinePath m env test true
+  let no ← refinePath m env test false
+  let left ← go yes on allow a
+  let right ← go no off allow b
   let (x,y) ← match left.2,right.2 with
     | some _, none => do pure (left, ← go right.1 off allow tail)
     | none, some _ => do pure (← go left.1 on allow tail,right)
     | some _, some _ => do guard tail.isEmpty; pure (left,right)
     | none, none => pure (left,right)
-  let common ← join c x.1 y.1
+  let common ← join c env x.1 y.1
   match x.2,y.2 with
   | none,none => return (common,none)
   | some l,some r => return (common,some (← choose c l r))
@@ -185,7 +196,7 @@ def execute (m : Table) (ev : Evaluation) (go : RunBody) (g : Atom)
   | .assign id path op x => return (← assign m run env id path op x,none)
   | .test x =>
     obligation .check g (← scalar (← run x))
-    return (env,none)
+    return (← refinePath m env x true,none)
   | .loop k a b code =>
     let items ← steps run a b
     let vars ← items.foldlM (fun acc item => do
@@ -200,15 +211,15 @@ def execute (m : Table) (ev : Evaluation) (go : RunBody) (g : Atom)
       let c ← scalar (← ev acc g test)
       bool c
       let on ← if g == truth then pure c else binaryOp .and g c
-      let (next, none) ← go acc on false code | failure
-      join c next acc) env
+      let (next, none) ← go (← refinePath m acc test true) on false code | failure
+      join c acc next acc) env
     let more ← scalar (← ev vars g test)
     obligation .check g (← invert more)
-    return (vars,none)
+    return (← refinePath m vars test false,none)
   | .exit x =>
     guard allow
     return (env,some (← run x))
-  | .branch test a b => branches go env g allow (← scalar (← run test)) a b tail
+  | .branch test a b => branches m go env g allow test (← scalar (← run test)) a b tail
 
 def sequence (m : Table) (ev : Evaluation) (go : RunBody) (g : Atom)
     (allow : Bool) (env : Scope) : Commands → Emit Result

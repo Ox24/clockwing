@@ -20,8 +20,8 @@ fn mailbox(op: Action, value: u8) -> Reply
         if used == CAPACITY {
             status = Outcome.Full;
         } else {
-            items[min(used, CAPACITY - 1)] = value;
-            used = min(used + 1, CAPACITY);
+            items[used] = value;
+            used += 1;
             status = Outcome.Stored;
         }
     } else if used == 0 {
@@ -29,7 +29,7 @@ fn mailbox(op: Action, value: u8) -> Reply
     } else {
         data = some(items[0]);
         items = drop_first(items);
-        used = max(used - 1, 0);
+        used -= 1;
         status = Outcome.Received;
     }
     return Reply { status, data, size: used };

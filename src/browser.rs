@@ -75,8 +75,42 @@ fn project(mode: u32, text: &str) -> Check<String> {
     Ok(output)
 }
 
+// Ordered source units. Only names explicitly supplied by the editor exist.
+fn sources(mode: u32, text: &str) -> Check<String> {
+    use crate::project::{Claim, Project};
+    let mut fields = text.split('\0');
+    let manifest = fields.next().unwrap_or("").to_string();
+    let config = fields.next().ok_or("missing host field")?;
+    let mut content = std::collections::BTreeMap::new();
+    while let Some(label) = fields.next() {
+        let body = fields.next().ok_or("missing file body")?;
+        if content.insert(label, body).is_some() {
+            return Err(format!("duplicate supplied file {label}"));
+        }
+    }
+    let project = Project::load(manifest, |name| {
+        content
+            .get(name)
+            .map(|s| s.to_string())
+            .ok_or_else(|| format!("{name} is not in this project"))
+    })?;
+    let source = project.source();
+    check_definitions(source).map_err(|why| project.locate(why))?;
+    if mode == 37 {
+        return Ok(source.to_string());
+    }
+    let program = compile(source)?;
+    let host = Profile::parse(config)?;
+    let module = wasm(&program, &host)?;
+    let proof = refine::attest(&program, &host, source, config, &module)?;
+    Ok(project.certificate(proof, Claim::Delivered))
+}
+
 fn execute(mode: u32, source: &[u8], metrics: &mut Vec<i64>) -> Check<String> {
     let s = std::str::from_utf8(source).map_err(|_| "invalid UTF-8")?;
+    if matches!(mode, 37 | 38) {
+        return sources(mode, s);
+    }
     if matches!(mode, 26 | 27 | 33..=35) {
         return project(mode, s);
     }

@@ -19,7 +19,7 @@ fn receive(event: Event, seq: u8) -> Status
     };
     ready = status == Status.Accepted;
     if ready {
-        expected = if seq == 255 { 0 } else { min(seq + 1, 255) };
+        expected = if seq == 255 { 0 } else { seq + 1 };
     }
     return status;
 }

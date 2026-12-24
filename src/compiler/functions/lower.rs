@@ -4,6 +4,7 @@
 use super::*;
 
 mod expression;
+mod path;
 mod statements;
 
 #[derive(Clone)]
@@ -148,6 +149,24 @@ impl Builder<'_> {
         self.call(index, args, truth(), f.line, true)?;
         Ok(())
     }
+    // Check an inlined callee under its declared argument ranges. E.g.
+    // calling a guarded quotient with a literal zero must not make its
+    // unselected nonzero arm ill-typed through constant specialization.
+    fn parameter(&mut self, ty: &Type, arg: Data, line: usize) -> Check<Data> {
+        ty.accepts(&arg)?;
+        let mut leaves = arg.atoms().into_iter();
+        ty.instantiate("", &mut |_, ty| {
+            let x = leaves.next().ok_or("missing argument component")?;
+            if x.ty == ty {
+                return Ok(x);
+            }
+            match x.source {
+                Source::Const(v) => self.emit(Op::Const(v), ty, line),
+                Source::Reg(_) => Ok(Atom { ty, ..x }),
+            }
+        })
+    }
+
     fn state(&mut self, f: &Function, env: &mut Env) -> Check<()> {
         for (name, ty, init, line) in &f.cells {
             let mut initial = init.atoms().into_iter();
@@ -228,7 +247,10 @@ impl Builder<'_> {
             return Err(format!("'{}' expects {} arguments", f.name, f.params.len()));
         }
         for ((key, ty), val) in f.params.iter().zip(args) {
-            scope.bind(key, val, false, Some(ty))?;
+            let value = self
+                .parameter(ty, val, line)
+                .map_err(|why| format!("argument '{key}' — {why}"))?;
+            scope.bind(key, value, false, Some(ty))?;
         }
         if root {
             self.state(f, &mut scope)?
@@ -241,6 +263,9 @@ impl Builder<'_> {
                 x.line,
                 if root { Op::Require } else { Op::Assert },
             )?;
+        }
+        for x in &f.requires {
+            self.refine(&mut scope, x, true)?;
         }
         let mut checks = scope.clone();
         let data = self
