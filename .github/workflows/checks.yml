@@ -7,7 +7,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -52,6 +52,13 @@ jobs:
           "$RUNNER_TEMP/solver/bin/python" research/cross_engine.py --compare research/results/wasmtime-06.json
           "$RUNNER_TEMP/solver/bin/python" research/timers.py --check
           node tools/test_timer.cjs
+      - name: Check function semantics, independent parsers and sporadic deployments
+        run: |
+          python3 research/frontends.py --check
+          "$RUNNER_TEMP/solver/bin/python" research/programs.py --check
+          node research/events.mjs --check
+          python3 tools/test_events_review.py
+          python3 tools/review_system.py --events events/streams.cws dist/events/streams --example 0=0,0,1,0,0,0,0,0 --compare research/results/events-review.json
       - name: Verify reusable blocks and hard-deadline deployments
         run: |
           node research/blocks.mjs --check
@@ -137,6 +144,12 @@ jobs:
           python3 tools/review_contract.py paper/examples/complete.cw --state
           python3 tools/review_contract.py examples/thermal.cw --case 60,0 --alternative 1,0
           python3 tools/systems.py --kit
+          python3 tools/programs.py --kit
+          python3 research/frontends.py --kit --check
+          "$RUNNER_TEMP/solver/bin/python" research/programs.py --kit --check
+          node research/events.mjs --kit --check
+          ./clockwing events events/streams.cws --check events/generated/streams
+          ./clockwing verify programs/library.cw
           python3 research/origins.py --kit --check --only merge pair stereo
           ./clockwing expand blocks/merge.cw profiles/local.host --check blocks/generated/merge/Expansion.lean
           ./clockwing attest blocks/merge.cw profiles/local.host blocks/generated/merge/direct.wasm --check blocks/generated/merge/Origin.lean

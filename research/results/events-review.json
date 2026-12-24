@@ -1,0 +1,45 @@
+{
+  "manifest_sha256": "679493836911bee3afe1f309e113939868406e0c10fedc6895116e02d028ab08",
+  "tasks": [
+    {
+      "example": "0,0,1,0,0,0,0,0",
+      "opcodes": {
+        "begin": 272,
+        "finish": 52,
+        "joint": 324
+      },
+      "profile": "events.host",
+      "sha256": {
+        "binary": "6e98f6ef9b4dd3a84beb3c2b656113c1e884f3148dca413e1b3725c6ca5aa896",
+        "profile": "7d3ae579e1eeb5546f4433de6675b8adda2962c39b477871cc0095f5dc18ab3e",
+        "source": "429c7f93d6a8d561dd3a5249cd37aad7204ad53c6e3559ef742bf3dbc2424889"
+      },
+      "sizes": [
+        682,
+        129,
+        2427
+      ],
+      "source": "../programs/packets.cw"
+    },
+    {
+      "opcodes": {
+        "begin": 290,
+        "finish": 55,
+        "joint": 345
+      },
+      "profile": "events.host",
+      "sha256": {
+        "binary": "86ec5f553954445e2b8cb93bef43856f41a0c7f6ef5c41ac6497f0589640d8e3",
+        "profile": "7d3ae579e1eeb5546f4433de6675b8adda2962c39b477871cc0095f5dc18ab3e",
+        "source": "f850549c43f65cdff1852cb94cf3a99735ebb5be9bb9c7d6c320492334eb65f1"
+      },
+      "sizes": [
+        945,
+        129,
+        2659
+      ],
+      "source": "../programs/stream.cw"
+    }
+  ],
+  "theorem": "ReviewEvents.deadlines"
+}

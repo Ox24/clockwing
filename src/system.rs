@@ -1,4 +1,4 @@
-//! Admission of periodic WebAssembly tasks to one processor.
+//! Admission of periodic reservations or a sporadic FIFO on one processor.
 //! Service is constrained in every sliding window, including windows
 //! spanning nominal releases. All deployment durations are in nanoseconds.
 use crate::{
@@ -7,6 +7,8 @@ use crate::{
     wasm, Check, Profile, Program,
 };
 use std::fmt::Write;
+mod fifo;
+pub use fifo::{Arrival, Dispatch, Fifo, Run};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Supply {
@@ -49,6 +51,7 @@ pub struct Manifest {
     pub raw: String,
     pub target: Target,
     pub tasks: Vec<(String, String)>,
+    setup: Option<u32>,
 }
 
 fn number(n: &str) -> Check<u32> {
@@ -130,7 +133,12 @@ impl Manifest {
                 "the direct modules need {required} bytes of linear memory, only {memory} declared"
             ));
         }
-        Ok(Self { raw, target, tasks })
+        Ok(Self {
+            raw,
+            target,
+            tasks,
+            setup: None,
+        })
     }
 }
 
@@ -263,13 +271,19 @@ impl System {
             let source = read(src)?;
             let profile = read(config)?;
             let program = compile(&source).map_err(|e| format!("{src}: {e}"))?;
-            program.require_periodic()?;
+            if manifest.setup.is_some() {
+                if program.release != crate::Release::Sporadic {
+                    return Err(format!("{src}: events requires a sporadic entry"));
+                }
+            } else {
+                program.require_periodic()?;
+            }
             let host = Profile::parse(&profile).map_err(|e| format!("{config}: {e}"))?;
             let limits = manifest
                 .target
                 .account(&program, &host)
                 .map_err(|e| format!("{src}: {e}"))?;
-            for other in &jobs {
+            for other in jobs.iter().filter(|_| manifest.setup.is_none()) {
                 let gap = other.limits.slot.gap(limits.slot)?;
                 if gap < 0 {
                     return Err(format!(
@@ -288,10 +302,17 @@ impl System {
                 guest,
             });
         }
-        Ok(Self { manifest, jobs })
+        let system = Self { manifest, jobs };
+        if system.manifest.setup.is_some() {
+            system.fifo()?;
+        }
+        Ok(system)
     }
 
     pub fn report(&self) -> String {
+        if let Some(setup) = self.manifest.setup {
+            return self.events_report(u64::from(setup));
+        }
         let mut s = String::new();
         let m = self.manifest.target;
         writeln!(
@@ -390,6 +411,17 @@ impl System {
             bindings.push(paths.clone());
             let slot = j.limits.slot;
             let cap = Bounds::new(&j.program, &j.host)?;
+            if self.manifest.setup.is_some() {
+                records.push(format!("def entry{i} : Handler := ⟨{paths}, Job{i}.Origin.source, Job{i}.Origin.profile,
+    Job{i}.Delivery.published, ⟨{i},{},{},{},{}⟩, ⟨{},{},{}⟩⟩
+theorem ready{i} : Ready settings.target entry{i} :=
+  ready _ _ Job{i}.Origin.expected Job{i}.Origin.host Job{i}.Origin.from_source
+    Job{i}.Origin.expansion Job{i}.Origin.configuration rfl rfl rfl rfl (by decide +kernel) (by decide +kernel)
+#print axioms ready{i}
+",slot.period,j.limits.deadline_ns,j.limits.wake_ns,j.limits.service_ns,
+                    cap.reachable_begin,cap.finish,cap.paired));
+                continue;
+            }
             records.push(format!("def entry{i} : Entry := ⟨{paths}, Job{i}.Origin.source, Job{i}.Origin.profile,
     Job{i}.Delivery.published, ⟨{},{},{}⟩, ⟨{},{},{}⟩⟩
 theorem ready{i} : Ready settings.target entry{i} :=
@@ -406,15 +438,27 @@ theorem ready{i} : Ready settings.target entry{i} :=
         ] {
             library(&mut shared, module)
         }
+        let sporadic = self.manifest.setup.is_some();
+        if sporadic {
+            library(&mut shared, include_str!("../proofs/Fifo.lean"));
+            library(&mut shared, include_str!("../proofs/Clockwing/Events.lean"));
+        }
         let mut out = shared;
         out.push_str("\n/- Clockwing system follows. -/\nset_option Elab.async false\n");
         out.push_str(&body);
-        out.push_str("\nnamespace Deployment\nopen ClockwingSystem ClockwingLane\nset_option maxHeartbeats 32000000\nset_option maxRecDepth 50000\n");
+        out.push_str("\nnamespace Deployment\n");
+        if let Some(ns) = self.manifest.setup {
+            writeln!(out, "open ClockwingEvents\ndef setup : Nat := {ns}").unwrap();
+        } else {
+            out.push_str("open ClockwingSystem ClockwingLane\n");
+        }
+        out.push_str("set_option maxHeartbeats 32000000\nset_option maxRecDepth 50000\n");
         bytes(&mut out, "manifest", self.manifest.raw.as_bytes());
         let target = self.manifest.target;
         writeln!(
             out,
-            "def settings : Config := ⟨⟨{},{},{},{},{}⟩,{},[{}]⟩",
+            "def settings : {}Config := ⟨⟨{},{},{},{},{}⟩,{},[{}]⟩",
+            if sporadic { "ClockwingSystem." } else { "" },
             target.cpu.width,
             target.cpu.loss,
             target.opcode,
@@ -429,10 +473,15 @@ theorem ready{i} : Ready settings.target entry{i} :=
             .map(|i| format!("entry{i}"))
             .collect::<Vec<_>>()
             .join(",");
+        let (entry, settings) = if sporadic {
+            ("Handler", "(setup,settings)")
+        } else {
+            ("Entry", "settings")
+        };
         writeln!(
             out,
-            "def entries : List Entry := [{names}]
-theorem parsed : load manifest = some settings := by decide +kernel
+            "def entries : List {entry} := [{names}]
+theorem parsed : load manifest = some {settings} := by decide +kernel
 theorem every : ∀ task ∈ entries, Ready settings.target task := by
   intro task mem
   simp only [entries,List.mem_cons,List.not_mem_nil,or_false] at mem"
@@ -446,6 +495,21 @@ theorem every : ∀ task ∈ entries, Ready settings.target task := by
             .unwrap()
         }
         writeln!(out, "  subst task\n  exact ready{}", self.jobs.len() - 1).unwrap();
+        if sporadic {
+            out.push_str(
+                "
+theorem fifo : Layout setup entries := by decide +kernel
+theorem deadlines : Verified manifest entries :=
+  events _ _ _ _ parsed rfl (by decide +kernel) every fifo
+
+#print axioms parsed
+#print axioms fifo
+#print axioms deadlines
+end Deployment
+",
+            );
+            return Ok(out);
+        }
         out.push_str(
             "
 theorem no_overlap : separated (entries.map Entry.slot) = true := by decide +kernel

@@ -28,7 +28,7 @@
     },
     {
       "case": "stream",
-      "result": "accept 56"
+      "result": "accept 65"
     },
     {
       "case": "single invocation",

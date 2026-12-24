@@ -16,20 +16,23 @@ import tempfile
 import review
 
 
-def template(n):
+def template(n, events=False):
     # The only variable in the proof text is the bounded number of jobs.
     # No name, path, comment, or external proof fragment is interpolated.
     if not 1 <= n <= 8:
         raise review.Rejected("expected 1 to 8 tasks")
-    first = (review.ROOT/"tools/ReviewSystem.lean").read_text(encoding="utf-8")
+    group = "ClockwingEvents" if events else "ClockwingSystem"
+    header = "ReviewEvents.lean" if events else "ReviewSystem.lean"
+    first = (review.ROOT/"tools"/header).read_text(encoding="utf-8")
+    fields = "rfl rfl rfl" if events else "rfl rfl"
     snippet = review.SCRIPT.read_text(encoding="utf-8").split("namespace Review\n",1)[1]
     core = snippet.split("end Review",1)[0]
     parts = [first]
     for i in range(n):
         parts += [f"namespace J{i}",core.replace("#clockwing_input",f"#clockwing_job {i}"),f"""
 noncomputable def record := proposal {i} source profile binary image host limits
-theorem ready : ClockwingSystem.Ready settings.target record :=
-  ClockwingSystem.ready _ _ image host result.1 code config (by decide +kernel) rfl rfl
+theorem ready : {group}.Ready settings.target record :=
+  {group}.ready _ _ image host result.1 code config (by decide +kernel) {fields}
     (by decide +kernel) (by decide +kernel)
 #print axioms ready
 end J{i}
@@ -37,14 +40,27 @@ end J{i}
     records = ", ".join(f"J{i}.record" for i in range(n))
     parts += [f"""
 noncomputable def records := [{records}]
-theorem supported : ∀ task ∈ records, ClockwingSystem.Ready settings.target task ∧
+theorem supported : ∀ task ∈ records, {group}.Ready settings.target task ∧
     ClockwingFront.FirstScan.Possible task.source task.profile task.guest := by
   intro task mem
   simp only [records,List.mem_cons,List.not_mem_nil,or_false] at mem
 """]
     for i in range(n-1):
         parts += [f"  rcases mem with eq | mem\n  · subst task\n    exact ⟨J{i}.ready,J{i}.feasible⟩"]
-    parts += ["  subst task",f"  exact ⟨J{n-1}.ready,J{n-1}.feasible⟩","""
+    parts += ["  subst task",f"  exact ⟨J{n-1}.ready,J{n-1}.feasible⟩"]
+    if events:
+        parts.append("""
+theorem layout : ClockwingEvents.Layout setup records := by decide +kernel
+theorem deadlines : ClockwingEvents.Verified manifest records :=
+  ClockwingEvents.events _ _ _ _ parsed (by decide +kernel) (by decide +kernel)
+    (fun task mem => (supported task mem).1) layout
+#print axioms supported
+#print axioms layout
+#print axioms deadlines
+end ReviewEvents
+""")
+        return "\n".join(parts)
+    parts += ["""
 theorem layout : ClockwingLane.separated (records.map ClockwingSystem.Entry.slot) = true :=
   by decide +kernel
 theorem deadlines : ClockwingSystem.Verified manifest records :=
@@ -58,9 +74,11 @@ end ReviewSystem
     return "\n".join(parts)
 
 
-def paths(text):
+def paths(text, events=False):
     rows=[line.split(b"#",1)[0].split() for line in text.split(b"\n")]
-    commands=[line for line in rows if line][3:]
+    if events and (not rows or len(rows[0])!=2 or rows[0][0]!=b'fifo'):
+        raise review.Rejected('expected a FIFO manifest')
+    commands=[line for line in rows if line][4 if events else 3:]
     if not 1 <= len(commands) <= 8:
         raise review.Rejected("expected 1 to 8 tasks")
     result=[]
@@ -75,7 +93,11 @@ def paths(text):
     return result
 
 
-def proof_log(text, data):
+def proof_log(text, data, events=False):
+    if events:
+        if 'ReviewSystem.' in text:
+            raise review.Rejected('unexpected periodic proof')
+        text=text.replace('ReviewEvents.', 'ReviewSystem.')
     pending={"parsed","layout","supported","deadlines"}
     rows=[[] for _ in data]
     index=-1
@@ -117,9 +139,9 @@ def proof_log(text, data):
         record["opcodes"]=dict(zip(("begin","finish","joint"),caps,strict=True))
 
 
-def check(manifest, directory, examples=None):
+def check(manifest, directory, examples=None, events=False):
     raw=review.load_file(manifest,16384)
-    pairs=paths(raw)
+    pairs=paths(raw,events)
     examples=examples or {}
     if set(examples)-set(range(len(pairs))):
         raise review.Rejected("unknown example index")
@@ -152,13 +174,14 @@ def check(manifest, directory, examples=None):
                 save(name.upper()+"_"+str(i),b)
             records.append(record)
         process=subprocess.run(["lake","env","lean","--tstack=65536","-j1","--stdin"],
-            input=template(len(pairs)).encode("utf-8"),cwd=review.ROOT,env=env,capture_output=True,timeout=1800)
+            input=template(len(pairs),events).encode("utf-8"),cwd=review.ROOT,env=env,capture_output=True,timeout=1800)
     log=(process.stdout+process.stderr).decode("utf-8","replace")
     if process.returncode:
         messages=[s[:400] for s in log.splitlines() if "error:" in s]
         raise review.Rejected("\n".join(messages[:3]) if messages else log[:800])
-    proof_log(log,records)
-    return {"manifest_sha256":sha256(raw).hexdigest(),"tasks":records,"theorem":"ReviewSystem.deadlines"}
+    proof_log(log,records,events)
+    theorem='ReviewEvents.deadlines' if events else 'ReviewSystem.deadlines'
+    return {"manifest_sha256":sha256(raw).hexdigest(),"tasks":records,"theorem":theorem}
 
 
 def main():
@@ -166,6 +189,7 @@ def main():
     parser.add_argument("manifest",type=Path)
     parser.add_argument("directory",type=Path)
     parser.add_argument("--example",action="append",default=[],help="index=offset,value,... for a particular task")
+    parser.add_argument("--events",action="store_true",help="Check sporadic FIFO contracts and capacity")
     parser.add_argument("--compare",type=Path)
     parser.add_argument("--output",type=Path)
     args=parser.parse_args()
@@ -177,7 +201,7 @@ def main():
                 raise review.Rejected("expected a single INDEX=OFFSET,VALUE,... for each task")
             witness[int(parts[0])]=parts[1]
         review.prepare()
-        report=check(args.manifest,args.directory,witness)
+        report=check(args.manifest,args.directory,witness,args.events)
         if args.compare and json.loads(args.compare.read_bytes())!=report:
             raise review.Rejected("manifest or file digests differ from reference")
     except (review.Rejected,OSError,subprocess.TimeoutExpired) as e:
@@ -185,8 +209,12 @@ def main():
     if args.output:
         args.output.write_bytes((json.dumps(report,indent=2,sort_keys=True)+"\n").encode())
     print(json.dumps(report,indent=2))
-    print("Lean checked every guest and its initial witness, all response bounds and all reservations.")
-    print("The processor supply, service prices, wake-up bounds and host model are assumptions.")
+    if args.events:
+        print("Lean checked every guest and initial witness, FIFO capacity and every legal arrival sequence.")
+        print("Gaps, setup, dispatch order, processor service, prices and host model are assumptions.")
+    else:
+        print("Lean checked every guest and its initial witness, all response bounds and all reservations.")
+        print("The processor supply, service prices, wake-up bounds and host model are assumptions.")
 
 
 if __name__=="__main__":

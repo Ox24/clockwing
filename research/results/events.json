@@ -1,0 +1,85 @@
+{
+  "service": [
+    23012,
+    23096
+  ],
+  "grid": {
+    "total": 5544,
+    "isolated": 5544,
+    "accepted": 1778,
+    "refused": 3766,
+    "by_loss": [
+      {
+        "loss": 0,
+        "service": [
+          18012,
+          18096
+        ],
+        "accepted": 404,
+        "refused": 388
+      },
+      {
+        "loss": 300,
+        "service": [
+          19212,
+          19296
+        ],
+        "accepted": 371,
+        "refused": 421
+      },
+      {
+        "loss": 600,
+        "service": [
+          21012,
+          21096
+        ],
+        "accepted": 305,
+        "refused": 487
+      },
+      {
+        "loss": 900,
+        "service": [
+          22512,
+          22596
+        ],
+        "accepted": 256,
+        "refused": 536
+      },
+      {
+        "loss": 1200,
+        "service": [
+          24012,
+          24096
+        ],
+        "accepted": 210,
+        "refused": 582
+      },
+      {
+        "loss": 1500,
+        "service": [
+          27012,
+          27096
+        ],
+        "accepted": 132,
+        "refused": 660
+      },
+      {
+        "loss": 1800,
+        "service": [
+          28812,
+          28896
+        ],
+        "accepted": 100,
+        "refused": 692
+      }
+    ]
+  },
+  "timeline": {
+    "calls": 65536,
+    "maxPending": 2,
+    "maxResponse": 52108,
+    "atBound": 3288,
+    "simultaneous": 3304,
+    "sha256": "ee9c1dcaff003edac420cdd5702f02446fecf22c060bb9d196f984b160eeae07"
+  }
+}

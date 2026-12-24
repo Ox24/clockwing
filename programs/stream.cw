@@ -4,7 +4,10 @@ enum Status { Accepted, Gap, Waiting }
 
 fn receive(event: Event, seq: u8) -> Status
     ensures { event != Event.Timeout || result == Status.Waiting }
-    ensures { result != Status.Accepted || after(expected) == seq + 1 || seq == 255 }
+    ensures { after(ready) == (result == Status.Accepted) }
+    ensures { after(expected) == if result == Status.Accepted {
+        if seq == 255 { 0 } else { seq + 1 }
+    } else { expected } }
 {
     state expected: u8 = 0;
     state ready: bool = false;
@@ -16,8 +19,7 @@ fn receive(event: Event, seq: u8) -> Status
     };
     ready = status == Status.Accepted;
     if ready {
-        expected = min(seq + 1, 255);
-        if seq == 255 { expected = 0; }
+        expected = if seq == 255 { 0 } else { min(seq + 1, 255) };
     }
     return status;
 }

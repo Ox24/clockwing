@@ -1,7 +1,7 @@
 /- Independent proof entry. The three files are data. A command elaborator
    proposes literal values, and the proof module rechecks each proposal by
    kernel reduction. No compiler function or external text is evaluated. -/
-import Clockwing.System
+import Clockwing.Events
 import Lean
 
 open Lean Lean.Elab Lean.Elab.Command
@@ -91,6 +91,15 @@ elab "#clockwing_config" : command => do
   unless cfg.target.loss < cfg.target.width && cfg.target.opcode > 0 do
     throwError "invalid processor supply or price"
   literal "manifest" raw
+  literal "settings" cfg
+
+elab "#clockwing_events" : command => do
+  let raw ← file "CW_SYSTEM" 16384
+  let some (cost,cfg) := ClockwingEvents.load raw | throwError "cannot read FIFO manifest"
+  unless cfg.target.loss < cfg.target.width && cfg.target.opcode > 0 do
+    throwError "invalid processor supply or price"
+  literal "manifest" raw
+  literal "setup" cost
   literal "settings" cfg
 
 /- A source-only review consumes no generated proof, host or executable.

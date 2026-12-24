@@ -27,7 +27,13 @@ fn project(mode: u32, text: &str) -> Check<String> {
     use crate::system::{Manifest, System};
     use std::{collections::BTreeMap, fmt::Write};
     let mut parts = text.split('\0');
-    let manifest = Manifest::parse(parts.next().unwrap_or("").into())?;
+    let raw = parts.next().unwrap_or("").into();
+    let manifest = if mode >= 33 {
+        Manifest::events(raw)?
+    } else {
+        Manifest::parse(raw)?
+    };
+    let arrivals = if mode == 35 { parts.next() } else { None };
     let mut files = BTreeMap::new();
     while let Some(name) = parts.next() {
         let data = parts.next().ok_or("missing project file contents")?;
@@ -45,7 +51,10 @@ fn project(mode: u32, text: &str) -> Check<String> {
         }
         Ok((*data).to_owned())
     })?;
-    if mode == 27 {
+    if let Some(trace) = arrivals {
+        return instance.simulate(trace);
+    }
+    if matches!(mode, 27 | 34) {
         return instance.certificate();
     }
     // Describe the exact proposed jobs, in manifest order. The validated
@@ -68,7 +77,7 @@ fn project(mode: u32, text: &str) -> Check<String> {
 
 fn execute(mode: u32, source: &[u8], metrics: &mut Vec<i64>) -> Check<String> {
     let s = std::str::from_utf8(source).map_err(|_| "invalid UTF-8")?;
-    if matches!(mode, 26 | 27) {
+    if matches!(mode, 26 | 27 | 33..=35) {
         return project(mode, s);
     }
     let mut parts = s.splitn(4, '\0');

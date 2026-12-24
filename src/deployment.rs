@@ -33,8 +33,13 @@ fn emit(system: &System, path: &str, proof: &str) -> Check<String> {
     }
     put(dir, "System.lean", proof.as_bytes())?;
     Ok(format!(
-        "Generated {} files in {path}. Run system with --check {path} to verify.",
-        system.jobs.len() + 2
+        "Generated {} files in {path}. Run {} with --check {path} to verify.",
+        system.jobs.len() + 2,
+        if system.manifest.setup().is_some() {
+            "events"
+        } else {
+            "system"
+        }
     ))
 }
 fn compare(system: &System, path: &str, proof: &str) -> Check<()> {
@@ -56,16 +61,26 @@ fn compare(system: &System, path: &str, proof: &str) -> Check<()> {
     )
 }
 
-pub(super) fn run(args: &[String]) -> Check<String> {
+pub(super) fn run(args: &[String], events: bool) -> Check<String> {
     let (path, options) = args.split_first().ok_or(HELP)?;
     let path = Path::new(path);
     let dir = path.parent().ok_or("expected system file")?;
-    let manifest = Manifest::parse(text(path, 16384)?)?;
+    let raw = text(path, 16384)?;
+    let manifest = if events {
+        Manifest::events(raw)?
+    } else {
+        Manifest::parse(raw)?
+    };
     let system = System::build(manifest, |p| {
         text(&dir.join(p), if p.ends_with(".cw") { 65536 } else { 16384 })
     })?;
     if options.is_empty() {
         return Ok(system.report());
+    }
+    if let [op, trace] = options {
+        if events && op == "--simulate" {
+            return system.simulate(&text(Path::new(trace), 1_048_576)?);
+        }
     }
     let proof = system.certificate()?;
     match options {
@@ -82,7 +97,11 @@ pub(super) fn run(args: &[String]) -> Check<String> {
     let names = delivery::declarations(&log)?;
     for item in [
         "Deployment.parsed",
-        "Deployment.no_overlap",
+        if events {
+            "Deployment.fifo"
+        } else {
+            "Deployment.no_overlap"
+        },
         "Deployment.deadlines",
     ] {
         if !names.contains(item) {
@@ -99,5 +118,10 @@ pub(super) fn run(args: &[String]) -> Check<String> {
             }
         }
     }
-    Ok(format!("{}\nZ3 confirmed all entry domains and functional obligations.\nLean checked the manifest, source, hosts, exact guests, processor supply obligations and all release pairs.\nTheorem Deployment.deadlines · conditional on the target and dispatch model.",system.report()))
+    let schedule = if events {
+        "FIFO capacity and deadlines for every legal arrival sequence"
+    } else {
+        "all release pairs"
+    };
+    Ok(format!("{}\nZ3 confirmed all entry domains and functional obligations.\nLean checked the manifest, source, hosts, exact guests, processor supply obligations and {schedule}.\nTheorem Deployment.deadlines · conditional on the target and dispatch model.",system.report()))
 }

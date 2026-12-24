@@ -91,6 +91,33 @@ def generate(cli, out, verify=False, compare=False):
                     path.write_bytes(data)
     run([cli,"system","systems/late.cws"],bad="publication needs 8001 ns")
     print("Rejected the extra nanosecond on the publication path",flush=True)
+    fifo(cli,ROOT/"events/generated/streams" if compare else out/"events/streams",verify,compare)
+
+
+def fifo(cli,dest,verify=False,compare=False):
+    args=[cli, "events", "events/streams.cws"]
+    with TemporaryDirectory() as work:
+        folder=Path(work)/"streams"
+        run([*args,"--emit",folder])
+        report=run([*args,"--simulate","events/arrivals.txt"])
+        (folder/"timeline.txt").write_bytes(report.replace("\r\n","\n").encode())
+        if not compare:
+            dest.mkdir(parents=True,exist_ok=True)
+        for file in ("System.lean","schedule.txt","task-0.wasm","task-1.wasm","timeline.txt"):
+            if not compare:
+                shutil.copyfile(folder/file,dest/file)
+            if (folder/file).read_bytes()!=(dest/file).read_bytes():
+                raise RuntimeError(f"stale FIFO artifact: {dest/file}")
+        if verify:
+            run([*args,"--check",folder])
+            print("streams: sporadic FIFO capacity and deadlines checked",flush=True)
+            for file,reason in [("System.lean","certificate differs"),("schedule.txt","schedule.txt differs"),
+                                ("task-0.wasm","differs from the direct build")]:
+                path=folder/file
+                data=path.read_bytes()
+                path.write_bytes(data+b"\n")
+                run([*args,"--check",folder],bad=reason)
+                path.write_bytes(data)
 
 
 if __name__=="__main__":

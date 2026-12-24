@@ -29,7 +29,7 @@ NAME = "clockwing-" + VERSION
 FILES = ("task.rs", "task.wasm", "direct.wasm", "Module.lean", "Delivery.lean", "Origin.lean", "Expansion.lean", "Timing.lean", "Scan.lean", "scan.smt2",
          "admission.txt", "listing.txt", "replay.txt", "guard.v", "Guard.lean")
 SOURCE_PATHS = ("Cargo.toml", "Cargo.lock", "lakefile.toml", "lake-manifest.json", "README.md", "CITATION.cff", "lean-toolchain",
-                "src", "tests", "kernel", "devices", "blocks", "systems", "programs", "hosts", "examples", "networks", "timed", "profiles", "traces", "proofs",
+                "src", "tests", "kernel", "devices", "blocks", "systems", "events", "programs", "hosts", "examples", "networks", "timed", "profiles", "traces", "proofs",
                 "research", "validation", "tools", "paper", "output/pdf", "brand", "docs", "site")
 
 
@@ -151,6 +151,8 @@ def main():
             entries.append("Boundary.lean")
         for entry in entries:
             common[f"systems/generated/{n}/{entry}"]=(DIST/"systems"/n/entry).read_bytes()
+    for entry in ("System.lean","schedule.txt","task-0.wasm","task-1.wasm","timeline.txt"):
+        common[f"events/generated/streams/{entry}"]=(DIST/"events/streams"/entry).read_bytes()
     site = DIST / "offline"
     for asset in ("project.html", "project.css", "project.js", "project-ui.js", "project-data.js",
                   "clockwing-language.pdf", "language-citation.bib", "index.html", "guide.js", "studies.html", "lab.html", "evidence.js", "route.html", "route.js", "route.css", "route-data.js",

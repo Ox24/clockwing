@@ -19,6 +19,7 @@ const HELP: &str = concat!(
   clockwing verify FILE HOST [--emit NEW_DIR]   (requires lean and z3 on PATH)
   clockwing audit TASK HOST OBSERVATIONS.csv
   clockwing schedule TASK HOST [TASK HOST ...]
+  clockwing events FILE.cws [--simulate TRACE | --verify | --lean | --emit NEW_DIR | --check DIR]
   clockwing system FILE.cws [--verify | --lean | --emit NEW_DIR | --check DIR]
   clockwing route ROUTE [--verify | --lean | --sweep | --replay TRACE]
   clockwing place TASK HOST [FIXED_TASK FIXED_HOST ...]
@@ -130,8 +131,8 @@ fn run(a: &[String]) -> Check<String> {
     if a[0] == "eval" {
         return clockwing_lang::evaluate(&read(&a[1])?, &a[2..]);
     }
-    if a[0] == "system" {
-        return deployment::run(&a[1..]);
+    if a[0] == "system" || a[0] == "events" {
+        return deployment::run(&a[1..], a[0] == "events");
     }
     if a[0] == "route" {
         return route::run(&a[1..]);

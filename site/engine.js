@@ -26,7 +26,12 @@ async function loadEngine(local=window.clockwingOffline){
   function project(manifest,files,proof=false){
     return evaluateParts(proof?27:26,[manifest,...Object.entries(files).flat()]);
   }
-  return {examples,evaluate,project};
+  function events(manifest,files,trace){
+    const args=Object.entries(files).flat();
+    if(typeof trace==="string")return evaluateParts(35,[manifest,trace,...args]);
+    return evaluateParts(trace===true?34:33,[manifest,...args]);
+  }
+  return {examples,evaluate,project,events};
 }
 function retime(profile,values){
   for(const key of ["phase","skew","step"]){
