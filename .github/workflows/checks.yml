@@ -29,6 +29,7 @@ jobs:
           rustfmt --edition 2021 --check hosts/bridge.rs hosts/firmware.rs
           cargo clippy --workspace --all-targets --locked -- -D warnings
           cargo test --workspace --locked
+          python3 tools/test_toolchain.py
           lean proofs/IR.lean
           lean proofs/Rules.lean
           lean proofs/Wasm.lean
@@ -98,7 +99,7 @@ jobs:
         env:
           CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER: rust-lld
         run: |
-          cargo build --release --locked --target x86_64-unknown-linux-musl --bin clockwing
+          python3 tools/toolchain.py --linux
           cli=target/x86_64-unknown-linux-musl/release/clockwing
           "$cli" verify examples/diverter.cw profiles/pac.host
           "$cli" prove examples/diverter.cw

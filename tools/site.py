@@ -4,11 +4,17 @@ import json
 from pathlib import Path
 import shutil
 
+if __package__:
+    from .toolchain import embedded, portable
+else:
+    from toolchain import embedded, portable
+
 ROOT=Path(__file__).resolve().parents[1]
 ASSETS=["icon.svg","swallow.png","clockwing.svg","banner.svg","banner-dark.svg"]
 
 
 def assemble(dest, offline=False, preview=False):
+    module=portable((ROOT/"site/compiler.wasm").read_bytes(),"compiler.wasm")
     (dest/"brand").mkdir(parents=True,exist_ok=True)
     for name in ASSETS:
         shutil.copyfile(ROOT/"brand"/name,dest/"brand"/name)
@@ -30,13 +36,15 @@ def assemble(dest, offline=False, preview=False):
         proof=(dest/"Tracking.lean").read_text(encoding="utf-8")
         page=(src/"domain.js").read_text(encoding="utf-8")
         (dest/"domain.js").write_bytes(("window.localTracking="+json.dumps(proof)+";\n"+page).encode())
-        data=dict(wasm=b64encode((src/"compiler.wasm").read_bytes()).decode(),
+        data=dict(wasm=b64encode(module).decode(),
                   examples=json.loads((src/"examples.json").read_text(encoding="utf-8")))
         code=(src/"engine.js").read_text(encoding="utf-8")
-        (dest/"engine.js").write_bytes(("window.clockwingOffline="+json.dumps(data)+";\n"+code).encode())
+        script=("window.clockwingOffline="+json.dumps(data)+";\n"+code).encode()
+        embedded(module,script)
+        (dest/"engine.js").write_bytes(script)
     else:
-        for name in ["compiler.wasm","examples.json"]:
-            shutil.copyfile(src/name,dest/name)
+        (dest/"compiler.wasm").write_bytes(module)
+        shutil.copyfile(src/"examples.json",dest/"examples.json")
     if not preview:
         for paper in ["clockwing.pdf", "clockwing-routes.pdf", "clockwing-guard.pdf", "clockwing-timer.pdf", "clockwing-refinement.pdf","clockwing-latches.pdf"]:
             shutil.copyfile(ROOT/"output/pdf"/paper, dest/paper)

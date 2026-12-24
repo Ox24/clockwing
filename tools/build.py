@@ -5,7 +5,7 @@ import devices
 import json
 import os
 from pathlib import Path
-import shutil
+import toolchain
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -138,10 +138,7 @@ def main():
                         help="Also compile each standalone task for thumbv7em-none-eabihf")
     args = parser.parse_args()
     os.chdir(ROOT)
-    run("cargo", "build", "--release", "--locked", "--bin", "clockwing")
-    run("cargo", "build", "--locked", "--release", "--target", TRIPLE, "--lib")
-    Path("site").mkdir(exist_ok=True)
-    shutil.copyfile(f"target/{TRIPLE}/release/clockwing_lang.wasm", "site/compiler.wasm")
+    toolchain.compilers()
     examples = [generate(p.stem, args.verify, args.arm) for p in sorted(Path("examples").glob("*.cw"))]
     for group in ("timed", "devices"):
         examples.extend(generate(p.stem, args.verify, args.arm, group)

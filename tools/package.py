@@ -14,6 +14,11 @@ import subprocess
 import tarfile
 import zipfile
 
+if __package__:
+    from .toolchain import embedded, portable
+else:
+    from toolchain import embedded, portable
+
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
 DEST = DIST / "release"
@@ -67,8 +72,7 @@ def digest(files):
 def archive(files, suffix, linux=False):
     base = NAME + "-" + suffix
     for key, data in files.items():
-        if str(ROOT).encode() in data or ROOT.as_posix().encode() in data:
-            raise RuntimeError(f"Local checkout path in {key}. Rebuild with path remapping.")
+        portable(data, key)
     path = DEST / (base + (".tar.gz" if linux else ".zip"))
     files = dict(files, **{"CONTENTS.sha256": digest(files)})
     if linux:
@@ -144,8 +148,7 @@ def main():
                   "citation.bib", "route-citation.bib", "guard-citation.bib", "timer-citation.bib",
                   "clockwing-refinement.pdf", "refinement-citation.bib"):
         common["workbench/" + asset] = (site / asset).read_bytes()
-    if b"window.clockwingOffline=" not in common["workbench/engine.js"]:
-        raise RuntimeError("Run python tools/site.py before packing")
+    embedded((ROOT/"site/compiler.wasm").read_bytes(), common["workbench/engine.js"])
     packages = []
     for name in ("clockwing.pdf", "clockwing-routes.pdf", "clockwing-guard.pdf", "clockwing-timer.pdf", "clockwing-refinement.pdf", "clockwing-latches.pdf"):
         paper = DEST / name
