@@ -27,6 +27,7 @@ const MODULES: &[&str] = &[
     include_str!("../../proofs/Clockwing/Access.lean"),
     include_str!("../../proofs/Clockwing/Refinement.lean"),
     include_str!("../../proofs/Clockwing/Binary.lean"),
+    include_str!("../../proofs/Clockwing/Semantics.lean"),
     include_str!("../../proofs/Clockwing/Logic.lean"),
     include_str!("../../proofs/Clockwing/Bits.lean"),
     include_str!("../../proofs/Clockwing/IntegerOps.lean"),

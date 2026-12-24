@@ -2,6 +2,7 @@ use clockwing_lang::{analyze, compile, prove, replay, rust, Check, Profile};
 use std::io::{IsTerminal, Write};
 use std::process::{Command, Stdio};
 use std::{env, fs, process::ExitCode};
+mod contracts;
 mod delivery;
 mod deployment;
 mod route;
@@ -20,6 +21,8 @@ const HELP: &str = concat!(
   clockwing route ROUTE [--verify | --lean | --sweep | --replay TRACE]
   clockwing place TASK HOST [FIXED_TASK FIXED_HOST ...]
   clockwing prove TASK [maximum transitions, default 100000]
+  clockwing contract TASK --case VALUES
+  clockwing contract TASK [--state] [--finite | --smt | --verify | --lean | --check FILE]
   clockwing run TASK HOST TRACE
   clockwing bus TASK HOST CAPTURE.bus
   clockwing domain TASK HOST LAYOUT [--rust | --lean | --verify | --replay LOG | --audit LOG]
@@ -150,6 +153,7 @@ fn run(a: &[String]) -> Check<String> {
     let p = compile(&source)?;
     let host = || Profile::parse(&read(&a[2])?);
     match (a[0].as_str(), a.len()) {
+        ("contract", _) => contracts::run(&p, &source, &a[2..]),
         ("verify", 3) => verify(&p, &host()?),
         ("expand", 3..=5) | ("attest", 4..=6) => {
             let profile = read(&a[2])?;

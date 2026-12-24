@@ -102,6 +102,10 @@ loadEngine().then(({examples,evaluate})=>{
       report(faults?faults+" rejected scan"+(faults===1?"":"s"):"All scans accepted",faults?"fail":"pass",text,
         mode===8?"Packed output in hex. A rejected scan applies the fallback while preserving unrelated bits.":"Rejected scans select the fallback. State columns start with @.");
       showTrace(text);
+    }else if(mode===28||mode===29){
+      const choice=text.startsWith("The contract allows");
+      report(choice?"Alternative permitted":"Unique under the contract",choice?"open-choice":"pass",text,
+        "Successful reactions only. The command clockwing contract program.cw "+(mode===29?"--state ":"")+"--verify checks the source with Lean and Z3.");
     }else if(mode===1){
       report("Reachable states checked","pass",text,"All reachable states had at least one permitted input. The explorer uses valid zero-time snapshots.");
     }else if(mode===24||mode===25){
@@ -154,8 +158,9 @@ loadEngine().then(({examples,evaluate})=>{
     const claim=!capture&&!guard&&preservePhase&&item.name==="diverter"&&["never","ready"].includes(options.get("claim"));
     if(claim)byId("source").value=chooseClaim(item.source,options.get("claim")==="never");
     const thermal=preservePhase&&item.name==="thermal";
-    const contract=thermal&&["64","65"].includes(options.get("threshold"));
-    if(thermal)byId("source").value=thermalVariant(item.source,Object.fromEntries(options));
+    const review=thermal&&["1","3","4"].includes(options.get("clauses"));
+    const contract=thermal&&!review&&["64","65"].includes(options.get("threshold"));
+    if(thermal)byId("source").value=review?fanSpecification(item.source,options.get("clauses")):thermalVariant(item.source,Object.fromEntries(options));
     const interlock=preservePhase&&item.name==="merge"&&["on","off"].includes(options.get("interlock"));
     if(interlock)byId("source").value=mergeVariant(item.source,options.get("interlock"));
     const timed=preservePhase&&item.name==="settle";
@@ -165,7 +170,8 @@ loadEngine().then(({examples,evaluate})=>{
       byId("source").value=item.source.replace("within 3115","within 3114");
     }
     selectFile(capture?"bus":guard?"guard":schedule?"trace":"source");
-    act(capture?8:guard?12:schedule?5:(claim||contract||interlock)?1:0);
+    act(review?29:capture?8:guard?12:schedule?5:(claim||contract||interlock)?1:0);
+    if(review)byId("context").textContent="Edit the postconditions. Explore states checks the implementation. Check outputs & state tests whether the postconditions determine the whole result.";
     if(timed&&!schedule&&options.get("budget")==="3114")
       byId("context").textContent="The task meets its deadline under this profile. The tighter response budget fails by 1 µs. Restore 3115 and check again.";
     meter.load(preservePhase);
@@ -183,7 +189,7 @@ loadEngine().then(({examples,evaluate})=>{
   }
   byId("limitForm").onsubmit=e=>{e.preventDefault();checkLimits()};
   byId("limitForm").oninput=clearLimits;
-  for(const id of ["example","save","reset","check","prove","run","export","checkLimits"])byId(id).disabled=false;
+  for(const id of ["example","save","reset","check","prove","reviewOutputs","reviewState","run","export","checkLimits"])byId(id).disabled=false;
   document.querySelectorAll("[data-file]").forEach(b=>b.onclick=()=>selectFile(b.dataset.file));
   example.onchange=()=>load(false);
   byId("reset").onclick=()=>load(false);
@@ -191,6 +197,8 @@ loadEngine().then(({examples,evaluate})=>{
   byId("check").onclick=()=>{act(0);meter.rebuild()};
   byId("run").onclick=()=>act(current==="bus"?8:current==="guard"?12:5);
   byId("prove").onclick=()=>act(1);
+  byId("reviewOutputs").onclick=()=>act(28);
+  byId("reviewState").onclick=()=>act(29);
   byId("export").onclick=()=>act(Number(byId("artifact").value));
   byId("bundle").disabled=false;
   byId("bundle").onclick=()=>{

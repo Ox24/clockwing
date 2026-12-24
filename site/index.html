@@ -12,6 +12,7 @@
   <link rel="icon" href="brand/icon.svg">
   <link rel="stylesheet" href="style.css">
   <title>Clockwing · A language for real-time systems</title>
+  <script defer src="project-data.js"></script>
   <script defer src="engine.js"></script>
   <script defer src="guide.js"></script>
 </head>
@@ -22,7 +23,7 @@
 <main id="main">
 <section class="hero wrap">
   <div>
-    <p class="eyebrow"><span class="dot"></span> Clockwing &nbsp; / &nbsp; Research preview 0.7.0</p>
+    <p class="eyebrow"><span class="dot"></span> Clockwing &nbsp; / &nbsp; Research preview 0.8.0</p>
     <h1>A language for <span>real-time</span> systems</h1>
     <p class="intro">Write a periodic task, specify what it must compute and declare a hard deadline. Clockwing generates code and machine-checkable proofs of program properties and response bounds.</p>
     <div class="actions"><a class="button" href="#language">Learn the language <span>↓</span></a><a class="under" href="lab.html?task=thermal">Open workbench →</a></div>
@@ -105,7 +106,7 @@
     <div>
       <h2>Prove an output property</h2>
       <p>Two reachable states and 166 possible temperatures give 332 transitions. The browser compiler explores them all from the initial state. Change the contract to require cooling at 64. The implementation still switches on at 65.</p>
-      <p>The original property also permits a fan that always runs. A <a class="under" href="project.html?project=complete">stronger specification</a> adds the switch-off rule, the behavior between thresholds and agreement between state and output. All four clauses are executable.</p>
+      <p>Checking that the code satisfies a property answers one question. Checking that the property says enough requires a second test. Compare the example with the <a class="under" href="project.html?project=complete">four-clause specification</a> below.</p>
     </div>
     <div class="trial guide-test">
       <div class="choices" role="group" aria-label="Required fan threshold">
@@ -117,6 +118,44 @@
       <a class="under" id="fanLink" href="lab.html?task=thermal">Inspect the program →</a>
     </div>
   </div>
+  <div class="guide-pair det-pair" id="contracts">
+    <div>
+      <h3>What the contract leaves open</h3>
+      <p>At 60 degrees, a fan that was off should stay off. The first clause alone allows it to turn on. A program that always runs the fan can satisfy that clause.</p>
+      <p>Three clauses fix the output for every allowed input and previous state. The fourth also fixes what the controller remembers. Choose a contract and inspect the results it permits.</p>
+      <div class="choices" role="group" aria-label="Number of postconditions">
+        <button data-clauses="1" aria-pressed="true" disabled>One</button>
+        <button data-clauses="3" aria-pressed="false" disabled>Three</button>
+        <button data-clauses="4" aria-pressed="false" disabled>All four</button>
+      </div>
+      <ol class="clause-list" id="clauseList">
+        <li>Turn on at 65 or above.</li>
+        <li>Turn off at 55 or below.</li>
+        <li>Keep the old setting in between.</li>
+        <li>Store the new setting for next time.</li>
+      </ol>
+      <a class="under" id="specEdit" href="lab.html?task=thermal&amp;clauses=1">Edit this specification →</a>
+    </div>
+    <div class="det-table">
+      <div class="det-controls">
+        <label for="caseTemp">Temperature <output for="caseTemp" id="tempNow">60 °C</output>
+          <input type="range" min="-40" max="125" step="1" value="60" id="caseTemp" disabled>
+        </label>
+        <label for="oldFan">Previous fan
+          <select id="oldFan" disabled><option value="0">Off</option><option value="1">On</option></select>
+        </label>
+      </div>
+      <table>
+        <caption>Four possible assignments</caption>
+        <thead><tr><th scope="col">Fan</th><th scope="col">Next state</th><th scope="col">Contract</th></tr></thead>
+        <tbody id="permittedRows"></tbody>
+      </table>
+      <div role="status"><strong id="subsetCount">Loading the compiler…</strong>
+        <p id="allCases"></p>
+      </div>
+      <p class="note">The highlighted row is the program’s choice. Other permitted rows show room left by the contract. The check covers successful reactions. A fault uses the declared fallback.</p>
+    </div>
+  </div>
   <div class="guide-pair">
     <div>
       <h3>Run the proof tools locally</h3>
@@ -126,6 +165,8 @@
 <pre><code id="proofScript">./clockwing check examples/thermal.cw profiles/local.host
 ./clockwing prove examples/thermal.cw
 ./clockwing verify examples/thermal.cw profiles/local.host
+./clockwing contract examples/thermal.cw --verify
+./clockwing contract paper/examples/complete.cw --state --verify
 ./clockwing wasm examples/thermal.cw profiles/local.host fan.wasm
 ./clockwing attest examples/thermal.cw profiles/local.host fan.wasm</code></pre></div>
   </div>
@@ -238,5 +279,5 @@
   <aside class="notice"><strong>Research software.</strong> The examples run without a real-time kernel. Hardware timing, live EtherCAT operation and machine safety have not been validated.</aside>
 </section>
 </main>
-<footer><div class="wrap row"><a href="https://ox24.github.io/">← Timur Tasci · Independent research</a><span>Clockwing 0.7.0</span></div></footer>
+<footer><div class="wrap row"><a href="https://ox24.github.io/">← Timur Tasci · Independent research</a><span>Clockwing 0.8.0</span></div></footer>
 </body></html>

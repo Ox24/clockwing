@@ -60,6 +60,59 @@ function showGuide({examples,evaluate}){
     }
     byId("fanLink").href="lab.html?task=thermal&threshold="+value;
   });
+  const temperature=byId("caseTemp"), previous=byId("oldFan");
+  temperature.disabled=false;
+  previous.disabled=false;
+  let specification="";
+  function showAssignments(){
+    const sample=temperature.value+","+previous.value;
+    const table=evaluate(30,specification,sample);
+    if(!table.ok)throw Error(table.text);
+    const [header,...cells]=table.text.trim().split("\n");
+    if(header!=="status\tfan\tnext on"||cells.length!==4)throw Error("Unexpected contract table");
+    byId("tempNow").textContent=temperature.value+" °C";
+    let count=0;
+    const rows=cells.map(record=>{
+      const [status,...values]=record.split("\t"),row=document.createElement("tr");
+      for(const field of values){
+        const td=document.createElement("td");
+        td.textContent=field==="1"?"On":"Off";
+        row.appendChild(td);
+      }
+      const result=document.createElement("td");
+      if(status==="program"||status==="permitted"){
+        count++;
+        row.className=status;
+        result.textContent=status==="program"?"Program":"Permitted";
+      }else{
+        const line=Number(status.match(/\d+$/)?.[0]);
+        const before=specification.split("\n").slice(0,line);
+        const clause=before.filter(s=>s.startsWith("ensures ")).length;
+        if(!clause)throw Error("Unexpected constraint");
+        result.textContent="Excluded by "+clause;
+      }
+      row.appendChild(result);
+      return row;
+    });
+    byId("permittedRows").replaceChildren(...rows);
+    byId("subsetCount").textContent=count+" of 4 assignments allowed at "+temperature.value+" °C";
+  }
+  temperature.oninput=previous.onchange=showAssignments;
+  connect("clauses","1",n=>{
+    specification=fanSpecification(task.source,n);
+    [...byId("clauseList").children].forEach((li,i)=>{
+      li.hidden=i>=Number(n);
+    });
+    byId("specEdit").href="lab.html?task=thermal&clauses="+n;
+    const outputs=evaluate(28,specification), all=evaluate(29,specification);
+    if(!outputs.ok||!all.ok)throw Error("Contract review failed");
+    const unique=r=>r.text.startsWith("The contract determines");
+    byId("allCases").textContent=unique(all)?
+      "Across all 332 input and state combinations, both values are fixed.":
+      unique(outputs)?"The output is fixed in all 332 combinations. The next state can still vary.":
+      "The contract leaves both the fan command and the next state open for some inputs.";
+    showAssignments();
+  });
   connect("deadline","200",value=>{
     const code=thermalVariant(task.source,{deadline:value});
     const {ok,text,metrics}=evaluate(0,code,task.profile);
@@ -96,6 +149,6 @@ if(!visitStudy()){
     setTimeout(()=>copy.textContent="Copy commands",2400);
   };
   loadEngine().then(showGuide).catch(()=>{
-    for(const id of ["fanResult","boundResult","callResult"])byId(id).textContent="Compiler unavailable. Reload the page or open the offline kit.";
+    for(const id of ["fanResult","boundResult","callResult","subsetCount"])byId(id).textContent="Compiler unavailable. Reload the page or open the offline kit.";
   });
 }

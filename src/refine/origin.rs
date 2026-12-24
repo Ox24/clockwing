@@ -74,7 +74,7 @@ fn postorder(p: &Program) -> Vec<&Instance> {
     calls
 }
 
-fn declarations(s: &mut String, p: &Program, h: &Profile) {
+pub(crate) fn image(s: &mut String, p: &Program) {
     writeln!(
         s,
         "def taskHeader : Header := ⟨{},{},{},{},{}⟩",
@@ -126,6 +126,14 @@ fn declarations(s: &mut String, p: &Program, h: &Profile) {
             )
         })
         .collect::<Vec<_>>();
+    writeln!(s,"def expected : Image := ⟨taskHeader, Scan.program, Scan.inputs, Scan.outputs, Scan.cellsDeclared,
+  [{}],
+  [{}],
+  [{}]⟩",owners.join(",\n   "),calls.join(",\n   "),delays.join(",\n   ")).unwrap();
+}
+
+fn declarations(s: &mut String, p: &Program, h: &Profile) {
+    image(s, p);
     let links = h
         .links
         .iter()
@@ -139,15 +147,22 @@ fn declarations(s: &mut String, p: &Program, h: &Profile) {
             )
         })
         .collect::<Vec<_>>();
-    writeln!(s,"def expected : Image := ⟨taskHeader, Scan.program, Scan.inputs, Scan.outputs, Scan.cellsDeclared,
-  [{}],
-  [{}],
-  [{}]⟩
-def host : Host := ⟨{},{},{},{},{},{},{},[{}]⟩",owners.join(",\n   "),calls.join(",\n   "),delays.join(",\n   "),
-        h.jitter,h.fixed,h.step,h.commit,h.memory,h.phase,h.skew,links.join(",\n  ")).unwrap();
+    writeln!(
+        s,
+        "def host : Host := ⟨{},{},{},{},{},{},{},[{}]⟩",
+        h.jitter,
+        h.fixed,
+        h.step,
+        h.commit,
+        h.memory,
+        h.phase,
+        h.skew,
+        links.join(",\n  ")
+    )
+    .unwrap();
 }
 
-pub(super) fn prelude(s: &mut String, full: bool) {
+pub(crate) fn prelude(s: &mut String, full: bool) {
     // A byte-identical prelude lets a single Lean process validate all
     // generated proofs without trusting a cache of compiled definitions.
     for module in [

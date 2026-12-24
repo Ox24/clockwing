@@ -63,7 +63,9 @@ pub enum Bin {
 }
 
 impl Bin {
-    fn apply(self, a: i32, b: i32) -> Option<i32> {
+    /// Evaluate one typed binary operation using the kernel's checked
+    /// integer arithmetic. Boolean operands are represented by zero or one.
+    pub fn apply(self, a: i32, b: i32) -> Option<i32> {
         use Bin::*;
         Some(match self {
             Add => a.checked_add(b)?,

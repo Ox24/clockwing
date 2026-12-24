@@ -78,6 +78,21 @@ fn execute(mode: u32, source: &[u8], metrics: &mut Vec<i64>) -> Check<String> {
         let c = prove(&p, 50_000)?;
         return Ok(format!("Exhaustive check passed\n{} reachable states\n{} transitions\n{} rejected by preconditions",c.states,c.transitions,c.refused));
     }
+    if mode == 30 {
+        return crate::contract::cases(&p, parts.next().unwrap_or(""));
+    }
+    if matches!(mode, 28 | 29) {
+        use crate::contract::{explore, Scope};
+        return explore(
+            &p,
+            if mode == 28 {
+                Scope::Outputs
+            } else {
+                Scope::Transition
+            },
+            100_000,
+        );
+    }
     if mode == 2 {
         return Ok(smt(&p));
     }

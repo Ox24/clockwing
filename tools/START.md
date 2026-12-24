@@ -1,4 +1,4 @@
-# Clockwing 0.7.0
+# Clockwing 0.8.0
 
 ## Caution · Research preview
 

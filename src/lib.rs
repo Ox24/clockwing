@@ -19,6 +19,7 @@ mod object;
 mod wasm;
 pub use object::words;
 pub use wasm::wasm;
+pub mod contract;
 mod smt;
 pub use smt::{smt, witness};
 mod replay;

@@ -48,3 +48,12 @@ function thermalVariant(text,{threshold,deadline}){
 function mergeVariant(text,interlock){
   return interlock==="off"?text.replace("east = east && clear","east = east"):text;
 }
+
+// Read the full variant from the same file the project compiler exports.
+function fanSpecification(original,clauses){
+  if(clauses==="1")return original;
+  const full=window.ClockwingProjects.complete.files["../paper/examples/complete.cw"];
+  if(clauses==="4")return full;
+  if(clauses==="3")return full.replace(/^ensures result\(on\) == result\(fan\)\n?$/m,"");
+  throw Error("Unknown specification");
+}

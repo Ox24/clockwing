@@ -11,21 +11,21 @@ fn lit(n: i32) -> String {
     }
 }
 
-fn bounds(i: usize, a: i32, b: i32) -> String {
-    format!("(<= {} v{i} {})", lit(a), lit(b))
+fn bounds(reg: char, i: usize, a: i32, b: i32) -> String {
+    format!("(<= {} {reg}{i} {})", lit(a), lit(b))
 }
 
-fn expression(op: Bin, x: u8, y: u8) -> String {
-    let b = |op| format!("(ite ({op} v{x} v{y}) 1 0)");
-    let a = |op| format!("({op} v{x} v{y})");
+fn expression(reg: char, op: Bin, x: u8, y: u8) -> String {
+    let b = |op| format!("(ite ({op} {reg}{x} {reg}{y}) 1 0)");
+    let a = |op| format!("({op} {reg}{x} {reg}{y})");
     use Bin::*;
     match op {
         Add => a("+"),
         Sub => a("-"),
         Mul => a("*"),
-        Div => format!("(quot v{x} v{y})"),
-        Min | And => format!("(ite (<= v{x} v{y}) v{x} v{y})"),
-        Max | Or => format!("(ite (>= v{x} v{y}) v{x} v{y})"),
+        Div => format!("(quot {reg}{x} {reg}{y})"),
+        Min | And => format!("(ite (<= {reg}{x} {reg}{y}) {reg}{x} {reg}{y})"),
+        Max | Or => format!("(ite (>= {reg}{x} {reg}{y}) {reg}{x} {reg}{y})"),
         Lt => b("<"),
         Le => b("<="),
         Gt => b(">"),
@@ -35,15 +35,14 @@ fn expression(op: Bin, x: u8, y: u8) -> String {
     }
 }
 
-pub fn smt(p: &Program) -> String {
-    let mut s = String::from(
-        "; Clockwing: expected replies sat and unsat, in that order.
-(set-logic QF_NIA)
+pub(super) const PRELUDE: &str = "(set-logic QF_NIA)
 (define-fun mag ((x Int)) Int (ite (< x 0) (- x) x))
 (define-fun quot ((a Int) (b Int)) Int
   (let ((q (div (mag a) (mag b)))) (ite (= (< a 0) (< b 0)) q (- q))))
-",
-    );
+";
+
+pub(super) fn evaluate(s: &mut String, p: &Program, alternative: bool) -> Vec<String> {
+    let reg = if alternative { 'w' } else { 'v' };
     let mut goals = vec![];
     for (i, &op) in p.code.iter().enumerate() {
         writeln!(s, "; {}: {op:?}", p.lines[i]).unwrap();
@@ -53,11 +52,37 @@ pub fn smt(p: &Program) -> String {
             Op::Old(k) => Some(p.state_ranges[k as usize]),
             _ => None,
         };
+        // A second evaluation shares all observations but frees every
+        // destination. Register names stay separate even across branches.
+        if alternative {
+            let choice = match op {
+                Op::Write(q, _) => Some((q.low, q.high)),
+                Op::Next(k, _) => Some(p.state_ranges[k as usize]),
+                _ => None,
+            };
+            if let Some((lo, hi)) = choice {
+                writeln!(
+                    s,
+                    "(declare-const {reg}{i} Int)\n(assert {})",
+                    bounds(reg, i, lo, hi)
+                )
+                .unwrap();
+                continue;
+            }
+            if symbol.is_some() {
+                writeln!(
+                    s,
+                    "(declare-const {reg}{i} Int)\n(assert (= {reg}{i} v{i}))"
+                )
+                .unwrap();
+                continue;
+            }
+        }
         if let Some((lo, hi)) = symbol {
             writeln!(
                 s,
-                "(declare-const v{i} Int)\n(assert {})",
-                bounds(i, lo, hi)
+                "(declare-const {reg}{i} Int)\n(assert {})",
+                bounds(reg, i, lo, hi)
             )
             .unwrap();
             continue;
@@ -65,42 +90,56 @@ pub fn smt(p: &Program) -> String {
         let term = match op {
             Op::Clock(_) | Op::Input(_) | Op::Old(_) => unreachable!(),
             Op::Const(n) => lit(n),
-            Op::Not(k) => format!("(- 1 v{k})"),
+            Op::Not(k) => format!("(- 1 {reg}{k})"),
             Op::Binary(b, l, r) => {
                 if b == Bin::Div {
-                    goals.push(format!("(distinct v{r} 0)"))
+                    goals.push(format!("(distinct {reg}{r} 0)"))
                 }
-                expression(b, l, r)
+                expression(reg, b, l, r)
             }
-            Op::Select(c, t, f) => format!("(ite (= v{c} 1) v{t} v{f})"),
+            Op::Select(c, t, f) => format!("(ite (= {reg}{c} 1) {reg}{t} {reg}{f})"),
             Op::Next(k, a) => {
                 let (lo, hi) = p.state_ranges[k as usize];
-                goals.push(bounds(a as usize, lo, hi));
-                format!("v{a}")
+                goals.push(bounds(reg, a as usize, lo, hi));
+                format!("{reg}{a}")
             }
             Op::Write(port, a) => {
-                goals.push(bounds(a as usize, port.low, port.high));
-                format!("v{a}")
+                goals.push(bounds(reg, a as usize, port.low, port.high));
+                format!("{reg}{a}")
             }
             Op::Require(a) => {
-                writeln!(s, "(assert (= v{a} 1))").unwrap();
+                writeln!(s, "(assert (= {reg}{a} 1))").unwrap();
                 continue;
             }
             Op::Assert(a) | Op::Ensure(a) => {
-                goals.push(format!("(= v{a} 1)"));
+                goals.push(format!("(= {reg}{a} 1)"));
                 continue;
             }
         };
         // Declare with equalities so shared subexpressions remain shared in the text.
-        writeln!(s, "(declare-const v{i} Int)\n(assert (= v{i} {term}))").unwrap();
-        goals.push(bounds(i, i32::MIN, i32::MAX));
+        writeln!(
+            s,
+            "(declare-const {reg}{i} Int)\n(assert (= {reg}{i} {term}))"
+        )
+        .unwrap();
+        goals.push(bounds(reg, i, i32::MIN, i32::MAX));
     }
-    s.push_str("; At least one admissible input at initialization.\n(push 1)\n");
+    goals
+}
+
+pub(super) fn initial(s: &mut String, p: &Program) {
     for (i, op) in p.code.iter().enumerate() {
         if let Op::Old(k) = op {
             writeln!(s, "(assert (= v{i} {}))", lit(p.initial[*k as usize])).unwrap();
         }
     }
+}
+
+pub fn smt(p: &Program) -> String {
+    let mut s = format!("; Clockwing: expected replies sat and unsat, in that order.\n{PRELUDE}");
+    let goals = evaluate(&mut s, p, false);
+    s.push_str("; At least one admissible input at initialization.\n(push 1)\n");
+    initial(&mut s, p);
     writeln!(
         s,
         "(check-sat)\n(pop 1)\n; Any violation over the entire declared box?\n(assert (not (and {})))\n(check-sat)",

@@ -336,3 +336,38 @@ td.ok{color:var(--teal)}td.fault{color:var(--rust);background:#fff1e7}
 
 .guide .hero-links{display:flex;flex-wrap:wrap;column-gap:23px}
 .guide .hero-links a{max-width:100%}
+
+.det-pair{align-items:start;border-top:1px solid var(--line);padding-top:42px}
+.det-pair>div{min-width:0}
+.det-pair .choices{margin:24px 0 17px}
+.clause-list{padding-left:23px;margin:0 0 20px;list-style-type:decimal;color:var(--ink);font-size:16px;line-height:1.55}
+.clause-list li+li{margin-top:5px}
+.clause-list li::marker{font:600 14px var(--mono);color:var(--teal)}
+.det-table{border:1px solid var(--line);background:#fffdf6;padding:clamp(18px,3vw,34px)}
+.det-controls{display:flex;align-items:flex-start;gap:14%;font-size:15px;color:var(--ink)}
+.det-controls label:first-child{flex:1}
+.det-controls label{font-weight:600;min-width:0}
+.det-controls output{color:var(--teal);font:600 16px var(--mono);float:right}
+.det-controls input,.det-controls select{display:block;min-height:40px;margin:6px 0 0;accent-color:var(--teal);width:100%;font-size:16px}
+.det-controls select{border:1px solid #90aba1;padding:5px 16px 5px 10px;background:var(--bg);color:var(--ink)}
+.det-table table{table-layout:fixed;border-collapse:collapse;width:100%;margin:16px 0 21px;font-size:16px}
+.det-table th,.det-table td{text-align:left;padding:11px 8px;border-bottom:1px solid var(--line);line-height:1.3}
+.det-table th{border-top:1px solid var(--line);color:var(--muted);font-weight:600;font-size:14px}
+.det-table th:first-child{width:24%}
+.det-table th:nth-child(2){width:33%}
+.det-table td:last-child{color:var(--muted)}
+.det-table .program,.det-table .program td:last-child{background:var(--pale);color:#005a51;font-weight:650}
+.det-table .permitted td:last-child,.open-choice{color:var(--rust)}
+.det-table caption{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.det-table strong{color:var(--ink);line-height:1.38}
+.det-table p{font-size:16px;margin:5px 0 16px;line-height:1.5}
+.det-table p.note{border-top:1px solid var(--line);padding-top:16px;font-size:14px;margin-bottom:0}
+@media(max-width:550px){
+  .det-controls{gap:20px;flex-wrap:wrap}
+  .det-controls label:first-child{min-width:158px}
+  .det-table{padding:14px}
+  .det-table th,.det-table td{padding:11px 4px;font-size:14px}
+  .det-table th:first-child{width:19%}
+  .det-table th:nth-child(2){width:33%}
+  .det-table p{font-size:15px}
+}

@@ -6,7 +6,7 @@ A deployable guest consists of the exact source, the host profile and a direct W
 
 ## Check the files
 
-Extract the [0.7.0 kit](https://github.com/Ox24/clockwing/releases/tag/v0.7.0). Run the following in that directory. Use `.\clockwing.exe` on Windows. The native proof commands require Lean 4.19.0 and, for `attest`, Z3 4.15.3 on the path.
+Extract the [0.8.0 kit](https://github.com/Ox24/clockwing/releases/tag/v0.8.0). Run the following in that directory. Use `.\clockwing.exe` on Windows. The native proof commands require Lean 4.19.0 and, for `attest`, Z3 4.15.3 on the path.
 
 ```sh
 ./clockwing prove blocks/merge.cw
