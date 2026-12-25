@@ -11,6 +11,7 @@ Use the 0.2.0 CLI. In a checkout, replace `clockwing` with `cargo run --`. The f
 ```sh
 clockwing route networks/cooling.route
 clockwing route networks/cooling.route --replay networks/temperatures.trace
+clockwing route projects/trend/trend.route --lineage projects/trend/first.trace
 clockwing route networks/cooling.route --sweep > phases.csv
 clockwing route networks/cooling.route --lean > Route.lean
 clockwing route networks/cooling.route --verify
@@ -99,6 +100,12 @@ When sample 12 disappears, filter job 8 sees 11 and returns `Sequence`. Fan job 
 `--sweep` exhausts all integer phase pairs for the last two nodes of a three-node route. The source stays fixed. Each row gives the middle phase, an inclusive last-node start, an exclusive end and the first violated condition or `admitted`. Each of the two model variants has 750,000 pairs. Of these, 41,214 meet the reference limits and 5,166 meet the tighter history limit. The [experiment](../research/routes.py) uses a separate calendar of early and late deliveries. The [archive](../research/results/route.json) reports counts, age histograms and hashes.
 
 The regular analysis limits the sum of prefix job counts weighted by link count to one million. A visit can trace the current and historical paths. The proof generator caps this weighted count at 4,096. Sweeps allow one million pairs and 20 million link visits including both paths. The simulator accepts at most 100,000 jobs across the route. Limits and proof failures give no positive result.
+
+## Retained samples and communication
+
+The [three-node trend project](../projects/trend) connects ordinary functions. The middle function declares `history 1`. This limits the number of earlier calls affecting its successful return. A receiving node in a `.route` file can specify `history 1978`. This limits the age at output handoff to 1,978 µs, measured from the sampling instant of the oldest contributing generation. The route checker derives dependencies separately from the program operations. The two bounds have different units and proof obligations.
+
+Use `--lineage TRACE` for the usual replay CSV with read and handoff times, generation endpoints and their ages. The [column definitions](history.md#what-the-csv-records) describe the conservative treatment of branches and reset. Use `--check Route.lean` to compare a supplied certificate and check the regenerated theorem. In a release kit the reference file for this example is `projects/trend/generated/Route.lean`.
 
 ## Delay history across rates
 

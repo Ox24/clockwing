@@ -264,6 +264,64 @@ def arrivals(programs):
     f.c.save()
 
 
+def history():
+    import csv
+    folder = ROOT/"projects/trend"
+    builds = [path for path in (ROOT/"dist/trend",folder/"generated") if path.is_dir()]
+    values = load("lineage")
+    review = load("trend-review")
+    assert len(review["tasks"]) == 3
+    for i,job in enumerate(review["tasks"]):
+        assert sha(folder/job["source"]) == job["sha256"]["source"]
+        assert sha(folder/job["profile"]) == job["sha256"]["profile"]
+        assert job["sha256"]["binary"] == values["guests"][i]
+        for evidence in builds:
+            assert sha(evidence/f"task-{i}.wasm") == values["guests"][i]
+
+    # Reconstruct the plotted quantities from each individual handoff.
+    # A generation index skips 2 here because of the sampling rates.
+    examples = []
+    for case in ("first","second"):
+        rows = values["examples"][case]
+        for evidence in builds:
+            assert (evidence/(case+".csv")).read_text(encoding="utf-8").splitlines() == rows
+        records = {(r["node"],int(r["job"])): r for r in csv.DictReader(rows)}
+        q = records["classify",2]
+        d = records["difference",int(q["received"])]
+        a = records["observe",int(q["oldest_input"])]
+        b = records["observe",int(q["newest_input"])]
+        assert all(r["status"]=="Ok" for r in (q,d,a,b))
+        ta,tb,end = int(a["read_us"]),int(b["read_us"]),int(q["handoff_us"])
+        older,latest = end-ta,end-tb
+        assert (older,latest)==(int(q["oldest_age_us"]),int(q["newest_age_us"]))
+        assert [older,latest]==[values["largest_age"][-1],values["largest_current"][-1]]
+        av,bv,change,label = [int(r["output"]) for r in (a,b,d,q)]
+        assert change==bv-av and label==(3 if change>12 else 2 if change<-12 else 1)
+        examples.append((ta,tb,end,av,bv,change,label))
+    assert examples==[(537,1537,2515,0,128,128,3),(537,1537,2515,255,128,-127,2)]
+    f.setup("language-history",140)
+    def x(t):
+        return 15+220*(t-ta)/(end-ta)
+    f.text(0,131,"Two source reads",bold=True)
+    f.text(252,131,"Handoff",align="end",bold=True)
+    for t in (ta,tb,end):
+        f.text(x(t),116,f"{t:,} µs","mid",muted)
+        f.line(x(t),111,x(t),66)
+    for t,age,color,y in ((ta,older,rust,98),(tb,latest,green,76)):
+        f.line(x(t),y,x(end),y,color,1.7)
+        f.dot(x(t),y,color)
+        f.dot(x(end),y,color)
+        f.text((x(t)+x(end))/2,y+5,f"{age:,} µs","mid",color,True)
+    f.line(0,59,252,59)
+    for label,pos in zip(("Run","Earlier","Latest","Change","Classification"),(0,66,119,178,252)):
+        f.text(pos,45,label,"end" if pos else "left",muted)
+    for k,(_,_,_,a,b,d,label) in enumerate(examples):
+        for value,pos in zip(("AB"[k],a,b,f"{d:+}",("Unknown","Stable","Falling","Rising")[label]),
+                             (0,66,119,178,252)):
+            f.text(pos,27-18*k,value,"end" if pos else "left",ink,pos in (0,66,252))
+    f.c.save()
+
+
 def mixed(programs):
     study, review, miss = map(load, ["mixed","mixed-review","miss-review"])
     folder = ROOT/"events"
@@ -470,6 +528,8 @@ if __name__=="__main__":
     programs=functions()
     arrivals(programs)
     mixed(programs)
+    history()
+    print("Both history witnesses matched the three program, profile and guest identities")
     print("894 mixed admissions and 106 unresolved placements checked against the calendar")
     observation()
     paths()

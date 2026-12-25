@@ -58,6 +58,7 @@ python tools/review_library.py programs/library.cw
 python tools/review_library.py programs/center.cw --json
 python tools/review_library.py projects/mailbox/library.cwp
 python tools/review_library.py programs/packets.cw --initial 'route=0,1,1,0,2,7,9'
+python tools/review_library.py projects/delay/delay.cw --json
 ```
 
 The last example has a precondition on the message length. The default witness picks the value nearest zero in each input field. The default length of zero violates `msg.bytes > 0`. The supplied witness gives tag 0, length 1, urgent 1 and four queue capacities. Arguments are integers in field order. Include all elements of an array, record fields in declaration order, and all stored fields of an optional or enum value. Supply Booleans as 0 or 1. Do not include an execution time or old state. Repeat `--initial` for different definitions or sizes, such as `--initial 'mean[1]=-9' --initial 'center[2]=-1,1'`. A witness establishes that a legal first call **exists**. The functional proof still covers all admitted calls and all declared previous states.
@@ -73,6 +74,14 @@ For named modules use canonical names such as `--initial 'Peak.measure[2]=1,-2'`
 The report lists each name, operation count and number of private state cells. `--json` includes a digest of the linked source and each original project file. A missing obligation, invalid witness, tactic failure or timeout leaves the claim unestablished. A library result alone says nothing about a particular guest, a deadline or uniqueness. Check these separately with [independent delivery review](origin.md) and [contract review](contracts.md#review-a-claim-without-the-compiler).
 
 The independent reviewers use Lake to build local proof modules and locate the project's Lean toolchain. Each review then runs Lean directly with those modules and the standard library. The time limit applies to that proof process. A timeout is inconclusive, and never establishes a counterexample or a successful proof. Checking time on the development machine is separate from application timing.
+
+## Check a history contract
+
+The [independent reader](../proofs/FunctionSyntax.lean) reads `history N` from the source, including size specialization. [The proof](../proofs/Retention.lean) considers two arbitrary earlier states and a common sequence of N + 1 argument tuples. When both executions finish all calls successfully, the final returned fields agree. An unannotated function imposes no such obligation. `ReviewLibrary.retained` and `LibraryProof.retained` check this for every annotated definition. The reviewer's JSON includes `history` only when a definition declares a bound.
+
+Use `clockwing verify FILE` to check every definition. The selected-entry verification with a host does not establish that unrelated or separately annotated helpers meet their own standalone bounds. See the [proof rules](history.md) and [independent checks](../tools/test_retention.py).
+
+The [route certificate](routes.md) separately bounds communication in time. `clockwing route FILE --check Route.lean` compares the proposal with regenerated text and checks the regenerated proof. A successful comparison establishes agreement with the generated parameters and operations. It does not authenticate the input files, prove the truth of assumed costs or validate a diagnostic trace.
 
 ## Check a counterexample
 

@@ -1,4 +1,4 @@
-# Clockwing 0.8.4
+# Clockwing 0.8.5
 
 ## Caution · Research preview
 
@@ -82,6 +82,21 @@ python tools/review.py programs/maximum.cw profiles/local.host checked-maximum/p
 These checks establish different facts. The first covers all functions, the second checks whether the written contract fixes the result, and the third binds one timed entry to a particular binary. The final command runs the independent reviewer on data files. Use the fixed reviewer from a trusted source. Never execute Lean files received from an untrusted build. For a shared processor use the [event](docs/events.md) or [periodic](docs/systems.md) verification procedure.
 
 The [external specification examples](docs/specifications.md) include matrix transposition, minimum edit distance, a first-index search, signed division and an identity over entire histories of successful calls. Run `python tools/programs.py --kit --proof` to check their Lean theorems and four counterexamples to edited functions.
+
+## Stateful programs and sample age
+
+The [history workbench](workbench/history.html) shows how a program can use a previous byte in a current result. The first three commands run without a solver. The proof checks need Lean and Z3. The final reviewer requires Python and Lean.
+
+```sh
+./clockwing test projects/delay/delay.cw projects/delay/delay.cwt
+./clockwing simulate projects/restart/restart.cw profiles/local.host projects/restart/loss.cwr
+./clockwing route projects/trend/trend.route --lineage projects/trend/second.trace
+./clockwing verify projects/delay/delay.cw
+./clockwing route projects/trend/trend.route --check projects/trend/generated/Route.lean
+python tools/review_library.py projects/delay/delay.cw
+```
+
+A [history clause](docs/history.md) bounds earlier calls. A communication route adds timing assumptions and checks the age in microseconds. The supplied loss example and late completion exercise fault handling in simulation.
 
 ## Periodic I/O and supporting tools
 

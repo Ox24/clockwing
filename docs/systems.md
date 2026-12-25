@@ -10,7 +10,7 @@ Clockwing verifies a conditional claim. The program and its WebAssembly bytes ar
 
 The [project editor](https://ox24.github.io/clockwing/project.html) uses the same Rust compiler as the CLI. Select a source, host profile or manifest. Choose **Check project** to regenerate all data. The compiler checks the timing arithmetic and explores up to 50,000 transitions per program. For the two-channel timer this reaches the browser limit. Export the ZIP and use Lean for the full check.
 
-From the extracted ZIP with Clockwing 0.8.4, Lean 4.19.0 and Z3 4.15.3 on your path, run
+From the extracted ZIP with Clockwing 0.8.5, Lean 4.19.0 and Z3 4.15.3 on your path, run
 
 ```sh
 clockwing system systems/deployment.cws --check generated
@@ -26,7 +26,7 @@ The project manifest is a **trusted list of file paths**. Inspect the paths firs
 
 ### Using the CLI kit
 
-Extract the [release](https://github.com/Ox24/clockwing/releases/tag/v0.8.4). Run the following in the kit directory. Use `.\clockwing.exe` on Windows. The source checkout uses `cargo run --release --` in place of `./clockwing` and `dist/systems/control` in place of `systems/generated/control` after building.
+Extract the [release](https://github.com/Ox24/clockwing/releases/tag/v0.8.5). Run the following in the kit directory. Use `.\clockwing.exe` on Windows. The source checkout uses `cargo run --release --` in place of `./clockwing` and `dist/systems/control` in place of `systems/generated/control` after building.
 
 ```sh
 ./clockwing system systems/control.cws

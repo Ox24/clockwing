@@ -1,10 +1,10 @@
 # Reproducing the Clockwing experiments
 
-## Functions, deployment and independent review in version 0.8.4
+## Functions, deployment and independent review in version 0.8.5
 
 [Paper](../output/pdf/clockwing-language.pdf) · [Language guide](../docs/functions.md) · [Proof scope](../docs/verification.md) · [Arrival model](../docs/events.md)
 
-The studies separate four questions. Do the two source readers agree on selected programs? Do generated executables return the expected values through faults and resets? Do the written specifications determine the returned values? Can the declared processor service guarantee completion for a shared workload?
+The studies compare the two source readers, check generated executables through faults and resets, test specification strength and analyze schedules under declared processor and network assumptions. The history experiments distinguish dependence on earlier inputs from elapsed time since those inputs were sampled.
 
 | Study | Unit and method | Recorded result | Limit |
 |---|---|---|---|
@@ -47,6 +47,33 @@ python tools/test_events_review.py
 The first fourteen commands also support `--kit` in a native archive. Retain the Rust compiler for the native comparison. For the source-reader study, [the driver](frontends.py) labels acceptance of the checked source structure. A false user assertion can be well formed. Functional validity is a separate check. [The execution driver](programs.py) builds inputs and reference responses independently with integer formulas, state transitions and fixed byte packing. It calls generated Rust natively and runs direct and Rust-compiled WebAssembly on both V8 and Wasmtime. The cases include malformed values, invalid input, sequence errors, time reversal, late and stale responses, an exact deadline and recovery after a fault. The 190,000 expected responses include 176,213 successes and 13,787 faults. Digests bind the stimuli, expected output, source and direct guest.
 
 For [FIFO arrivals](events.mjs), compare admission with independent arithmetic and replay 65,536 arrivals with both tie orders. A start at the 35,000 ns limit is admitted. Raising entry cost by 1 ns in that case makes the worst start too late. [The fixed review](results/events-review.json) checks the source, profiles, manifest, initialization and two actual modules. Its theorem quantifies over permitted arrival sequences. The test trace supplies regression evidence only.
+
+## History and sample age
+
+The [history study](retention.mjs) independently chooses two state updates and one result expression from nine Boolean expressions. For each of 729 programs it enumerates all four prior memories and every argument suffix of lengths one, two and three. It computes the exact result sets with a truth table, checks browser and native decisions and runs 2,916 guest variants. An independent [Lean evaluator](../tools/ReadRetention.lean) compares reader decisions and accepted encodings. These bulk evaluations are tests. The general [theorem](../proofs/Retention.lean) is checked separately by the Lean kernel.
+
+| Earlier calls | True | Established | Valid but refused | Established before the equal-operand rule |
+|---:|---:|---:|---:|---:|
+| 0 | 243 | 243 | 0 | 162 |
+| 1 | 377 | 369 | 8 | 260 |
+| 2 | 430 | 417 | 13 | 304 |
+
+Across 2,187 declarations the checker established 1,029 of 1,050 true claims. No false claim passed. Comparing a register with itself can eliminate a false dependency. The rule recovered 303 claims. The 21 conservative refusals involve equal updates in 17 cases and complementary updates in four. Each input and update rule appears in the record. The guests completed 69,984 successful calls and 23,328 fault resets. [Full record](results/retention.json).
+
+The [lineage study](lineage.mjs) uses a chronological event simulation independent of the route replay. It checks all 128 output bytes and every fault status in 73,450 jobs over 522 traces, including 256 older-byte values and 256 message-loss patterns. Of those jobs, 58,662 succeed, 9,337 detect invalid input and 5,451 detect a sequence error. The receiver exhibits both the 978 µs current-sample bound and the 1,978 µs older-sample bound. The [record](results/lineage.json) distinguishes the 74 traces also compared with the native command. The experiment is deterministic. Its counts are not loss probabilities or wall-clock measurements.
+
+Run in a trusted native kit. Substitute `.\clockwing.exe` for `./clockwing` on Windows.
+
+```sh
+node research/retention.mjs --kit --check
+node research/lineage.mjs --kit --check
+python tools/test_retention.py --kit
+python tools/trend.py --kit --verify
+python projects/trend/check.py --cli ./clockwing --proof
+python tools/review_system.py projects/trend/shared.cws projects/trend/generated --compare research/results/trend-review.json
+```
+
+The project proof relates the supplied source files to a concrete pair of different decisions under the same newest input. An altered threshold passes its own contract and fails the original external requirement. The [processor review](results/trend-review.json) concerns a second deployment with periodic reservations. The communication theorem does not compose these two host models.
 
 ## Mixed periodic and sporadic releases
 

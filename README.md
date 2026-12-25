@@ -175,6 +175,36 @@ clockwing mixed events/overload.cws --witness events/tie.txt --verify
 
 The first command proves the three deadlines for every legal arrival order under the supplied assumptions. The second proves **a deadline miss** in a different deployment. In that case the event and periodic job each pass their local checks. Dispatch alone can force the periodic job to start 2 ns after its deadline. [Inspect both proofs](https://ox24.github.io/clockwing/mixed.html) and [reverse the tie](https://ox24.github.io/clockwing/mixed.html?case=miss) to see why a refused upper bound and a concrete miss are different.
 
+## Bound the history of a result
+
+```clockwing
+type Delta = int[-255..=255];
+
+fn difference(sample: u8) -> Delta history 1
+    ensures { result == sample - previous }
+    ensures { after(previous) == sample }
+{
+    state previous: u8 = 0;
+
+    let delta = sample - previous;
+    previous = sample;
+    return delta;
+}
+
+entry difference every 750us deadline 120us fresh 500us fallback 0;
+```
+
+`history 1` allows the previous call to affect the returned value. When two executions have the same last two arguments and those calls succeed in both, their final results must agree. Changing the declaration to `history 0` fails. The compiler points to the cell that carries the older byte.
+
+```sh
+clockwing test projects/trend/difference.cw projects/trend/difference.cwt
+clockwing verify projects/trend/difference.cw
+clockwing route projects/trend/trend.route --lineage projects/trend/second.trace
+clockwing route projects/trend/trend.route --verify
+```
+
+The last two commands check a [three-node deployment](projects/trend). At the third handoff the latest sample is 978 µs old. A sample aged 1,978 µs still affects the decision. [Compare the two runs](https://ox24.github.io/clockwing/history.html), [write a delay line](projects/delay) or [handle loss explicitly](projects/restart). The [proof rules](docs/history.md) distinguish a bound on calls from a bound on elapsed time.
+
 ## Design decisions
 
 Clockwing has its own grammar, type system, evaluation rules and compiler. Rust implements the compiler and reference runtime. The direct WebAssembly backend emits bytes without a Rust or C source translation. Generated Rust is a separate, tested target.
@@ -188,7 +218,9 @@ Read the [design rationale](docs/models.md), [implementation limits](docs/functi
 
 ## Development roadmap
 
-**[Clockwing 0.8.4](https://github.com/Ox24/clockwing/releases/tag/v0.8.4)** combines periodic and sporadic jobs on one processor. The [admission proof](proofs/Clockwing/Mixed.lean) checks per-job response and queue capacity. A [separate proof](proofs/Clockwing/Miss.lean) verifies a missed deadline from an exact release trace. The [independent calendar](research/results/mixed.json) compared 67,404 releases across 7,169 traces.
+**[Clockwing 0.8.5](https://github.com/Ox24/clockwing/releases/tag/v0.8.5)** adds source-level history contracts and a trace of sample origins across communication links. In the [finite-state study](research/results/retention.json), 1,029 of 1,050 true claims passed. The checker refused 21 valid claims and accepted no false claim among 2,187 declarations. The [loss and recovery study](research/results/lineage.json) compared 73,450 jobs across 522 traces.
+
+The [0.8.4 release](https://github.com/Ox24/clockwing/releases/tag/v0.8.4) combines periodic and sporadic jobs on one processor. The [admission proof](proofs/Clockwing/Mixed.lean) checks per-job response and queue capacity. A [separate proof](proofs/Clockwing/Miss.lean) verifies a missed deadline from an exact release trace. The [independent calendar](research/results/mixed.json) compared 67,404 releases across 7,169 traces.
 
 The [0.8.3 module study](research/results/modules.json) compared 256 stateful programs with their flat equivalents. Every pair produced identical WebAssembly. Swapping the two imports changed the answers in all 240 pairs where the functions differed.
 
@@ -196,8 +228,8 @@ Clockwing supports typed functions, multi-file projects, contracts and deadline 
 
 | Stage | Work |
 |---|---|
-| Next · 0.8.5 | Track retained samples across nodes. Check the age of an older measurement that still influences a later output. |
-| Planned | Prove state invariants from initialization, study proof reuse across calls and track recovery after message loss. |
+| Next · 0.8.6 | Prove relationships among stored values from initialization through successful calls and fault resets. |
+| Planned | Reuse proofs across calls, specify recovery after message loss and improve the analysis of related state cells. |
 | Open research | Justify execution costs on a specific machine, compose timing across devices and verify larger programs without expanding every call. |
 
 Small compatible changes ship as patches when the implementation, proof checks, examples, paper and tools agree. Each release records the tested revision, downloads and checksums. See the [support matrix and release cycle](https://ox24.github.io/clockwing/roadmap.html), [acceptance checklist and upgrade notes](docs/roadmap.md) and [release history](https://github.com/Ox24/clockwing/releases).

@@ -1,18 +1,19 @@
 # Clockwing development roadmap
 
-[Public roadmap](https://ox24.github.io/clockwing/roadmap.html) · [Current release](https://github.com/Ox24/clockwing/releases/tag/v0.8.4) · [Release history](https://github.com/Ox24/clockwing/releases) · [Builds](https://github.com/Ox24/clockwing/actions)
+[Public roadmap](https://ox24.github.io/clockwing/roadmap.html) · [Current release](https://github.com/Ox24/clockwing/releases/tag/v0.8.5) · [Release history](https://github.com/Ox24/clockwing/releases) · [Builds](https://github.com/Ox24/clockwing/actions)
 
-Clockwing 0.8.4 is a research preview. Use simulated I/O in an isolated environment. The [execution notice](https://ox24.github.io/clockwing/#caution) applies to the tools, examples and generated programs.
+Clockwing 0.8.5 is a research preview. Use simulated I/O in an isolated environment. The [execution notice](https://ox24.github.io/clockwing/#caution) applies to the tools, examples and generated programs.
 
 This file tracks decisions and acceptance tests. The release tag records what shipped. Targets may move when a design changes or a proof fails.
 
-## Released in 0.8.4
+## Released in 0.8.5
 
 | Area | What you can do | Evidence and limits |
 |---|---|---|
 | Programs | Write and call typed functions, construct arrays with `map` and use local variables, records, optional values and enums with data. Split a program into [modules](functions.md#publish-a-module) with explicit exports. | [Programming guide](functions.md) and [multi-file examples](../projects). Functions expand before execution. There is no recursive call stack or dynamic dispatch. |
 | Control flow | Use early returns, pattern matching, bounded loops, size parameters and integer expressions in types. | [Grammar](syntax.md) and [bounded encoder](../programs/varint.cw). A loop limit requires proof that the loop exits within the stated iteration count. |
 | Memory and errors | Keep private state per instance. Handle expected errors as values. Commit changes on success or reset on a detected fault and request the fallback. | [Structured limits](functions.md#limits-of-this-implementation) and [typed replies](../programs/credit.cw). A fixed guest page does not include host memory, queues or the engine stack. |
+| Data dependencies | Bound how many earlier successful calls can affect a return value. Trace retained samples to their generation and measure age at handoff. | [History contracts](history.md) and [loss recovery](../projects/restart). The analysis is conservative. The time bound requires separate network and execution assumptions. |
 | Contracts | Prove every definition, including unused helpers. Check whether a contract uniquely determines outputs and optionally new state. Review the delivered guest separately. | [Verification](verification.md) and [contract checks](contracts.md). A unique answer can still encode a wrong requirement. A failed proof attempt can be inconclusive. |
 | Regression tests | [Capture](../projects/window) a failing call history from initialization. Recheck the failure with Lean and run the test after a repair. | [Replay rules](verification.md#check-a-counterexample). No file on timeout, unreachable state or failed replay. A passing test cannot establish an all-input claim. |
 | Timing | Analyze isolated invocations, periodic reservations, sporadic handlers and mixed FIFO workloads. Include the fault path. Verify a concrete deadline counterexample. | [Periodic](systems.md), [sporadic](events.md) and [mixed](mixed.md) models. The assumptions cover releases, execution, service and I/O. There is no general proof for an arbitrary scheduler. |
@@ -21,7 +22,17 @@ This file tracks decisions and acceptance tests. The release tag records what sh
 
 The full [design rationale](models.md) explains why ordinary functions and activation policies are separate. See [0.7.0](https://github.com/Ox24/clockwing/releases/tag/v0.7.0) for the earlier task, block and periodic system model. These sources remain supported.
 
-### Periodic jobs and sporadic events on one processor
+### Retained samples and communication links
+
+- [x] Prove [history contracts](../proofs/Retention.lean) for successful calls, including size parameters and stateful instances. Check the original source with a separate reader.
+- [x] Compare 2,187 declarations against exact truth tables for 729 two-bit programs. The [checker](../research/results/retention.json) establishes 1,029 of 1,050 true claims. It refuses 21 true claims and accepts no false claim in this family.
+- [x] Show that the same newest packet can yield opposing decisions. The [external specification](../projects/trend/Trend.lean.inc) relates the two program histories to a 1,978 µs sample at handoff. A requirement of 1,977 µs fails while all three local deadlines hold.
+- [x] Replay 73,450 jobs over 522 traces, including message loss and recovery. Compare the returned bytes and status with the [independent calendar](../research/lineage.mjs) and the compiled guests. Demonstrate a [two-sample restart](../projects/restart) separately.
+- [x] Publish the [history workbench](https://ox24.github.io/clockwing/history.html), [delay line](../projects/delay), checks and [paper](../output/pdf/clockwing-language.pdf).
+
+**Upgrade from 0.8.4.** A function can declare `history N` after its optional operation budget. Existing declarations without this clause still compile. The clause leaves the executable unchanged. The existing `route --replay` format remains available. Use `route --lineage` for extended CSV and `route --check` to check a proposed certificate with a trusted compiler. Regenerate proofs after upgrading.
+
+### Periodic jobs and sporadic events on one processor in [0.8.4](https://github.com/Ox24/clockwing/releases/tag/v0.8.4)
 
 - [x] Specify the [release rules](mixed.md), dispatch order, cost bounds and fault behavior. Prove a per-job bound for every arrival order, including ties. Link the calculation to the original manifest, sources, profiles and deployed WebAssembly.
 - [x] [Prove](../proofs/Mixed.lean) the bound on pending work and the number of queue positions, including the running job. Cover every release through the requested horizon, and check guest memory separately.
@@ -61,23 +72,23 @@ The full [design rationale](models.md) explains why ordinary functions and activ
 
 **Upgrade from 0.8.0.** Existing explicit loops and calls named `map(...)` remain valid. A binder only starts before `name in`. There is no change to the guest interface or the local host model. Regenerate proof text from the reviewed source with the new toolchain. Check old proof files with their original release. Recheck every deadline and delivered file after recompilation. The release checker also compares archived sources and generated files against the reference build.
 
-## Next milestone · 0.8.5
+## Next milestone · 0.8.6
 
-**Retained samples across nodes.** A program may use an older sample kept in private state as well as a fresh packet. Its output deadline and the age of each contributing sample are different obligations.
+**State invariants.** Two stored fields can each be in range while their combination is impossible. A programmer should be able to specify how they are related and prove the relation for the lifetime of an instance.
 
-- [ ] Specify which earlier inputs can affect a stateful result and the exact boundary at which age is checked. Account for initialization, reset and missing data.
-- [ ] Carry a retained sample through a multi-node example. Distinguish finite history from state that can keep an arbitrarily old value.
-- [ ] Exhibit two input histories with the same newest packet and different outcomes. Prove that the older value can exceed the age requirement even while all local deadlines hold.
-- [ ] Verify the chosen bounds and their assumptions independently. Reproduce equality, a one-unit violation and a recovery case using source programs, trace files and actual guest bytes.
-- [ ] Publish the implementation limits, runnable project, results, paper and updated roadmap.
+- [ ] Define a predicate over a function’s private state. Specify how it interacts with preconditions, staged assignments, nested calls and resets.
+- [ ] Prove the initial state satisfies the predicate. Show that each successful call preserves it and that a fault restores a valid seed.
+- [ ] Distinguish a property proved from initialization from a contract checked for arbitrary old states. Reject an incorrect initial state and a body that breaks the relation after a legal call.
+- [ ] Reproduce the proof independently from the program, including a reset in a compiled guest. Check the effect on storage and response time.
+- [ ] Provide runnable positive and negative examples, update the editor, paper, site and test kits, then publish the tested revision.
 
 ## Planned work
 
 These priorities are ordered. They have no assigned release date.
 
-1. **State invariants.** Let a programmer state a property of stored values. Check that the initial values establish it, every admitted call preserves it and the fault reset restores it. Keep this claim separate from safety for arbitrary old states.
-2. **Larger programs.** Study proof reuse across calls. Keep the connection to the deployed binary, stack requirements and a time bound for each call path.
-3. **Recovery after message loss.** Specify how old state, repeated messages and restart behavior affect the first output after communication resumes.
+1. **Larger programs.** Study proof reuse across calls. Keep the connection to the deployed binary, stack requirements and a time bound for each call path.
+2. **Recovery after message loss.** Specify how old state, repeated messages and restart behavior affect the first output after communication resumes.
+3. **Relationships between histories.** Track equal or complementary cells across calls. Measure the effect on the 21 conservative refusals in the history study.
 
 ## Open research
 

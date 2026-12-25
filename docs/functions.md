@@ -677,6 +677,33 @@ The trace shows source execution. It does not show the number of instructions ch
 
 `trace` accepts 1 to 4,096 calls per invocation and up to 1 MiB of trace text. A modeled fault is an event so you can inspect recovery in the next call. A bad call, inconsistent execution or a trace above the limit fails the command. Use `test` to require particular results. For machine input use `trace FILE --frames CALL…`. Each row has four tab-separated fields. They give a one-based linked source line, zero-based call depth, event kind and detail. The human view uses the original filename and local line in a project.
 
+## Bound the effect of stored data
+
+```clockwing
+type Delta = int[-255..=255];
+
+fn difference(sample: u8) -> Delta history 1
+    ensures { result == sample - previous }
+    ensures { after(previous) == sample }
+{
+    state previous: u8 = 0;
+
+    let delta = sample - previous;
+    previous = sample;
+    return delta;
+}
+
+entry difference every 750us deadline 120us fresh 500us fallback 0;
+```
+
+Here `history 1` means that the final result is fixed by the last two argument values whenever both calls succeed. This is stronger than counting the number of cells. One cell that keeps a running maximum can retain an input indefinitely. One private byte that is overwritten by the current argument can affect at most the next return in this program.
+
+Try `clockwing verify projects/trend/difference.cw`. Now change the declaration to `history 0` and use `clockwing check` on the edited file. The compiler points to `previous`. Use the [delay line](../projects/delay) for a size-dependent bound. Its `history N` sits after the result type, before the postconditions. A declared operation budget goes before `history`.
+
+An initializer can be a valid sample value. Use `state previous: u8? = none(u8);` when the absence of an earlier sample must be visible to the caller. The [restart example](../projects/restart) uses this pattern for the first successful call after a fault.
+
+See [history contracts](history.md) for proof details. A [route](routes.md) has a distinct limit in microseconds on the oldest contributing sample at handoff.
+
 ## Release and completion
 
 A library has no entry. A deployable file ends with one entry. Select one of these declarations for the function above.

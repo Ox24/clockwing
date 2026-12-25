@@ -200,7 +200,7 @@ class Examples(unittest.TestCase):
             s = re.sub(r"//[^\n]*", "", s)
             return re.findall(r"\w+|\.\.=|==|<=|>=|!=|->|=>|\|\||&&|\.\.|\S", s)
         sources = [p for p in parts if re.search(r"^fn ", p, re.M)]
-        self.assertEqual(len(sources), 12)
+        self.assertEqual(len(sources), 13)
         signatures = next(p for p in sources if p.startswith("fn offsets[")).split("\n\n")
         master_spans = (ROOT/"programs/segments.cw").read_text(encoding="utf-8")
         original = [line for line in master_spans.splitlines() if line.startswith("fn ")]
@@ -217,12 +217,14 @@ class Examples(unittest.TestCase):
                 capture_output=True).stdout)
             for name, cue in (("maximum","fn maximum("), ("motion","fn motion("), ("search","fn find("),
                               ("prefix","fn prefix("), ("center","fn center["), ("credit","fn transfer("),
-                              ("transpose","fn transpose["), ("edit","fn edit(")):
+                              ("transpose","fn transpose["), ("edit","fn edit("),
+                              ("difference","fn difference(sample: u8")):
                 with self.subTest(program=name):
                     sample = next(p for p in sources if cue in p)
                     if name == "credit":
                         sample = next(p for p in sources if "fn change(" in p)+"\n"+sample
-                    master = ROOT/"programs"/(name+".cw")
+                    folder = "projects/trend" if name == "difference" else "programs"
+                    master = ROOT/folder/(name+".cw")
                     self.assertEqual(tokens(sample), tokens(master.read_text(encoding="utf-8")))
                     path = Path(work)/(name+".cw")
                     path.write_bytes((sample+"\n").encode())
@@ -488,6 +490,42 @@ class Examples(unittest.TestCase):
                     self.assertIn("200,002",guide)
                     self.assertIn("200,002",manuscript)
 
+    def test_history_contracts_and_delivery(self):
+        def read(name):
+            return (ROOT / name).read_text(encoding="utf-8")
+        folder = ROOT / ("projects/trend/generated" if KIT else "dist/trend")
+        manuscript = read("paper/language.tex")
+        self.assertIn("ClockwingHorizon",read("proofs/Retention.lean"))
+        for claim in ("node research/retention.mjs --kit --check",
+                      "node research/lineage.mjs --kit --check","python tools/test_retention.py --kit"):
+            self.assertIn(claim, manuscript)
+        history = json.loads(read("research/results/retention.json"))
+        lineage = json.loads(read("research/results/lineage.json"))
+        for doc in ("README.md","docs/roadmap.md","site/roadmap.html","research/README.md",
+                    "paper/language.tex"):
+            for count in (history["decisions"],history["accepted"],history["conservative"],
+                          lineage["jobs"],lineage["traces"]):
+                self.assertIn(f"{count:,}", read(doc), doc)
+        cases = history["conservative_cases"]
+        self.assertEqual(len(cases),history["conservative"])
+        self.assertEqual(sum(r["update_relation"]=="equal" for r in cases),17)
+        self.assertEqual(sum(r["update_relation"]=="complementary" for r in cases),4)
+        self.assertEqual(history["incorrect"],0)
+        self.assertEqual(sum(lineage[k] for k in ("good","invalid","sequence")),lineage["jobs"])
+        for n in ("first","second"):
+            self.assertEqual((folder/(n+".csv")).read_text(encoding="utf-8").splitlines(),
+                             lineage["examples"][n])
+        home = read("site/history.html")
+        for marker,file in (("listing","difference.cw"),("manifest","trend.route")):
+            shown = unescape(re.search(r'<pre [^>]*id="'+marker+r'"[^>]*>(.*?)</pre>',home,re.S)[1])
+            original = read("projects/trend/"+file).strip()
+            self.assertEqual(shown,original)
+            if marker == "listing":
+                for doc in ("README.md","docs/history.md","docs/functions.md"):
+                    self.assertIn(original,read(doc))
+        self.assertEqual(manuscript.count(r"\includegraphics"),8)
+        self.assertIn("eight vector figures",read("paper/README.md"))
+
     def test_release_and_roadmap(self):
         def read(name):
             return (ROOT / name).read_text(encoding="utf-8")
@@ -497,6 +535,8 @@ class Examples(unittest.TestCase):
         self.assertEqual(package["version"], version)
         self.assertEqual(json.loads(read("editors/vscode/package.json"))["version"], version)
         self.assertIn(f'version: "{version}"', read("CITATION.cff").splitlines())
+        for script in ("run", "project", "events", "mixed", "history", "evidence"):
+            self.assertIn(version, read(f"site/{script}.js"), script)
         for name in ("index", "core", "lab", "editor", "project", "studies", "roadmap"):
             self.assertIn(version, read(f"site/{name}.html"), name)
         for file in ("paper/README.md", "paper/language.tex", "paper/language-citation.bib"):

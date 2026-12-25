@@ -19,6 +19,7 @@ variant     = name [ "(" type ")" ]
 field       = name ":" type
 function    = "fn" name [ dimension ] "(" list(field) ")" "->" type
               [ "budget" count "ops" ]
+              [ "history" count ]
               { "requires" "{" expression "}" }
               { "ensures" "{" expression "}" }
               "{" { state } { statement } "}"
@@ -62,6 +63,8 @@ A [size parameter](functions.md#reuse-a-function-across-buffer-sizes) denotes a 
 A [static expression](functions.md#calculate-types-and-budgets) can use earlier integer constants, a size parameter, and the length of an earlier array constant. Multiplication, division and remainder bind more tightly than addition and subtraction. Operators at one level associate to the left. Division truncates toward zero. Zero divisors and any intermediate result outside the signed 32-bit range are errors. A minus and its digits can form one literal, including `-2147483648`.
 
 A `count` must be nonnegative and may have tighter limits at its use site. A bare decimal count can use all 32 unsigned bits. Parentheses and arithmetic use signed evaluation. A single time unit applies to the whole count, so `200 + 7 * 6us` denotes 242 µs. A complete duration after conversion must be in 1 through 4,294,967,295 µs. There is no unit conversion within an expression.
+
+A [history clause](history.md) takes a count in 0 through 16. The count excludes the current call. It bounds dependence of the final result fields on earlier arguments, conditional on successful execution throughout the common suffix. The word `history` remains an identifier elsewhere.
 
 Constant declarations, state seeds and fallbacks accept static arithmetic inside values. Functional arguments, expected results and candidate values use literals. Their size arguments and repetition counts still use `count`. A record abbreviation `Point { x, y }` uses the values named `x` and `y`.
 

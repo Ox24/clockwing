@@ -7,7 +7,7 @@
 \DisableLigatures{encoding=T1,family=pcr}
 \usepackage[hidelinks]{hyperref}
 \hypersetup{pdftitle={Clockwing. A Programming Language for Real-Time Systems with Machine-Checked Deadline Contracts},
- pdfauthor={Timur Tasci},pdfsubject={Independent research preprint, Clockwing 0.8.4},
+ pdfauthor={Timur Tasci},pdfsubject={Independent research preprint, Clockwing 0.8.5},
  pdfkeywords={programming languages, hard real time, contracts, embedded systems, Lean, WebAssembly, temporal isolation}}
 \urlstyle{same}
 \makeatletter
@@ -35,12 +35,12 @@
 with Machine-Checked Deadline Contracts}
 \author{\IEEEauthorblockN{Timur Tasci}
 \IEEEauthorblockA{Independent Researcher\\
-Research preprint \enspace$\cdot$\enspace Version 0.8.4 \enspace$\cdot$\enspace 25 December 2026}}
+Research preprint \enspace$\cdot$\enspace Version 0.8.5 \enspace$\cdot$\enspace 25 December 2026}}
 \begin{document}
 \maketitle
 
 \begin{abstract}
-We present Clockwing, a small programming language for computations with hard deadlines. Programmers write functions over bounded values, combine stateful instances and specify results independently of release policy. We investigate three questions. Does the implementation satisfy its contract? Does that contract determine the result a caller observes? Can every invocation hand its result or fallback to the host by the deadline? A Rust compiler emits a fixed-memory WebAssembly module. A separate Lean reader reconstructs the program from source bytes. We check functional obligations, characterize the freedom left by the specification and validate the particular module against the reconstructed program. We derive conditional deadline guarantees for periodic reservations and for a FIFO queue shared by periodic and sporadic jobs. A separate check verifies when an allowed dispatch order forces a deadline miss. A fault-path example gives a machine-checked deadline violation after a one-nanosecond increase in a single cost. In a separate study of 28 contracts with optional data, 24 determine the returned value but only three determine every stored result field. For edit distance we prove minimality and exhibit an implementation that satisfies the local clauses yet returns the wrong distance. In a complete family of 4,374 three-state programs, 3,618 contract violations admit an executable test from initialization. The other 756 require unreachable states. Across nineteen programs, 950,000 executions agree with independent functional oracles. These experiments test the implementation. A hard deadline on physical equipment additionally requires justified bounds for its host, processor and communication path.
+We present Clockwing, a small programming language for computations with hard deadlines. Programmers define functions over bounded values, combine stateful instances and specify results independently of release policy. A Rust compiler emits a fixed-memory WebAssembly module. A separate Lean reader reconstructs the program from source bytes. We check functional obligations, characterize the freedom left by the specification and validate the particular module against the reconstructed program. A history contract bounds how many preceding successful calls can affect a return. In a distributed example two executions receive the same newest sample yet produce opposite answers because of a sample taken 1,978\us{} before handoff. We derive conditional deadline guarantees for periodic reservations and for a FIFO queue shared by periodic and sporadic jobs. A separate check verifies when an allowed dispatch order forces a deadline miss. A fault-path example gives a machine-checked violation after a one-nanosecond increase in a single cost. For edit distance we prove minimality and exhibit an implementation that satisfies the local clauses yet returns the wrong distance. In a complete family of 4,374 three-state programs, 3,618 contract violations admit an executable test from initialization. The other 756 require unreachable states. Across nineteen programs, 950,000 executions agree with independent functional oracles. These experiments test the implementation. A hard deadline on physical equipment additionally requires justified bounds for its host, processor and communication path.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -59,7 +59,7 @@ The distinction matters in systems code. A function might be called in isolation
 
 We separate four artifacts. A \emph{module} defines computations, types and contracts. An optional \emph{entry} selects a function, release discipline, output on fault and relative deadline. A \emph{profile} supplies host assumptions. A \emph{manifest} specifies a joint scheduling problem. This separation lets a programmer test and verify a library before choosing a target, then revisit the deployment without rewriting the algorithm.
 
-Our first contribution is a bounded imperative language with explicit state instances, checked control flow and a transaction boundary. We give a source-level method for checking both conformance and determinacy, including the distinction between an absent value and its unused representation. We also give a checkable negative result. A test can refute the library claim from an initialized state, even when reaching the violation requires several successful calls. Second, an independent reader and a file-specific Lean proof connect the source, profile and exact guest bytes. Third, we extend the guest evidence to hard handoff bounds for periodic reservations and FIFO service. For a queue shared by periodic and sporadic jobs, we bound the work that can remain from an earlier release. A separate witness can refute the deadline claim. We exhibit both a dispatch order that forces lateness and a fault path whose omission changes the admission decision.
+Our first contribution is a bounded imperative language with explicit state instances, checked control flow and a transaction boundary. We give a source-level method for checking both conformance and determinacy, including the distinction between an absent value and its unused representation. We also give a checkable negative result. A test can refute the library claim from an initialized state, even when reaching the violation requires several successful calls. We also check a relational contract on earlier arguments and exhibit a pair of executions that distinguishes local freshness from the age of a retained input. Second, an independent reader and a file-specific Lean proof connect the source, profile and exact guest bytes. Third, we extend the guest evidence to hard handoff bounds for periodic reservations and FIFO service. For a queue shared by periodic and sporadic jobs, we bound the work that can remain from an earlier release. A separate witness can refute the deadline claim. We exhibit both a dispatch order that forces lateness and a fault path whose omission changes the admission decision.
 
 We use established methods including interval analysis, synchronous state updates, translation validation and response-time analysis. Section~\ref{sec:related} places the design in that context. The implementation and reproduction data accompany the paper~\cite{artifact08}.
 
@@ -444,6 +444,33 @@ Within the body, assignments take effect in source order. In a postcondition an 
 
 Starting from zero, the points $(5,-3)$ and $(4,3)$ yield $(5,-3)$ and $(-1,6)$. A shared history would already give a wrong answer at the first point. A \code{.cwt} test groups calls that share history. Each group starts fresh. An \code{expect} compares a returned value structurally. A \code{refuse} requires a failed precondition. A parse error or arithmetic error cannot pass as an expected refusal.
 
+\subsection{A bound on prior inputs}
+
+A history clause specifies the number of previous calls that may affect a return. The following program receives bytes and returns a signed difference.
+\begin{source}
+\begin{verbatim}
+type Delta = int[-255..=255];
+
+fn difference(sample: u8) -> Delta history 1
+    ensures { result == sample - previous }
+    ensures { after(previous) == sample }
+{
+    state previous: u8 = 0;
+
+    let delta = sample - previous;
+    previous = sample;
+    return delta;
+}
+
+entry difference every 750us
+    deadline 120us fresh 500us fallback 0;
+\end{verbatim}
+\end{source}
+
+The last two successful arguments determine the final difference, regardless of earlier state. Replacing \code{history 1} with \code{history 0} asks for a stronger property. With equal current arguments of 128 and previous bytes of 0 and 255, the results would be 128 and $-127$. Section~\ref{sec:retention} gives the checked rule.
+
+An optional \code{history} follows the result type and operation budget and precedes any functional clauses. A static expression may depend on the enclosing size. The example \code{delay[N]} uses an array of $N$ bytes and declares \code{history N} for $1\le N\le8$. It copies a byte through a chain of local temporaries and staged updates. The $N$ startup results are zero. On the next call it returns the first input byte.
+
 \subsection{Public names and private helpers}
 \label{sec:modules}
 
@@ -804,6 +831,42 @@ Suppose accesses $(p,k)$ and $(q,k)$ have the same address. Both checked lookups
 
 The lemma permits dataflow across scopes through bindings. It gives no confidentiality or hardware access protection. Its purpose is to detect, for example, an expansion that makes the two instances of \code{Confirm} share a history cell.
 
+\subsection{How far can an earlier call affect a result?}
+\label{sec:retention}
+
+A function may retain state indefinitely yet forget old inputs in its returned value. For example, a counter updated on each call can coexist with a one-sample delay. Bounding the number of cells does not settle this question. A single cell storing a running maximum may retain an input for the entire execution.
+
+For an expanded instruction list $P$, write $s \xrightarrow{X}_{P}(Y,s')$ for successful completion of the list of argument tuples $X$ from an arbitrary state $s$. Each step commits its staged writes and appends the ordered list of result fields to $Y$. This is the \code{Completed} relation. Define $F_n(P)$ by
+\begin{align}
+  & |X|=n+1,\quad
+      s \xrightarrow{X}_{P}(Y,s'),\quad
+      t \xrightarrow{X}_{P}(Z,t') \nonumber\\[-2pt]
+  &\hspace{45pt}\Longrightarrow
+       \operatorname{last}(Y)=\operatorname{last}(Z).
+  \label{eq:history}
+\end{align}
+The variables are universally quantified. $F_0$ says that the current arguments determine the return value on successful calls. $F_n$ makes no claim that the initial states are reachable or that $s'=t'$. In particular, two different old states could lead to different admission decisions on the same arguments. A single failure removes that pair of runs from the premise.
+
+The compiler assigns each register a set of earlier cells on which it may depend. Let $R$ be the union for the returned fields and let $W_i$ be the set for the next value of cell $i$. To test a declaration of $n$ previous calls it computes
+\[
+  D_0=R,\qquad D_{k+1}=\bigcup_{i\in D_k} W_i.
+\]
+It requires $D_n=\varnothing$. These sets occupy one mask per register or cell in the analysis. They consume no guest storage. Substituting writers in a feedback cycle may never eliminate the last bit.
+
+The independent reader propagates agreement forward. Let $\Phi_P(A)=(A',q)$ take a set of old cells assumed equal to a set of successor cells known equal and a flag for agreement on all returned fields. Starting at $A_0=\varnothing$, put $(A_{j+1},q_j)=\Phi_P(A_j)$. The reader accepts a clause when $n\le16$ and $q_n$ holds. The bound matches the number of scalar state cells. No search for a shortest semantic suffix is required.
+
+\begin{theorem}[Agreement on returned fields]
+\label{thm:retention}
+If the independent reader accepts a function library and proves \code{Functions.Checked}, every expanded definition $P$ with a declared \code{history} $n$ satisfies $F_n(P)$.
+\end{theorem}
+\begin{IEEEproof}
+Relate two register files by equality at the marked positions. Equal input tuples fix the input registers. A read of old state inherits the mark of its cell. Ordinary operations preserve agreement when their operands agree, including both arms and the guard of a selection. For a subtraction or one of the six comparisons on the same register, the result is fixed even if the register differs between runs. This rule leaves all earlier instructions and failure obligations in place.
+
+Induct on the instruction list. A staged assignment transfers the value mark to the next cell. A return write requires its source to be marked. Thus agreement on $A$ implies agreement on $A'$ after a successful call and equality of the returned lists whenever $q$ holds. Induct on the first $n$ calls, starting with the empty relation on cell indices, then apply the one-call result to the last call. The reader obtains the clause by resolving the header in the parsed document. Successful elaboration of each image includes the clause check, including each specialization. These steps correspond to \code{invocation}, \code{forgets}, \code{declared} and \code{certified} in \code{Retention.lean}.
+\end{IEEEproof}
+
+The proof concerns the source semantics. A deployment needs a separate file check. In particular, a host-based verification of the selected entry says nothing about an unused private declaration. Neither path establishes a bound on elapsed time between the calls of~\eqref{eq:history}.
+
 \subsection{Memory budgets}
 
 The native kernel uses a bounded machine workspace. A bank of 256 four-byte registers costs 1,024 bytes. Sixteen four-byte cells in each of two state banks cost 128 bytes. A staged output image costs 128 bytes. This gives a 1,280-byte workspace requirement. The input image, immutable program, host buffers, interrupt context and stack are separate. A clocked task reserves two of its sixteen cells for the common clock check.
@@ -1057,7 +1120,7 @@ A compiler-generated proof is convenient for distribution. A reviewer also needs
 
 The library path \code{review\_library.py} takes only the structured module or ordered project and optional examples of legal initial arguments. It checks every definition, including each specialization and any helper omitted from a deployment. By default each scalar argument starts at the in-range value nearest zero. A function requiring a nonempty packet needs a different example. The example is used only to establish non-vacuity. Safety remains universally quantified over the declared domain.
 
-The reviewer reconstructs the ordered list of images and checks that the instruction lists in the functional proof are exactly their code projections. For each image the checker verifies layout, ownership and one admitted context from the seeded state. Induction on the two aligned lists combines these facts with the universal proofs for the code to give \code{Functions.Checked}. The project theorem adds the exact source assembly equation. In a negative test an unused size violates its contract while the selected entry still passes. The library reviewer rejects it. A contradictory precondition also fails review, even though its implication would hold vacuously.
+The reviewer reconstructs the ordered list of images and checks that the instruction lists in the functional proof are exactly their code projections. For each image the checker verifies layout, ownership and one admitted context from the seeded state. Induction on the two aligned lists combines these facts with the universal proofs for the code to give \code{Functions.Checked}. The project theorem adds the exact source assembly equation. In a negative test an unused size violates its contract while the selected entry still passes. The library reviewer rejects it. A contradictory precondition also fails review, even though its implication would hold vacuously. From the same library theorem, \code{ReviewLibrary.retained} proves Theorem~\ref{thm:retention} for the history clauses in the original document.
 
 The checker prints theorem identities and axiom dependencies. The wrapper checks them and records lengths and file digests. Permitted dependencies are the standard Lean principles of propositional extensionality, classical choice and quotient soundness. A proof hole, missing theorem, unexpected diagnostic or incomplete check fails review. File digests help identify the data used in a run. Within Lean the equalities concern the complete byte lists.
 
@@ -1612,6 +1675,37 @@ A separate generator varies two nested loops independently between \code{for} an
 
 For each program we enumerate $4^4$ four-element arrays and four prior states. Each of the 393,216 cases starts with a call that installs the requested state. The reference algorithm visits a two-by-two matrix in row order, records the expected transfers and computes the returned value and next state. For all 786,432 calls including setup, native and browser source traces agreed. The transfers, commits and resets matched the reference. The direct guest returned the expected status and all 128 output bytes. The two families produced identical reply sequences. The 148,224 intentional assertion failures exercise the reset path. The next setup call reads the retained state before writing its own argument. These finite checks complement Lemmas~\ref{lem:cases} and~\ref{lem:iteration}. They do not establish equivalence for all source programs.
 
+\subsection{How precise is the history analysis?}
+\label{sec:histstudy}
+
+To obtain an exact answer independently of either analysis we used a Boolean family with two stored bits $a,b$ and one input $x$. We chose each simultaneous update and the return independently from
+\[
+ x,\ a,\ b,\ a\ne b,\ x\land a,\ x\,?\,a:b,\ \neg b,\ a\ne a,\ a\,?\,x:x .
+\]
+Here $c\,?\,u:v$ denotes selection. For each of the $9^3=729$ bodies, four initial states and eight three-bit input streams, an independent evaluator computes the returns. For a bound $n=0,1,2$ it groups the return at position $n$ by the input prefix of length $n+1$. Every state is represented at the start of every such prefix. As these bodies have no failing transition, singleton result sets characterize~\eqref{eq:history} exactly.
+
+\begin{table}[t]
+\caption{History declarations in the Boolean family. The baseline uses operand dependencies without the equal-register rule. Each row represents 729 claims.}
+\label{tab:history}
+\centering
+\footnotesize
+\begin{tabular}{rrrrr}
+\toprule
+$n$ & True & Baseline & Established & True but refused\\
+\midrule
+0 & 243 & 162 & 243 & 0\\
+1 & 377 & 260 & 369 & 8\\
+2 & 430 & 304 & 417 & 13\\
+\midrule
+Total & 1,050 & 726 & 1,029 & 21\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The two readers agreed on 2,187 declarations and every admitted guest encoding. No false claim passed. Table~\ref{tab:history} separates conservative refusals from true violations. Recognizing the fixed result of $a\ne a$ recovered 303 true claims. The 21 remaining refusals split into 17 with equal cell updates and four with complementary updates. For example, assigning both cells the old $a$ determines their next inequality even when neither cell value is known. Single-cell agreement loses that relation. The test records the relation between the two update truth tables for each refusal.
+
+The 2,916 guest variants cover all four initial states. Each three-call input is followed by an invalid frame or a late publication check that resets the instance. The 69,984 successful calls and 23,328 resets agreed with the evaluator. In the byte delay line, each of the eight specializations emitted identical guest bytes with and without its \code{history} clause. A bound of $N-1$ failed for all eight selected lengths. At $N=3$ the example uses 23 operations and has a conditional response bound of 76\us{}. Equality passes and 75\us{} fails.
+
 \subsection{Reachability of reported failures}
 \label{sec:replaystudy}
 
@@ -1786,6 +1880,41 @@ The profile can refer to an upstream sample epoch and earliest and latest arriva
 
 Deployment in a container adds execution boundaries without changing the source language. Work on container-based control architectures motivates separating compute service, communications and clock assumptions~\cite{walker,tasci}. A container can provide a packaging boundary and a site for a dispatcher. The present proof does not derive~\eqref{eq:supply} from a container configuration. Several independently clocked devices also require a network and clock model that relates their release origins. The shared-processor theorem and the route analyses have different premises. An end-to-end conclusion requires discharging both sets of premises for the same deployment.
 
+\subsection{Data age through a stateful function}
+\label{sec:histage}
+
+We connected three periodic functions by two latest-value mailboxes. The first reads an unsigned byte, the second is \code{difference} and the third classifies a signed change. Changes in $[-12,12]$ are stable. Larger positive and negative changes mean rising and falling, respectively. All quantities in this example are in microseconds. The periods are $(500,750,1000)$, phases $(40,200,410)$, local response bounds $(38,50,102)$ and deadlines $(80,120,150)$. Each clock has error at most three. The two transfers take between 20 and 116 and between 20 and 80 after handoff. The processors are independent.
+
+Let $S_i(r)$ select the sender's nominal release for the read at nominal receiver release $r$ on link $i$. Delivery by the earliest read and exclusion of every later generation through the latest read establish this choice~\cite{tasci2026sample}. Ties at a read are available. For classifier job $j$, let $r=410+1000j$. The signed difference read at $r$ depends on two source releases
+\[
+  u=S_1(S_2(r)),\quad v=S_1(S_2(r)-750).
+\]
+Subtracting one period at the classifier would follow the previous \emph{classifier} input. The history clause concerns the preceding invocation of the middle function.
+
+For every integer $j$, the generated route proof and the application theorem \code{SamplePath.age} establish
+\begin{align*}
+  t-x&\le978, & t-y&\le1978
+\end{align*}
+when the two sample times satisfy $x\ge u-3$, $y\ge v-3$ and the final handoff occurs by $t\le r+105$. The term 105 includes the clock error and the response bound. The proof reduces the periodic release pattern to three cases at the sink. For an arbitrary route the certificate checks the encoded dependency graph and timing parameters. It does not infer a transport guarantee from source code. The graph conservatively follows both arms and the guard of a selection and may report a dependence even for a fixed semantic result.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/language-history.pdf}
+\caption{A single earlier input changes the classification. Both executions meet the same local deadlines and attain the two age bounds at the third handoff. Times are measured on the reference clock.}
+\label{fig:history}
+\end{figure}
+
+The theorem \code{SamplePath.actual\_route} establishes the mailbox choices under the given arrival and read intervals. A second theorem, \code{recorded}, connects the source byte lists to the returned fields and committed updates for two successive reads. For every byte $z$, \code{realization} constructs an admissible episode with a source read of $z$ at 537\us{} and 128 at 1,537\us{}. Both arrive in time. The middle function hands off $128-z$ at 1,753\us{}. The receiver hands off the classification at 2,515\us{}.
+
+The previous sample is therefore 1,978\us{} old. The theorem \code{sensitive} gives two traces differing only at 537\us{} with opposite final classifications (Fig.~\ref{fig:history}). These witnesses refute a limit of 1,977\us{} on the oldest contributing input while the newest input meets 978\us{}. A modified classifier with threshold 11 satisfies its modified contract but violates the independent requirement at a change of 12.
+
+\paragraph{Replays and faults}
+An independent chronological calendar compared 73,450 jobs in 522 traces with the route evaluator and the three compiled guests. It checked the status and all 128 output bytes. There were 58,662 successful jobs, 9,337 invalid inputs and 5,451 sequence errors. For all 256 choices of $z$, we observed 116 rises, 25 stable results and 115 falls, as predicted. We also exercised 256 message-loss patterns. The reference calendar and the browser agreed on the extreme possible source generations and their ages. We additionally compared 74 traces with the native command. Neither a finite trace nor an interval of generation numbers proves that every intermediate sample influenced a decision.
+
+Loss violates the uninterrupted-delivery premise. Dropping generation six causes a sequence fault at the middle function and an invalid input downstream. The next valid difference uses the zero seed. A separate program, \code{restart}, stores an optional byte. It returns an unknown trend until two live samples arrive. Its trace distinguishes a successful unknown result from the same value returned on a fault. This alternative needs 96 operations and has a local response bound of 222 under the example profile.
+
+Finally, we checked the same three original functions in a second deployment with periodic reservations on a shared processor. Its minimum separation is $7388\ns$. The two experiments establish different conditional results. In particular, processor separation alone supplies no bound on a wire.
+
 \subsection{Loss of the host and physical visibility}
 
 A reset inside a task cannot act if the task is never invoked. An independent output guard can make a separate decision based on the time since a valid result, or on its age. A register may latch an earlier in-flight write after the sender has stopped. Both cases require a model of what the receiver observes. The guard and latch notes analyze particular versions of these mechanisms~\cite{tasci2026guard,tasci2026latches}. They rely on additional clock, buffering and component assumptions. An application must also establish that the chosen fallback and restart policy are safe for the process.
@@ -1796,6 +1925,8 @@ A reset inside a task cannot act if the task is never invoked. An independent ou
 \subsection{Synchronous languages and stateful composition}
 
 Lustre supplies a synchronous dataflow account of streams and retained values~\cite{lustre}. Multi-periodic synchronous work adds explicit relationships between different rates~\cite{multiperiodic}. Giotto separates timing and communication from platform-specific scheduling~\cite{giotto}. Clockwing adopts a common snapshot and simultaneous update within a task. It permits handoff as soon as the job completes. This gives a bounded interval of physical completion times. A fixed logical output instant would need a separate buffer and publication policy. Logical execution time has its own tradeoffs between latency and determinism~\cite{optlet}.
+
+Perles, Rabin and Shamir~\cite{perles} studied automata with behavior determined by an input suffix of bounded length. Equation~\eqref{eq:history} restricts agreement to the returned fields of two successful executions. It leaves hidden state and fault choices unconstrained. It is a property of pairs of executions in the sense of Clarkson and Schneider~\cite{hyperproperties}. Two finite successful traces suffice to witness a violation.
 
 Persistent instances and named pins are familiar to programmers of industrial function blocks~\cite{fb}. Clockwing's restrictions on aliasing, invocation count and conditional execution simplify ownership and cost arguments. A reusable block may not start a communication transaction, wait for a resource or decide at runtime how many instances to create. Timed C~\cite{timedc} provides explicit timing primitives in a C extension and retargets the source to execution platforms. We instead choose a restricted language in which bounded control flow and storage permit complete expansion for a small guest. The principal cost of this choice is code size.
 
@@ -1825,7 +1956,7 @@ Clockwing uses Rust for parsing, diagnostics and the bounded native kernel. Its 
 
 Real-time calculus and compositional scheduling use service descriptions to reason about delays and component interfaces~\cite{rtc,shin}. The sliding contract in~\eqref{eq:supply} is a specific service assumption. It should not be substituted for an aligned periodic resource model without a proof. Periodic offset scheduling has been studied with applications including aircraft control~\cite{schedule}. We use a fixed placement and pairwise separation. We make no optimality claim about the number of processors or utilization.
 
-Prosa, abstract response-time analysis and POET demonstrate the value of independently checkable response bounds for workload descriptions~\cite{arta,poet}. Ladeira et al.~\cite{ladeira} study the assignment of offsets for FIFO telemetry. We take offsets as given and use the direction of each release separation to bound remaining work. Our FIFO criterion uses at most one charge per stream, justified by the minimum gap. This avoids a general busy-window search at the cost of rejecting workloads with more than one outstanding job from a handler. The emphasis here is the connection between source bytes, guest behavior at an internal clock read, queue occupancy and handoff. Work on cause-effect chains also distinguishes response from data age in distributed systems~\cite{age}. A bound on one job's completion is only a component of such an analysis.
+Prosa, abstract response-time analysis and POET demonstrate the value of independently checkable response bounds for workload descriptions~\cite{arta,poet}. Ladeira et al.~\cite{ladeira} study the assignment of offsets for FIFO telemetry. We take offsets as given and use the direction of each release separation to bound remaining work. Our FIFO criterion uses at most one charge per stream, justified by the minimum gap. This avoids a general busy-window search at the cost of rejecting workloads with more than one outstanding job from a handler. The emphasis here is the connection between source bytes, guest behavior at an internal clock read, queue occupancy and handoff. Work on cause-effect chains also distinguishes response from data age in distributed systems~\cite{age}. A bound on one job's completion is only a component of such an analysis. G\"unzel et al.~\cite{ageequivalence} relate maximum reaction time and maximum data age using partitioned job chains. The distinction in Section~\ref{sec:histage} is between the ages of two inputs to \emph{one} output. Our witness does not compare the two chain metrics.
 
 \section{Limitations and threats to validity}
 
@@ -1836,7 +1967,7 @@ An omitted postcondition can leave a faulty implementation admissible. A misplac
 The Lean kernel, axioms, mathematical definitions, trusted review scripts, loading and execution environment remain critical. A proof about a restricted byte interpreter does not certify a production WebAssembly engine or every output of Rust or LLVM. Timeouts and conservative intervals can reject useful programs. Replaying a large proof consumes resources outside the real-time path.
 
 \paragraph{Execution model}
-Periodic and sporadic streams can share one FIFO queue. The proof does not cover mixing reserved slots with that queue. A missed periodic release violates a premise even when every dispatched job is on time. The negative FIFO check uses dispatch alone and is incomplete for positive service demands. Minimum gaps permit irregular arrival times, but bursts violating the gap, migration, suspension during the charged stages, unpriced blocking, power loss and arbitrary device faults are outside the respective assumptions. The age guarantee requires trustworthy metadata. The processor hypothesis and prices have not been established for a particular target. The overrun construction demonstrates a possible trace in the stated model. It makes no prediction about how often physical hardware will realize that trace.
+Periodic and sporadic streams can share one FIFO queue. The proof does not cover mixing reserved slots with that queue. A missed periodic release violates a premise even when every dispatched job is on time. The negative FIFO check uses dispatch alone and is incomplete for positive service demands. Minimum gaps permit irregular arrival times, but bursts violating the gap, migration, suspension during the charged stages, unpriced blocking, power loss and arbitrary device faults are outside the respective assumptions. The age guarantee requires trustworthy metadata. The processor hypothesis and prices have not been established for a particular target. The overrun construction demonstrates a possible trace in the stated model. It makes no prediction about how often physical hardware will realize that trace. History analysis can retain false dependencies between correlated cells. Its conclusion about returned values requires success throughout the specified suffix. The counterexample for two input ages is application-specific.
 
 \paragraph{Evaluation}
 The examples are small and deliberately exercise particular design decisions. Their coverage does not measure productivity, usability for plant engineers, scalability to large deployments or safety integrity. Test oracles, compiler and proof library may reproduce the same conceptual mistake. The source-level counterexamples, different execution paths, fixed reviewer and independent event calendar reduce some of these risks without eliminating them.
@@ -1927,6 +2058,26 @@ python tools/review_system.py --events \
 \end{verbatim}
 \end{source}
 
+To recheck a stateful example, run the following. The two trace files have identical current bytes. The external proof checks the distinct older bytes, the original threshold and the changed implementation. The last command checks a separate processor deployment.
+\begin{source}
+\begin{verbatim}
+p=projects/trend
+./clockwing verify "$p/difference.cw"
+./clockwing route "$p/trend.route" \
+    --check "$p/generated/Route.lean"
+./clockwing route "$p/trend.route" \
+    --lineage "$p/first.trace"
+./clockwing route "$p/trend.route" \
+    --lineage "$p/second.trace"
+python "$p/check.py" --cli ./clockwing --proof
+python tools/test_retention.py --kit
+node research/retention.mjs --kit --check
+node research/lineage.mjs --kit --check
+python tools/review_system.py \
+    "$p/shared.cws" "$p/generated"
+\end{verbatim}
+\end{source}
+
 The following scripts reproduce the finite experiments. To replay the 33 associated proofs, add \code{--verify} to the contracts script. The first command checks six application specifications and four negative theorems. Replace \code{--proof} with \code{--full} to include all function examples and the proofs about their emitted files.
 \begin{source}
 \begin{verbatim}
@@ -1958,12 +2109,12 @@ The replay study uses the packaged command line and browser compiler. The separa
 
 \section{Conclusion}
 
-A programmer can write and verify a Clockwing function before deciding how it will be released. Checking that a program meets its specification leaves open which other answers the specification permits. A violation in an arbitrary declared state may have no corresponding run. When one exists, a checked sequence can preserve the evidence through diagnosis and repair. Deployment adds a different obligation. Every required response, including a fallback, must reach its stated endpoint on time. For two restricted scheduling disciplines we connect that claim to particular source and guest files under explicit execution and service assumptions. In a mixed queue, known release phases can reduce interference, while dispatch alone can refute a deadline guarantee. The one-nanosecond counterexample shows how a missing fault path can change the conclusion. Justifying these assumptions for an actual host and device path remains the central engineering task in a physical deployment.
+A programmer can write and verify a Clockwing function before deciding how it will be released. Checking that a program meets its specification leaves open which other answers the specification permits. A violation in an arbitrary declared state may have no corresponding run. When one exists, a checked sequence can preserve the evidence through diagnosis and repair. A history clause constrains how far into the past a return may depend on arguments. Translating that count into a sample age requires the release and communication model. Deployment adds a different obligation. Every required response, including a fallback, must reach its stated endpoint on time. For two restricted scheduling disciplines we connect that claim to particular source and guest files under explicit execution and service assumptions. In a mixed queue, known release phases can reduce interference, while dispatch alone can refute a deadline guarantee. The one-nanosecond counterexample shows how a missing fault path can change the conclusion. Justifying these assumptions for an actual host and device path remains the central engineering task in a physical deployment.
 
 \section*{Availability and disclosure}
 The language guide and workbench are at \url{https://ox24.github.io/clockwing/}. The source and release archives are at \url{https://github.com/Ox24/clockwing}. This independent preprint has not been peer reviewed. OpenAI Codex assisted with research, design, implementation, proofs, experiments, figures and writing. No safety certification is claimed.
 
-\IEEEtriggeratref{43}
+\IEEEtriggeratref{34}
 \bibliographystyle{IEEEtran}
 \bibliography{references,refinement,language,citation,route-citation,timer-citation,refinement-citation,guard-citation,latch-citation}
 \end{document}
