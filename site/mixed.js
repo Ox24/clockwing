@@ -244,7 +244,7 @@
       const script=negative?engine.witness(manifest,files,input,true):engine.mixed(manifest,files,true);
       if(!script.ok)throw Error(script.text);
       const instructions=[
-        "Clockwing 0.8.6 · "+(negative?"Deadline counterexample":"Mixed workload"),
+        "Clockwing 0.8.7 · "+(negative?"Deadline counterexample":"Mixed workload"),
         "Research preview. Use simulated I/O only. Run code at your own risk.",
         "The browser generated a proposal. It did not execute Lean or measure hardware.",
         "Use a trusted CLI and fixed reviewer. Never run downloaded proof scripts.",

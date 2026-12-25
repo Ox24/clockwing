@@ -21,7 +21,7 @@ UNITS = {"units/" + n for n in ("program.cwp", "types.cw", "storage.cw", "mailbo
 
 
 def check(key, full):
-    project, backup = key not in ("checked", "restart", "delay", "rolling"), key in ("unfinished","starter")
+    project, backup = key not in ("checked", "restart", "delay", "rolling", "pulse"), key in ("unfinished","starter")
     starter = key in ("starter","starter-proof")
     src = "units/program.cwp" if project else "program.cw"
     expected = FILES | (UNITS if project else {src})
@@ -81,12 +81,12 @@ def check(key, full):
                 assert b"sporadic 900us" in z.read("units/arrival.cw")
             run(CLI, "link", src, "independent.cw")
             assert (folder / "independent.cw").read_bytes() == z.read("linked.cw")
-        elif key in ("delay","restart","rolling"):
+        elif key in ("delay","restart","rolling","pulse"):
             example = ROOT / "projects" / key
             assert z.read(src) == (example/(key+".cw")).read_bytes()
             assert z.read("cases.cwt").rstrip() == (example/(key+".cwt")).read_bytes().rstrip()
             expected = {"delay": b"76 us / 150 us", "restart": b"222 us / 250 us",
-                        "rolling": b"126 us / 126 us"}[key]
+                        "rolling": b"126 us / 126 us","pulse": b"146 us / 146 us"}[key]
             assert expected in z.read("report.txt")
         else:
             assert b"deadline 94us" in z.read(src)
@@ -100,7 +100,7 @@ def check(key, full):
         assert run(CLI, "wasm", src, "profile.host") == z.read("program.wasm")
         assert b"functional calls only" in run(CLI, "test", src, "cases.cwt")
         replay = run(CLI, "simulate", src, "profile.host", "run.cwr")
-        needle = {"rolling": b"Sequence (fallback, state reset)", "delay": b"Ok \xc2\xb7 27", "restart": b"Late (fallback, state reset)",
+        needle = {"pulse": b"energy: 131072, peak: 32768","rolling": b"Sequence (fallback, state reset)", "delay": b"Ok \xc2\xb7 27", "restart": b"Late (fallback, state reset)",
                   "features": b"travel: 510"}.get(key)
         assert (needle or (b"65535" if starter else b"some(95)" if project else b"Ok \xc2\xb7 -2")) in replay
         attest = (CLI, "attest", src, "profile.host", "program.wasm")
@@ -134,5 +134,5 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--full", action="store_true")
     args = parser.parse_args()
-    for kind in ("starter", "starter-proof", "unfinished", "checked", "project", "features", "delay", "restart", "rolling"):
+    for kind in ("starter", "starter-proof", "unfinished", "checked", "project", "features", "delay", "restart", "rolling", "pulse"):
         check(kind, args.full)

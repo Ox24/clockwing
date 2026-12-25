@@ -32,7 +32,7 @@
     },
     {
       "name": "storage.type.clockwing",
-      "match": "\\b(?:fn|struct|enum|type|const|var|state|let|entry|test|task|block|input|output|use|step)\\b"
+      "match": "\\b(?:shared(?=\\s+fn\\b)|fn|struct|enum|type|const|var|state|let|entry|test|task|block|input|output|use|step)\\b"
     },
     {
       "name": "keyword.other.activation.clockwing",

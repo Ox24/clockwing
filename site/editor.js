@@ -26,6 +26,8 @@
     ui("regression").hidden=true;
     ui("trace").setAttribute("aria-expanded","false");
     ui("stepper").hidden=true;
+    ui("slotPanel").hidden=true;
+    ui("ir").setAttribute("aria-expanded","false");
     ui("outline").hidden=true;
     ui("check").setAttribute("aria-expanded","false");
     members=[];
@@ -320,6 +322,9 @@
     if (active==="window" && !draft.edited && currentPanel==="calls") {
       action("explore");return;
     }
+    if (first && new URLSearchParams(location.search).get("panel")==="ir") {
+      action("ir"); return;
+    }
     if (first && new URLSearchParams(location.search).get("panel")==="functions") {
       action("check"); return;
     }
@@ -410,6 +415,74 @@
     status("Call appended",m.call,"waiting",stamped?
       "This list contains timing stamps. To call a helper, first remove the stamps and use Run calls.":
       "Edit the arguments, then use Run calls. The template checks types only and may fail a precondition.");
+  }
+  // Names and source positions are navigation aids. The generated proof
+  // checks the complete assignment of requests to retained slots.
+  function instructions(listing,table) {
+    const [header,...lines]=table.trimEnd().split("\n");
+    if (header!=="request\tslot\tfirst\tsource\tcall\tfunction\tinstruction" || !lines.length)
+      throw Error("No register assignment for this entry.");
+    const slots=new Map();
+    const rows=lines.map((l,i)=>{
+      const [id,slot,first,line,call,name,op]=l.split("\t");
+      if (!slots.has(slot)) slots.set(slot,i);
+      if (i!==+id || slots.get(slot)!==+first || !op || !name || !(+line>0) || !(+call>0))
+        throw Error("Invalid register assignment at request "+i);
+      return {id:i,slot:+slot,first:+first,line:+line,call:+call,name,op};
+    });
+    const retained=slots.size;
+    status(rows.length+" requests → "+retained+" instructions","","ok",
+      "Requests and registers start at 0. Verify the register assignment locally with clockwing verify FILE. The editor has only compiled the entry.");
+    const choices=ui("slotFilter"), position=ui("slotPosition");
+    choices.replaceChildren();
+    const groups=new Map();
+    const group=(key,label,test)=>{
+      const items=rows.filter(test);
+      if (!items.length) return;
+      option(choices,key,label+" · "+items.length);
+      groups.set(key,items);
+    };
+    group("reuse","Reused values",r=>r.first!==r.id);
+    group("all","All requests",()=>true);
+    group("checks","Explicit checks",r=>/^(Require|Assert|Ensure)\(/.test(r.op));
+    group("writes","Writes",r=>/^(Write|Next)\(/.test(r.op));
+    function link(id,label,line) {
+      const loc=traceLocation(line);
+      const button=ui(id);
+      button.textContent=label+" "+(draft.manifests?loc.path+" · ":"")+"line "+loc.row+" ↗";
+      button.onclick=()=>{mark=loc; showLocation(); paint();};
+    }
+    function render(index) {
+      const chosen=groups.get(choices.value);
+      const j=Math.max(0,Math.min(index,chosen.length-1)), r=chosen[j], prior=rows[r.first];
+      const duplicate=r.first!==r.id;
+      ui("slotCount").textContent=(j+1)+" of "+chosen.length;
+      position.max=chosen.length; position.value=j+1; position.disabled=chosen.length===1;
+      ui("prevSlot").disabled=j===0; ui("nextSlot").disabled=j===chosen.length-1;
+      ui("logical").textContent="Request "+r.id;
+      ui("retained").textContent="Register "+r.slot;
+      ui("slotOp").textContent=r.name+"\n"+r.op;
+      link("slotSource","Source",r.line);
+      ui("slotCall").hidden=r.call===r.line;
+      if(r.call!==r.line)link("slotCall","Call",r.call);
+      ui("slotFirst").hidden=!duplicate;
+      if(duplicate)link("slotFirst","First use",prior.call===r.call?prior.line:prior.call);
+      ui("slotNote").textContent=duplicate
+        ?"Request "+r.id+" uses the value that request "+r.first+" stored in register "+r.slot+"."
+        :/^(Assert|Require|Ensure|Write|Next)\(/.test(r.op)
+        ?"This check or write keeps its own instruction at every occurrence."
+        :"This request produces a new register. Its cost counts towards the deadline.";
+    }
+    choices.onchange=()=>render(0);
+    position.oninput=()=>render(+position.value-1);
+    ui("prevSlot").onclick=()=>render(+position.value-2);
+    ui("nextSlot").onclick=()=>render(+position.value);
+    ui("saveSlots").onclick=()=>save("clockwing-registers.tsv",table.trimEnd()+"\n","text/tab-separated-values;charset=utf-8");
+    ui("fullListing").open=false;
+    ui("irText").textContent=listing;
+    ui("slotPanel").hidden=false;
+    ui("ir").setAttribute("aria-expanded","true");
+    render(0);
   }
   function timing(source) {
     const r=engine.evaluate(0,source,draft.host);
@@ -561,7 +634,7 @@
           } else exploration(result,source);
           break;
         }
-        case "ir": status("Intermediate representation",get(4)); break;
+        case "ir": instructions(get(4),get(60)); break;
         case "time": timing(source); break;
         case "compare": compare(source); break;
         case "finite": {
@@ -731,6 +804,8 @@
     add("delay",single("delay",data.delay));
     add("restart",single("restart",data.restart));
     add("rolling",single("rolling",data.rolling));
+    add("pulse",single("pulse",data.pulse));
+    add("windows",single("windows",data.windows));
     add("page",single("page",{
       name:"Buffer selection",source:data.page,tests:"test switches { expect select_page(true) == 1; expect select_page(true) == 0; }\n",
       calls:["select_page(true)","select_page(true)","select_page(false)"],results:["1","0","0"],

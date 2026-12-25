@@ -100,7 +100,21 @@ def asset():
                "calls": (rolling_dir / "rolling.cwr").read_text(encoding="utf-8").splitlines(),
                "results": ["17"]}
     page = (rolling_dir / "page.cw").read_text(encoding="utf-8")
-    bundle = {"rolling": rolling, "page": page, "restart": restart, "delay": delay, "trend": trend, "features": features, "window":window, "programs": programs, "mailbox": mailbox, "events":events, "starter": starter,
+    pulse_dir = ROOT / "projects/pulse"
+    def pulse_asset(name, title, about, calls, answer):
+        return {"name": title, "about": about,
+                "source": (pulse_dir / f"{name}.cw").read_text(encoding="utf-8"),
+                "tests": (pulse_dir / f"{name}.cwt").read_text(encoding="utf-8"),
+                "calls": calls, "results": [answer]}
+    pulse = pulse_asset("pulse", "Pulse detector",
+        "Two functions compute power for the same samples. Open View IR to follow a reused value. Remove shared and check the same deadline again.",
+        ["detect([0; 4], [3, 0, 4, 0])", "detect([3, -3, 0, 0], [4, -4, 0, 0])"],
+        "Pulse { energy: 25, peak: 16, burst: true }")
+    pulse["script"] = (pulse_dir / "pulse.cwr").read_text(encoding="utf-8").strip()
+    windows = pulse_asset("windows", "Sliding windows",
+        "Eight overlapping windows use fifteen complex samples. See which products are shared and which assertions execute for each window.",
+        ["windows([1; 15], [2; 15])","windows([-128; 15], [-128; 15])"],"[40; 8]")
+    bundle = {"pulse": pulse, "windows": windows, "rolling": rolling, "page": page, "restart": restart, "delay": delay, "trend": trend, "features": features, "window":window, "programs": programs, "mailbox": mailbox, "events":events, "starter": starter,
               "host": (ROOT / HOST).read_text(encoding="utf-8")}
     return ("window.ClockwingPrograms=" + json.dumps(bundle) + ";\n").encode()
 

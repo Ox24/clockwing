@@ -28,7 +28,7 @@
 <main id="main">
 <section class="opening wrap">
   <div>
-    <p class="eyebrow"><span class="dot"></span> <span class="version-brand">Clockwing &nbsp; / &nbsp; </span>Research preview 0.8.6</p>
+    <p class="eyebrow"><span class="dot"></span> <span class="version-brand">Clockwing &nbsp; / &nbsp; </span>Research preview 0.8.7</p>
     <h1>A programming language for hard <span>real-time</span> systems</h1>
     <p class="intro">Write a function. Specify which results it may return and when they must arrive. Clockwing compiles your program to WebAssembly and generates proofs for Lean to check.</p>
     <div class="actions">
@@ -173,6 +173,35 @@ entry summarize[3] every 2ms deadline 200us
     fallback Features { peak: 0, travel: 0 };</pre>
     </div>
   </div>
+  <div class="pair examples construction" id="sharing">
+    <div>
+      <h3>Reuse a calculation and verify the result</h3>
+      <p>The energy and peak functions both need the power of each complex sample. Mark <code>power</code> as a <code>shared fn</code> to let the compiler reuse a value when the operands, branch condition and state owner agree.</p>
+      <p>The detector uses 58 instructions instead of 82. All eight assertions still run. With the example host prices the response bound drops from 194 to 146 µs, exactly the declared deadline.</p>
+      <p>In the editor, request 39 reads register 8. Follow <strong>First use</strong> to the calculation in <code>energy</code>. Lean checks the register assignment, the returned values and the location of the first failed check.</p>
+      <div class="more"><a href="editor.html?example=pulse&amp;panel=ir">Inspect the registers →</a><a href="editor.html?example=pulse&amp;panel=timing">Check the deadline →</a><a href="https://github.com/Ox24/clockwing/blob/main/docs/sharing.md">Read the proof guide ↗</a><a href="clockwing-language.pdf#page=12">Theorem 1, p. 12 ↗</a></div>
+    </div>
+    <div class="source">
+      <div class="filebar"><span>pulse.cw · Frames</span><a href="editor.html?example=pulse">Open detector ↗</a></div>
+      <pre class="tokens" id="shared-source" tabindex="0">module Frames {
+    shared fn power(i: i8, q: i8) -&gt; int[0..=32768] {
+        let p = i * i + q * q;
+        assert p &gt;= 0;
+        return p;
+    }
+
+    export fn energy(xs: [i8; 4], ys: [i8; 4]) -&gt; int[0..=131072] {
+        return sum k in 0..4 { power(xs[k], ys[k]) };
+    }
+
+    export fn peak(xs: [i8; 4], ys: [i8; 4]) -&gt; int[0..=32768] {
+        var largest = 0;
+        for k in 0..4 { largest = max(largest, power(xs[k], ys[k])); }
+        return largest;
+    }
+}</pre>
+    </div>
+  </div>
   <div class="more"><a href="https://github.com/Ox24/clockwing/blob/main/docs/functions.md">Programming guide ↗</a><a href="https://github.com/Ox24/clockwing/blob/main/docs/syntax.md">Grammar ↗</a><a href="editor.html?example=center&amp;panel=functions">Inspect functions by size →</a><a href="editor.html?example=mailbox">Multi-file project →</a><a href="https://github.com/Ox24/clockwing/tree/main/editors/vscode">VS Code extension ↗</a></div>
 </section>
 <section class="chapter wrap" id="proof">
@@ -295,8 +324,8 @@ recent = bit;</pre>
   <h2>Clockwing language paper</h2>
   <div class="publication">
     <div><h3><a href="clockwing-language.pdf">A Programming Language for Real-Time Systems with Machine-Checked Deadline Contracts</a></h3>
-      <p class="small">Timur Tasci · Independent research preprint · Version 0.8.6</p>
-      <p>The paper presents the language, its execution semantics and the evidence required for a hard deadline. It covers functional correctness, state invariants, replayable counterexamples, data dependencies, verification of the delivered WebAssembly and scheduling for periodic and sporadic work.</p></div>
+      <p class="small">Timur Tasci · Independent research preprint · Version 0.8.7</p>
+      <p>The paper presents the language, its execution semantics and the evidence required for a hard deadline. It covers functional correctness, checked register reuse, state invariants, replayable counterexamples, data dependencies, verification of the delivered WebAssembly and scheduling for periodic and sporadic work.</p></div>
     <div><a class="button" href="clockwing-language.pdf">Read paper ↗</a>
       <a href="language-citation.bib">BibTeX ↓</a>
       <a href="https://github.com/Ox24/clockwing/tree/main/paper">Reproduce the results ↗</a></div>
@@ -315,5 +344,5 @@ recent = bit;</pre>
   <aside class="notice"><strong>Research software.</strong> The examples run without a real-time kernel. Hardware timing, live EtherCAT operation and machine safety have not been validated.</aside>
 </section>
 </main>
-<footer><div class="wrap row"><a href="https://ox24.github.io/">← Timur Tasci · Independent research</a><span>Clockwing 0.8.6</span></div></footer>
+<footer><div class="wrap row"><a href="https://ox24.github.io/">← Timur Tasci · Independent research</a><span>Clockwing 0.8.7</span></div></footer>
 </body></html>

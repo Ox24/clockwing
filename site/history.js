@@ -137,7 +137,7 @@
     if(ui("archive").disabled)return;
     const script=checked(engine.route(route,files,"certificate"));
     const readme=[
-      "Clockwing 0.8.6 · History contracts and data age",
+      "Clockwing 0.8.7 · History contracts and data age",
       "Research preview. Use simulated I/O only. Run code at your own risk.",
       "The browser generated a proposal. It did not run Lean or measure hardware.",
       "The compiler checks the original files. The route theorem covers the resulting model.",

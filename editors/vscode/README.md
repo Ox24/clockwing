@@ -12,6 +12,8 @@ Use `module` to define a public function and `import` to give it a local name. H
 
 The `accept` snippet creates a test call that must succeed. It does not specify a return value. Use `expect` for an exact value. [Save a counterexample](https://github.com/Ox24/clockwing/tree/main/projects/window) with `clockwing explore FILE --save-case NEW.cwt` and replay it with `clockwing test FILE NEW.cwt`.
 
+The `shared` snippet inserts a pure function. To follow its register assignment, use `clockwing ir FILE --slots` or open the [register example](https://ox24.github.io/clockwing/editor.html?example=pulse&panel=ir).
+
 ## Compiler diagnostics
 
 Install the native Clockwing kit and place `clockwing` on the path used by VS Code. For proof checking also install the Lean and Z3 versions listed in the [build instructions](https://github.com/Ox24/clockwing#build-and-reproduce).
