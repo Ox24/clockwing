@@ -7,7 +7,7 @@
 \DisableLigatures{encoding=T1,family=pcr}
 \usepackage[hidelinks]{hyperref}
 \hypersetup{pdftitle={Clockwing. A Programming Language for Real-Time Systems with Machine-Checked Deadline Contracts},
- pdfauthor={Timur Tasci},pdfsubject={Independent research preprint, Clockwing 0.8.5},
+ pdfauthor={Timur Tasci},pdfsubject={Independent research preprint, Clockwing 0.8.6},
  pdfkeywords={programming languages, hard real time, contracts, embedded systems, Lean, WebAssembly, temporal isolation}}
 \urlstyle{same}
 \makeatletter
@@ -35,12 +35,12 @@
 with Machine-Checked Deadline Contracts}
 \author{\IEEEauthorblockN{Timur Tasci}
 \IEEEauthorblockA{Independent Researcher\\
-Research preprint \enspace$\cdot$\enspace Version 0.8.5 \enspace$\cdot$\enspace 25 December 2026}}
+Research preprint \enspace$\cdot$\enspace Version 0.8.6 \enspace$\cdot$\enspace 25 December 2026}}
 \begin{document}
 \maketitle
 
 \begin{abstract}
-We present Clockwing, a small programming language for computations with hard deadlines. Programmers define functions over bounded values, combine stateful instances and specify results independently of release policy. A Rust compiler emits a fixed-memory WebAssembly module. A separate Lean reader reconstructs the program from source bytes. We check functional obligations, characterize the freedom left by the specification and validate the particular module against the reconstructed program. A history contract bounds how many preceding successful calls can affect a return. In a distributed example two executions receive the same newest sample yet produce opposite answers because of a sample taken 1,978\us{} before handoff. We derive conditional deadline guarantees for periodic reservations and for a FIFO queue shared by periodic and sporadic jobs. A separate check verifies when an allowed dispatch order forces a deadline miss. A fault-path example gives a machine-checked violation after a one-nanosecond increase in a single cost. For edit distance we prove minimality and exhibit an implementation that satisfies the local clauses yet returns the wrong distance. In a complete family of 4,374 three-state programs, 3,618 contract violations admit an executable test from initialization. The other 756 require unreachable states. Across nineteen programs, 950,000 executions agree with independent functional oracles. These experiments test the implementation. A hard deadline on physical equipment additionally requires justified bounds for its host, processor and communication path.
+We present Clockwing, a programming language for computations with hard deadlines. Programmers define bounded functions, stateful instances and their contracts independently of release policy. A Rust compiler emits a fixed-memory WebAssembly module. A separate Lean reader reconstructs the computation from source bytes. We check conformance, examine which results a specification leaves open and validate the particular module. A proof connects declared state invariants to the published memory of the decoded module after every finite sequence of host calls, including resets. A second contract bounds how many earlier inputs may affect a return. In a distributed example two executions receive the same newest sample yet produce opposite answers because of a sample taken 1,978\us{} before handoff. We derive conditional deadline guarantees for periodic reservations and FIFO service shared by periodic and sporadic jobs. A separate witness can establish that a dispatch order forces a deadline miss. In a fault-path example a one-nanosecond increase in a single cost changes the result. Among 2,916 state predicates on three-state programs, 90 hold from initialization but fail the one-step induction test. Across nineteen programs, 950,000 executions agree with independent functional oracles. These experiments test the implementation. A hard deadline on physical equipment additionally requires justified bounds for its host, processor and communication path.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -59,7 +59,7 @@ The distinction matters in systems code. A function might be called in isolation
 
 We separate four artifacts. A \emph{module} defines computations, types and contracts. An optional \emph{entry} selects a function, release discipline, output on fault and relative deadline. A \emph{profile} supplies host assumptions. A \emph{manifest} specifies a joint scheduling problem. This separation lets a programmer test and verify a library before choosing a target, then revisit the deployment without rewriting the algorithm.
 
-Our first contribution is a bounded imperative language with explicit state instances, checked control flow and a transaction boundary. We give a source-level method for checking both conformance and determinacy, including the distinction between an absent value and its unused representation. We also give a checkable negative result. A test can refute the library claim from an initialized state, even when reaching the violation requires several successful calls. We also check a relational contract on earlier arguments and exhibit a pair of executions that distinguishes local freshness from the age of a retained input. Second, an independent reader and a file-specific Lean proof connect the source, profile and exact guest bytes. Third, we extend the guest evidence to hard handoff bounds for periodic reservations and FIFO service. For a queue shared by periodic and sporadic jobs, we bound the work that can remain from an earlier release. A separate witness can refute the deadline claim. We exhibit both a dispatch order that forces lateness and a fault path whose omission changes the admission decision.
+Our first contribution is a bounded imperative language with explicit state instances, checked control flow and a transaction boundary. We give a source-level method for checking both conformance and determinacy, including the distinction between an absent value and its unused representation. We prove state predicates from initialization through arbitrary call sequences, including resets. We give a checkable negative result. A test can refute the library claim from an initialized state, even when reaching the violation requires several successful calls. We check a relational contract on earlier arguments and exhibit a pair of executions that distinguishes local freshness from the age of a retained input. Second, an independent reader and a file-specific Lean proof connect the source, profile and exact guest bytes. Third, we extend the guest evidence to hard handoff bounds for periodic reservations and FIFO service. For a queue shared by periodic and sporadic jobs, we bound the work that can remain from an earlier release. A separate witness can refute the deadline claim. We exhibit both a dispatch order that forces lateness and a fault path whose omission changes the admission decision.
 
 We use established methods including interval analysis, synchronous state updates, translation validation and response-time analysis. Section~\ref{sec:related} places the design in that context. The implementation and reproduction data accompany the paper~\cite{artifact08}.
 
@@ -443,6 +443,51 @@ entry motion every 1ms deadline 150us
 Within the body, assignments take effect in source order. In a postcondition an unqualified state name denotes the old value, and \code{after} denotes its candidate successor. A parent can name a direct child's result without naming that child's private storage. Both steps occur once per successful invocation. Each is a top-level binding before any potential early return. A fault resets the entire instance tree. Section~\ref{sec:semantics} specifies what becomes visible at the module boundary.
 
 Starting from zero, the points $(5,-3)$ and $(4,3)$ yield $(5,-3)$ and $(-1,6)$. A shared history would already give a wrong answer at the first point. A \code{.cwt} test groups calls that share history. Each group starts fresh. An \code{expect} compares a returned value structurally. A \code{refuse} requires a failed precondition. A parse error or arithmetic error cannot pass as an expected refusal.
+
+\subsection{Relationships between persistent values}
+\label{sec:rolling}
+
+The cost of a sliding sum suggests storing a running total. Updating it takes one subtraction and one addition. Its declared range alone permits a total of zero together with an outgoing sample of 255. Subtracting that sample could make the new value negative. The following program records the relationship that makes the subtraction safe.
+
+\begin{source}
+\begin{verbatim}
+fn rolling[N in 2..=4](sample: u8)
+    -> int[0..=(255 * N)]
+    ensures {
+        result == sample
+            + sum i in 0..(N - 1) { samples[i] }
+    }
+    ensures { after(total) == result }
+    ensures { after(samples)[0] == sample }
+    ensures { all i in 1..N {
+        after(samples)[i] == samples[i - 1]
+    } }
+{
+    state samples: [u8; N] = [0; N];
+    state total: int[0..=(255 * N)] = 0;
+    invariant {
+        total == sum i in 0..N { samples[i] }
+    }
+
+    let updated = total - samples[N - 1] + sample;
+    let capacity = 255 * N;
+    assert updated >= 0 && updated <= capacity;
+    total = updated;
+    for i in 1..N {
+        samples[N - i] = samples[N - i - 1];
+    }
+    samples[0] = sample;
+    return total;
+}
+
+entry rolling[4] every 500us deadline 126us
+    fallback 0;
+\end{verbatim}
+\end{source}
+
+Each \code{invariant} is a Boolean expression over the function's own cells. It may use constants, size parameters and built-in operations. It cannot depend on the caller's arguments, other functions or body locals. Multiple clauses form a conjunction. An owner may temporarily break that conjunction. After the assignment to \code{total}, for example, the array still belongs to the previous call. The obligation concerns the final values of both variables.
+
+For $N=4$ and samples $17,255,10,57,23$, the last two replies are 339 and 345. If the fourth call is late, the last two replies are instead the fallback 0 and the fresh sum 23. The shift and result clauses specify which values to keep. Clearing both the array and the total would satisfy their invariant and compute the wrong function.
 
 \subsection{A bound on prior inputs}
 
@@ -1114,6 +1159,34 @@ The quantitative component counts the operations actually visited in this model.
 
 The module definition is deliberately small. The interpreter, byte decoder and counting convention are part of the mathematical specification. The proof concerns this semantics. Establishing agreement with a particular WebAssembly engine, instruction selection and a physical memory system requires additional evidence. The binary format and the scope of broader mechanizations are documented in~\cite{wasmspec,watt}.
 
+\subsection{An invariant of the published state}
+\label{sec:statethm}
+
+For a function image $P$, let $J_P(s)$ be the conjunction of its state predicates, including one copy per nested instance. Let $D_P(a,s)$ denote the full entry domain on argument $a$ and store $s$. This domain includes $J_P(s)$. Writing $U_P$ for the simultaneous update and $s_0$ for an initialized store, the two obligations are
+\begin{align}
+  &J_P(s_0), \label{eq:initstate}\\
+  &\forall a,s.\quad D_P(a,s) \Rightarrow J_P(U_P(a,s)). \label{eq:stepstate}
+\end{align}
+There is no need to identify the exact set of reachable states. A predicate true on that set may still fail~\eqref{eq:stepstate}. It then needs a stronger inductive argument. Precondition feasibility for every reachable store is a separate progress question.
+
+The front ends lower each declaration to two computations. The first ends in a requirement over old cells. The second ends in a guarantee over staged writes. Both are present in the costed program. A successful general proof of~\eqref{eq:vc} alone would allow an error where the two predicates differ. A second check connects the expressions and the cells that ultimately receive the writes.
+
+\begin{theorem}[Persistent state]
+\label{thm:state}
+For a checked library with matching pairs of predicates, every store reachable by finitely many admitted calls and resets satisfies $J_P$ for its image $P$. For a selected entry with a verified plan, certified guest and successful storage checks, $J_P$ holds in the published memory of the decoded module after every finite list of calls in the module semantics.
+\end{theorem}
+\begin{IEEEproof}
+Project the register computation at each marked check to an expression over cell indices, literal values, unary and binary operations and selections. In the entry projection an old read becomes a cell variable. In the exit projection a staged write becomes the variable for its destination. Unsupported dependencies have no expression. The checker requires both projections to exist and agree structurally. Induction over the instruction list relates evaluation of each expression to the register at its check. In particular, changing the next input cannot change the truth of an entry predicate at a given store.
+
+The library proof supplies one admissible call from initialization. Its entry predicates are true and the projection argument transports them to every seeded store and argument. For an admitted call,~\eqref{eq:vc} gives the exit predicates. A destination has only one writer. Each staged cell used by the projection therefore agrees with the corresponding value after commit. Expression equality establishes~\eqref{eq:stepstate}. Reset reuses~\eqref{eq:initstate}. Induction over these three constructors establishes the source claim. The proof appears in \code{ClockwingState.certified}.
+
+For the module, the storage check relates each referenced cell to a reset target and checks the initial predicates on the actual instantiated values. The proof relates a signed word read after a successful store to the corresponding mathematical update. It uses representability of the value, distinct destinations and the read laws for replacement in the fixed array. A failed transaction stores the reset values. Other operations, including preparation without completion, preserve the published core. Induction over module calls gives the predicate in the reference state. The file theorem transfers the result to the corresponding memory of the decoded byte list. The last step is \code{protected\_file} in \code{GuestState.lean}.
+\end{IEEEproof}
+
+The proof covers every finite prefix, including one ending between preparation and completion. Scratch values need not satisfy the predicate. The host can still withhold the next call or provide an invalid frame. Unauthorized writes to module memory lie outside the semantics.
+
+For Section~\ref{sec:rolling}, we also give a functional proof independent of the four postconditions. With a zero initial buffer and any finite byte sequence, each successful reply is the sum of the most recent four bytes, padded with zeros at the beginning. The theorem \code{Rolling.every\_history} constructs the source execution by induction. At each step the old total equals the sum of the four stored bytes. Subtracting the last leaves the first three. Adding the argument and shifting gives the next stable store. From any admissible initial context, \code{Rolling.four\_calls} gives $d+c+b+a$ for the fourth return on $a,b,c,d$. The automated \code{history 3} check refuses the same implementation because the old total feeds its successor. Reasoning about the invariant supplies the missing relation.
+
 \subsection{An independent way to review the claim}
 
 A compiler-generated proof is convenient for distribution. A reviewer also needs a way to control the statement. The tools \code{review.py} and \code{review\_system.py} accept the data files and use fixed proof scripts from a trusted checkout. They do not execute submitted Lean code. The scripts obtain proposed literals, recheck the parsing and equality goals by kernel reduction and prove the general obligations for those literals. They also exhibit a successful initial call sequence. For programs whose starting conditions exclude the default sample, a reviewer can provide a concrete witness consisting of the offset and input values.
@@ -1121,6 +1194,8 @@ A compiler-generated proof is convenient for distribution. A reviewer also needs
 The library path \code{review\_library.py} takes only the structured module or ordered project and optional examples of legal initial arguments. It checks every definition, including each specialization and any helper omitted from a deployment. By default each scalar argument starts at the in-range value nearest zero. A function requiring a nonempty packet needs a different example. The example is used only to establish non-vacuity. Safety remains universally quantified over the declared domain.
 
 The reviewer reconstructs the ordered list of images and checks that the instruction lists in the functional proof are exactly their code projections. For each image the checker verifies layout, ownership and one admitted context from the seeded state. Induction on the two aligned lists combines these facts with the universal proofs for the code to give \code{Functions.Checked}. The project theorem adds the exact source assembly equation. In a negative test an unused size violates its contract while the selected entry still passes. The library reviewer rejects it. A contradictory precondition also fails review, even though its implication would hold vacuously. From the same library theorem, \code{ReviewLibrary.retained} proves Theorem~\ref{thm:retention} for the history clauses in the original document.
+
+The two review paths check different parts of Theorem~\ref{thm:state}. The proof of \code{ReviewLibrary.invariants} covers all expanded functions. The proof of \code{Review.invariants} concerns the stored values in one executable under a given profile. If the program declares no predicates, this part of the proof establishes only the empty conjunction.
 
 The checker prints theorem identities and axiom dependencies. The wrapper checks them and records lengths and file digests. Permitted dependencies are the standard Lean principles of propositional extensionality, classical choice and quotient soundness. A proof hole, missing theorem, unexpected diagnostic or incomplete check fails review. File digests help identify the data used in a run. Within Lean the equalities concern the complete byte lists.
 
@@ -1737,6 +1812,43 @@ The native executable and browser compiler saved byte-identical tests for all 3,
 
 A separate Lean evaluator processed the source and saved test for every reachable case. It agreed on the first failed instruction. For each unreachable case it found no violation on the selected final argument alone at the seed. The latter observation by itself cannot establish unreachability. That conclusion follows from the graph argument. The batch uses ordinary evaluation. Separate proof checks instantiate Theorem~\ref{thm:reproduced} on selected cases. These counts describe the complete family, with no inference about the frequency of reachable failures in larger programs.
 
+\subsection{Induction and reachability}
+\label{sec:statestudy}
+
+We reused the 729 transition tables from Section~\ref{sec:replaystudy}, this time leaving the return value correct. For each table we declared, in turn, every subset $S$ of the three states containing the initial state 0. An oracle examined all edges from members of $S$. A separate search tried the two words of length one and four of length two. For a proper subset, a shortest path out of $S$ visits at most two distinct inside states. This makes the word search complete. A transition that leaves the set refutes induction even when its starting state is unreachable.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/language-invariants.pdf}
+\caption{Three programs that reserve page 2. A false input leaves the page unchanged. Arrows show the proposed change on a true input. In the last program, page 1 satisfies the proposed predicate but cannot be reached from page 0.}
+\label{fig:pageinv}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Classification of 2,916 state predicates}
+\label{tab:inv}
+\footnotesize
+\begin{tabular}{lrrr}
+\toprule
+$S$ & Inductive & Reachable exit & Unreachable exit only\\
+\midrule
+$\{0\}$     & 81 & 648 & 0\\
+$\{0,1\}$   & 144 & 540 & 45\\
+$\{0,2\}$   & 144 & 540 & 45\\
+$\{0,1,2\}$ & 729 & 0 & 0\\
+\midrule
+Total & 1,098 & 1,728 & 90\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The counts in Table~\ref{tab:inv} have a closed form. For $k=|S|$, each of $2k$ inside edges has $k$ allowed targets. The other edges have three. Thus $k^{2k}3^{6-2k}$ tables preserve $S$. For $k=2$ an exit can be entirely unreachable only when both edges from zero return zero. Five of the nine pairs of edges from the second allowed state include an exit. The outside state is unconstrained, giving $5\cdot9=45$ cases for each such set. The last row of Fig.~\ref{fig:pageinv} illustrates why shrinking $S$ can resolve a failure. Among the 1,728 reachable failures, 1,458 first arise after one call and 270 after two.
+
+Native and browser checks agreed on all 2,916 cases. A separate Lean evaluator read the sources, checked the transitions and replay positions and reproduced each guest encoding. This comparison uses evaluation. The general theorems and selected applications are checked separately by the proof kernel. The study also ran 58,320 guest calls. We observed 23,004 successful transactions, 13,986 postcondition failures, 17,496 invalid inputs and 3,834 late decisions. The first detected failure takes precedence over a later timing check. These totals describe the constructed family only.
+
+The rolling sums for two, three and four bytes cost 34, 41 and 48 instructions. Removing the predicate reduces those counts to 28, 33 and 38 and leaves the arithmetic assertion unproved. For four bytes the verified guest occupies 2,776 bytes and the joint path limit is 433 guest operations. The example profile charges 2\us{} per source instruction and 30\us{} for the remaining work and jitter. The bound is 126\us{}, exactly the declared deadline. Reducing the deadline by 1\us{} fails admission. At 1\us{} per instruction the bound falls to 78\us{} with identical guest bytes. Raising the price to 3\us{} instead gives 174\us{} and fails review. The byte identity test cannot substitute for checking the host assumptions.
+
 \subsection{Specification experiments}
 
 We evaluated every subset of four clauses in the full Thermal example. These clauses constrain the hot case, cold case, middle band and stored successor, respectively. For each of 16 subsets, 332 contexts and four Boolean writer assignments give 21,248 candidate rows in total. Separate enumeration, the CLI, browser and solver agree on the observed choices. We checked the two observations of each variant in Lean.
@@ -1926,6 +2038,8 @@ A reset inside a task cannot act if the task is never invoked. An independent ou
 
 Lustre supplies a synchronous dataflow account of streams and retained values~\cite{lustre}. Multi-periodic synchronous work adds explicit relationships between different rates~\cite{multiperiodic}. Giotto separates timing and communication from platform-specific scheduling~\cite{giotto}. Clockwing adopts a common snapshot and simultaneous update within a task. It permits handoff as soon as the job completes. This gives a bounded interval of physical completion times. A fixed logical output instant would need a separate buffer and publication policy. Logical execution time has its own tradeoffs between latency and determinism~\cite{optlet}.
 
+SPARK type invariants constrain a private representation at the boundary of its defining scope~\cite{sparkinvariants}. The owner can change related fields in sequence before restoring the invariant. Kind 2 checks invariant properties of synchronous programs with multiple analysis engines and can return a falsifying input trace~\cite{kind2invariants}. Clockwing places the boundary at an instance's simultaneous commit. Requiring both an entry test and a staged test increases execution cost. In exchange, the proof can relate the checks to the executed guest, including its reset behavior. A transition that invalidates induction can prompt a stronger predicate even when no trace reaches that transition.
+
 Perles, Rabin and Shamir~\cite{perles} studied automata with behavior determined by an input suffix of bounded length. Equation~\eqref{eq:history} restricts agreement to the returned fields of two successful executions. It leaves hidden state and fault choices unconstrained. It is a property of pairs of executions in the sense of Clarkson and Schneider~\cite{hyperproperties}. Two finite successful traces suffice to witness a violation.
 
 Persistent instances and named pins are familiar to programmers of industrial function blocks~\cite{fb}. Clockwing's restrictions on aliasing, invocation count and conditional execution simplify ownership and cost arguments. A reusable block may not start a communication transaction, wait for a resource or decide at runtime how many instances to create. Timed C~\cite{timedc} provides explicit timing primitives in a C extension and retargets the source to execution platforms. We instead choose a restricted language in which bounded control flow and storage permit complete expansion for a small guest. The principal cost of this choice is code size.
@@ -2058,6 +2172,15 @@ python tools/review_system.py --events \
 \end{verbatim}
 \end{source}
 
+For the sliding sum, the first test also checks the proof of the behavior on every byte history, negative cases for the correspondence of the two predicates and changes to the host file. The second command replays Table~\ref{tab:inv}.
+
+\begin{source}
+\begin{verbatim}
+python tools/test_invariants.py --kit
+node research/invariants.mjs --kit --check
+\end{verbatim}
+\end{source}
+
 To recheck a stateful example, run the following. The two trace files have identical current bytes. The external proof checks the distinct older bytes, the original threshold and the changed implementation. The last command checks a separate processor deployment.
 \begin{source}
 \begin{verbatim}
@@ -2109,7 +2232,7 @@ The replay study uses the packaged command line and browser compiler. The separa
 
 \section{Conclusion}
 
-A programmer can write and verify a Clockwing function before deciding how it will be released. Checking that a program meets its specification leaves open which other answers the specification permits. A violation in an arbitrary declared state may have no corresponding run. When one exists, a checked sequence can preserve the evidence through diagnosis and repair. A history clause constrains how far into the past a return may depend on arguments. Translating that count into a sample age requires the release and communication model. Deployment adds a different obligation. Every required response, including a fallback, must reach its stated endpoint on time. For two restricted scheduling disciplines we connect that claim to particular source and guest files under explicit execution and service assumptions. In a mixed queue, known release phases can reduce interference, while dispatch alone can refute a deadline guarantee. The one-nanosecond counterexample shows how a missing fault path can change the conclusion. Justifying these assumptions for an actual host and device path remains the central engineering task in a physical deployment.
+A programmer can write and verify a Clockwing function before deciding how it will be released. Checking that a program meets its specification leaves open which other answers the specification permits. A violation in an arbitrary declared state may have no corresponding run. When one exists, a checked sequence can preserve the evidence through diagnosis and repair. An invariant can exclude unreachable contexts once its initialization and preservation have been established. The corresponding guest theorem refers to the published storage after each prefix of host calls. A history clause constrains how far into the past a return may depend on arguments. Translating that count into a sample age requires the release and communication model. Deployment adds a different obligation. Every required response, including a fallback, must reach its stated endpoint on time. For two restricted scheduling disciplines we connect that claim to particular source and guest files under explicit execution and service assumptions. In a mixed queue, known release phases can reduce interference, while dispatch alone can refute a deadline guarantee. The one-nanosecond counterexample shows how a missing fault path can change the conclusion. Justifying these assumptions for an actual host and device path remains the central engineering task in a physical deployment.
 
 \section*{Availability and disclosure}
 The language guide and workbench are at \url{https://ox24.github.io/clockwing/}. The source and release archives are at \url{https://github.com/Ox24/clockwing}. This independent preprint has not been peer reviewed. OpenAI Codex assisted with research, design, implementation, proofs, experiments, figures and writing. No safety certification is claimed.

@@ -264,6 +264,79 @@ def arrivals(programs):
     f.c.save()
 
 
+def invariants():
+    from itertools import product
+    import re
+    data = load("invariants")
+    totals = {"inductive":0,"refuted":0,"unreachable":0}
+    depths = {1:0,2:0}
+    for record,allowed in zip(data["per_set"],({0},{0,1},{0,2},{0,1,2}),strict=True):
+        counts = dict.fromkeys(totals,0)
+        for table in product(range(3),repeat=6):
+            def edges(s):
+                return set(table[2*s:2*s+2])
+            if all(edges(s) <= allowed for s in allowed):
+                outcome = "inductive"
+            else:
+                reached = {0}
+                for depth in (1,2):
+                    reached |= set.union(*(edges(s) for s in reached))
+                    if not reached <= allowed:
+                        depths[depth] += 1
+                        outcome = "refuted"
+                        break
+                else:
+                    outcome = "unreachable"
+            counts[outcome] += 1
+        k = len(allowed)
+        assert counts["inductive"] == k**(2*k)*3**(6-2*k)
+        for key in totals:
+            assert counts[key] == record[key]
+            totals[key] += counts[key]
+    assert all(totals[key]==data[key] for key in totals)
+    assert depths=={1:data["first_call"],2:data["second_call"]}
+    assert sum(totals.values())==data["programs"]==data["lean"]==data["native"]==2916
+    assert sum(data[key] for key in ("guest_ok","guest_postcondition","invalid","late"))==58320
+    # Draw exactly the guarded assignments shown in the browser exercise.
+    base = (ROOT/"projects/rolling/page.cw").read_text(encoding="utf-8")
+    assert "invariant { active != 2 }" in base and "if flip {" in base
+    wrong = base.replace("else { 0 }","else { 2 }")
+    weak = wrong.replace("{ 1 } else","{ 0 } else")
+    f.setup("language-invariants",163)
+    f.text(0,153,"Check on pages 0 and 1",bold=True)
+    f.text(189,153,"On a flip","mid",ink,True)
+    f.line(0,146,252,146)
+    for row,(source,label,reason) in enumerate((
+        (base,"Inductive","Both edges stay inside."),
+        (wrong,"Reachable failure","Two flips propose page 2."),
+        (weak,"Unreachable exit","Page 1 has no path from 0."))):
+        y = 122-47*row
+        a,b = map(int,re.search(r"active == 0 \{ (\d) \} else \{ (\d) \}",source).groups())
+        assert (a,b)==[(1,0),(1,2),(0,2)][row]
+        f.text(0,y+3,label,bold=True)
+        f.text(0,y-10,reason,color=muted)
+        for n,x in enumerate((136,188,240)):
+            color = green if n<2 else rust
+            f.c.setStrokeColor(f.HexColor(color))
+            f.c.setLineWidth(0.9)
+            f.c.circle(x,y,9.5,stroke=1,fill=0)
+            f.text(x,y-3,n,"mid",color,True,9)
+        if a==0:
+            f.line(126,y,119,y,green,.85)
+            f.line(119,y,119,y+17,green,.85)
+            f.line(119,y+17,136,y+17,green,.85)
+            arrow(136,y+17,136,y+10,green)
+        else:
+            arrow(146,y+3,178,y+3,green)
+        if b==0:
+            arrow(178,y-3,146,y-3,green)
+        else:
+            arrow(198,y,230,y,rust)
+        if row<2:
+            f.line(0,y-23,252,y-23)
+    f.c.save()
+
+
 def history():
     import csv
     folder = ROOT/"projects/trend"
@@ -529,6 +602,8 @@ if __name__=="__main__":
     arrivals(programs)
     mixed(programs)
     history()
+    invariants()
+    print("2,916 invariant classifications and first exit depths checked")
     print("Both history witnesses matched the three program, profile and guest identities")
     print("894 mixed admissions and 106 unresolved placements checked against the calendar")
     observation()

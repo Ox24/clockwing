@@ -200,7 +200,7 @@ class Examples(unittest.TestCase):
             s = re.sub(r"//[^\n]*", "", s)
             return re.findall(r"\w+|\.\.=|==|<=|>=|!=|->|=>|\|\||&&|\.\.|\S", s)
         sources = [p for p in parts if re.search(r"^fn ", p, re.M)]
-        self.assertEqual(len(sources), 13)
+        self.assertEqual(len(sources), 14)
         signatures = next(p for p in sources if p.startswith("fn offsets[")).split("\n\n")
         master_spans = (ROOT/"programs/segments.cw").read_text(encoding="utf-8")
         original = [line for line in master_spans.splitlines() if line.startswith("fn ")]
@@ -218,12 +218,12 @@ class Examples(unittest.TestCase):
             for name, cue in (("maximum","fn maximum("), ("motion","fn motion("), ("search","fn find("),
                               ("prefix","fn prefix("), ("center","fn center["), ("credit","fn transfer("),
                               ("transpose","fn transpose["), ("edit","fn edit("),
-                              ("difference","fn difference(sample: u8")):
+                              ("rolling","fn rolling["), ("difference","fn difference(sample: u8")):
                 with self.subTest(program=name):
                     sample = next(p for p in sources if cue in p)
                     if name == "credit":
                         sample = next(p for p in sources if "fn change(" in p)+"\n"+sample
-                    folder = "projects/trend" if name == "difference" else "programs"
+                    folder = {"difference":"projects/trend","rolling":"projects/rolling"}.get(name,"programs")
                     master = ROOT/folder/(name+".cw")
                     self.assertEqual(tokens(sample), tokens(master.read_text(encoding="utf-8")))
                     path = Path(work)/(name+".cw")
@@ -523,8 +523,38 @@ class Examples(unittest.TestCase):
             if marker == "listing":
                 for doc in ("README.md","docs/history.md","docs/functions.md"):
                     self.assertIn(original,read(doc))
-        self.assertEqual(manuscript.count(r"\includegraphics"),8)
-        self.assertIn("eight vector figures",read("paper/README.md"))
+        self.assertEqual(manuscript.count(r"\includegraphics"),9)
+        self.assertIn("nine vector figures",read("paper/README.md"))
+
+    def test_state_invariants(self):
+        def read(name):
+            return (ROOT / name).read_text(encoding="utf-8")
+        data = json.loads(read("research/results/invariants.json"))
+        for key in ("native","lean","byte_comparisons"):
+            self.assertEqual(data[key],data["programs"])
+        for key in ("inductive","refuted","unreachable"):
+            self.assertEqual(sum(r[key] for r in data["per_set"]),data[key])
+        self.assertEqual(sum(data[k] for k in ("inductive","refuted","unreachable")), data["programs"])
+        self.assertEqual(data["first_call"]+data["second_call"], data["refuted"])
+        for doc in ("README.md","docs/roadmap.md","site/roadmap.html","docs/invariants.md",
+                    "paper/language.tex","research/README.md"):
+            for key in ("programs","inductive","refuted"):
+                self.assertIn(f"{data[key]:,}",read(doc), doc)
+        total = sum(data[k] for k in ("guest_ok","guest_postcondition","invalid","late"))
+        for doc in ("docs/invariants.md","paper/language.tex","research/README.md"):
+            self.assertIn(f"{total:,}",read(doc),doc)
+        for command in ("node research/invariants.mjs --kit --check",
+                        "python tools/test_invariants.py --kit"):
+            self.assertIn(command,read("paper/language.tex"))
+        page = read("site/invariants.html")
+        listed = re.search(r'<pre [^>]*id="listing"[^>]*>(.*?)</pre>',page,re.S)[1]
+        self.assertEqual(unescape(listed),read("projects/rolling/page.cw").strip())
+        for example in ("rolling","rails"):
+            self.assertIn(read(f"projects/rolling/{example}.cw").strip(),read("docs/invariants.md"))
+        self.assertIn("invariants.html",read("site/index.html"))
+        self.assertIn("invariants.html",read("site/roadmap.html"))
+        self.assertIn("theorem protected_file",read("proofs/Clockwing/GuestState.lean"))
+        self.assertIn("theorem certified",read("proofs/Invariants.lean"))
 
     def test_release_and_roadmap(self):
         def read(name):
@@ -535,7 +565,7 @@ class Examples(unittest.TestCase):
         self.assertEqual(package["version"], version)
         self.assertEqual(json.loads(read("editors/vscode/package.json"))["version"], version)
         self.assertIn(f'version: "{version}"', read("CITATION.cff").splitlines())
-        for script in ("run", "project", "events", "mixed", "history", "evidence"):
+        for script in ("run", "project", "events", "mixed", "history", "invariants", "evidence"):
             self.assertIn(version, read(f"site/{script}.js"), script)
         for name in ("index", "core", "lab", "editor", "project", "studies", "roadmap"):
             self.assertIn(version, read(f"site/{name}.html"), name)

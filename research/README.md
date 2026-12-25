@@ -1,6 +1,6 @@
 # Reproducing the Clockwing experiments
 
-## Functions, deployment and independent review in version 0.8.5
+## Functions, deployment and independent review in version 0.8.6
 
 [Paper](../output/pdf/clockwing-language.pdf) · [Language guide](../docs/functions.md) · [Proof scope](../docs/verification.md) · [Arrival model](../docs/events.md)
 
@@ -47,6 +47,19 @@ python tools/test_events_review.py
 The first fourteen commands also support `--kit` in a native archive. Retain the Rust compiler for the native comparison. For the source-reader study, [the driver](frontends.py) labels acceptance of the checked source structure. A false user assertion can be well formed. Functional validity is a separate check. [The execution driver](programs.py) builds inputs and reference responses independently with integer formulas, state transitions and fixed byte packing. It calls generated Rust natively and runs direct and Rust-compiled WebAssembly on both V8 and Wasmtime. The cases include malformed values, invalid input, sequence errors, time reversal, late and stale responses, an exact deadline and recovery after a fault. The 190,000 expected responses include 176,213 successes and 13,787 faults. Digests bind the stimuli, expected output, source and direct guest.
 
 For [FIFO arrivals](events.mjs), compare admission with independent arithmetic and replay 65,536 arrivals with both tie orders. A start at the 35,000 ns limit is admitted. Raising entry cost by 1 ns in that case makes the worst start too late. [The fixed review](results/events-review.json) checks the source, profiles, manifest, initialization and two actual modules. Its theorem quantifies over permitted arrival sequences. The test trace supplies regression evidence only.
+
+## State invariants and reachability
+
+The [state study](invariants.mjs) generates all 729 total transition functions on three states and one Boolean input. It applies the four predicates on state that include the initial value zero. Of the 2,916 programs, 1,098 satisfy the one-step induction test, 1,728 have a reachable violation, and 90 satisfy the predicate on every reachable state despite failing induction. An independent enumeration in the [figure generator](../paper/language_figures.py) reconstructs the counts. The [study record](results/invariants.json) also classifies 58,320 calls on decoded guests running in V8.
+
+```sh
+node research/invariants.mjs --kit --check
+python tools/test_invariants.py --kit
+```
+
+Omit `--kit` in a checkout after building the release compiler, the browser engine and the Lean project. The first command compares the two readings of the programs, the finite verdicts, replay locations and guest encodings. It runs the Lean evaluator on the finite cases. The second command checks the general proofs and specific applications with the kernel. It also checks that the reviewer rejects a changed guest, a host with insufficient time, a false seed and mismatched predicates. It can take several minutes. No hardware runs are involved.
+
+The [rolling sum](../projects/rolling) tests a different property. All four of the most recent bytes contribute, even though a cycle through the total defeats the structural history check. The separate [behavioral proof](../projects/rolling/Behavior.lean.inc) relates the actual program to a recomputation on arbitrary byte sequences.
 
 ## History and sample age
 

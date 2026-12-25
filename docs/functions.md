@@ -677,6 +677,29 @@ The trace shows source execution. It does not show the number of instructions ch
 
 `trace` accepts 1 to 4,096 calls per invocation and up to 1 MiB of trace text. A modeled fault is an event so you can inspect recovery in the next call. A bad call, inconsistent execution or a trace above the limit fails the command. Use `test` to require particular results. For machine input use `trace FILE --frames CALL…`. Each row has four tab-separated fields. They give a one-based linked source line, zero-based call depth, event kind and detail. The human view uses the original filename and local line in a project.
 
+## Relate the values of stored fields
+
+```clockwing
+fn rails(bit: bool) -> bool
+    ensures { result }
+{
+    state positive: bool = false;
+    state negative: bool = true;
+    invariant { positive != negative }
+
+    let valid = positive != negative;
+    positive = bit;
+    negative = !bit;
+    return valid;
+}
+
+entry rails sporadic 5ms deadline 200us fallback false;
+```
+
+Each cell is Boolean, but only two combinations are valid. Write `invariant` after the local `state` declarations to state a relationship between them. The program can change one value and then the other. The relation must hold before the call and on all staged writes before commit. The compiler checks the initial values. Verification proves preservation, including updates from nested `step` instances. A detected fault discards staged writes and restores the seeds.
+
+[Change an update and replay a failure](https://ox24.github.io/clockwing/invariants.html) or [verify a rolling sum](invariants.md#a-rolling-sum). The latter uses both an array and a cached total. With four samples the checks add ten instructions. Repeat the deadline check whenever you add a clause.
+
 ## Bound the effect of stored data
 
 ```clockwing

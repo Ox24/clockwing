@@ -75,6 +75,14 @@ The report lists each name, operation count and number of private state cells. `
 
 The independent reviewers use Lake to build local proof modules and locate the project's Lean toolchain. Each review then runs Lean directly with those modules and the standard library. The time limit applies to that proof process. A timeout is inconclusive, and never establishes a counterexample or a successful proof. Checking time on the development machine is separate from application timing.
 
+## Check a state invariant
+
+[State invariants](invariants.md) express relations between persisted values. They are checked on the actual initial values. Verification also requires a feasible call from initialization, a proof of preservation on every admissible transition and agreement between the two occurrences of each predicate.
+
+- `clockwing verify FILE` and `python tools/review_library.py FILE` check all expanded definitions. They establish the property for histories of admitted calls and resets.
+- `clockwing verify FILE HOST` and `python tools/review.py FILE HOST GUEST` cover the selected deployment. At the end of every finite list of calls to the decoded guest, its published memory satisfies the predicates. An open transaction can hold intermediate values that would fail the predicate if published.
+- A state predicate says nothing about whether an output is the right answer. Use result clauses and, when needed, a separate functional specification such as the [four-sample proof](../projects/rolling/Behavior.lean.inc).
+
 ## Check a history contract
 
 The [independent reader](../proofs/FunctionSyntax.lean) reads `history N` from the source, including size specialization. [The proof](../proofs/Retention.lean) considers two arbitrary earlier states and a common sequence of N + 1 argument tuples. When both executions finish all calls successfully, the final returned fields agree. An unannotated function imposes no such obligation. `ReviewLibrary.retained` and `LibraryProof.retained` check this for every annotated definition. The reviewer's JSON includes `history` only when a definition declares a bound.
@@ -102,7 +110,7 @@ No file is expected on successful verification, timeout, invalid model, rejected
 
 ### When no initialized test exists
 
-[Dual rails](../projects/window/rails.cw) store a bit and its complement. Equal cells lie in the declared ranges and violate the output clause. [Rails.declared_fails](../projects/window/Rails.lean) refutes the universal library claim. The same proof file establishes that every initialized run preserves the sum of the bits at one and that **no** test can reproduce any violation. This stronger conclusion uses an explicit invariant proof. A failed search on its own does not provide such a theorem.
+[Dual rails](../projects/window/rails.cw) store a bit and its complement. Equal cells lie in the declared ranges and violate the output clause. [Rails.declared_fails](../projects/window/Rails.lean) refutes the universal library claim. The same proof file establishes that every initialized run preserves the sum of the bits at one and that **no** test can reproduce any violation. This stronger conclusion uses an explicit invariant proof. The [annotated version](../projects/rolling/rails.cw) declares the relation directly and passes verification. A failed search on its own does not provide such a theorem.
 
 ### Check the negative claim
 

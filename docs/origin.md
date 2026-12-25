@@ -19,9 +19,15 @@ The first command checks the definitions as a library. The second selects the ti
 
 For a [multi-file program](functions.md#multiple-files), pass the `.cwp` path in place of the source. The [project reader](../proofs/Project.lean) binds the manifest, exact ordered file bytes and the combined source. The export includes `units/`. A separate proof about the linked file alone omits those boundaries. A library may also have no timed entry, in which case only the first command applies.
 
+## What survives a reset
+
+Check [rolling.cw](../projects/rolling/rolling.cw) with `profiles/local.host`. The source requires the cache to equal the sum of the stored bytes. The proof `Origin.invariants` and the fixed reviewer's `Review.invariants` connect this declaration to the published values in the decoded guest. A completed call installs a checked update or restores the initial values. An unfinished call leaves the old values published. The [guest theorem](../proofs/Clockwing/GuestState.lean) quantifies over finite sequences of exported operations in the modeled interface. It cannot cover arbitrary host memory writes.
+
+The source, guest and profile each matter. Changing `step 2` to `step 1` in a copy of the profile leaves the guest unchanged and reduces the modeled response from 126 µs to 78 µs. A price of 3 µs would require 174 µs and fails admission. Changing the publication reserve `commit 10` to `commit 9` changes the guest's own timing check. Reviewing the old binary with that profile fails. The [regression tests](../tools/test_invariants.py) check all three cases.
+
 ## Check the files
 
-Extract the [0.8.5 kit](https://github.com/Ox24/clockwing/releases/tag/v0.8.5). Run the following in that directory. Use `.\clockwing.exe` on Windows. The native proof commands require Lean 4.19.0 and, for `attest`, Z3 4.15.3 on the path.
+Extract the [0.8.6 kit](https://github.com/Ox24/clockwing/releases/tag/v0.8.6). Run the following in that directory. Use `.\clockwing.exe` on Windows. The native proof commands require Lean 4.19.0 and, for `attest`, Z3 4.15.3 on the path.
 
 ```sh
 ./clockwing prove blocks/merge.cw
@@ -74,6 +80,7 @@ For a program with a different starting condition, add `--example 0,1,1,1` to su
 | Part | Source | Property |
 |---|---|---|
 | Tokenization and precedence | [Lexer](../proofs/Lexer.lean), [Syntax](../proofs/Syntax.lean) | Read the supplied UTF-8 bytes under the language's lexical rules. Group operations by precedence and left association. |
+| State predicates | [Induction](../proofs/Invariants.lean), [stored values](../proofs/Clockwing/GuestState.lean) | Prove equality of the entry and exit predicates after aligning reads and writes, then prove preservation at the guest boundary. |
 | Source meaning | [Expansion](../proofs/Expansion.lean), [Templates](../proofs/Templates.lean) | Build typed lexical frames, instantiate earlier blocks and expand timers and edge operators. The elaboration defines the meaning of this source. |
 | Private cells | [Isolation](../proofs/Isolation.lean) | Reads and staged writes from different scopes address distinct cells. A caller may still consume a child's exported value. |
 | Local time | [HostProfile](../proofs/HostProfile.lean) | Verify the profile, memory allowance, clock budget, selected link phase and optional reaction bounds. |

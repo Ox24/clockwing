@@ -1,12 +1,12 @@
 # Clockwing development roadmap
 
-[Public roadmap](https://ox24.github.io/clockwing/roadmap.html) · [Current release](https://github.com/Ox24/clockwing/releases/tag/v0.8.5) · [Release history](https://github.com/Ox24/clockwing/releases) · [Builds](https://github.com/Ox24/clockwing/actions)
+[Public roadmap](https://ox24.github.io/clockwing/roadmap.html) · [Current release](https://github.com/Ox24/clockwing/releases/tag/v0.8.6) · [Release history](https://github.com/Ox24/clockwing/releases) · [Builds](https://github.com/Ox24/clockwing/actions)
 
-Clockwing 0.8.5 is a research preview. Use simulated I/O in an isolated environment. The [execution notice](https://ox24.github.io/clockwing/#caution) applies to the tools, examples and generated programs.
+Clockwing 0.8.6 is a research preview. Use simulated I/O in an isolated environment. The [execution notice](https://ox24.github.io/clockwing/#caution) applies to the tools, examples and generated programs.
 
 This file tracks decisions and acceptance tests. The release tag records what shipped. Targets may move when a design changes or a proof fails.
 
-## Released in 0.8.5
+## Released in 0.8.6
 
 | Area | What you can do | Evidence and limits |
 |---|---|---|
@@ -22,7 +22,17 @@ This file tracks decisions and acceptance tests. The release tag records what sh
 
 The full [design rationale](models.md) explains why ordinary functions and activation policies are separate. See [0.7.0](https://github.com/Ox24/clockwing/releases/tag/v0.7.0) for the earlier task, block and periodic system model. These sources remain supported.
 
-### Retained samples and communication links
+### State invariants
+
+- [x] Define `invariant` over private persistent cells, including arrays and typed optional values. Cover families, nested owners, simultaneous updates and resets in the [language guide](invariants.md).
+- [x] Prove [initialization and preservation](../proofs/Invariants.lean). Show that every finite history of calls to the [decoded guest](../proofs/Clockwing/GuestState.lean) preserves the predicate, including pending and failed calls.
+- [x] Distinguish induction from reachability in [2,916 programs](../research/results/invariants.json). Check 1,098 inductive cases, reproduce 1,728 reachable failures and distinguish the 90 predicates that need strengthening. Reject invalid initial values.
+- [x] Check [a running sum](../projects/rolling) in three sizes. Verify all byte histories for the four-sample entry, including initialization after a reset. Meet 126 µs and reject 125 µs under the example costs.
+- [x] Provide interactive [examples and counterexamples](https://ox24.github.io/clockwing/invariants.html), independent source and guest checks, downloads and a revised [paper](../output/pdf/clockwing-language.pdf).
+
+**Upgrade from 0.8.5.** Existing programs have no implicit new checks. A clause adds two charged checks and the expressions they consume. Recompile, inspect the listing, verify the host and regenerate proofs after adding one. The guest interface is unchanged.
+
+### Retained samples and communication links in [0.8.5](https://github.com/Ox24/clockwing/releases/tag/v0.8.5)
 
 - [x] Prove [history contracts](../proofs/Retention.lean) for successful calls, including size parameters and stateful instances. Check the original source with a separate reader.
 - [x] Compare 2,187 declarations against exact truth tables for 729 two-bit programs. The [checker](../research/results/retention.json) establishes 1,029 of 1,050 true claims. It refuses 21 true claims and accepts no false claim in this family.
@@ -72,21 +82,21 @@ The full [design rationale](models.md) explains why ordinary functions and activ
 
 **Upgrade from 0.8.0.** Existing explicit loops and calls named `map(...)` remain valid. A binder only starts before `name in`. There is no change to the guest interface or the local host model. Regenerate proof text from the reviewed source with the new toolchain. Check old proof files with their original release. Recheck every deadline and delivered file after recompilation. The release checker also compares archived sources and generated files against the reference build.
 
-## Next milestone · 0.8.6
+## Next milestone · 0.8.7
 
-**State invariants.** Two stored fields can each be in range while their combination is impossible. A programmer should be able to specify how they are related and prove the relation for the lifetime of an instance.
+**Sharing repeated computations.** Pure helpers may be expanded several times with the same arguments. Reduce duplicate work while preserving every observable result, state update and failure.
 
-- [ ] Define a predicate over a function’s private state. Specify how it interacts with preconditions, staged assignments, nested calls and resets.
-- [ ] Prove the initial state satisfies the predicate. Show that each successful call preserves it and that a fault restores a valid seed.
-- [ ] Distinguish a property proved from initialization from a contract checked for arbitrary old states. Reject an incorrect initial state and a body that breaks the relation after a legal call.
-- [ ] Reproduce the proof independently from the program, including a reset in a compiled guest. Check the effect on storage and response time.
-- [ ] Provide runnable positive and negative examples, update the editor, paper, site and test kits, then publish the tested revision.
+- [ ] Define when two expressions may share a value. Include guards, scopes, size parameters and checked operations. Never merge distinct stateful instances.
+- [ ] Prove the conditions for reuse and compare the source interpreter with the independently reconstructed program.
+- [ ] Exercise different call sites, nested branches and an example that crosses the instruction limit before sharing. Retain negative cases with unequal inputs, different guards and private storage.
+- [ ] Compare operation counts, reserved memory and admission under unchanged host prices. Check the exact WebAssembly bytes independently.
+- [ ] Publish the evidence, migration notes, paper and examples together.
 
 ## Planned work
 
 These priorities are ordered. They have no assigned release date.
 
-1. **Larger programs.** Study proof reuse across calls. Keep the connection to the deployed binary, stack requirements and a time bound for each call path.
+1. **Reuse library proofs.** Study how to reuse a function proof across calls and builds. Keep the connection to the deployed binary, stack requirements and a time bound for each call path.
 2. **Recovery after message loss.** Specify how old state, repeated messages and restart behavior affect the first output after communication resumes.
 3. **Relationships between histories.** Track equal or complementary cells across calls. Measure the effect on the 21 conservative refusals in the history study.
 

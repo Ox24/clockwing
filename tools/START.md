@@ -1,4 +1,4 @@
-# Clockwing 0.8.5
+# Clockwing 0.8.6
 
 ## Caution · Research preview
 
@@ -82,6 +82,20 @@ python tools/review.py programs/maximum.cw profiles/local.host checked-maximum/p
 These checks establish different facts. The first covers all functions, the second checks whether the written contract fixes the result, and the third binds one timed entry to a particular binary. The final command runs the independent reviewer on data files. Use the fixed reviewer from a trusted source. Never execute Lean files received from an untrusted build. For a shared processor use the [event](docs/events.md) or [periodic](docs/systems.md) verification procedure.
 
 The [external specification examples](docs/specifications.md) include matrix transposition, minimum edit distance, a first-index search, signed division and an identity over entire histories of successful calls. Run `python tools/programs.py --kit --proof` to check their Lean theorems and four counterexamples to edited functions.
+
+## Verify the state across calls
+
+Open the [state invariant exercise](workbench/invariants.html) locally. Try each variant and compare a violation that can occur on the second call with a transition whose starting state is unreachable. The downloadable test is available only in the first case.
+
+```sh
+./clockwing test projects/rolling/rolling.cw projects/rolling/rolling.cwt
+./clockwing simulate projects/rolling/rolling.cw profiles/local.host projects/rolling/rolling.cwr
+./clockwing verify projects/rolling/rolling.cw
+./clockwing verify projects/rolling/rolling.cw profiles/local.host --emit checked-rolling
+python tools/review.py projects/rolling/rolling.cw profiles/local.host checked-rolling/program.wasm
+```
+
+The timing example reaches the 126 µs deadline under the supplied assumptions. A simulated late call exercises reset. The [guide](docs/invariants.md) separates the checks of the initial values, the update and the stored state in the executable. Use a fresh directory for each export.
 
 ## Stateful programs and sample age
 
