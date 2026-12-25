@@ -58,6 +58,15 @@ private def sample (i : ClockwingFront.Image) (suffix : String) : IO (Nat × Lis
       data := data.set (f.addr+off) ((x / 256^off) % 256).toNat
   return (start,data)
 
+/- Reject a different file before elaborating a failed equality on thousands
+   of list constructors. The first differing byte includes either EOF.
+   This diagnostic cannot accept a file. Review.encoded and Review.decoded
+   still check the supplied bytes in the kernel. -/
+private def mismatch : List Nat → List Nat → Nat → Option Nat
+  | [], [], _ => none
+  | a :: xs, b :: ys, i => if a == b then mismatch xs ys (i+1) else some i
+  | _, _, i => some i
+
 private def populate (suffix : String) : CommandElabM Unit := do
   let source ← file ("CW_SOURCE" ++ suffix) 65536
   let profile ← file ("CW_PROFILE" ++ suffix) 16384
@@ -66,6 +75,9 @@ private def populate (suffix : String) : CommandElabM Unit := do
   let some host := ClockwingFront.Host.read profile | throwError "cannot read host profile"
   unless ClockwingFront.Host.passes host image do throwError "schedule outside configured bounds"
   let plan := ClockwingFront.build image host
+  let expected := ClockwingLower.encode (ClockwingLower.lower plan)
+  if let some pos := mismatch expected object 0 then
+    throwError "encoded binary differs at byte {pos} (zero-based offset)"
   let cut := image.code.length - (image.code.reverse.takeWhile ClockwingLower.Cut.free).length
   let limits := ClockwingLower.Transfer.validCaps plan cut
   let (start,data) ← sample image suffix

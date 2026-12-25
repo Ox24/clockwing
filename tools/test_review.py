@@ -96,9 +96,13 @@ class Check(unittest.TestCase):
 
     def test_changed_binary_and_unreachable_bad_definition(self):
         program=bytearray(self.write())
+        for change, index in ((program[:-1], len(program)-1), (program+b"\x00", len(program))):
+            self.file.write_bytes(change)
+            with self.assertRaisesRegex(review.Rejected, f"encoded binary differs at byte {index} "):
+                self.check()
         program[0] ^= 32
         self.file.write_bytes(program)
-        with self.assertRaisesRegex(review.Rejected,"decide|encode"):
+        with self.assertRaisesRegex(review.Rejected, "encoded binary differs at byte 0 "):
             self.check()
         self.write("block Spare\noutput z : bool\nwrite z = 34\nend\n"+TASK,build=False)
         with self.assertRaisesRegex(review.Rejected,"cannot read controller"):
