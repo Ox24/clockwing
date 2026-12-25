@@ -36,7 +36,7 @@ theorem included (source : List Nat) (ok : Checked source) (images : List Image)
     uses cell numbers. Preserving the entire list catches extra writes. -/
 abbrev Assignments := List (Nat × Int)
 
-private def collect (state : Bool) (vals : Values) (pc : Nat) :
+def collect (state : Bool) (vals : Values) (pc : Nat) :
     List Instr → Assignments
   | [] => []
   | .write addr _ _ _ _ _ :: rest =>

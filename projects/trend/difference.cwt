@@ -1,0 +1,11 @@
+test independent_calls {
+    expect difference(15) == 15;
+    expect difference(0) == -15;
+    expect difference(128) == 128;
+}
+
+test new_history {
+    expect difference(15) == 15;
+    expect difference(255) == 240;
+    expect difference(128) == -127;
+}

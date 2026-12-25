@@ -2,6 +2,7 @@
    arguments. It checks every definition, including each family member. -/
 import ReviewInput
 import LibraryReview
+import Retention
 import Intervals
 set_option autoImplicit false
 set_option maxHeartbeats 32000000
@@ -39,10 +40,13 @@ theorem safe : AllSafe listings := by
 theorem verified : Functions.Checked source :=
   checked parsed nonempty prepared listed safe
 
+theorem retained : ClockwingHorizon.Certified source := ClockwingHorizon.certified verified
+
 #print axioms parsed
 #print axioms nonempty
 #print axioms prepared
 #print axioms listed
 #print axioms safe
 #print axioms verified
+#print axioms retained
 end ReviewLibrary

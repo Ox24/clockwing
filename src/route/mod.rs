@@ -1,15 +1,16 @@
 //! clockwing route networks/cooling.route
 mod certificate;
 mod history;
+mod lineage;
 mod model;
 mod replay;
 #[cfg(test)]
 mod tests;
 
-use clockwing_lang::Check;
-use model::{analyze_line, calendar, Failure, Route, Stage};
+use crate::{Check, Profile, Program};
+pub use model::Route;
+use model::{analyze_line, calendar, Failure, Stage};
 use std::fmt::Write;
-use std::path::Path;
 
 fn report(r: &Route, reports: &[Stage]) -> String {
     let mut text = format!(
@@ -106,60 +107,68 @@ fn sweep(r: &Route, calendar: &[(i64, i64)]) -> Check<String> {
     Ok(csv)
 }
 
-pub fn run(args: &[String]) -> Check<String> {
-    let usage = "expected ROUTE [--verify | --lean | --sweep | --replay TRACE]";
-    let path = args.first().ok_or(usage)?;
-    let r = Route::parse(Path::new(path))?;
-    let clocks = r.clocks();
-    let calendar = calendar(&clocks)?;
-    if args[1..] == ["--sweep"] {
-        return sweep(&r, &calendar);
+/// Only an admitted route can be replayed or used to generate a proof.
+/// Both front ends share these checks and the same job simulator.
+pub struct Analysis<'a> {
+    route: &'a Route,
+    stages: Vec<Stage>,
+}
+
+impl Route {
+    pub fn sweep(&self) -> Check<String> {
+        sweep(self, &calendar(&self.clocks())?)
     }
-    let summaries = analyze_line(&clocks, &r.wires, &calendar).map_err(Failure::message)?;
-    match &args[1..] {
-        [] => Ok(report(&r, &summaries)),
-        [flag] if flag == "--lean" => certificate::lean(&r, &summaries),
-        [flag] if flag == "--verify" => {
-            let proof = certificate::lean(&r, &summaries)?;
-            let mut text = report(&r, &summaries);
-            for n in &r.nodes {
-                super::verify(&n.program, &n.host)
-                    .map_err(|e| format!("{} — {e}", n.program.name))?;
-                writeln!(
-                    text,
-                    "{} · local Lean and Z3 obligations checked",
-                    n.program.name
-                )
-                .unwrap();
+
+    pub fn analyze(&self) -> Check<Analysis<'_>> {
+        let clocks = self.clocks();
+        let jobs = calendar(&clocks)?;
+        let stages = analyze_line(&clocks, &self.wires, &jobs).map_err(Failure::message)?;
+        Ok(Analysis {
+            route: self,
+            stages,
+        })
+    }
+}
+
+impl Analysis<'_> {
+    pub fn report(&self) -> String {
+        report(self.route, &self.stages)
+    }
+
+    pub fn certificate(&self) -> Check<String> {
+        certificate::lean(self.route, &self.stages)
+    }
+
+    pub fn replay(&self, input: &str) -> Check<String> {
+        replay::replay(self.route, input)
+    }
+
+    pub fn lineage(&self, input: &str) -> Check<String> {
+        replay::trace(self.route, input, true)
+    }
+
+    pub fn entries(&self) -> impl Iterator<Item = (&Program, &Profile)> {
+        self.route.nodes.iter().map(|n| (&n.program, &n.host))
+    }
+
+    /// Check the exact names reported by the trusted Lean process.
+    pub fn claims(&self) -> Vec<String> {
+        let mut claims = vec![];
+        for (i, node) in self.route.nodes.iter().enumerate() {
+            if node.clock.depth.is_some() {
+                claims.push(format!("RouteCertificate.lookback{i}"));
             }
-            let checked = super::checker("lean", &["--stdin"], proof)?;
-            for (i, node) in r.nodes.iter().enumerate() {
-                if node.clock.depth.is_some()
-                    && !checked.contains(&format!("'RouteCertificate.lookback{i}'"))
-                {
-                    return Err("missing Lean lookback bound".into());
-                }
+            if i == 0 {
+                continue;
             }
-            for i in 1..r.nodes.len() {
-                if summaries[i - 1].history.is_some()
-                    && (!checked.contains(&format!("'RouteCertificate.history{i}'"))
-                        || !checked.contains(&format!("'RouteCertificate.oldestAt{i}'")))
-                {
-                    return Err("missing Lean history bounds".into());
-                }
-                for claim in ["stable", "attained", "handoff"] {
-                    if !checked.contains(&format!("'RouteCertificate.{claim}{i}'")) {
-                        return Err("missing Lean route declarations".into());
-                    }
-                }
+            if self.stages[i - 1].history.is_some() {
+                claims.push(format!("RouteCertificate.history{i}"));
+                claims.push(format!("RouteCertificate.oldestAt{i}"));
             }
-            text.push_str(
-                "Lean · generation selection and age bounds for all integer releases checked\n",
-            );
-            text.push_str(&checked);
-            Ok(text)
+            for claim in ["stable", "attained", "handoff"] {
+                claims.push(format!("RouteCertificate.{claim}{i}"));
+            }
         }
-        [flag, trace] if flag == "--replay" => replay::replay(&r, &super::read(trace)?),
-        _ => Err(usage.into()),
+        claims
     }
 }

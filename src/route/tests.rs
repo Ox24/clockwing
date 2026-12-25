@@ -143,7 +143,7 @@ fn large_periods_and_resource_limits_do_not_wrap() {
 
 #[test]
 fn feedback_is_distinct_from_a_finite_delay_line() {
-    use clockwing_lang::compile;
+    use crate::compile;
     let r = fixture();
     assert_eq!(
         r.nodes.iter().map(|n| n.clock.depth).collect::<Vec<_>>(),
@@ -233,7 +233,7 @@ fn malformed_links_and_incompatible_widths_fail_before_simulation() {
 
 #[test]
 fn consumer_clock_tracks_local_ticks_even_when_sender_skips_or_repeats() {
-    use clockwing_lang::compile;
+    use crate::compile;
     let mut r = fixture();
     let data = include_str!("../../networks/temperatures.trace");
     let clean = data.replace("lost Probe", "");
@@ -271,7 +271,7 @@ fn consumer_clock_tracks_local_ticks_even_when_sender_skips_or_repeats() {
 
 #[test]
 fn timer_history_is_finite_but_ordinary_feedback_stays_inconclusive() {
-    use clockwing_lang::compile;
+    use crate::compile;
     let r = Route::parse(Path::new("timed/warm.route")).unwrap();
     let mut c = r.clocks();
     let h = calendar(&c).unwrap();
@@ -306,4 +306,148 @@ write qualified = held || sample";
     assert_eq!(history::depth(&compile(&reset).unwrap()), Some(0));
     let unrelated = feedback.replace("qualified = held || sample", "qualified = sample");
     assert_eq!(history::depth(&compile(&unrelated).unwrap()), Some(0));
+}
+
+#[test]
+fn lineage_keeps_different_old_inputs_even_when_the_latest_packet_matches() {
+    let route = Route::parse(Path::new("projects/trend/trend.route")).unwrap();
+    let first = include_str!("../../projects/trend/first.trace");
+    let second = include_str!("../../projects/trend/second.trace");
+    let mut ages = Vec::new();
+    for (input, decision) in [(first, 3), (second, 2)] {
+        let trace = replay::trace(&route, input, true).unwrap();
+        let plain = replay::replay(&route, input).unwrap();
+        assert_eq!(trace.lines().count(), plain.lines().count());
+        for (prior, extended) in plain.lines().zip(trace.lines()) {
+            assert_eq!(
+                prior,
+                extended.split(',').take(11).collect::<Vec<_>>().join(",")
+            );
+        }
+        let last = trace.lines().last().unwrap();
+        assert_eq!(
+            last,
+            format!("classify,2,2410,2,2,3,978,978,Ok,{decision},0,2423,2515,1,3,1978,978")
+        );
+        ages.push(last.split(',').skip(11).collect::<Vec<_>>().join(","));
+        assert!(trace.contains("difference,0,200,0,0,0,216,216,Ok,15,0,213,253,0,0,216,216"));
+    }
+    assert_eq!(ages[0], ages[1]);
+}
+
+#[test]
+fn fault_drops_retained_samples_before_the_next_accepted_value() {
+    let route = Route::parse(Path::new("projects/trend/trend.route")).unwrap();
+    let trace = replay::trace(
+        &route,
+        include_str!("../../projects/trend/lost.trace"),
+        true,
+    )
+    .unwrap();
+    for row in trace.lines().skip(1) {
+        let data = row.split(',').collect::<Vec<_>>();
+        assert_eq!(data.len(), 17);
+        if data[8] != "Ok" {
+            assert_eq!(&data[13..], ["-"; 4]);
+        }
+    }
+    assert!(trace.contains("classify,3,3410,4,4,-,-,-,Invalid,0,0,3423,3515,-,-,-,-"));
+    assert!(trace.contains("classify,4,4410,5,5,7,978,978,Ok,3,0,4423,4515,7,7,978,978"));
+    assert!(trace.contains("classify,5,5410,6,6,9,978,978,Ok,3,0,5423,5515,7,9,1978,978"));
+}
+
+#[test]
+fn constants_are_unlabelled_and_feedback_can_keep_the_first_input() {
+    use super::lineage::{Sources, Tracker};
+    use crate::{compile, core::Fault};
+    let text = "fn blend(x:bool)->bool {
+        state seen:bool = false;
+        seen = seen || x;
+        return seen;
+    }
+    entry blend every 500us deadline 150us fallback false;";
+    let p = compile(text).unwrap();
+    let constant = compile(&text.replace("return seen;", "return false;")).unwrap();
+    let delay = compile(
+        &text
+            .replace("seen = seen || x;", "let y = seen; seen = x;")
+            .replace("return seen;", "return y;"),
+    )
+    .unwrap();
+    for status in [
+        Fault::Invalid,
+        Fault::Sequence,
+        Fault::Input,
+        Fault::Arithmetic,
+        Fault::Assertion,
+        Fault::Clock,
+        Fault::Late,
+        Fault::Stale,
+        Fault::Precondition,
+        Fault::Postcondition,
+    ] {
+        let mut history = Tracker::default();
+        for j in 0..24 {
+            assert_eq!(
+                history
+                    .observe(&p, Sources::sample(j), Fault::Ok)
+                    .endpoints(),
+                Some((0, j))
+            );
+        }
+        assert_eq!(
+            history.observe(&p, Sources::sample(24), status).endpoints(),
+            None
+        );
+        assert_eq!(
+            history
+                .observe(&p, Sources::sample(25), Fault::Ok)
+                .endpoints(),
+            Some((25, 25))
+        );
+    }
+    let mut tracker = Tracker::default();
+    assert_eq!(
+        tracker
+            .observe(&delay, Sources::sample(5), Fault::Ok)
+            .endpoints(),
+        None
+    );
+    assert_eq!(
+        tracker
+            .observe(&delay, Sources::sample(7), Fault::Ok)
+            .endpoints(),
+        Some((5, 5))
+    );
+    assert_eq!(
+        tracker
+            .observe(&constant, Sources::sample(9), Fault::Ok)
+            .endpoints(),
+        None
+    );
+}
+
+#[test]
+fn the_selector_and_both_alternatives_contribute_to_the_structural_envelope() {
+    use super::lineage::{Sources, Tracker};
+    use crate::{compile, core::Fault};
+    let p = compile(
+        "fn choose(x:bool)->bool {
+        state older:bool = false;
+        state previous:bool = false;
+        let result_bit = if older { x } else { previous };
+        older = previous;
+        previous = x;
+        return result_bit;
+    }
+    entry choose every 1ms deadline 300us fallback false;",
+    )
+    .unwrap();
+    let mut tracker = Tracker::default();
+    for n in 0..10 {
+        let bounds = tracker
+            .observe(&p, Sources::sample(n * 4), Fault::Ok)
+            .endpoints();
+        assert_eq!(bounds, Some((((n - 2) * 4).max(0), n * 4)));
+    }
 }

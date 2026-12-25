@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 mod execute;
 mod flow;
+mod horizon;
 mod inspect;
 mod interpret;
 mod lower;
@@ -44,6 +45,7 @@ pub struct FunctionCost {
     pub start: usize,
     pub end: usize,
     pub budget: Option<usize>,
+    pub history: Option<usize>,
 }
 
 /// Only the public function table crosses a named module boundary.
@@ -129,6 +131,7 @@ struct Function {
     params: Vec<(String, Type)>,
     output: Type,
     budget: Option<usize>,
+    history: Option<usize>,
     requires: Vec<Expr>,
     ensures: Vec<Expr>,
     cells: Vec<(String, Type, Data, usize)>,
@@ -319,6 +322,13 @@ pub fn check_definitions(src: &str) -> Check<String> {
             p.states.len()
         )
         .unwrap();
+        if let Some(depth) = p.functions.first().and_then(|f| f.history) {
+            writeln!(
+                report,
+                "  history {depth} · structural check passed for result values"
+            )
+            .unwrap();
+        }
     }
     report.push_str("Types, ranges, bounded control flow and storage checked for every definition. No contract or timing proof.");
     if programs.iter().any(|p| p.name.contains('[')) {

@@ -304,7 +304,11 @@ pub(super) fn functions(source: &Unit, options: &[String]) -> Check<String> {
     }
     let log = checker("lean", &["--tstack=65536", "--stdin"], script)?;
     let checked = declarations(&log)?;
-    for item in ["LibraryProof.expanded", "LibraryProof.verified"] {
+    for item in [
+        "LibraryProof.expanded",
+        "LibraryProof.verified",
+        "LibraryProof.retained",
+    ] {
         if !checked.contains(item) {
             return Err(format!("missing checked theorem {item}"));
         }

@@ -171,8 +171,48 @@ fn sources(mode: u32, text: &str) -> Check<String> {
     Ok(project.certificate(proof, Claim::Delivered))
 }
 
+// The route parser runs without path resolution. Its only inputs are
+// the manifest, a trace (when replaying) and the explicitly supplied
+// source/profile strings. A missing file cannot trigger network I/O.
+fn route_project(mode: u32, text: &str) -> Check<String> {
+    use std::collections::BTreeMap;
+    let mut parts = text.split('\0');
+    let document = parts.next().ok_or("missing route")?;
+    let trace = parts.next().ok_or("missing trace field")?;
+    let mut files = BTreeMap::new();
+    while let Some(name) = parts.next() {
+        let data = parts.next().ok_or("missing route file contents")?;
+        if name.is_empty() || name.len() > 128 || files.len() >= 64 {
+            return Err("invalid or excessive route file names".into());
+        }
+        if files.insert(name, data).is_some() {
+            return Err(format!("duplicate route file {name}"));
+        }
+    }
+    let network = crate::route::Route::load(document, |name| {
+        let Some(data) = files.get(name) else {
+            return Err(format!("{name} is missing from this route"));
+        };
+        if data.len() > 65536 {
+            return Err(format!("{name} exceeds 64 KiB"));
+        }
+        Ok((*data).to_owned())
+    })?;
+    let result = network.analyze()?;
+    match mode {
+        56 => Ok(result.report()),
+        57 => result.lineage(trace),
+        58 => result.certificate(),
+        59 => result.replay(trace),
+        _ => Err("unknown route request".into()),
+    }
+}
+
 fn execute(mode: u32, source: &[u8], metrics: &mut Vec<i64>) -> Check<String> {
     let s = std::str::from_utf8(source).map_err(|_| "invalid UTF-8")?;
+    if matches!(mode, 56..=59) {
+        return route_project(mode, s);
+    }
     if matches!(mode, 37 | 38 | 49) {
         return sources(mode, s);
     }

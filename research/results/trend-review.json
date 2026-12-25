@@ -1,0 +1,63 @@
+{
+  "manifest_sha256": "c2ac72317e1dce55d0159c667d083ef06090cf0faba5253a77c7904a71fcac8d",
+  "tasks": [
+    {
+      "opcodes": {
+        "begin": 48,
+        "finish": 49,
+        "joint": 97
+      },
+      "profile": "observe.host",
+      "sha256": {
+        "binary": "3d8561421bd5062aac4ca5deb9b8cfb071e58c8226aa46efecc239bbafe4f729",
+        "profile": "3d9dc75ddcb4b4798746f4d418aa5ee2d394c42c5501e6d632abd6fc875bf7c2",
+        "source": "8b4afc5a40d9467ea10a491ae405cac9b1ce22a1161db9de2690ee0821c5e064"
+      },
+      "sizes": [
+        216,
+        106,
+        1123
+      ],
+      "source": "observe.cw"
+    },
+    {
+      "opcodes": {
+        "begin": 97,
+        "finish": 52,
+        "joint": 149
+      },
+      "profile": "difference.host",
+      "sha256": {
+        "binary": "24168463710ce13b93c12ca8f96da8364ccffcc27b1d4be77051643229fe0f47",
+        "profile": "4bf5a8ccff8b2291d758b689f6a44de74d3e05de82e4e0e893f4e29a7679926e",
+        "source": "48aa40c51286e0eea2905c3549a174cbae0cbdf20f7306c9c4271d98210ba1fb"
+      },
+      "sizes": [
+        340,
+        107,
+        1377
+      ],
+      "source": "difference.cw"
+    },
+    {
+      "opcodes": {
+        "begin": 175,
+        "finish": 49,
+        "joint": 224
+      },
+      "profile": "classify.host",
+      "sha256": {
+        "binary": "b58971e297a1a9c9ef1afaec5f421f814807c67bd84ffa8e54d0eae328abb1e6",
+        "profile": "9a73f60f99b37a8e6a9c8ffe9d1c367a9f283a31f5e7dfffa9caf1113a3fcc58",
+        "source": "498c867a9081680720dc53f2bfde55637598e7083acef2a413cac485c82fd7ff"
+      },
+      "sizes": [
+        508,
+        107,
+        1885
+      ],
+      "source": "classify.cw"
+    }
+  ],
+  "theorem": "ReviewSystem.deadlines"
+}

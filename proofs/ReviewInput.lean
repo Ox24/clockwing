@@ -168,6 +168,7 @@ elab "#clockwing_contract" : command => do
    Neither a module name nor an input field is read as Lean syntax. -/
 elab "#clockwing_library" : command => do
   let raw ← file "CW_SOURCE" 65536
+  let some (doc, _) := ClockwingFront.Functions.document raw | throwError "cannot parse function library"
   let some images := ClockwingFront.Functions.units raw | throwError "cannot read function library"
   unless 1 ≤ images.length && images.length ≤ 128 do throwError "expected 1 to 128 units"
   let [n] ← numbers "CW_ARG_COUNT" [0] | throwError "expected sample count"
@@ -189,7 +190,9 @@ elab "#clockwing_library" : command => do
       args ← numbers s!"CW_ARGS_{keys.idxOf k}" []
     unless args.length == i.inputs.length do throwError "wrong number of initial arguments"
     examples := args :: examples
-    logInfo m!"Unit {i.header.name} {i.code.length} {i.states.length}."
+    match ClockwingFront.Functions.historyOf doc i.header with
+    | none => logInfo m!"Unit {i.header.name} {i.code.length} {i.states.length}."
+    | some depth => logInfo m!"Unit {i.header.name} {i.code.length} {i.states.length} history {depth}."
   literal "source" raw
   literal "images" images
   literal "listings" (images.map ClockwingFront.Image.code)

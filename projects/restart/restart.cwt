@@ -1,0 +1,20 @@
+test startup {
+    expect trend(19) == Trend.Unknown;
+    expect trend(215) == Trend.Rising;
+    expect trend(203) == Trend.Stable;
+    expect trend(190) == Trend.Falling;
+}
+
+test zero_is_a_sample {
+    expect trend(0) == Trend.Unknown;
+    expect trend(0) == Trend.Stable;
+    expect trend(12) == Trend.Stable;
+    expect trend(25) == Trend.Rising;
+}
+
+test range {
+    expect change(0) == none(Delta);
+    expect change(255) == some(255);
+    expect change(0) == some(-255);
+    expect classify(none(Delta)) == Trend.Unknown;
+}

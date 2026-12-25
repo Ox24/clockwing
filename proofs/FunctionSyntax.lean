@@ -35,6 +35,7 @@ structure Function where
   args : Bind
   out : Data
   cap : Option Nat
+  history : Option Nat
   pre : List Term
   post : List Term
   cells : List (Nat × Data × Data)
@@ -188,11 +189,19 @@ def function (m : Table) (id : Nat) (xs : Seq) : Option (Function × Seq) := do
         guard (same (kw "ops") u)
         return (some n,rest)
     return (none,ts)
-  let (cap,ts) ← readCap tail
+  let (cap,afterCap) ← readCap tail
+  let readHistory := fun (ts : Seq) => do
+    if let k :: args := ts then
+      if same (kw "history") k then
+        let (n,rest) ← Static.count m args
+        guard (n ≤ 16)
+        return (some n,rest)
+    return (none,ts)
+  let (history,ts) ← readHistory afterCap
   let (pre,rs) ← conditions m (kw "requires") [] ts
   let (post,.body items::rest) ← conditions m (kw "ensures") [] rs | none
   let (cells,actions) ← stateRows m (items.length+1) [] items
-  return (⟨id,params,out,cap,pre,post,cells,← body m 17 actions,m,none⟩,rest)
+  return (⟨id,params,out,cap,history,pre,post,cells,← body m 17 actions,m,none⟩,rest)
 
 namespace Family
 

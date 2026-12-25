@@ -1,0 +1,70 @@
+{
+  "guests": [
+    "3d8561421bd5062aac4ca5deb9b8cfb071e58c8226aa46efecc239bbafe4f729",
+    "24168463710ce13b93c12ca8f96da8364ccffcc27b1d4be77051643229fe0f47",
+    "b58971e297a1a9c9ef1afaec5f421f814807c67bd84ffa8e54d0eae328abb1e6"
+  ],
+  "traces": 522,
+  "loss_patterns": 256,
+  "sensitivity": 256,
+  "extended": 7,
+  "jobs": 73450,
+  "good": 58662,
+  "invalid": 9337,
+  "sequence": 5451,
+  "dropped": 12496,
+  "first_after_reset": 1796,
+  "exact_age": 2992,
+  "largest_age": [
+    28,
+    1216,
+    1978
+  ],
+  "largest_current": [
+    28,
+    466,
+    978
+  ],
+  "native": 74,
+  "answers": [
+    0,
+    25,
+    115,
+    116
+  ],
+  "examples": {
+    "first": [
+      "node,job,nominal_us,expected,received,origin,guard_age_us,actual_age_us,status,output,dropped,read_us,handoff_us,oldest_input,newest_input,oldest_age_us,newest_age_us",
+      "observe,0,40,-,-,0,28,28,Ok,15,0,37,65,0,0,28,28",
+      "observe,1,540,-,-,1,28,28,Ok,0,0,537,565,1,1,28,28",
+      "observe,2,1040,-,-,2,28,28,Ok,15,0,1037,1065,2,2,28,28",
+      "observe,3,1540,-,-,3,28,28,Ok,128,0,1537,1565,3,3,28,28",
+      "observe,4,2040,-,-,4,28,28,Ok,15,0,2037,2065,4,4,28,28",
+      "observe,5,2540,-,-,5,28,28,Ok,15,0,2537,2565,5,5,28,28",
+      "difference,0,200,0,0,0,216,216,Ok,15,0,213,253,0,0,216,216",
+      "difference,1,950,1,1,1,466,466,Ok,-15,0,963,1003,0,1,966,466",
+      "difference,2,1700,3,3,3,216,216,Ok,128,0,1713,1753,1,3,1216,216",
+      "difference,3,2450,4,4,4,466,466,Ok,-113,0,2463,2503,3,4,966,466",
+      "classify,0,410,0,0,0,478,478,Ok,3,0,423,515,0,0,478,478",
+      "classify,1,1410,1,1,1,978,978,Ok,2,0,1423,1515,0,1,1478,978",
+      "classify,2,2410,2,2,3,978,978,Ok,3,0,2423,2515,1,3,1978,978"
+    ],
+    "second": [
+      "node,job,nominal_us,expected,received,origin,guard_age_us,actual_age_us,status,output,dropped,read_us,handoff_us,oldest_input,newest_input,oldest_age_us,newest_age_us",
+      "observe,0,40,-,-,0,28,28,Ok,15,0,37,65,0,0,28,28",
+      "observe,1,540,-,-,1,28,28,Ok,255,0,537,565,1,1,28,28",
+      "observe,2,1040,-,-,2,28,28,Ok,15,0,1037,1065,2,2,28,28",
+      "observe,3,1540,-,-,3,28,28,Ok,128,0,1537,1565,3,3,28,28",
+      "observe,4,2040,-,-,4,28,28,Ok,15,0,2037,2065,4,4,28,28",
+      "observe,5,2540,-,-,5,28,28,Ok,15,0,2537,2565,5,5,28,28",
+      "difference,0,200,0,0,0,216,216,Ok,15,0,213,253,0,0,216,216",
+      "difference,1,950,1,1,1,466,466,Ok,240,0,963,1003,0,1,966,466",
+      "difference,2,1700,3,3,3,216,216,Ok,-127,0,1713,1753,1,3,1216,216",
+      "difference,3,2450,4,4,4,466,466,Ok,-113,0,2463,2503,3,4,966,466",
+      "classify,0,410,0,0,0,478,478,Ok,3,0,423,515,0,0,478,478",
+      "classify,1,1410,1,1,1,978,978,Ok,3,0,1423,1515,0,1,1478,978",
+      "classify,2,2410,2,2,3,978,978,Ok,2,0,2423,2515,1,3,1978,978"
+    ]
+  },
+  "sha256": "dc4b9ab8e66bd8b05445608296824d80febd2ab1b70c4e56c0c4f7f603264e3e"
+}

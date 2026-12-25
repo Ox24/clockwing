@@ -1,5 +1,6 @@
 //! Multi-rate timing analysis for a line of independent controllers.
-use clockwing_lang::{analyze, compile, Check, Profile, Program};
+use crate::{analyze, compile, Check, Profile, Program};
+#[cfg(not(target_arch = "wasm32"))]
 use std::path::Path;
 
 pub const MAX_VISITS: i64 = 1_000_000;
@@ -35,21 +36,30 @@ pub struct Wire {
 }
 
 pub struct Route {
-    pub nodes: Vec<Node>,
-    pub wires: Vec<Wire>,
+    pub(super) nodes: Vec<Node>,
+    pub(super) wires: Vec<Wire>,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn read(path: &Path) -> Check<String> {
     std::fs::read_to_string(path).map_err(|e| format!("{} — {e}", path.display()))
 }
 
 impl Route {
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn parse(path: &Path) -> Check<Self> {
         let root = path.parent().ok_or("missing route directory")?;
         Self::from_source(root, &read(path)?)
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn from_source(root: &Path, source: &str) -> Check<Self> {
+        Self::load(source, |name| read(&root.join(name)))
+    }
+
+    /// The caller supplies file contents. A browser passes a closed project
+    /// and never resolves a missing entry against a URL or the filesystem.
+    pub fn load(source: &str, mut load: impl FnMut(&str) -> Check<String>) -> Check<Self> {
         if source.len() > 16384 {
             return Err("route exceeds 16 KiB".into());
         }
@@ -76,9 +86,9 @@ impl Route {
                             ))
                         }
                     };
-                    let p = compile(&read(&root.join(cw))?)?;
+                    let p = compile(&load(cw)?)?;
                     p.require_periodic()?;
-                    let h = Profile::parse(&read(&root.join(host))?)?;
+                    let h = Profile::parse(&load(host)?)?;
                     let r = analyze(&p, &h);
                     r.require().map_err(|e| format!("{} — {e}", p.name))?;
                     if !h.links.is_empty() || p.inputs.len() != 1 || p.outputs.len() != 1 {
@@ -146,7 +156,7 @@ impl Route {
         Ok(Self { nodes, wires })
     }
 
-    pub fn clocks(&self) -> Vec<Clock> {
+    pub(super) fn clocks(&self) -> Vec<Clock> {
         self.nodes.iter().map(|n| n.clock).collect()
     }
 }

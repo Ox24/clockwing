@@ -21,7 +21,7 @@ NAME = rf"(?:{IDENT}\.)?{IDENT}(?:\[[1-9][0-9]{{0,2}}\])?"
 
 
 def prepare():
-    run = subprocess.run(["lake", "build", "ReviewInput", "LibraryReview", "Intervals"],
+    run = subprocess.run(["lake", "build", "ReviewInput", "LibraryReview", "Retention", "Intervals"],
                          cwd=ROOT, capture_output=True, timeout=900)
     if run.returncode:
         raise review.Rejected((run.stdout + run.stderr).decode("utf-8", "replace")[-2000:])
@@ -53,7 +53,7 @@ def initial_values(samples):
 
 
 def evidence(log, size, project):
-    required = {"parsed", "nonempty", "prepared", "listed", "safe", "verified"}
+    required = {"parsed", "nonempty", "prepared", "listed", "safe", "verified", "retained"}
     if project:
         required.update(("linked", "project"))
     expected = None
@@ -61,13 +61,16 @@ def evidence(log, size, project):
     for line in log.splitlines():
         if not line.strip():
             continue
-        row = re.fullmatch(r"Unit ([0-9]{1,220}) ([0-9]{1,3}) ([0-9]{1,3})\.", line)
+        row = re.fullmatch(r"Unit ([0-9]{1,220}) ([0-9]{1,3}) ([0-9]{1,3})(?: history ([0-9]|1[0-6]))?\.", line)
         if row and expected is None:
             name = units_name(int(row[1]))
             ops, cells = int(row[2]), int(row[3])
             if not (1 <= ops <= 256 and 0 <= cells <= 16) or any(x["name"] == name for x in units):
                 raise review.Rejected("invalid definition summary")
-            units.append(dict(name=name, operations=ops, cells=cells))
+            unit = dict(name=name, operations=ops, cells=cells)
+            if row[4] is not None:
+                unit["history"] = int(row[4])
+            units.append(unit)
             continue
         total = re.fullmatch(rf"Read {size} source bytes and ([1-9][0-9]{{0,2}}) units\.", line)
         if total and expected is None:
@@ -138,7 +141,9 @@ def main():
     else:
         print("Lean checked", report["theorem"])
         for entry in report["definitions"]:
-            print(entry["name"], "·", entry["operations"], "operations ·", entry["cells"], "private cells")
+            cell = "cell" if entry["cells"] == 1 else "cells"
+            clause = f' · history {entry["history"]} (ReviewLibrary.retained)' if "history" in entry else ""
+            print(entry["name"], "·", entry["operations"], "operations ·", entry["cells"], "private", cell+clause)
         print("All definitions satisfy their contracts. Each has an admissible initial call.")
         print("This result covers functions only. It gives no timing or binary guarantee.")
         print(report["sha256"])

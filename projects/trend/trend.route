@@ -1,0 +1,5 @@
+node observe.cw observe.host 3
+wire 20 116
+node difference.cw difference.host 3 history 1216
+wire 20 80
+node classify.cw classify.host 3 history 1978

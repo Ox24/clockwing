@@ -1,0 +1,12 @@
+test threshold {
+    expect classify(-13) == Trend.Falling;
+    expect classify(-12) == Trend.Stable;
+    expect classify(0) == Trend.Stable;
+    expect classify(12) == Trend.Stable;
+    expect classify(13) == Trend.Rising;
+}
+
+test extremes {
+    expect classify(-255) == Trend.Falling;
+    expect classify(255) == Trend.Rising;
+}

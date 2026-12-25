@@ -6,7 +6,7 @@ mod contracts;
 mod delivery;
 mod deployment;
 mod diagnostic;
-mod route;
+mod route_cli;
 mod units;
 
 const HELP: &str = concat!(
@@ -34,7 +34,7 @@ const HELP: &str = concat!(
   clockwing mixed FILE.cws --witness TRACE [--verify | --lean | --emit NEW_DIR | --check DIR]
   clockwing events FILE.cws [--simulate TRACE | --verify | --lean | --emit NEW_DIR | --check DIR]
   clockwing system FILE.cws [--verify | --lean | --emit NEW_DIR | --check DIR]
-  clockwing route ROUTE [--verify | --lean | --sweep | --replay TRACE]
+  clockwing route ROUTE [--verify | --check Route.lean | --lean | --sweep | --replay TRACE | --lineage TRACE]
   clockwing place TASK HOST [FIXED_TASK FIXED_HOST ...]
   clockwing prove TASK [maximum transitions, default 100000]
   clockwing contract FILE --call 'function(args)' --candidate VALUE
@@ -256,7 +256,7 @@ fn run(a: &[String]) -> Check<String> {
         return deployment::run(&a[1..], &a[0]);
     }
     if a[0] == "route" {
-        return route::run(&a[1..]);
+        return route_cli::run(&a[1..]);
     }
     if matches!(a[0].as_str(), "schedule" | "place") {
         if a.len().is_multiple_of(2) || a.len() > 257 {

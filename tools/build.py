@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import toolchain
+import trend
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -152,6 +153,7 @@ def main():
     timed_network(args.verify)
     delivery.generate(CLI, OUT, args.verify)
     systems.generate(CLI, OUT, args.verify)
+    trend.generate(CLI, OUT / "trend", args.verify)
     programs.generate(CLI, OUT/"programs", args.verify, args.arm)
     run("node", "tools/differential.mjs")
     run("node", "tools/wasm_cases.mjs")

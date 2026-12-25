@@ -680,6 +680,19 @@ impl<'a> Reader<'a> {
         } else {
             None
         };
+        let history = if self.eat("history") {
+            let at = self.focus();
+            let n = self.nat()? as usize;
+            if n > STATES {
+                return Err(at.annotate(
+                    line,
+                    format!("history must be between 0 and {STATES} earlier calls"),
+                ));
+            }
+            Some(n)
+        } else {
+            None
+        };
         let (mut requires, mut ensures) = (vec![], vec![]);
         while self.eat("requires") {
             requires.push(self.braced(0)?)
@@ -710,6 +723,7 @@ impl<'a> Reader<'a> {
             params,
             output,
             budget,
+            history,
             requires,
             ensures,
             cells,

@@ -1,0 +1,226 @@
+{
+  "rules": [
+    "x",
+    "a",
+    "b",
+    "a != b",
+    "x && a",
+    "if x { a } else { b }",
+    "!b",
+    "a != a",
+    "if a { x } else { x }"
+  ],
+  "programs": 729,
+  "guest_variants": 2916,
+  "scenarios": 23328,
+  "successful_calls": 69984,
+  "conservative_cases": [
+    {
+      "id": 111,
+      "n": 2,
+      "a": "a != b",
+      "b": "a != b",
+      "result": "a",
+      "update_relation": "equal"
+    },
+    {
+      "id": 192,
+      "n": 2,
+      "a": "a != b",
+      "b": "a != b",
+      "result": "b",
+      "update_relation": "equal"
+    },
+    {
+      "id": 253,
+      "n": 1,
+      "a": "a",
+      "b": "a",
+      "result": "a != b",
+      "update_relation": "equal"
+    },
+    {
+      "id": 253,
+      "n": 2,
+      "a": "a",
+      "b": "a",
+      "result": "a != b",
+      "update_relation": "equal"
+    },
+    {
+      "id": 263,
+      "n": 1,
+      "a": "b",
+      "b": "b",
+      "result": "a != b",
+      "update_relation": "equal"
+    },
+    {
+      "id": 263,
+      "n": 2,
+      "a": "b",
+      "b": "b",
+      "result": "a != b",
+      "update_relation": "equal"
+    },
+    {
+      "id": 267,
+      "n": 1,
+      "a": "!b",
+      "b": "b",
+      "result": "a != b",
+      "update_relation": "complementary"
+    },
+    {
+      "id": 267,
+      "n": 2,
+      "a": "!b",
+      "b": "b",
+      "result": "a != b",
+      "update_relation": "complementary"
+    },
+    {
+      "id": 273,
+      "n": 1,
+      "a": "a != b",
+      "b": "a != b",
+      "result": "a != b",
+      "update_relation": "equal"
+    },
+    {
+      "id": 273,
+      "n": 2,
+      "a": "a != b",
+      "b": "a != b",
+      "result": "a != b",
+      "update_relation": "equal"
+    },
+    {
+      "id": 283,
+      "n": 1,
+      "a": "x && a",
+      "b": "x && a",
+      "result": "a != b",
+      "update_relation": "equal"
+    },
+    {
+      "id": 283,
+      "n": 2,
+      "a": "x && a",
+      "b": "x && a",
+      "result": "a != b",
+      "update_relation": "equal"
+    },
+    {
+      "id": 293,
+      "n": 1,
+      "a": "if x { a } else { b }",
+      "b": "if x { a } else { b }",
+      "result": "a != b",
+      "update_relation": "equal"
+    },
+    {
+      "id": 293,
+      "n": 2,
+      "a": "if x { a } else { b }",
+      "b": "if x { a } else { b }",
+      "result": "a != b",
+      "update_relation": "equal"
+    },
+    {
+      "id": 299,
+      "n": 1,
+      "a": "b",
+      "b": "!b",
+      "result": "a != b",
+      "update_relation": "complementary"
+    },
+    {
+      "id": 299,
+      "n": 2,
+      "a": "b",
+      "b": "!b",
+      "result": "a != b",
+      "update_relation": "complementary"
+    },
+    {
+      "id": 303,
+      "n": 1,
+      "a": "!b",
+      "b": "!b",
+      "result": "a != b",
+      "update_relation": "equal"
+    },
+    {
+      "id": 303,
+      "n": 2,
+      "a": "!b",
+      "b": "!b",
+      "result": "a != b",
+      "update_relation": "equal"
+    },
+    {
+      "id": 354,
+      "n": 2,
+      "a": "a != b",
+      "b": "a != b",
+      "result": "x && a",
+      "update_relation": "equal"
+    },
+    {
+      "id": 435,
+      "n": 2,
+      "a": "a != b",
+      "b": "a != b",
+      "result": "if x { a } else { b }",
+      "update_relation": "equal"
+    },
+    {
+      "id": 516,
+      "n": 2,
+      "a": "a != b",
+      "b": "a != b",
+      "result": "!b",
+      "update_relation": "equal"
+    }
+  ],
+  "resets": 23328,
+  "decisions": 2187,
+  "accepted": 1029,
+  "refused": 1158,
+  "conservative": 21,
+  "incorrect": 0,
+  "baseline_accepted": 726,
+  "recovered": 303,
+  "windows": [
+    {
+      "n": 0,
+      "determined": 243,
+      "accepted": 243,
+      "conservative": 0,
+      "refused": 486,
+      "baseline_accepted": 162,
+      "recovered": 81
+    },
+    {
+      "n": 1,
+      "determined": 377,
+      "accepted": 369,
+      "conservative": 8,
+      "refused": 360,
+      "baseline_accepted": 260,
+      "recovered": 109
+    },
+    {
+      "n": 2,
+      "determined": 430,
+      "accepted": 417,
+      "conservative": 13,
+      "refused": 312,
+      "baseline_accepted": 304,
+      "recovered": 113
+    }
+  ],
+  "sources_sha256": "04a80b7bc0bd90b47e53a1c535b4f79abcbabf56db30157a04f43b6b681d2ce1",
+  "executions_sha256": "4e6abf1160fe7eb1c34ceab3ccab40c269023e9a932809f0624f00e6e5def060"
+}

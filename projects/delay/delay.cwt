@@ -1,0 +1,12 @@
+test three_calls {
+    expect delay[3](12) == 0;
+    expect delay[3](27) == 0;
+    expect delay[3](43) == 0;
+    expect delay[3](55) == 12;
+    expect delay[3](16) == 27;
+}
+
+test previous_byte {
+    expect delay[1](6) == 0;
+    expect delay[1](8) == 6;
+}

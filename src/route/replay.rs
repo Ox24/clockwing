@@ -1,7 +1,8 @@
 //! Offline replay. Construct events upstream first, then consume them
 //! by arrival time. No network, hardware access, or real-time scheduling.
+use super::lineage::{Sources, Tracker};
 use super::model::{select, Route};
-use clockwing_lang::{
+use crate::{
     core::{Fault, Machine, Stamp},
     Check,
 };
@@ -11,6 +12,7 @@ use std::fmt::Write;
 struct Message {
     index: i64,
     origin: Option<i64>,
+    dependencies: Sources,
     value: i32,
     arrive: i64,
 }
@@ -19,7 +21,13 @@ fn index(x: Option<i64>) -> String {
     x.map_or_else(|| "-".to_owned(), |v| v.to_string())
 }
 
-pub fn replay(r: &Route, trace: &str) -> Check<String> {
+pub fn replay(r: &Route, input: &str) -> Check<String> {
+    trace(r, input, false)
+}
+
+/// The ordinary replay and the lineage report use the same release order,
+/// selection, fault handling and actual machine outputs.
+pub(super) fn trace(r: &Route, trace: &str, lineage: bool) -> Check<String> {
     let source = &r.nodes[0];
     let mut samples = vec![];
     for (i, s) in trace.lines().enumerate() {
@@ -49,11 +57,16 @@ pub fn replay(r: &Route, trace: &str) -> Check<String> {
     let horizon = samples.len() as i64 * source.clock.period;
     let mut remaining = 100_000;
     let mut upstream: Vec<Message> = vec![];
-    let mut csv = String::from("node,job,nominal_us,expected,received,origin,guard_age_us,actual_age_us,status,output,dropped\n");
+    let mut csv = String::from("node,job,nominal_us,expected,received,origin,guard_age_us,actual_age_us,status,output,dropped");
+    if lineage {
+        csv.push_str(",read_us,handoff_us,oldest_input,newest_input,oldest_age_us,newest_age_us");
+    }
+    csv.push('\n');
     for (i, node) in r.nodes.iter().enumerate() {
         let c = node.clock;
         let task = node.program.bind(&node.host)?;
         let mut vm = Machine::new(&task);
+        let mut tracker = Tracker::default();
         let mut events = vec![];
         let mut cursor = 0;
         let mut latest: Option<Message> = None;
@@ -127,7 +140,17 @@ pub fn replay(r: &Route, trace: &str) -> Check<String> {
                     return Err("age bound violated during replay".into());
                 }
             }
-            writeln!(
+            let dependencies = if lineage {
+                let input = match (i, latest) {
+                    (0, _) => Sources::sample(k),
+                    (_, Some(link)) => link.dependencies,
+                    _ => Sources::default(),
+                };
+                tracker.observe(&node.program, input, res.fault)
+            } else {
+                Sources::default()
+            };
+            write!(
                 csv,
                 "{},{k},{nominal},{},{},{},{},{},{:?},{out},{}",
                 node.program.name,
@@ -140,10 +163,21 @@ pub fn replay(r: &Route, trace: &str) -> Check<String> {
                 u8::from(lost)
             )
             .unwrap();
+            if lineage {
+                write!(csv, ",{read},{handoff}").unwrap();
+                if let Some((lo, hi)) = dependencies.endpoints() {
+                    let age = |j| handoff - (source.clock.release(j) - source.clock.error);
+                    write!(csv, ",{lo},{hi},{},{}", age(lo), age(hi)).unwrap();
+                } else {
+                    csv.push_str(",-,-,-,-");
+                }
+            }
+            csv.push('\n');
             if !lost && i < r.wires.len() {
                 events.push(Message {
                     index: k,
                     origin: accepted,
+                    dependencies,
                     value: out,
                     arrive: handoff + r.wires[i].max,
                 });

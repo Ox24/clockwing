@@ -29,6 +29,7 @@ pub use replay::replay;
 pub mod lookback;
 mod reach;
 pub mod refine;
+pub mod route;
 mod timing;
 pub use compiler::{
     append_tests, check_definitions, compare_return, compile, evaluate, failing_test,

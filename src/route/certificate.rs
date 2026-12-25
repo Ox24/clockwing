@@ -1,5 +1,5 @@
 use super::model::{Route, Stage};
-use clockwing_lang::Check;
+use crate::Check;
 use std::fmt::Write;
 
 /// The standalone certificate retains each individual hop assumption.
@@ -16,7 +16,7 @@ pub fn lean(r: &Route, reports: &[Stage]) -> Check<String> {
     let mut text = include_str!("../../proofs/Route.lean").to_owned();
     text.push_str(&include_str!("../../proofs/History.lean").replacen("import Std", "", 1));
     if r.nodes.iter().any(|n| n.program.clock().is_some()) {
-        text.push_str(&clockwing_lang::lookback::history_rules());
+        text.push_str(&crate::lookback::history_rules());
     }
     text.push_str("\nnamespace RouteCertificate\nopen ClockwingRoute\nset_option maxHeartbeats 8000000\nset_option maxRecDepth 8192\n");
     let source = r.nodes[0].clock;
@@ -25,14 +25,14 @@ pub fn lean(r: &Route, reports: &[Stage]) -> Check<String> {
             continue;
         };
         if node.program.clock().is_some() {
-            text.push_str(&clockwing_lang::lookback::history_certificate(
+            text.push_str(&crate::lookback::history_certificate(
                 &node.program,
                 &node.host,
                 i,
             )?);
             continue;
         }
-        let words = clockwing_lang::words(&node.program, &node.host)?;
+        let words = crate::words(&node.program, &node.host)?;
         writeln!(
             text,
             r#"

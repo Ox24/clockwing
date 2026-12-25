@@ -2,6 +2,7 @@
    Layout, operation order, lexical scope, arithmetic bounds, state and
    the fallback all follow from source bytes alone. -/
 import FunctionCode
+import Horizon
 set_option autoImplicit false
 namespace ClockwingFront
 namespace Functions
@@ -182,10 +183,20 @@ def run (doc : Module) (h : Header) (fallback : Data) : Emit Unit := do
   let state ← get
   guard (state.outIndex == state.outputs.length && state.nextIndex == state.cells.length)
 
+def historyOf (doc : Module) (h : Header) : Option Nat :=
+  (resolve h.name doc.functions).bind fun p => p.1.history
+
+def respects (bound : Option Nat) (code : List Instr) : Bool :=
+  match bound with
+  | none => true
+  | some n => ClockwingHorizon.accepts n code
+
 def elaborate (doc : Module) (h : Header) (fallback : Data) : Option Image := do
   let (_,g) ← (run doc h fallback).run {}
-  return ⟨h,g.ops.reverse,g.inputs.reverse,g.outputs.reverse,g.cells.reverse,
+  if respects (historyOf doc h) g.ops.reverse then
+    some ⟨h,g.ops.reverse,g.inputs.reverse,g.outputs.reverse,g.cells.reverse,
           g.owners.reverse,g.calls.reverse,[],g.payloads⟩
+  else none
 
 def read (source : List Nat) : Option Image := do
   let (doc,h,fallback) ← parse source

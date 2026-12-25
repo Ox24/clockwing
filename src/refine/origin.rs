@@ -202,6 +202,7 @@ pub(crate) fn prelude(s: &mut String, full: bool) {
         include_str!("../../proofs/FunctionValues.lean"),
         include_str!("../../proofs/FunctionRanges.lean"),
         include_str!("../../proofs/FunctionCode.lean"),
+        include_str!("../../proofs/Horizon.lean"),
         include_str!("../../proofs/Functions.lean"),
         include_str!("../../proofs/Isolation.lean"),
         include_str!("../../proofs/HostProfile.lean"),

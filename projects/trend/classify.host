@@ -1,0 +1,8 @@
+# Model costs and phases in microseconds.
+jitter 10
+fixed 10
+step 2
+commit 10
+memory 1536
+phase 410
+skew 0

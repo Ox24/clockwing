@@ -1,0 +1,6 @@
+supply 5000 loss 1000
+opcode 4 entry 6000 exit 1500
+memory 196608
+run observe.cw observe.host
+run difference.cw difference.host
+run classify.cw classify.host

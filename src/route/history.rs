@@ -2,7 +2,7 @@
 //! successful execution. Initial constants have no sample provenance.
 //! Use both arms of a select. Fault, reset and timing decisions are separate.
 use super::model::{select, Clock, Wire};
-use clockwing_lang::{
+use crate::{
     core::{Op, STATES},
     Program,
 };
@@ -13,7 +13,7 @@ use clockwing_lang::{
 /// past the number of cells contains a cycle, so there is no finite certificate.
 pub fn depth(p: &Program) -> Option<i64> {
     if p.clock().is_some() {
-        return clockwing_lang::lookback::lookback(p).map(|w| w.depth);
+        return crate::lookback::lookback(p).map(|w| w.depth);
     }
     let mut regs = Vec::<u32>::new();
     let mut writers = [0_u32; STATES];

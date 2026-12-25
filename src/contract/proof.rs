@@ -158,6 +158,7 @@ pub fn library(
         include_str!("../../proofs/Intervals.lean"),
         include_str!("../../proofs/Contract.lean"),
         include_str!("../../proofs/Library.lean"),
+        include_str!("../../proofs/Retention.lean"),
     ] {
         origin::library(&mut s, text);
     }
@@ -211,6 +212,10 @@ end Definition{i}"
             p.states.len()
         )
         .unwrap();
+        if let Some(depth) = p.functions.first().and_then(|f| f.history) {
+            let calls = if depth == 0 { "call" } else { "calls" };
+            writeln!(summary,"  history {depth} · equal arguments over {} consecutive successful {calls} determine the final result fields (LibraryProof.retained)",depth+1).unwrap();
+        }
     }
     writeln!(
         s,
@@ -234,8 +239,10 @@ theorem verified : Functions.Checked source := by
         s,
         "  subst i
   exact Definition{}.sound
+theorem retained : ClockwingHorizon.Certified source := ClockwingHorizon.certified verified
 #print axioms expanded
 #print axioms verified
+#print axioms retained
 end LibraryProof",
         programs.len() - 1
     )

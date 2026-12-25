@@ -73,6 +73,9 @@ pub(crate) fn inspect_source(source: &str, rows: bool, files: SourceMap) -> Chec
         if let Some(cap) = f.budget {
             write!(signature, " budget {cap} ops").unwrap();
         }
+        if let Some(depth) = f.history {
+            write!(signature, " history {depth}").unwrap();
+        }
         let input = bytes(&p.inputs);
         let output = bytes(&p.outputs);
         let pre = f.requires.len();

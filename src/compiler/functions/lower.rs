@@ -164,6 +164,9 @@ impl Builder<'_> {
         })?;
         self.call(index, args, truth(), f.line, Some(String::new()))
             .map_err(|why| located(f.line, why))?;
+        if let Some(depth) = f.history {
+            horizon::check(&self.p, depth, f.line)?;
+        }
         Ok(())
     }
     // Check an inlined callee under its declared argument ranges. E.g.
@@ -283,6 +286,7 @@ impl Builder<'_> {
             start,
             end: start,
             budget: f.budget,
+            history: f.history,
         });
         let previous = self.index;
         self.index = index;

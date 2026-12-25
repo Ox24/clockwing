@@ -212,9 +212,11 @@ theorem declared {src : List Nat} {doc : Module} {entry : Option (Header × Data
 private theorem built {doc : Module} {h : Header} {v : Data} {i : Image}
     (ok : elaborate doc h v = some i) : i.header.name = h.name := by
   rw [elaborate,bindSome] at ok
-  obtain ⟨_,_,ok⟩ := ok
-  cases ok
-  rfl
+  obtain ⟨⟨_,_⟩,_,ok⟩ := ok
+  dsimp only at ok
+  split at ok
+  · cases ok; rfl
+  · contradiction
 
 private theorem checked {src : List Nat} {doc : Module} {entry : Option (Header × Data)}
     (read : document src = some (doc,entry)) (cert : Checked src)
