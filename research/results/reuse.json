@@ -1,0 +1,85 @@
+{
+  "pairs": 512,
+  "assignments": 120,
+  "equal_images": 896,
+  "approved_pairs": 32,
+  "entry_attempts_rejected": 512,
+  "same_guests": 16,
+  "same_guest_no_reuse": 12,
+  "distinct_guests": 496,
+  "distinct_with_reuse": 28,
+  "assigned_histogram": {
+    "0": 480,
+    "3": 16,
+    "4": 8,
+    "5": 8
+  },
+  "calls": 131072,
+  "successful": 114688,
+  "late": 8192,
+  "invalid": 8192,
+  "examples": [
+    {
+      "mask": 0,
+      "rows": 5,
+      "guest_equal": true,
+      "equal_images": 5
+    },
+    {
+      "mask": 1,
+      "rows": 0,
+      "guest_equal": true,
+      "equal_images": 5
+    },
+    {
+      "mask": 2,
+      "rows": 0,
+      "guest_equal": false,
+      "equal_images": 1
+    },
+    {
+      "mask": 4,
+      "rows": 0,
+      "guest_equal": false,
+      "equal_images": 2
+    },
+    {
+      "mask": 8,
+      "rows": 0,
+      "guest_equal": true,
+      "equal_images": 5
+    },
+    {
+      "mask": 16,
+      "rows": 3,
+      "guest_equal": true,
+      "equal_images": 5
+    },
+    {
+      "mask": 32,
+      "rows": 4,
+      "guest_equal": false,
+      "equal_images": 4
+    },
+    {
+      "mask": 64,
+      "rows": 5,
+      "guest_equal": false,
+      "equal_images": 5
+    },
+    {
+      "mask": 128,
+      "rows": 5,
+      "guest_equal": false,
+      "equal_images": 5
+    },
+    {
+      "mask": 256,
+      "rows": 5,
+      "guest_equal": true,
+      "equal_images": 5
+    }
+  ],
+  "sources_sha256": "265dcabf89213d743a817a7d73392a150e03b5adf72a0ce86d665d3c1de62f99",
+  "observations_sha256": "5896a400a7e6a31b470d8a856cc4053cc87dfabda6677efea592091c68d40d15"
+}

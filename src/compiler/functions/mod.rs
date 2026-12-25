@@ -77,6 +77,9 @@ impl Scope {
 #[derive(Default)]
 struct Module {
     scope: Scope,
+    // Last token of the complete top-level declaration for each member.
+    // All sizes and all functions in a named module share a boundary.
+    through: Vec<usize>,
     types: BTreeMap<String, Type>,
     constants: BTreeMap<String, Data>,
     // The first function which can use each module constant. Bodies are
@@ -269,6 +272,22 @@ impl Expr {
 /// fields cannot satisfy host admission. No deadline is inferred from them.
 pub(crate) fn definitions(src: &str) -> Check<Vec<Program>> {
     expanded(&parse::program(src)?)
+}
+
+pub(crate) struct ParsedLibrary<'a> {
+    pub tokens: Vec<&'a str>,
+    pub through: Vec<usize>,
+    pub programs: Vec<Program>,
+}
+
+pub(crate) fn scoped(src: &str) -> Check<ParsedLibrary<'_>> {
+    let m = parse::program(src)?;
+    let programs = expanded(&m)?;
+    Ok(ParsedLibrary {
+        tokens: parse::words(src)?,
+        through: m.through,
+        programs,
+    })
 }
 
 /// Keep whole-library verification and callable interfaces distinct.

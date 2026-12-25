@@ -89,6 +89,10 @@ fn lex(text: &str) -> Check<Vec<Token<'_>>> {
     Ok(tokens)
 }
 
+pub(super) fn words(src: &str) -> Check<Vec<&str>> {
+    Ok(lex(src)?.into_iter().map(|t| t.word).collect())
+}
+
 fn infix(t: &str) -> Option<(u8, Bin)> {
     Some(match t {
         "||" => (1, Bin::Or),
@@ -586,6 +590,9 @@ impl<'a> Reader<'a> {
                     ))
                 }
             }
+            self.module
+                .through
+                .resize(self.module.functions.len(), self.index);
         }
         if self.module.functions.is_empty() {
             return Err("the module needs a function".into());

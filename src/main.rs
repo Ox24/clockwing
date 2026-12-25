@@ -6,6 +6,7 @@ mod contracts;
 mod delivery;
 mod deployment;
 mod diagnostic;
+mod group_cli;
 mod route_cli;
 mod units;
 
@@ -27,6 +28,7 @@ const HELP: &str = concat!(
   clockwing guard TASK HOST [--rtl | --lean | --verify | --replay TRACE]
   clockwing guard TASK HOST --limits MAX_OFFER_GAP MAX_HELD_AGE
   clockwing verify FILE [--lean | --check Library.lean | --save-case NEW.cwt]
+  clockwing verify FILE --with FILE [--with FILE ...] [--fresh] [--plan | --lean | --check Group.lean]
   clockwing verify FILE HOST [--emit NEW_DIR | --save-case NEW.cwt]   (requires lean and z3 on PATH)
   clockwing audit TASK HOST OBSERVATIONS.csv
   clockwing schedule TASK HOST [TASK HOST ...]
@@ -170,6 +172,9 @@ fn run(a: &[String]) -> Check<String> {
     }
     if a.len() < 2 {
         return Err(HELP.into());
+    }
+    if a[0] == "verify" && a.get(2).is_some_and(|s| s == "--with") {
+        return group_cli::run(&a[1..]);
     }
     if a[0] == "new" {
         if a.len() != 2 {

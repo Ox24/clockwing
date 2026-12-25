@@ -5,7 +5,9 @@ use crate::{core::Op, Check, Program};
 use std::fmt::Write;
 
 mod finite;
+mod group;
 pub use finite::{candidate, cases, examine, examine_with, explore};
+pub use group::{Group, LibrarySource};
 /// Shared offline and browser bound for a single functional search.
 pub const MAX_CASES: usize = 500_000;
 

@@ -1,0 +1,10 @@
+test distance {
+    expect words[2]([255, 255, 0, 0]) == [65535, 0];
+    expect elapsed([0; 4]) == 0;
+    expect elapsed([255; 4]) == 0;
+    expect elapsed([0, 0, 255, 255]) == 65535;
+    expect elapsed([254, 255, 2, 0]) == 4;
+    expect elapsed([255, 255, 0, 0]) == 1;
+    expect elapsed([1, 0, 0, 0]) == 65535;
+    expect elapsed([1, 0, 0, 1]) == 255;
+}

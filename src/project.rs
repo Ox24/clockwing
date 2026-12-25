@@ -213,6 +213,10 @@ impl Project {
 
     pub fn certificate(&self, mut s: String, scope: Claim) -> String {
         origin::library(&mut s, include_str!("../proofs/Project.lean"));
+        self.append_certificate(s, scope)
+    }
+
+    pub(crate) fn append_certificate(&self, mut s: String, scope: Claim) -> String {
         s.push_str("\nnamespace ProjectProof\nopen ClockwingFront ClockwingProject\nset_option maxHeartbeats 32000000\nset_option maxRecDepth 100000\nset_option Elab.async false\n");
         origin::bytes(&mut s, "manifest", self.manifest.as_bytes());
         for (i, (_, body)) in self.files.iter().enumerate() {

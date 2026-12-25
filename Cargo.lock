@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "clockwing"
-version = "0.8.7"
+version = "0.8.8"
 dependencies = [
  "clockwing-core",
 ]

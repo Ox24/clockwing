@@ -1,0 +1,11 @@
+test packing {
+    expect words[1]([52, 18]) == [4660];
+    expect words[3]([1, 0, 0, 1, 1, 1]) == [1, 256, 257];
+    expect pixel([0; 6]) == 0;
+    expect pixel([255; 6]) == 65535;
+    expect pixel([255, 255, 0, 0, 0, 0]) == 63488;
+    expect pixel([0, 0, 255, 255, 0, 0]) == 2016;
+    expect pixel([0, 0, 0, 0, 255, 255]) == 31;
+    expect pixel([255, 7, 255, 3, 255, 7]) == 0;
+    expect pixel([0, 8, 0, 4, 0, 8]) == 2081;
+}

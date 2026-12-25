@@ -210,6 +210,13 @@ fn route_project(mode: u32, text: &str) -> Check<String> {
 
 fn execute(mode: u32, source: &[u8], metrics: &mut Vec<i64>) -> Check<String> {
     let s = std::str::from_utf8(source).map_err(|_| "invalid UTF-8")?;
+    if matches!(mode, 61 | 62) {
+        use crate::contract::{Group, LibrarySource};
+        let texts = s.split('\0').map(LibrarySource::Text).collect::<Vec<_>>();
+        let group = Group::new(&texts, mode == 62)?;
+        metrics.extend([group.total() as i64, group.reused() as i64]);
+        return Ok(group.plan());
+    }
     if matches!(mode, 56..=59) {
         return route_project(mode, s);
     }

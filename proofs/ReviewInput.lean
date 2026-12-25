@@ -6,6 +6,7 @@ import Clockwing.Miss
 import Project
 import Library
 import Counterexample
+import GroupReview
 import Lean
 
 open Lean Lean.Elab Lean.Elab.Command
@@ -224,5 +225,71 @@ elab "#clockwing_case" : command => do
   literal "target" id
   literal "slot" slot
   logInfo m!"Failure {id} {slot} from {raw.length} source bytes and {tests.length} test bytes."
+
+namespace Group
+deriving instance ToExpr for Document
+
+private structure Request where
+  donor : Nat
+  tokens : Nat
+  count : Nat
+  rows : List Nat
+  files : List String
+  initial : List (String × List Int)
+deriving FromJson
+
+/-- The wrapper freezes files as data and assigns consecutive ordinals.
+    No project path or string contributes to the Lean program. -/
+elab "#clockwing_group" : command => do
+  let some contents := String.fromUTF8? (ByteArray.mk ((← file "CW_GROUP" 524288).map Nat.toUInt8).toArray)
+    | throwError "expected UTF-8 plan"
+  let .ok json := Json.parse contents | throwError "invalid JSON plan"
+  let .ok todo := fromJson? (α := List Request) json | throwError "incorrect group request"
+  unless 2 ≤ todo.length && todo.length ≤ 8 do throwError "expected 2 to 8 documents"
+  let mut all : List Document := []
+  let mut examples := []
+  for request in todo do
+    let pos := all.length
+    let raw ← file s!"CW_SOURCE_{pos}" 65536
+    let some images := ClockwingFront.Functions.units raw | throwError "cannot read a document"
+    unless 1 ≤ images.length && images.length ≤ 128 do throwError "wrong number of members"
+    let mut project := none
+    if !request.files.isEmpty then
+      let manifest ← file s!"CW_MANIFEST_{pos}" 16384
+      let mut files : ClockwingProject.Files := []
+      for name in request.files do
+        let text ← file s!"CW_UNIT_{pos}_{files.length}" 65536
+        files := (name.toUTF8.data.toList.map UInt8.toNat, text) :: files
+      project := some (manifest,files.reverse)
+    let d : Document := ⟨raw,project,images,request.donor,request.tokens,request.count,request.rows⟩
+    -- Reject a bad assignment before asking the kernel to reduce a
+    -- failing proposition over every byte. This filter proves nothing.
+    -- The kernel independently decides agrees, assigned and prepared.
+    unless linked d do throwError s!"project mismatch in document {pos+1}"
+    unless edge all d do throwError s!"invalid proof transfer in document {pos+1}"
+    all := all ++ [d]
+    let supplied := request.initial.map fun (name,args) => (ClockwingFront.key name, args)
+    let current := fresh d
+    for (name,_) in supplied do
+      unless current.any (fun i => i.header.name == name) do
+        throwError "give initial arguments only for a freshly checked function"
+    for i in current do
+      let defaults := i.inputs.map (fun x => min x.high (max x.low 0))
+      let values := (supplied.lookup i.header.name).getD defaults
+      unless values.length == i.inputs.length do throwError "wrong number of initial arguments"
+      examples := values :: examples
+    for (i,k) in images.zipIdx do
+      let mode := if request.rows.contains k then "reuse"
+        else if ClockwingReuse.ordinary i then "fresh" else "entry"
+      logInfo m!"Member {pos+1} {k} {i.header.name} {i.code.length} {i.states.length} {mode}."
+  let proposed := work all
+  unless decide (Library.Prepared proposed examples.reverse) do
+    throwError "Prepared failed for the proposed initial inputs"
+  literal "documents" all
+  literal "proposed" proposed
+  literal "listings" (proposed.map ClockwingFront.Image.code)
+  literal "examples" examples.reverse
+  logInfo m!"Checking {proposed.length} new members in {all.length} documents."
+end Group
 
 end ClockwingReview

@@ -146,10 +146,17 @@ theorem values : View.Determines source shape :=
 /// Lean checks them and proves every obligation for all legal arguments.
 pub fn library(
     source: &str,
-    mut solve: impl FnMut(String) -> Check<String>,
-    mut conformance: impl FnMut(&Program) -> Check<()>,
+    solve: impl FnMut(String) -> Check<String>,
+    conformance: impl FnMut(&Program) -> Check<()>,
 ) -> Check<(String, String)> {
     let programs = crate::compiler::definitions(source)?;
+    let (body, summary) = library_body(source, &programs, None, solve, conformance)?;
+    let mut s = library_prelude();
+    s.push_str(&body);
+    Ok((s, summary))
+}
+
+fn library_prelude() -> String {
     let ir = include_str!("../../proofs/IR.lean");
     let mut s = format!("{}{ir}", crate::vc::TACTICS);
     origin::prelude(&mut s, false);
@@ -165,6 +172,61 @@ pub fn library(
     ] {
         origin::library(&mut s, text);
     }
+    s
+}
+
+impl Group<'_> {
+    /// Build a self-contained proposal. The checker will only see our
+    /// generated text, never user-supplied Lean commands or imports.
+    pub fn proof(
+        &self,
+        mut solve: impl FnMut(String) -> Check<String>,
+        mut conformance: impl FnMut(usize, &Program) -> Check<()>,
+    ) -> Check<String> {
+        let mode = if self.fresh { "fresh" } else { "reuse" };
+        let mut s = format!(
+            "-- Clockwing {} grouped library proof 1 {mode}\n",
+            env!("CARGO_PKG_VERSION")
+        );
+        s.push_str(&library_prelude());
+        origin::library(&mut s, include_str!("../../proofs/Reuse.lean"));
+        if self
+            .items
+            .iter()
+            .any(|d| matches!(d.source, LibrarySource::Project(_)))
+        {
+            origin::library(&mut s, include_str!("../../proofs/Project.lean"));
+        }
+        for (index, item) in self.items.iter().enumerate() {
+            let number = index + 1;
+            writeln!(s, "\nnamespace GroupProof.Document{number}").unwrap();
+            let (body, _) = library_body(
+                item.source.text(),
+                &item.library.programs,
+                item.link.as_ref(),
+                &mut solve,
+                |p| conformance(index, p),
+            )
+            .map_err(|why| format!("document {number} · {why}"))?;
+            s.push_str(&body);
+            if let LibrarySource::Project(project) = item.source {
+                s = project.append_certificate(s, crate::project::Claim::Library);
+            }
+            writeln!(s, "\nend GroupProof.Document{number}").unwrap();
+        }
+        Ok(s)
+    }
+}
+
+fn library_body(
+    source: &str,
+    programs: &[Program],
+    link: Option<&super::group::Link>,
+    mut solve: impl FnMut(String) -> Check<String>,
+    mut conformance: impl FnMut(&Program) -> Check<()>,
+) -> Check<(String, String)> {
+    let ir = include_str!("../../proofs/IR.lean");
+    let mut s = String::new();
     s.push_str(
         "
 namespace LibraryProof
@@ -179,33 +241,45 @@ set_option Elab.async false
     let mut summary = String::new();
     let mut names = vec![];
     for (i, p) in programs.iter().enumerate() {
-        conformance(p).map_err(|why| {
-            if why.contains("counterexample ·") {
-                why
-            } else {
-                format!("{} · {why}", p.name)
-            }
-        })?;
-        let initial = super::symbolic::initial_witness(p, &mut solve)?;
-        writeln!(s, "namespace Definition{i}").unwrap();
-        let body = crate::vc::build(p, false);
-        s.push_str(
-            body.strip_prefix(ir)
-                .ok_or("internal error assembling functional proof")?,
-        );
-        origin::image(&mut s, p);
-        values(&mut s, p, &initial, "arg", "image");
-        values(&mut s, p, &initial, "old", "old");
-        writeln!(
-            s,
-            "
+        if let Some(l) = link.filter(|l| l.rows.contains(&i)) {
+            writeln!(
+                s,
+                "namespace Definition{i}
+def expected : ClockwingFront.Image :=
+  GroupProof.Document{}.LibraryProof.Definition{i}.expected
+end Definition{i}",
+                l.from + 1
+            )
+            .unwrap();
+        } else {
+            conformance(p).map_err(|why| {
+                if why.contains("counterexample ·") {
+                    why
+                } else {
+                    format!("{} · {why}", p.name)
+                }
+            })?;
+            let initial = super::symbolic::initial_witness(p, &mut solve)?;
+            writeln!(s, "namespace Definition{i}").unwrap();
+            let body = crate::vc::build(p, false);
+            s.push_str(
+                body.strip_prefix(ir)
+                    .ok_or("internal error assembling functional proof")?,
+            );
+            origin::image(&mut s, p);
+            values(&mut s, p, &initial, "arg", "image");
+            values(&mut s, p, &initial, "old", "old");
+            writeln!(
+                s,
+                "
 theorem first : seeded old Scan.program ∧ domain arg old 0 [] Scan.program := by decide +kernel
 theorem sound : Functions.Sound expected :=
   ⟨isolation expected (by decide +kernel),Scan.layout,Scan.correct,arg,old,first⟩
 #print axioms sound
 end Definition{i}"
-        )
-        .unwrap();
+            )
+            .unwrap();
+        }
         names.push(format!("Definition{i}.expected"));
         writeln!(
             summary,
@@ -235,25 +309,46 @@ end Definition{i}"
     writeln!(
         s,
         "
-theorem expanded : Functions.units source = some [{}] := by decide +kernel
-theorem verified : Functions.Checked source := by
-  refine ⟨_,expanded,by simp,?_⟩
-  intro i mem
-  simp only [List.mem_cons,List.not_mem_nil,or_false] at mem",
+theorem expanded : Functions.units source = some [{}] := by decide +kernel",
         names.join(", ")
     )
     .unwrap();
+    if let Some(l) = link {
+        let prior = format!("GroupProof.Document{}.LibraryProof", l.from + 1);
+        writeln!(
+            s,
+            "theorem reused : ClockwingReuse.Certified {prior}.source source {} {} {:?} :=
+  ClockwingReuse.certified {prior}.verified {prior}.expanded expanded (by decide +kernel)
+#print axioms reused",
+            l.tokens, l.count, l.rows
+        )
+        .unwrap();
+    }
+    s.push_str(
+        "theorem verified : Functions.Checked source := by
+  refine ⟨_,expanded,by simp,?_⟩
+  intro i mem
+  simp only [List.mem_cons,List.not_mem_nil,or_false] at mem\n",
+    );
+    let justify = |i: usize| {
+        if link.is_some_and(|l| l.rows.contains(&i)) {
+            format!("ClockwingReuse.transfer (k := {i}) reused expanded (by decide +kernel) rfl")
+        } else {
+            format!("Definition{i}.sound")
+        }
+    };
     for i in 0..programs.len() - 1 {
         writeln!(
             s,
-            "  rcases mem with eq | mem\n  · subst i\n    exact Definition{i}.sound"
+            "  rcases mem with eq | mem\n  · subst i\n    exact {}",
+            justify(i)
         )
         .unwrap();
     }
     writeln!(
         s,
         "  subst i
-  exact Definition{}.sound
+  exact {}
 theorem retained : ClockwingHorizon.Certified source := ClockwingHorizon.certified verified
 theorem invariants : ClockwingState.Certified source :=
   ClockwingState.certified expanded (by decide +kernel) verified
@@ -268,7 +363,7 @@ theorem slots : (Functions.expandedUnits source).map (fun ps => ps.map Functions
 #print axioms retained
 #print axioms invariants
 end LibraryProof",
-        programs.len() - 1, programs.iter().map(Program::slot_map).collect::<Vec<_>>()
+        justify(programs.len() - 1), programs.iter().map(Program::slot_map).collect::<Vec<_>>()
     )
     .unwrap();
     Ok((s, summary))

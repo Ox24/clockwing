@@ -8,7 +8,9 @@ pub use functions::{
     append_tests, check_definitions, compare_return, evaluate, failing_test, format_source,
     inspect, simulate, test_program, trace_calls, FailingTest, FunctionCost, Release, Simulation,
 };
-pub(crate) use functions::{inspect_source, interface, reproduce, trace_source};
+pub(crate) use functions::{
+    inspect_source, interface, reproduce, scoped, trace_source, ParsedLibrary,
+};
 mod temporal;
 pub use instances::Instance;
 use instances::{Definitions, Destination, Interface};
