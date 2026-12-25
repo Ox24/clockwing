@@ -16,7 +16,8 @@ import tempfile
 import review
 
 ROOT = review.ROOT
-NAME = r"[A-Za-z][A-Za-z0-9_]{0,47}(?:\[[1-9][0-9]{0,2}\])?"
+IDENT = r"[A-Za-z][A-Za-z0-9_]{0,47}"
+NAME = rf"(?:{IDENT}\.)?{IDENT}(?:\[[1-9][0-9]{{0,2}}\])?"
 
 
 def prepare():
@@ -60,7 +61,7 @@ def evidence(log, size, project):
     for line in log.splitlines():
         if not line.strip():
             continue
-        row = re.fullmatch(r"Unit ([0-9]{1,120}) ([0-9]{1,3}) ([0-9]{1,3})\.", line)
+        row = re.fullmatch(r"Unit ([0-9]{1,220}) ([0-9]{1,3}) ([0-9]{1,3})\.", line)
         if row and expected is None:
             name = units_name(int(row[1]))
             ops, cells = int(row[2]), int(row[3])

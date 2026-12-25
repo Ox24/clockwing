@@ -234,6 +234,9 @@ pub(crate) fn reproduce(
     origin: &str,
 ) -> Check<Regression> {
     let module = parse::program(source)?;
+    if !module.scope.public(&p.name) {
+        return Err("private helper — explore an exported caller for a public regression".into());
+    }
     let f = module
         .functions
         .iter()

@@ -47,6 +47,8 @@ structure Module where
   table : Table := {}
   functions : List Function := []
   names : List Nat := []
+  interfaces : List (Nat × List Nat) := []
+  closedCount : Nat := 0
 
 def semicolon : Seq → Option Seq
   | t::ts => if same (sym ";") t then some ts else none
@@ -285,12 +287,96 @@ def moduleItem (doc : Module) (tag : Tree) (id : Nat) (xs : Seq) : Option (Modul
   if let some ty := limit then guard (conforms ty v)
   return ({next with table := {m with consts := (id,v)::m.consts}},rest)
 
+namespace Interfaces
+
+/-- A client may only import an explicit export of a previously closed
+    module. The local spelling cannot capture a previous binding. -/
+def imported (doc : Module) (owner : Nat) (xs : Seq) : Option (Nat × Nat × Seq) := do
+  let dot :: k :: tail := xs | none
+  guard (same (sym ".") dot)
+  let id ← name k
+  let target := qualify owner id
+  let members ← doc.interfaces.lookup owner
+  guard (members.contains target)
+  let (alias,rest) ← match tail with
+    | tag :: a :: more => if same (kw "as") tag then do pure (← name a,more) else pure (id,tail)
+    | _ => pure (id,tail)
+  guard (!doc.names.contains alias)
+  return (alias,target,← semicolon rest)
+
+def bindCall (doc : Module) (alias target : Nat) : Module :=
+  {doc with
+    names := alias::doc.names
+    table := {doc.table with bindings := (alias,target)::doc.table.bindings}}
+
+def addImport (doc : Module) (owner : Nat) (xs : Seq) : Option (Module × Seq) := do
+  let (alias,target,tail) ← imported doc owner xs
+  return (bindCall doc alias target,tail)
+
+/-- Inside a library the short name becomes available only *after*
+    the complete declaration. A user cannot define recursive calls. -/
+def define (doc : Module) (owner : Nat) (xs : Seq) : Option (Module × Nat × Seq) := do
+  let tag :: k :: items := xs | none
+  guard (same (kw "fn") tag)
+  let localId ← name k
+  guard (!doc.names.contains localId)
+  let full := qualify owner localId
+  let named := {doc with names := localId::doc.names}
+  let (next,tail) ← moduleItem named tag full items
+  return ({next with table := {next.table with
+    bindings := (localId,full)::next.table.bindings}},full,tail)
+
+def body (owner : Nat) : Nat → Module → List Nat → Seq → Option (Module × List Nat)
+  | _, doc, exposed, [] => if exposed.isEmpty then none else some (doc,exposed)
+  | 0, _, _, _ => none
+  | n+1, doc, exposed, t :: xs => do
+    if same (kw "import") t then
+      let k :: tail := xs | none
+      let (next,rest) ← addImport doc (← name k) tail
+      body owner n next exposed rest
+    else
+      let visible := same (kw "export") t
+      let (next,id,rest) ← define doc owner (if visible then xs else t::xs)
+      body owner n next (if visible then id::exposed else exposed) rest
+
+def library (doc : Module) (owner : Nat) (xs : Seq) : Option (Module × Seq) := do
+  let .body items :: tail := xs | none
+  guard (doc.interfaces.length < 16 && (doc.interfaces.lookup owner).isNone)
+  guard (doc.table.bindings.isEmpty && doc.closedCount == doc.functions.length)
+  let (next,exposed) ← body owner 128 doc [] items
+  -- No local binding crosses the closing brace. Retain the canonical
+  -- functions and family bounds, and publish the export list alone.
+  return ({next with
+    names := doc.names
+    table := {next.table with bindings := []}
+    closedCount := next.functions.length
+    interfaces := (owner,exposed)::doc.interfaces},tail)
+
+def item (doc : Module) (tag : Tree) (id : Nat) (xs : Seq) : Option (Module × Seq) :=
+  if same (kw "module") tag then library doc id xs
+  else if same (kw "import") tag then addImport doc id xs
+  else moduleItem doc tag id xs
+
+/-- Explicit qualification is for an external call or test. Source
+    expressions inside a function always require a local import. -/
+def external (doc : Module) (xs : Seq) : Option (Term × Seq) := do
+  if let owner :: dot :: k :: tail := xs then
+    if same (sym ".") dot then
+      let m ← name owner
+      let id := qualify m (← name k)
+      guard ((← doc.interfaces.lookup m).contains id)
+      return ← expr doc.table (.tok (.word id) :: tail)
+  expr doc.table xs
+
+end Interfaces
+
 def declarations : Nat → Module → Seq → Option (Module × Option (Header × Data))
   | _, doc, [] => if doc.functions.isEmpty then none else some (doc,none)
   | 0, _, _ => none
   | n+1, doc, t :: k :: xs => do
     let id ← name k
     if same (kw "entry") t then
+      let id := doc.table.callee id
       let (target,rest) ← match xs with
         | .arr n :: rest => do pure (← Family.target doc.table id n,rest)
         | _ => do
@@ -298,7 +384,7 @@ def declarations : Nat → Module → Seq → Option (Module × Option (Header �
           pure (id,xs)
       let (header,fallback) ← activation doc.table target rest
       return (doc,some (header,fallback))
-    let (next,tail) ← moduleItem doc t id xs
+    let (next,tail) ← Interfaces.item doc t id xs
     declarations n next tail
   | _, _, _ => none
 

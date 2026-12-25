@@ -138,11 +138,12 @@ def primary (m : Table) (parse unary : Parser) : Parser := fun input => do
             if let .one _ := t then return (.val a,rest)
             return (.missing (← inject t a none),rest)
     if let .arr size :: .par args :: tail := xs then
-      let id ← Family.target m n size
+      let id ← Family.target m (m.callee n) size
       return (.invoke id (← (← pieces args).mapM (closed parse)),tail)
     if let .par args :: tail := xs then
-      guard (m.families.lookup n).isNone
-      return (.invoke n (← (← pieces args).mapM (closed parse)),tail)
+      let target := m.callee n
+      guard (m.families.lookup target).isNone
+      return (.invoke target (← (← pieces args).mapM (closed parse)),tail)
     if let .body fs :: tail := xs then
       if let some t := m.types.lookup n then
         if let .record tag _ := t then

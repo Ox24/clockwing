@@ -15,7 +15,89 @@ ROOT = Path(__file__).resolve().parents[1]
 SUITE = ROOT / "programs"
 
 
+def module_variants():
+    first = ("module A { fn local(x: bool)->bool {return !x;} "
+             "export fn f(x:bool)->bool {return local(x);} }")
+    second = ("module B { import A.f as flip; fn local(x:bool)->bool {return flip(x);} "
+              "export fn f(x:bool)->bool {return !local(x);} }")
+    family = ("module C { export fn head[N in 1..=3](xs:[u8;N])->u8 {return xs[0];} }")
+    client = " fn call(x:bool)->bool {return f(x);}"
+    for label, src, ok in [
+        ("export only", first, True),
+        ("private helper", first + " import A.local;", False),
+        ("unknown member", first + " import A.other;", False),
+        ("unknown owner", first + " import C.f;", False),
+        ("forward dependency", second + first, False),
+        ("named dependency", first + second, True),
+        ("implicit re-export", first + second + "import B.flip;", False),
+        ("sibling import hidden", first + second + " fn g(x:bool)->bool{return flip(x);}", False),
+        ("same export", first + second + "import A.f; import B.f;", False),
+        ("two aliases", first + second + "import A.f as l; import B.f as r;"
+         "fn g(x:bool)->bool{return l(x) != r(x);}", True),
+        ("no auto-import", first + client, False),
+        ("no forward import", first + client + "import A.f;", False),
+        ("explicit", first + "import A.f;" + client, True),
+        ("qualified source", first + client.replace("f(x)", "A.f(x)"), False),
+        ("duplicate", first + first, False),
+        ("no public", first.replace("export ", ""), False),
+        ("local forward", first.replace("!x", "f(x)"), False),
+        ("local recursion", first.replace("!x", "local(x)"), False),
+        ("self import", first.replace("fn local", "import A.f; fn local"), False),
+        ("local duplicate", first.replace("fn f", "fn local"), False),
+        ("import collision", first + second.replace("as flip", "as local"), False),
+        ("nested", first.replace("fn local", second + "fn local"), False),
+        ("empty", "module X {}", False),
+        ("only imports", first + "module X { import A.f; }", False),
+        ("data only", "module X { type T=u8; export fn g(x:T)->T {return x;} }", False),
+        ("root export", "export fn g(x:bool)->bool {return x;}", False),
+        ("ordinary identifiers", "fn module(import:bool)->bool {let export=import;return export;}"
+         "fn as(x:bool)->bool {return module(x);}", True),
+        ("alias conflicts constant", first + "const alias=0; import A.f as alias;", False),
+        ("alias conflicts type", first + "type alias=u8; import A.f as alias;", False),
+        ("declaration conflicts alias", first + "import A.f as alias; type alias=u8;", False),
+        ("same name after close", first + "fn local(x:u8)->u8 {return x;}", True),
+        ("duplicate import", first + "import A.f; import A.f;", False),
+        ("reserved alias", first + "import A.f as true;", False),
+        ("terminator", first + "import A.f", False),
+        ("after shared type", "type T=bool; " + first.replace("bool","T"), True),
+        ("after root", "fn g(x:u8)->u8{return x;}" + first, False),
+        ("after import", first + " import A.f; " + family, False),
+        ("entry", first + "import A.f as go; entry go deadline 1ms fallback false;", True),
+        ("non-imported entry", first + "entry f deadline 1ms fallback false;", False),
+        ("family alias", family + "import C.head as getFirst; entry getFirst[2] deadline 1ms fallback 0;", True),
+        ("family client", family + "import C.head; fn g[N in 1..=3](x:[u8;N])->u8 {return head[N](x);}", True),
+        ("family without argument", family + "import C.head; fn g(x:[u8;2])->u8 {return head(x);}", False),
+        ("family bad size", family + "import C.head; fn g(x:[u8;4])->u8 {return head[4](x);}", False),
+        ("family own binder", family.replace("head[", "N["), False),
+        ("family private", family.replace("export fn", "fn").replace(";} }", ";} export fn f()->u8{return 0;} }") +
+         "import C.head;", False),
+        ("no access to later top-level names", first.replace("!x","later(x)") +
+         "fn later(x:bool)->bool{return x;}",False),
+        ("inactive invalid helper", first.replace("!x","8").replace("return local(x)","return x"),False),
+        ("call syntax only", first+"import A.f; fn g(f:bool)->bool {return f(f);}",True),
+        ("independent cells", "module X {export fn g(x:bool)->bool {state a:bool=false; let p=a;a=x;return p;}}"
+         "import X.g as previous; import X.g as prior; fn both(x:bool)->bool {let u=step previous(x);"
+         "let v=step prior(!x); return u==v;}", True),
+    ]:
+        yield "module " + label, src, ok
+    for limit in (16, 17):
+        yield f"module count {limit}", "".join(
+            f"module M{i} {{export fn a(b:bool)->bool{{return b;}}}}" for i in range(limit)), limit == 16
+    for limit in (127, 128):
+        yield f"module imports {limit}", (first + "module Later {" + "".join(
+            f"import A.f as a{i};" for i in range(limit)) + "export fn z(x:bool)->bool{return x;}}"), limit == 127
+    for size in (48, 49):
+        a, b = "A"*size, "b"*size
+        yield f"module name length {size}", (
+            f"module {a} {{export fn {b}[N in 128..=128](x:bool)->bool{{return x;}}}}"
+            f"import {a}.{b} as use; entry use[128] deadline 1ms fallback false;"), size == 48
+    source = (ROOT / "projects/features")
+    yield "module features", "\n".join((source / (name + ".cw")).read_text(encoding="utf-8")
+                                      for name in ("peak", "travel", "main")), True
+
+
 def variants():
+    yield from module_variants()
     for path in sorted(SUITE.glob("*.cw")):
         yield path.stem, path.read_text(encoding="utf-8"), True
     # A transformation binds a value, produces one value per input and

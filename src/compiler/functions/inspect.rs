@@ -59,6 +59,9 @@ pub(crate) fn inspect_source(source: &str, rows: bool, files: SourceMap) -> Chec
     let mut result = String::new();
     for (f, p) in m.functions.iter().zip(&checked) {
         let name = &p.name;
+        if !m.scope.public(name) {
+            continue;
+        }
         let line = f.line;
         let args = f
             .params
@@ -96,6 +99,14 @@ pub(crate) fn inspect_source(source: &str, rows: bool, files: SourceMap) -> Chec
                 .get(line)
                 .map_or_else(|| format!("line {line}"), |(path, n)| format!("{path}:{n}"));
             writeln!(result, "{signature}  ·  {at}").unwrap();
+            if name.contains('.') {
+                let base = name.split('[').next().unwrap();
+                for (alias, target) in &m.scope.bindings {
+                    if base == target {
+                        writeln!(result, "  Imported as {alias}{}", &name[base.len()..]).unwrap();
+                    }
+                }
+            }
             if !binding.is_empty() {
                 writeln!(result, "  Entry · {binding}").unwrap();
             }

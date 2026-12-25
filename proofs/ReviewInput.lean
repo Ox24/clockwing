@@ -190,7 +190,7 @@ elab "#clockwing_case" : command => do
   let some (doc, _) := ClockwingFront.Functions.document raw | throwError "cannot read source"
   let some [_, _, .body (_ :: command)] := ClockwingFront.Functions.Scan.read tests |
     throwError "expected one nonempty test"
-  let some (.invoke id _, _) := ClockwingFront.Functions.expr doc.table command |
+  let some (.invoke id _, _) := ClockwingFront.Functions.Interfaces.external doc command |
     throwError "expected a function call"
   let some slot := ClockwingCase.inspect raw tests id |
     throwError "test did not reproduce an admitted final failure"

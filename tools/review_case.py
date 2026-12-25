@@ -34,7 +34,7 @@ def evidence(log, source_bytes, test_bytes, project=False):
     for line in log.splitlines():
         if not line.strip():
             continue
-        row = re.fullmatch(rf"Failure ([0-9]{{1,120}}) ([0-9]{{1,3}}) from "
+        row = re.fullmatch(rf"Failure ([0-9]{{1,220}}) ([0-9]{{1,3}}) from "
                            rf"{source_bytes} source bytes and {test_bytes} test bytes\.", line)
         if row and finding is None:
             name, slot = units_name(int(row[1])), int(row[2])

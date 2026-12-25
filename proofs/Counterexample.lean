@@ -34,15 +34,15 @@ def arguments (m : Table) (f : ClockwingFront.Functions.Function)
 
 /-- Exactly one group. Every command must require success of the same
     named instance. A malformed tail invalidates the entire group. -/
-def commands (m : Table) (f : ClockwingFront.Functions.Function) :
+def commands (doc : Module) (f : ClockwingFront.Functions.Function) :
     Nat → Seq → Option Inputs
   | _, [] => some []
   | k+1, word :: xs => do
     guard (same (kw "accept") word)
-    let (.invoke id params, rest) ← expr m xs | none
+    let (.invoke id params, rest) ← Interfaces.external doc xs | none
     guard (id == f.id)
-    let row ← arguments m f params
-    return row :: (← commands m f k (← semicolon rest))
+    let row ← arguments doc.table f params
+    return row :: (← commands doc f k (← semicolon rest))
   | _, _ => none
 
 def decode (source suite : List Nat) (id : Nat) : Option (Inputs × List Int) := do
@@ -51,7 +51,7 @@ def decode (source suite : List Nat) (id : Nat) : Option (Inputs × List Int) :=
   let [word, label, .body xs] ← Scan.read suite | none
   guard (same (kw "test") word)
   let _ ← name label
-  let rows ← commands doc.table f 4096 xs
+  let rows ← commands doc f 4096 xs
   let last :: rest := rows.reverse | none
   return (rest.reverse,last)
 

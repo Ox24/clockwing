@@ -104,6 +104,25 @@ structure Table where
   consts : Bind := []
   enums : List (Nat × List Nat) := []
   families : List (Nat × Nat × Nat) := []
+  /-- Call aliases are resolved while reading the body. Bindings never
+      participate in value or field lookup. -/
+  bindings : List (Nat × Nat) := []
+
+def Table.callee (m : Table) (k : Nat) : Nat := (m.bindings.lookup k).getD k
+
+namespace Interfaces
+
+/-- Append the base-128 spelling of a name (at most 48 ASCII bytes)
+    without duplicating its leading marker. -/
+def appendName : Nat → Nat → Nat → Nat
+  | 0, acc, _ => acc
+  | n+1, acc, k =>
+    if k ≤ 1 then acc else 128 * appendName n acc (k / 128) + k % 128
+
+/-- A dot separates two names. Neither source identifier can contain it. -/
+def qualify (owner id : Nat) := appendName 48 (128 * owner + 46) id
+
+end Interfaces
 
 /-- Size arguments and ordinary terms must agree on constant names. -/
 def localName (m : Table) (k : Tree) : Option Nat := do

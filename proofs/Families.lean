@@ -114,6 +114,64 @@ private theorem keep {doc next : Module} {tag : Tree} {id : Nat} {xs ts : Seq}
       | split at h
 
 
+/- Import and visibility operations leave existing size records and
+   compiled definitions untouched. New records can only come from the
+   same family expander as a top-level declaration. -/
+private theorem importKeeps {doc next : Module} {id : Nat} {xs ts : Seq}
+    (old : Complete doc) (h : Interfaces.addImport doc id xs = some (next,ts)) : Complete next := by
+  simp only [Interfaces.addImport,bindSome] at h
+  obtain ⟨⟨_,_,_⟩,_,e⟩ := h
+  cases e
+  exact old
+
+private theorem defineKeeps {doc next : Module} {owner id : Nat} {xs ts : Seq}
+    (old : Complete doc) (h : Interfaces.define doc owner xs = some (next,id,ts)) :
+    Complete next := by
+  simp only [Interfaces.define,bindSome,guardSome] at h
+  split at h <;> try contradiction
+  simp only [bindSome,guardSome] at h
+  obtain ⟨_,_,localId,_,_,_,⟨m,rest⟩,built,e⟩ := h
+  cases e
+  exact keep (doc := {doc with names := localId::doc.names}) (next := m) old built
+
+private theorem bodyKeeps {doc result : Module} {owner n : Nat} {xs : Seq} {a b : List Nat}
+    (old : Complete doc) (h : Interfaces.body owner n doc a xs = some (result,b)) :
+    Complete result := by
+  induction n generalizing doc a xs with
+  | zero =>
+    cases xs with
+    | nil => rw [Interfaces.body] at h; split at h <;> cases h; exact old
+    | cons => contradiction
+  | succ n ih =>
+    cases xs with
+    | nil => rw [Interfaces.body] at h; split at h <;> cases h; exact old
+    | cons x xs =>
+      simp only [Interfaces.body] at h
+      split at h
+      · cases xs with
+        | nil => contradiction
+        | cons a xs =>
+          simp only [bindSome] at h
+          obtain ⟨_,_,⟨next,rest⟩,ok,h⟩ := h
+          exact ih (importKeeps old ok) h
+      · simp only [bindSome] at h
+        obtain ⟨⟨next,_,_⟩,ok,h⟩ := h
+        exact ih (defineKeeps old ok) h
+
+private theorem itemKeeps {doc next : Module} {tag : Tree} {id : Nat} {xs ts : Seq}
+    (old : Complete doc) (h : Interfaces.item doc tag id xs = some (next,ts)) : Complete next := by
+  unfold Interfaces.item at h
+  split at h
+  · simp only [Interfaces.library,bindSome,guardSome] at h
+    split at h <;> try contradiction
+    simp only [bindSome,guardSome] at h
+    obtain ⟨_,_,_,_,⟨m,ys⟩,parsed,e⟩ := h
+    cases e
+    exact bodyKeeps (result := m) old parsed
+  · split at h
+    · exact importKeeps old h
+    · exact keep old h
+
 private theorem preserved {doc result : Module} {n : Nat} {xs : Seq} {entry : Option (Header × Data)}
     (old : Complete doc) (h : declarations n doc xs = some (result,entry)) :
     Complete result := by
@@ -138,7 +196,7 @@ private theorem preserved {doc result : Module} {n : Nat} {xs : Seq} {entry : Op
           obtain ⟨_,_,_,_,h⟩ := h <;> cases h <;> exact old
       · rw [bindSome] at h
         obtain ⟨⟨next,rest⟩,ok,h⟩ := h
-        apply ih (keep old ok)
+        apply ih (itemKeeps old ok)
         exact h
 
 theorem declared {src : List Nat} {doc : Module} {entry : Option (Header × Data)}

@@ -286,6 +286,7 @@ impl Writer {
         let mut head = "";
         let mut contract = false;
         let mut last_block = false;
+        let mut last_import = false;
         let mut note = false;
         let mut state = false;
         let mut wide_else = None;
@@ -309,10 +310,15 @@ impl Writer {
             }
             let w = x.first();
             if top && head.is_empty() {
-                if !note && (matches!(w, "fn" | "test" | "entry") || last_block) {
+                if i > 0
+                    && !note
+                    && (matches!(w, "fn" | "test" | "entry" | "export" | "module")
+                        || last_block
+                        || (last_import && w != "import"))
+                {
                     self.line(2);
                 }
-                head = w;
+                head = if w == "export" { "fn" } else { w };
                 contract = false;
             }
             if body && last_block && w != "else" {
@@ -373,6 +379,13 @@ impl Writer {
             }
             match x {
                 Item::Word(t) => self.put(indent, gap, t),
+                Item::Group(g) if top && head == "module" && g.left == "{" => {
+                    self.put(indent, gap, "{");
+                    self.line(1);
+                    self.sequence(&g.items, indent + 1, Layout::Module, false);
+                    self.line(1);
+                    self.put(indent, false, "}");
+                }
                 Item::Group(g) => {
                     let mut expanded = g.block && top && matches!(head, "test" | "fn");
                     // Split both value arms together. Avoid dropping a short
@@ -408,10 +421,11 @@ impl Writer {
                 self.line(1);
                 at_start = true;
                 if top {
+                    last_import = head == "import";
                     head = "";
                 }
             }
-            if top && (last_block || (w == "{" && matches!(head, "enum" | "struct"))) {
+            if top && (last_block || (w == "{" && matches!(head, "enum" | "struct" | "module"))) {
                 self.line(1);
                 head = "";
             }
@@ -433,7 +447,7 @@ pub fn format_source(source: &str) -> Check<String> {
     }) {
         if !matches!(
             first,
-            "fn" | "type" | "const" | "struct" | "enum" | "entry" | "test"
+            "fn" | "type" | "const" | "struct" | "enum" | "entry" | "test" | "module" | "import"
         ) {
             return Err("expected a structured .cw unit or a .cwt test file".into());
         }

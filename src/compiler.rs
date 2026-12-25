@@ -2,11 +2,13 @@ use crate::{core::*, Check};
 use std::collections::{BTreeMap, BTreeSet};
 mod functions;
 mod instances;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use functions::definitions;
 pub use functions::{
     append_tests, check_definitions, compare_return, evaluate, failing_test, format_source,
     inspect, simulate, test_program, trace_calls, FailingTest, FunctionCost, Release, Simulation,
 };
-pub(crate) use functions::{definitions, inspect_source, reproduce, trace_source};
+pub(crate) use functions::{inspect_source, interface, reproduce, trace_source};
 mod temporal;
 pub use instances::Instance;
 use instances::{Definitions, Destination, Interface};

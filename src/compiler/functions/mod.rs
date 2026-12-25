@@ -46,8 +46,35 @@ pub struct FunctionCost {
     pub budget: Option<usize>,
 }
 
+/// Only the public function table crosses a named module boundary.
+/// Keys never contain a dot in the source lexer. The full name therefore
+/// identifies a unique pair of source names, including for a size family.
+#[derive(Clone, Default)]
+struct Scope {
+    modules: BTreeSet<String>,
+    exports: BTreeSet<String>,
+    bindings: BTreeMap<String, String>,
+}
+
+impl Scope {
+    fn public(&self, name: &str) -> bool {
+        !name.contains('.') || self.exports.contains(name.split('[').next().unwrap())
+    }
+
+    fn resolve(&self, name: String) -> String {
+        self.bindings.get(&name).cloned().unwrap_or(name)
+    }
+
+    fn selector(&self, key: &str) -> String {
+        let head = key.split('[').next().unwrap();
+        let target = self.bindings.get(head).map_or(head, String::as_str);
+        format!("{target}{}", &key[head.len()..])
+    }
+}
+
 #[derive(Default)]
 struct Module {
+    scope: Scope,
     types: BTreeMap<String, Type>,
     constants: BTreeMap<String, Data>,
     // The first function which can use each module constant. Bodies are
@@ -61,6 +88,22 @@ struct Module {
 }
 
 impl Module {
+    fn declared(&self, name: &str) -> bool {
+        self.types.contains_key(name)
+            || self.constants.contains_key(name)
+            || self.families.contains_key(name)
+            || self.scope.bindings.contains_key(name)
+            || self.functions.iter().any(|f| f.name == name)
+    }
+
+    fn unavailable(&self, full: &str) -> String {
+        if self.families.contains_key(full) || self.functions.iter().any(|f| f.name == full) {
+            format!("'{full}' is a private helper — import an exported function")
+        } else {
+            format!("no exported function '{full}'")
+        }
+    }
+
     fn constant(&self, name: &str, definition: usize) -> Option<&Data> {
         let start = *self.constant_at.get(name)?;
         if start > definition {
@@ -221,6 +264,16 @@ impl Expr {
 /// fields cannot satisfy host admission. No deadline is inferred from them.
 pub(crate) fn definitions(src: &str) -> Check<Vec<Program>> {
     expanded(&parse::program(src)?)
+}
+
+/// Keep whole-library verification and callable interfaces distinct.
+/// Private helpers still participate in every type and resource check.
+pub(crate) fn interface(src: &str, name: &str) -> Check<(Vec<Program>, String)> {
+    let m = parse::program(src)?;
+    let selection = m.scope.selector(name);
+    let mut list = expanded(&m)?;
+    list.retain(|p| m.scope.public(&p.name));
+    Ok((list, selection))
 }
 
 fn expanded(m: &Module) -> Check<Vec<Program>> {

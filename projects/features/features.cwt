@@ -1,0 +1,11 @@
+test signal {
+    expect Peak.measure[2]([-128, 127]) == 128;
+    expect Travel.measure[2]([-128, 127]) == 255;
+    expect peak[3]([3, -2, 4]) == 4;
+    expect travel[3]([3, -2, 4]) == 11;
+    expect summarize[2]([-128, 127]) == Features { peak: 128, travel: 255 };
+    expect summarize[3]([3, -2, 4]) == Features { peak: 4, travel: 11 };
+    expect summarize[4]([3, -2, 4, 3]) == Features { peak: 4, travel: 12 };
+    expect summarize[4]([-128, 127, -128, 127]) == Features { peak: 128, travel: 765 };
+    expect summarize[4]([5, 5, 5, 5]) == Features { peak: 5, travel: 0 };
+}

@@ -1,7 +1,231 @@
 {
-  "rejected": 282,
-  "accepted": 229,
+  "rejected": 322,
+  "accepted": 245,
   "cases": [
+    {
+      "case": "module export only",
+      "result": "accept 3 3"
+    },
+    {
+      "case": "module private helper",
+      "result": "reject"
+    },
+    {
+      "case": "module unknown member",
+      "result": "reject"
+    },
+    {
+      "case": "module unknown owner",
+      "result": "reject"
+    },
+    {
+      "case": "module forward dependency",
+      "result": "reject"
+    },
+    {
+      "case": "module named dependency",
+      "result": "accept 3 3 3 4"
+    },
+    {
+      "case": "module implicit re-export",
+      "result": "reject"
+    },
+    {
+      "case": "module sibling import hidden",
+      "result": "reject"
+    },
+    {
+      "case": "module same export",
+      "result": "reject"
+    },
+    {
+      "case": "module two aliases",
+      "result": "accept 3 3 3 4 6"
+    },
+    {
+      "case": "module no auto-import",
+      "result": "reject"
+    },
+    {
+      "case": "module no forward import",
+      "result": "reject"
+    },
+    {
+      "case": "module explicit",
+      "result": "accept 3 3 3"
+    },
+    {
+      "case": "module qualified source",
+      "result": "reject"
+    },
+    {
+      "case": "module duplicate",
+      "result": "reject"
+    },
+    {
+      "case": "module no public",
+      "result": "reject"
+    },
+    {
+      "case": "module local forward",
+      "result": "reject"
+    },
+    {
+      "case": "module local recursion",
+      "result": "reject"
+    },
+    {
+      "case": "module self import",
+      "result": "reject"
+    },
+    {
+      "case": "module local duplicate",
+      "result": "reject"
+    },
+    {
+      "case": "module import collision",
+      "result": "reject"
+    },
+    {
+      "case": "module nested",
+      "result": "reject"
+    },
+    {
+      "case": "module empty",
+      "result": "reject"
+    },
+    {
+      "case": "module only imports",
+      "result": "reject"
+    },
+    {
+      "case": "module data only",
+      "result": "reject"
+    },
+    {
+      "case": "module root export",
+      "result": "reject"
+    },
+    {
+      "case": "module ordinary identifiers",
+      "result": "accept 2 2"
+    },
+    {
+      "case": "module alias conflicts constant",
+      "result": "reject"
+    },
+    {
+      "case": "module alias conflicts type",
+      "result": "reject"
+    },
+    {
+      "case": "module declaration conflicts alias",
+      "result": "reject"
+    },
+    {
+      "case": "module same name after close",
+      "result": "accept 3 3 2"
+    },
+    {
+      "case": "module duplicate import",
+      "result": "reject"
+    },
+    {
+      "case": "module reserved alias",
+      "result": "reject"
+    },
+    {
+      "case": "module terminator",
+      "result": "reject"
+    },
+    {
+      "case": "module after shared type",
+      "result": "accept 3 3"
+    },
+    {
+      "case": "module after root",
+      "result": "reject"
+    },
+    {
+      "case": "module after import",
+      "result": "reject"
+    },
+    {
+      "case": "module entry",
+      "result": "accept 3 3"
+    },
+    {
+      "case": "module non-imported entry",
+      "result": "reject"
+    },
+    {
+      "case": "module family alias",
+      "result": "accept 2 3 4"
+    },
+    {
+      "case": "module family client",
+      "result": "accept 2 3 4 2 3 4"
+    },
+    {
+      "case": "module family without argument",
+      "result": "reject"
+    },
+    {
+      "case": "module family bad size",
+      "result": "reject"
+    },
+    {
+      "case": "module family own binder",
+      "result": "reject"
+    },
+    {
+      "case": "module family private",
+      "result": "reject"
+    },
+    {
+      "case": "module no access to later top-level names",
+      "result": "reject"
+    },
+    {
+      "case": "module inactive invalid helper",
+      "result": "reject"
+    },
+    {
+      "case": "module call syntax only",
+      "result": "accept 3 3 3"
+    },
+    {
+      "case": "module independent cells",
+      "result": "accept 4 8"
+    },
+    {
+      "case": "module count 16",
+      "result": "accept 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2"
+    },
+    {
+      "case": "module count 17",
+      "result": "reject"
+    },
+    {
+      "case": "module imports 127",
+      "result": "accept 3 3 2"
+    },
+    {
+      "case": "module imports 128",
+      "result": "reject"
+    },
+    {
+      "case": "module name length 48",
+      "result": "accept 2"
+    },
+    {
+      "case": "module name length 49",
+      "result": "reject"
+    },
+    {
+      "case": "module features",
+      "result": "accept 6 33 49 65 4 18 31 44 55 83 111"
+    },
     {
       "case": "batch",
       "result": "accept 149",

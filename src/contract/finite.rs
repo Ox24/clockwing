@@ -69,7 +69,7 @@ pub fn examine_with(
     limit: usize,
     report: impl FnOnce(Violation<'_>) -> String,
 ) -> Check<String> {
-    let definitions = crate::compiler::definitions(source)?;
+    let (definitions, name) = crate::compiler::interface(source, name)?;
     let names = || {
         definitions
             .iter()

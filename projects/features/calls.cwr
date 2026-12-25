@@ -1,0 +1,3 @@
+summarize[3]([3, -2, 4])
+summarize[3]([-128, 127, -128])
+summarize[3]([5, 5, 5])

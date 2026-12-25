@@ -3,6 +3,7 @@ use super::*;
 
 mod constant;
 mod format;
+mod modules;
 pub use format::format_source;
 
 struct Token<'a> {
@@ -132,6 +133,7 @@ fn calls<'a>(m: &Module, text: &'a str) -> Check<Reader<'a>> {
         words: lex(text)?,
         index: 0,
         module: Module {
+            scope: m.scope.clone(),
             constants: m.constants.clone(),
             families: m.families.clone(),
             types: m.types.clone(),
@@ -179,7 +181,15 @@ pub(super) fn suite(m: &Module, text: &str) -> Check<Vec<(String, Vec<Expectatio
 
 impl<'a> Reader<'a> {
     fn call(&mut self) -> Check<(String, Vec<Data>)> {
-        let n = self.name()?;
+        let site = self.focus();
+        let mut n = self.name()?;
+        if self.eat(".") {
+            n.push('.');
+            n.push_str(&self.name()?);
+            if !self.module.scope.public(&n) {
+                return Err(site.annotate(1, format!("'{n}' is private or not exported")));
+            }
+        }
         let name = self.target(n)?;
         self.want("(")?;
         let args = self.list(")", 0)?;
@@ -362,11 +372,7 @@ impl<'a> Reader<'a> {
     fn decl(&mut self) -> Check<String> {
         let at = self.focus();
         let name = self.name()?;
-        if self.module.types.contains_key(&name)
-            || self.module.constants.contains_key(&name)
-            || self.module.families.contains_key(&name)
-            || self.module.functions.iter().any(|f| f.name == name)
-        {
+        if self.module.declared(&name) {
             return Err(at.annotate(1, format!("duplicate declaration '{name}'")));
         }
         Ok(name)
@@ -528,9 +534,10 @@ impl<'a> Reader<'a> {
                     let ty = Type::Record(n.clone(), fields).bounded()?;
                     self.module.types.insert(n, ty);
                 }
-                "fn" => {
-                    self.definition(line)?;
-                }
+                "module" => self.library()?,
+                "import" => self.import_function()?,
+                "export" => return Err("'export fn' is only valid inside a module".into()),
+                "fn" => self.definition(line, None)?,
                 "entry" => {
                     let base = self.name()?;
                     let name = self.target(base)?;
@@ -571,7 +578,7 @@ impl<'a> Reader<'a> {
                 "pub" => return Err("declare a function with 'fn' and bind it with 'entry'".into()),
                 other => {
                     return Err(format!(
-                        "expected a type, const, struct, enum, fn or entry, found '{other}'"
+                        "expected a type, const, struct, enum, module, import, fn or entry, found '{other}'"
                     ))
                 }
             }
@@ -584,6 +591,7 @@ impl<'a> Reader<'a> {
     // Resolve only the static qualifier of a function call. Ordinary
     // indexing is parsed by member() and can have a dynamic operand.
     fn target(&mut self, base: String) -> Check<String> {
+        let base = self.module.scope.resolve(base);
         let bounds = self.module.families.get(&base).copied();
         if !self.eat("[") {
             if let Some((lo, hi)) = bounds {
@@ -603,8 +611,9 @@ impl<'a> Reader<'a> {
         }
         Ok(format!("{base}[{size}]"))
     }
-    fn definition(&mut self, line: usize) -> Check<()> {
-        let base = self.decl()?;
+    fn definition(&mut self, line: usize, owner: Option<&str>) -> Check<()> {
+        let local = self.decl()?;
+        let base = owner.map_or_else(|| local.clone(), |m| format!("{m}.{local}"));
         if !self.eat("[") {
             self.capacity(1)?;
             let f = self.function(line, base, None)?;
@@ -612,7 +621,7 @@ impl<'a> Reader<'a> {
             return Ok(());
         }
         let key = self.decl()?;
-        if key == base {
+        if key == local {
             return Err("a size parameter cannot have the name of its function".into());
         }
         self.want("in")?;
