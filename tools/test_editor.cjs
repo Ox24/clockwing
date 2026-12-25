@@ -33,7 +33,10 @@ async function main() {
   };
   assert.equal(defaults("enum"),"enum Message { Data(u16), Empty }");
   assert.equal(defaults("matchenum"),"match message {\n\tMessage.Data(value) => value,\n\tMessage.Empty => 0,\n}");
+  assert.equal(defaults("map"),"map x in xs { x + 1 }");
   const entries = [
+    [grammar,"return map x in xs { x + 1 };",["map","keyword.control.fold"],["in","keyword.control"]],
+    [grammar,"return map(x);",["map","entity.name.function"]],
     [grammar,"enum Reply { Need(Amount), Full }",["enum","storage.type"],["Reply","entity.name.type"]],
     [grammar,"Reply.Need(n) => { return n; },",["Need","entity.name.type"],["=>","keyword.operator"]],
     [grammar,"2 2 1 0 10 150 | motion(Point {x: 3, y: 1})",["motion","entity.name.function"]],

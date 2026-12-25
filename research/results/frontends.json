@@ -1,6 +1,6 @@
 {
-  "rejected": 259,
-  "accepted": 208,
+  "rejected": 282,
+  "accepted": 229,
   "cases": [
     {
       "case": "batch",
@@ -25,6 +25,10 @@
     {
       "case": "dispatch",
       "result": "accept 6 48 92"
+    },
+    {
+      "case": "edit",
+      "result": "accept 93"
     },
     {
       "case": "filter",
@@ -71,8 +75,180 @@
       "result": "accept 52"
     },
     {
+      "case": "transpose",
+      "result": "accept 4 16 36 64 8 32 72 128"
+    },
+    {
       "case": "varint",
       "result": "accept 80"
+    },
+    {
+      "case": "map captured offset",
+      "result": "accept 7"
+    },
+    {
+      "case": "map signed",
+      "result": "accept 8"
+    },
+    {
+      "case": "map minimum signed",
+      "result": "accept 4"
+    },
+    {
+      "case": "map single position",
+      "result": "accept 2"
+    },
+    {
+      "case": "map bounded singleton",
+      "result": "accept 5"
+    },
+    {
+      "case": "map rebind",
+      "result": "accept 4"
+    },
+    {
+      "case": "map helper called map",
+      "result": "accept 2 4"
+    },
+    {
+      "case": "map field name",
+      "result": "accept 2"
+    },
+    {
+      "case": "map contract",
+      "result": "accept 12"
+    },
+    {
+      "case": "map aggregates",
+      "result": "accept 8"
+    },
+    {
+      "case": "map nested",
+      "result": "accept 10"
+    },
+    {
+      "case": "map payload",
+      "result": "accept 14"
+    },
+    {
+      "case": "map recoverable division",
+      "result": "accept 45"
+    },
+    {
+      "case": "map safe indexing",
+      "result": "accept 12"
+    },
+    {
+      "case": "map selection",
+      "result": "accept 12"
+    },
+    {
+      "case": "map reduction",
+      "result": "accept 6"
+    },
+    {
+      "case": "map array state",
+      "result": "accept 11"
+    },
+    {
+      "case": "map array update",
+      "result": "accept 8"
+    },
+    {
+      "case": "map max width",
+      "result": "accept 2"
+    },
+    {
+      "case": "map scalar source",
+      "result": "reject"
+    },
+    {
+      "case": "map variable start",
+      "result": "reject"
+    },
+    {
+      "case": "map variable stop",
+      "result": "reject"
+    },
+    {
+      "case": "map variable stop in inactive path",
+      "result": "reject"
+    },
+    {
+      "case": "map relative range",
+      "result": "reject"
+    },
+    {
+      "case": "map empty",
+      "result": "reject"
+    },
+    {
+      "case": "map reversed",
+      "result": "reject"
+    },
+    {
+      "case": "map length",
+      "result": "reject"
+    },
+    {
+      "case": "map slot limit",
+      "result": "reject"
+    },
+    {
+      "case": "map range limit",
+      "result": "reject"
+    },
+    {
+      "case": "map expansion limit",
+      "result": "reject"
+    },
+    {
+      "case": "map shadow",
+      "result": "reject"
+    },
+    {
+      "case": "map escape",
+      "result": "reject"
+    },
+    {
+      "case": "map self reference",
+      "result": "reject"
+    },
+    {
+      "case": "map bad index",
+      "result": "reject"
+    },
+    {
+      "case": "map bad sum type",
+      "result": "reject"
+    },
+    {
+      "case": "map operation budget",
+      "result": "reject"
+    },
+    {
+      "case": "map missing body",
+      "result": "reject"
+    },
+    {
+      "case": "map missing binder",
+      "result": "reject"
+    },
+    {
+      "case": "map empty body",
+      "result": "reject"
+    },
+    {
+      "case": "map recursive call",
+      "result": "reject"
+    },
+    {
+      "case": "map unhandled failure",
+      "result": "reject"
+    },
+    {
+      "case": "map bad overflow",
+      "result": "reject"
     },
     {
       "case": "varied payload types",

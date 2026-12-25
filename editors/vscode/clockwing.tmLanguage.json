@@ -16,7 +16,7 @@
     },
     {
       "name": "keyword.control.fold.clockwing",
-      "match": "\\b(?:all|any|sum)(?=\\s+[A-Za-z][A-Za-z0-9_]*\\s+in\\b)"
+      "match": "\\b(?:all|any|sum|map)(?=\\s+[A-Za-z][A-Za-z0-9_]*\\s+in\\b)"
     },
     {
       "name": "keyword.control.clockwing",

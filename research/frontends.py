@@ -18,6 +18,53 @@ SUITE = ROOT / "programs"
 def variants():
     for path in sorted(SUITE.glob("*.cw")):
         yield path.stem, path.read_text(encoding="utf-8"), True
+    # A transformation binds a value, produces one value per input and
+    # retains the enclosing path condition. It never pads a missing item.
+    for title, source, valid in [
+        ("captured offset","fn add(xs:[u8;2],b:u8)->[i32;2]{return map x in xs {x+b};}",True),
+        ("signed","fn f()->[i8;4]{return map i in -3..1{i};}",True),
+        ("minimum signed","fn f()->[i32;2]{return map i in -2147483648..-2147483646{i};}",True),
+        ("single position","fn f()->[bool;1]{return map i in 2..3{i>0};}",True),
+        ("bounded singleton","fn f(n:int[2..=2])->[i32;2]{return map i in 0..n{i};}",True),
+        ("rebind","fn f()->[u8;2]{let a=map i in 0..2{i};let i=3;return map x in a{x+i};}",True),
+        ("helper called map","fn map(x:i8)->i8{return x;}fn f()->[i8;2]{return map i in 0..2{map(i)};}",True),
+        ("field name","struct P{map:u8}fn f(p:P)->u8{return p.map;}",True),
+        ("contract","fn f(xs:[bool;2])->[bool;2] ensures{result==map x in xs{!x}}{return map b in xs{!b};}",True),
+        ("aggregates","struct P{x:i8,y:i8}fn f(xs:[P;2])->[P;2]{return map p in xs{P{x:p.y,y:p.x}};}",True),
+        ("nested","fn f(xs:[u8;2])->[[i32;2];2]{return map x in xs{map y in xs{x+y}};}",True),
+        ("payload","enum D{A(i8),B}fn f(xs:[D;2])->[i8;2]{return map x in xs{match x{D.A(v)=>v,D.B=>0}};}",True),
+        ("recoverable division","fn f(xs:[i32;2],d:i32)->[i32?;2]{return map x in xs{checked_div(x,d)};}",True),
+        ("safe indexing","fn f(xs:[u8;2])->[u8?;4]{return map i in -1..3{get(xs,i)};}",True),
+        ("selection","fn f(xs:[u8;2],on:bool)->[i32;2]{return if on {map x in xs{x+1}}else{[0;2]};}",True),
+        ("reduction","fn f(xs:[u8;2])->i32{return sum y in map x in xs{x*x}{y};}",True),
+        ("array state","fn f(xs:[u8;2])->[i32;2]{state s:[i32;2]=[0;2];let was=s;s=map x in xs{x+1};return was;}",True),
+        ("array update","fn f()->[i32;4]{var out=map i in 0..4{i};out[3]+=1;return out;}",True),
+        ("max width","fn f()->i32{let data=map i in 0..128{i};return data[127];}",True),
+        ("scalar source","fn f(x:u8)->[i32;1]{return map n in x{n};}",False),
+        ("variable start","fn f(n:int[0..=2])->[i8;2]{return map i in n..2{i};}",False),
+        ("variable stop","fn f(n:int[0..=2])->[i8;2]{return map i in 0..n{i};}",False),
+        ("variable stop in inactive path","fn f(n:int[0..=2])->[i8;2]{return if false{map i in 0..n{i}}else{[0;2]};}",False),
+        ("relative range","fn f(n:int[0..=3])->[i8;2]{return map i in n..n+2{i};}",False),
+        ("empty","fn f()->i32{return len(map i in 3..3{i});}",False),
+        ("reversed","fn f()->i32{return len(map i in 3..1{i});}",False),
+        ("length","fn f()->[u8;2]{return map i in 0..3{i};}",False),
+        ("slot limit","fn f()->i32{return len(map i in 0..65{[i;2]});}",False),
+        ("range limit","fn f()->i32{return len(map i in 0..129{i});}",False),
+        ("expansion limit","fn f()->i32{return len(map i in 0..128{len(map j in 0..64{j})});}",False),
+        ("shadow","fn f(x:u8)->[u8;2]{return map x in 0..2{x};}",False),
+        ("escape","fn f()->u8{let a=map x in 0..2{x};return x;}",False),
+        ("self reference","fn f()->[u8;2]{return map x in x{x};}",False),
+        ("bad index","fn f(xs:[u8;2])->[u8;2]{return map i in 1..3{xs[i]};}",False),
+        ("bad sum type","fn f(xs:[u8;2])->[bool;2]{return map x in xs{x};}",False),
+        ("operation budget","fn f(xs:[u8;2])->[i32;2] budget 1 ops{return map x in xs{x+1};}",False),
+        ("missing body","fn f()->[i32;2]{return map x in 0..2;}",False),
+        ("missing binder","fn f()->[i32;2]{return map in 0..2{0};}",False),
+        ("empty body","fn f()->[i32;2]{return map x in 0..2{};}",False),
+        ("recursive call","fn f()->i32{return len(map i in 0..2{f()});}",False),
+        ("unhandled failure","fn f(xs:[i32;2])->[i32;2]{return map x in xs{checked_div(x,2)};}",False),
+        ("bad overflow","fn f(xs:[i32;2])->[i32;2]{return map x in xs{x+1};}",False),
+    ]:
+        yield "map "+title,source,valid
     # Variants have one nominal tag. Only the selected payload is visible.
     tags="enum E { A(u8), B(bool), C } "
     typed="fn project(x:E)->u8 {return match x {E.A(k)=>k,E.B(b)=>if b {1}else{0},E.C=>2,};}"

@@ -40,6 +40,8 @@
   ],
   "programs": {
     "maximum": 32,
+    "transpose": 64,
+    "edit": 93,
     "credit": 90,
     "search": 97,
     "prefix": 67,
@@ -57,11 +59,11 @@
     "channel": 78,
     "blend": 49
   },
-  "checks": 8262,
-  "admitted": 2448,
-  "refused": 5814,
-  "separation_refusals": 204,
-  "large_bound_refusals": 68,
-  "native_comparisons": 204,
-  "inputs_and_decisions_sha256": "78acf30831bf99550a08fee250b10d1cafe9fb6e540d748a1fe0e65e242720ff"
+  "checks": 9234,
+  "admitted": 2736,
+  "refused": 6498,
+  "separation_refusals": 228,
+  "large_bound_refusals": 76,
+  "native_comparisons": 228,
+  "inputs_and_decisions_sha256": "ce658b21be0cc94cf81a5e25ac7d1efccc633daf628eada1b8bca6fce0a758ba"
 }

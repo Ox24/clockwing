@@ -17,6 +17,7 @@ inductive Term where
   | index (a i : Term)
   | invoke (n : Nat) (args : List Term)
   | fold (op : Binary) (k : Nat) (start : Term) (stop : Option Term) (body : Term)
+  | transform (k : Nat) (start : Term) (stop : Option Term) (body : Term)
   | cases (x : Term) (arms : List (Atom × Option Nat × Term))
   | inject (t : Data) (label : Atom) (x : Term)
   | missing (v : Data)
@@ -98,16 +99,17 @@ def primary (m : Table) (parse unary : Parser) : Parser := fun input => do
   | .tok (.word n) =>
     if n == key "true" || n == key "false" then
       return (.val (lit (if n == key "true" then 1 else 0) true),xs)
-    if n == key "all" || n == key "any" || n == key "sum" then
+    if n == key "all" || n == key "any" || n == key "sum" || n == key "map" then
       if let k :: i :: ys := xs then
         if same (kw "in") i then
           let op := if n == key "sum" then Binary.add else if n == key "all" then Binary.and else Binary.or
           let id ← localName m k
           let (a,tok::ts) ← parse ys | none
-          if let .body body := tok then return (.fold op id a none (← closed parse body),ts)
+          let make := if n == key "map" then Term.transform id a else Term.fold op id a
+          if let .body body := tok then return (make none (← closed parse body),ts)
           guard (same (sym "..") tok)
           let (b,.body body::rest) ← parse ts | none
-          return (.fold op id a (some b) (← closed parse body),rest)
+          return (make (some b) (← closed parse body),rest)
     if n == key "match" then
       let (x,.body items::tail) ← parse xs | none
       if let k :: _ := items then

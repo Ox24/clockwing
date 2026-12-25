@@ -333,6 +333,23 @@ impl Builder<'_> {
                 let right = self.expr(b, env, guard)?.scalar()?;
                 Data::One(self.bin(*op, left, right, line)?)
             }
+            Node::Map(k, x, end, body) => {
+                let items = self.items(x, end.as_deref(), env, guard)?;
+                // One value in every position. A possibly absent iteration
+                // has no neutral element from which to build an array.
+                if items.iter().any(|(_, mask)| *mask != truth()) {
+                    return Err("map needs a fixed number of elements — use an array or fixed range, or use for to update a prefix".into());
+                }
+                let mut scope = env.clone();
+                let mut values = Vec::with_capacity(items.len());
+                for (v, _) in items {
+                    self.spend()?;
+                    scope.bind(k, v, false, None)?;
+                    values.push(self.expr(body, &scope, guard)?);
+                    scope.0.pop();
+                }
+                Data::array(values)?
+            }
             Node::Reduce(op, k, x, end, body) => {
                 let items = self.items(x, end.as_deref(), env, guard)?;
                 let mut scope = env.clone();

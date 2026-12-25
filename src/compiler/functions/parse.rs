@@ -1021,19 +1021,15 @@ impl<'a> Reader<'a> {
         let mut focus = self.focus();
         let word = self.peek();
         let left = match word {
-            // The binder is local to the body. sum(...), all(...) and
-            // any(...) remain available as ordinary function names.
-            "all" | "any" | "sum"
+            // Recognize a binder only before 'name in'. A call to an
+            // ordinary helper named map, all, any or sum stays a call.
+            "all" | "any" | "sum" | "map"
                 if self
                     .words
                     .get(self.index + 2)
                     .is_some_and(|t| t.word == "in") =>
             {
-                let op = match self.take()? {
-                    "all" => Bin::And,
-                    "any" => Bin::Or,
-                    _ => Bin::Add,
-                };
+                let kind = self.take()?;
                 let n = self.local_name()?;
                 self.want("in")?;
                 let x = self.expr(0, d + 1)?;
@@ -1042,7 +1038,18 @@ impl<'a> Reader<'a> {
                 } else {
                     None
                 };
-                Node::Reduce(op, n, Box::new(x), end, Box::new(self.braced(d)?))
+                let x = Box::new(x);
+                let body = Box::new(self.braced(d)?);
+                if kind == "map" {
+                    Node::Map(n, x, end, body)
+                } else {
+                    let op = match kind {
+                        "all" => Bin::And,
+                        "any" => Bin::Or,
+                        _ => Bin::Add,
+                    };
+                    Node::Reduce(op, n, x, end, body)
+                }
             }
             "match" => {
                 let (x, arms) = self.alternatives(d + 1, |reader| reader.expr(0, d + 1))?;

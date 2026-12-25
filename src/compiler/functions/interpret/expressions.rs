@@ -141,6 +141,18 @@ impl Run<'_, '_> {
                     _ => return Err("expected optional subject".into()),
                 }
             }
+            Map(k, x, end, term) => {
+                let items = self.iterable(x, end.as_deref(), env)?;
+                let mut values = Vec::with_capacity(items.len());
+                for item in items {
+                    env.push(k, item);
+                    let value = self.expression(term, env)?;
+                    env.0.pop();
+                    self.event(line, "map", format_args!("[{}] = {value}", values.len()))?;
+                    values.push(value);
+                }
+                Value::Array(values)
+            }
             Reduce(op, k, x, end, term) => {
                 let mut answer = match op {
                     Bin::Add => Value::Int(0),

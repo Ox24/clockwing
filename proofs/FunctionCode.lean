@@ -132,6 +132,20 @@ def steps (run : Term → Emit Data) (a : Term) (b : Option Term) :
   let .array xs := data | failure
   return xs.map fun x => (x,truth)
 
+/-- A map has a fixed result shape. Every element has the same
+    enclosing path condition, including calls inside the element term. -/
+def mapItem (env : Scope) (id : Nat) (run : Scope → Emit Data)
+    (item : Data × Atom) : Emit Data := do
+  guard (item.2 == truth)
+  spend
+  let scope ← insert env id item.1 false none
+  run scope
+
+def mapSteps (env : Scope) (id : Nat) (items : List (Data × Atom))
+    (run : Scope → Emit Data) : Emit Data := do
+  let xs ← items.mapM (mapItem env id run)
+  need (array xs)
+
 def foldSteps (env : Scope) (g : Atom) (op : Binary) (id : Nat)
     (items : List (Data × Atom)) (run : Scope → Atom → Emit Data) : Emit Data := do
   let result ← items.foldlM (fun (acc : Option Atom) (item,selected) => do
@@ -156,6 +170,9 @@ def eval (m : Table) (call : Invoke) (env : Scope) : Nat → Atom → Term → E
     | .val x => return .one x
     | .missing v => return v
     | .inject ty tag x => need (inject ty tag (some (← run x)))
+    | .transform id a b body =>
+      let items ← steps run a b
+      mapSteps env id items (fun scope => eval m call scope n g body)
     | .fold op id a b body =>
       let items ← steps run a b
       foldSteps env g op id items (fun scope active => eval m call scope n active body)

@@ -7,6 +7,7 @@ The driver owns its batching memory. A guest receives one invocation at a time.
 import argparse
 from collections import Counter
 import hashlib
+from itertools import combinations
 import json
 import re
 from pathlib import Path
@@ -24,6 +25,8 @@ ROWS = 10_000
 # Values are packed without ABI padding. Only bool occupies one byte.
 # name → (arguments, results, deadline, fallback, malformed first component).
 SPEC = {
+    "transpose": ("16i", "16i", 158, (0,)*16, 128),
+    "edit": ("6i", "i", 250, (3,), 256),
     "credit": ("3i", "3i", 500, (3,0,1), 3),
     "segments": ("6i", "B2i", 300, (0,0,0), 256),
     "center": ("4i", "4i", 200, (0,0,0,0), 32768),
@@ -44,12 +47,47 @@ SPEC = {
 }
 
 
+# Each column pairs one position from each side, or contains a gap.
+# Choose two equally sized subsets in increasing order for the paired
+# columns. The cost of the remaining gaps is independent of their order.
+PAIRS = [(a, b) for k in range(4) for a in combinations(range(3), k)
+         for b in combinations(range(3), k)]
+
+
+def alignment_cost(word, other):
+    assert len(PAIRS) == 20
+    return min(6 - 2*len(a) + sum(word[i] != other[j] for i, j in zip(a, b, strict=True))
+               for a, b in PAIRS)
+
+
+def partitions(prefix=()):
+    """One representative for each possible equality pattern on six bytes."""
+    if len(prefix) == 6:
+        yield prefix
+        return
+    for value in range(max(prefix, default=-1)+2):
+        yield from partitions((*prefix, value))
+
+
+EQUALITY = list(partitions())
+assert len(EQUALITY) == len(set(EQUALITY)) == 203
+
+
 def signed_divide(v, n):
     return v // n if v >= 0 else -((-v) // n)
 
 
 def stimulus(name, index, state, draw):
     pos = index % 16
+    if name == "transpose":
+        if index < 32:
+            return [(-128 if index < 16 else 127) if i == pos else 0 for i in range(16)]
+        return [draw(256)-128 for _ in range(16)]
+    if name == "edit":
+        if index < len(EQUALITY):
+            return list(EQUALITY[index])
+        alphabet = (2, 3, 5, 256)[index % 4]
+        return [draw(alphabet) for _ in range(6)]
     if name == "credit":
         # Deliberately vary both the selected quantity and the ignored one.
         if index < 27:
@@ -135,6 +173,11 @@ def stimulus(name, index, state, draw):
 
 
 def oracle(name, xs, state):
+    if name == "transpose":
+        rows = [xs[i:i+4] for i in range(0, 16, 4)]
+        return [value for column in zip(*rows, strict=True) for value in column]
+    if name == "edit":
+        return [alignment_cost(xs[:3], xs[3:])]
     if name == "credit":
         op,take,give = xs
         target = state[0] + (-take,give,0)[op]
@@ -224,8 +267,9 @@ def vectors(name):
 
     for j in range(ROWS):
         values = stimulus(name, j, state, draw)
-        # Leave the prefix intact for all sixteen patterns and both tie cases.
-        mode = j % 97 if j >= 97 else 90
+        # Run every equality pattern and the other deterministic prefixes without faults.
+        prefix = len(EQUALITY) if name == "edit" else 97
+        mode = j % 97 if j >= prefix else 90
         valid, seq, age, start, end = 1, j, 0, j % 11, 40
         status = 0
         if mode == 0:

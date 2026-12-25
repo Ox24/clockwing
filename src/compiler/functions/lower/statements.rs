@@ -19,7 +19,7 @@ impl Builder<'_> {
         let data = self.expr(x, env, guard)?;
         let Some(y) = end else {
             let Data::Array(xs) = data else {
-                return Err("for expects an array or a bounded integer range".into());
+                return Err("iteration expects an array or a bounded integer range".into());
             };
             return Ok(xs.into_iter().map(|x| (x, truth())).collect());
         };

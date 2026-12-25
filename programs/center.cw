@@ -14,11 +14,7 @@ fn center[N in 1..=4](xs: [i16; N]) -> [Residual; N]
     ensures { sum x in result { x } == (sum x in xs { x }) % N }
 {
     let bias = mean[N](xs);
-    var out = [0; N];
-    for i in 0..N {
-        out[i] = xs[i] - bias;
-    }
-    return out;
+    return map x in xs { x - bias };
 }
 
 entry center[4] every 1ms deadline 200us fallback [0; 4];

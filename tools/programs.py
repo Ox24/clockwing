@@ -84,6 +84,8 @@ def native(folder, target, arm=False, portable=True):
 
 
 PROOFS = {
+    "Transpose": ("inside", "undo", "distinct", "exact_source"),
+    "Edit": ("optimal", "implementation", "exact_source"),
     "Center": ("translate", "determined", "exact_source"),
     "Channel": ("quotient", "channel", "exact_source"),
     "Search": ("first_index", "implementation", "exact_source"),
@@ -92,6 +94,26 @@ PROOFS = {
 # The edited functions pass their own source checks. For each one Lean
 # must prove the NEGATION of the unchanged external specification.
 COUNTEREXAMPLES = {
+    "Transpose": ("""    ensures { all i in 0..N { all j in 0..N { result[j][i] == rows[i][j] } } }
+{
+    return map column in 0..N { map row in rows { row[column] } };
+}""", """{
+    return rows;
+}""", "wrong_permutation"),
+    "Edit": ("""    var distance = map k in 0..4 { k };
+    for i in 0..3 {
+        var northwest = distance[0];
+        distance[0] = i + 1;
+        for j in 0..3 {
+            let cost = if a[i] == b[j] { 0 } else { 1 };
+            let north = distance[j + 1];
+            let west = distance[j];
+            distance[j + 1] = min(northwest + cost, 1 + min(north, west));
+            northwest = north;
+        }
+    }
+    return distance[3];""",
+             "    return if a == b { 0 } else { 1 };", "wrong_distance"),
     "Search": ("    ensures {\n        match result {",
                "    requires { key != 7 }\n    ensures {\n        match result {", "excluded_key"),
     "Motion": ("step difference(p.x)", "step difference(p.y)", "wrong_axis"),
@@ -220,7 +242,7 @@ if __name__ == "__main__":
     ap.add_argument("--kit", action="store_true")
     ap.add_argument("--verify", action="store_true")
     ap.add_argument("--arm", action="store_true")
-    ap.add_argument("--proof",action="store_true",help="Check four external specifications and two proved counterexamples")
+    ap.add_argument("--proof",action="store_true",help="Check external specifications and prove counterexamples for selected mutations")
     ap.add_argument("--full", action="store_true", help="Also check every generated proof with the CLI")
     args = ap.parse_args()
     tool = ROOT / ("" if args.kit else "target/release") / ("clockwing" + EXE)

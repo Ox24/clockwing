@@ -1,5 +1,5 @@
 {
-  "executions": 850000,
+  "executions": 950000,
   "paths": [
     "native",
     "V8 direct",
@@ -60,7 +60,7 @@
       "reused": 2,
       "rows": 10000,
       "slots": 57,
-      "source_sha256": "3c130bac8ab39b43772b7c066c5018bf027a98e2e43382dc7edbfbb9f6f1f107",
+      "source_sha256": "de3639cf70338fbe427f53db98f42444c3d63fb28e4590dc8bc7dcec973e14f3",
       "status": {
         "0": 9279,
         "1": 103,
@@ -132,6 +132,27 @@
         "6": 103,
         "7": 103,
         "8": 206
+      }
+    },
+    "edit": {
+      "deadline_us": 250,
+      "direct_sha256": "9675954ae5497cc1d9da06e51ccedf8a14eb2ecaee591c520bd5dffe55df52b7",
+      "guest_bytes": 4144,
+      "input_sha256": "177fca50b2aa21e967b047496c7b0610500d0aea3d54a2dfbb7e340da16801bf",
+      "output_sha256": "c907809d53249bca5b7ef213b41f4c65da307cd8df0db1c372771a6b905853d3",
+      "response_us": 216,
+      "reused": 39,
+      "rows": 10000,
+      "slots": 93,
+      "source_sha256": "cad19d14a5075ad788af4cc971e3bb8d7cdd41d13f24d83bd9b40b67a7932c95",
+      "status": {
+        "0": 9293,
+        "1": 101,
+        "2": 101,
+        "3": 101,
+        "6": 101,
+        "7": 101,
+        "8": 202
       }
     },
     "filter": {
@@ -345,6 +366,27 @@
         "8": 206
       }
     },
+    "transpose": {
+      "deadline_us": 158,
+      "direct_sha256": "c4a67206fc265e5368aa1baac4bbdeed3414a883ecc0810dcbf4b44d9756702b",
+      "guest_bytes": 3345,
+      "input_sha256": "353957eab4ba9992dd8ffee48d56a2ed08f07ee6f0f1910b7e4752bd24f6a411",
+      "output_sha256": "acc29b3052dd8949eebb3e695e65cdbad689d09ab8c96027a472bdd5a742343f",
+      "response_us": 158,
+      "reused": 0,
+      "rows": 10000,
+      "slots": 64,
+      "source_sha256": "b34b439f355ffb40feeaf7ab2cf954e215f909e35a0114b25746566366c23f33",
+      "status": {
+        "0": 9279,
+        "1": 103,
+        "2": 103,
+        "3": 103,
+        "6": 103,
+        "7": 103,
+        "8": 206
+      }
+    },
     "varint": {
       "deadline_us": 300,
       "direct_sha256": "ff41563626ff4e4314d660863d05115b9d5d3d677f58056990d448fec15b7776",
@@ -367,5 +409,5 @@
       }
     }
   },
-  "rows": 170000
+  "rows": 190000
 }

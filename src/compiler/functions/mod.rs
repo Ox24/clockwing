@@ -150,6 +150,7 @@ enum Node {
     Choice(Box<Expr>, Box<Expr>, Box<Expr>),
     Match(Box<Expr>, Vec<(Pattern, Expr)>),
     Reduce(Bin, String, Box<Expr>, Option<Box<Expr>>, Box<Expr>),
+    Map(String, Box<Expr>, Option<Box<Expr>>, Box<Expr>),
     Unpack(Box<Expr>, String, Box<Expr>, Box<Expr>),
 }
 
@@ -186,7 +187,7 @@ impl Expr {
             Array(items) | Call(_, items) => items.iter().map(|x| x.depth).max().unwrap_or(0),
             Repeat(x, _) | Neg(x) | Not(x) | Inject(_, _, x) => x.depth,
             Binary(_, a, b) | Remainder(a, b) => a.depth.max(b.depth),
-            Reduce(_, _, x, end, term) => x
+            Reduce(_, _, x, end, term) | Map(_, x, end, term) => x
                 .depth
                 .max(end.as_ref().map_or(0, |t| t.depth))
                 .max(term.depth),
@@ -284,7 +285,7 @@ impl Expr {
             Array(xs) => xs.iter().any(Expr::has_call),
             Repeat(x, _) | Neg(x) | Not(x) | Inject(_, _, x) => x.has_call(),
             Binary(_, a, b) | Remainder(a, b) => a.has_call() || b.has_call(),
-            Reduce(_, _, x, end, term) => {
+            Reduce(_, _, x, end, term) | Map(_, x, end, term) => {
                 x.has_call() || end.as_ref().is_some_and(|t| t.has_call()) || term.has_call()
             }
             Match(x, arms) => x.has_call() || arms.iter().any(|(_, v)| v.has_call()),
