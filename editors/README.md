@@ -1,8 +1,10 @@
 # Editing Clockwing
 
-[Download the VSIX](https://github.com/Ox24/clockwing/releases/download/v0.8.9/clockwing-0.8.9-vscode.vsix) or copy the [extension directory](vscode) into a development editor profile. It is declarative. It adds syntax highlighting, comment and bracket rules, snippets and a [compiler problem matcher](vscode/README.md#compiler-diagnostics). Use the same CLI for building and checking code in any editor.
+[Download the VSIX](https://github.com/Ox24/clockwing/releases/download/v0.8.10/clockwing-0.8.10-vscode.vsix) or copy the [extension directory](vscode) into a development editor profile. It is declarative. It adds syntax highlighting, comment and bracket rules, snippets and a [compiler problem matcher](vscode/README.md#compiler-diagnostics). Use the same CLI for building and checking code in any editor.
 
 Use the `module` and `import` snippets to publish a function or call one by a local name. [Open a project](https://ox24.github.io/clockwing/editor.html?example=features&panel=functions) with matching public and private names in two source files. The browser lists the exports by module and jumps to each declaration. For multi-file programs, check the project manifest as a unit.
+
+The `fold` snippet inserts `fold x in xs with total: i32 = 0 { total + x }`. A [browser trace](https://ox24.github.io/clockwing/editor.html?example=decimal&panel=trace) shows the initial value and each update. The grammar recognizes `fold` in a binder and still highlights `fold(x)` as a function call.
 
 The `restart` snippet creates `let token = step collect(byte) restart if first;` with editable names. Try it in the [streaming decoder](../projects/decoder). In the [browser trace](https://ox24.github.io/clockwing/editor.html?example=parallel&panel=trace), `restart` marks a cell initialized for this call and `reset` records a failed activation.
 

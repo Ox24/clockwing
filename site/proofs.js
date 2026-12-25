@@ -117,9 +117,9 @@
     const a="trial/display/pixel.cwp",b="trial/counter/elapsed.cwp";
     const group="clockwing verify "+a+" --with "+b+(fresh?" --fresh":"");
     const outline=[
-      "Clockwing 0.8.9 · Verification across two projects",
+      "Clockwing 0.8.10 · Verification across two projects",
       "Research preview. Simulated I/O only. Inspect the sources and run at your own risk.",
-      "Extract into a new trial directory inside a trusted Clockwing 0.8.9 native kit.",
+      "Extract into a new trial directory inside a trusted Clockwing 0.8.10 native kit.",
       "Run each command from the kit root with Lean 4.19.0 and Z3 4.15.3 available.",
       "The browser generated a plan. It did not run Lean. The prices are hypothetical.",
       "",

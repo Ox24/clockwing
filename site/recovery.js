@@ -143,7 +143,7 @@
       commands.push("clockwing simulate "+key+".cw local.host "+key+".cwr",
         "clockwing simulate "+key+".cw local.host "+key+".cwr --frames");
     }
-    const text=["Clockwing 0.8.9 · Restarting a stateful call","",
+    const text=["Clockwing 0.8.10 · Restarting a stateful call","",
       "Research preview. Run at your own risk. No warranty. Use an isolated test environment.",
       "Only use a trusted installation of the compiler. Costs and input events are hypothetical.",
       "The first two programs encode your value and consume the resulting byte stream.",

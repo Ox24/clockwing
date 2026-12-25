@@ -141,6 +141,7 @@
     ClockwingSyntax.draw(ui("shared-source"),ui("shared-source").textContent);
     ClockwingSyntax.draw(ui("elapsed-source"),ui("elapsed-source").textContent);
     ClockwingSyntax.draw(ui("array-source"),ui("array-source").textContent);
+    ClockwingSyntax.draw(ui("fold-source"),ui("fold-source").textContent);
     engine=await loadEngine();
     ui("runner").onsubmit=run;
     ui("values").oninput=()=>{

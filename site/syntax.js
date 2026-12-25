@@ -11,7 +11,8 @@ const ClockwingSyntax = (() => {
     if (/^(?:module|export|import|as)$/.test(word) && /^\s+[A-Za-z]/.test(tail)) return "kw";
     if (word === "restart" && /^\s+if\b/.test(tail)) return "kw";
     if (word === "shared" && /^\s+fn\b/.test(tail)) return "kw";
-    if (kw.has(word) || (word === "map" && /^\s+[A-Za-z][A-Za-z0-9_]*\s+in\b/.test(tail))) return "kw";
+    if (word === "with" && /^\s+[A-Za-z][A-Za-z0-9_]*\s*:/.test(tail)) return "kw";
+    if (kw.has(word) || ((word === "map" || word === "fold") && /^\s+[A-Za-z][A-Za-z0-9_]*\s+in\b/.test(tail))) return "kw";
     const callable=/^\s*(?:\[[^\]\n]*\]\s*)?\(/.test(tail);
     if (word === "invariant" && /^\s*\{/.test(tail)) return "spec";
     if (word === "history" && /^\s+[\dA-Za-z_(]/.test(tail) && !/^\s+(?:in|as|else)\b/.test(tail)) return "spec";

@@ -20,11 +20,11 @@
     },
     {
       "name": "keyword.control.fold.clockwing",
-      "match": "\\b(?:all|any|sum|map)(?=\\s+[A-Za-z][A-Za-z0-9_]*\\s+in\\b)"
+      "match": "\\b(?:all|any|sum|map|fold)(?=\\s+[A-Za-z][A-Za-z0-9_]*\\s+in\\b)"
     },
     {
       "name": "keyword.control.clockwing",
-      "match": "\\b(?:restart(?=\\s+if\\b)|if|else|match|for|while|in|limit|break|continue|return|end)\\b"
+      "match": "\\b(?:with(?=\\s+[A-Za-z][A-Za-z0-9_]*\\s*:)|restart(?=\\s+if\\b)|if|else|match|for|while|in|limit|break|continue|return|end)\\b"
     },
     {
       "name": "keyword.other.contract.clockwing",

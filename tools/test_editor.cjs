@@ -37,6 +37,7 @@ async function main() {
   assert.equal(defaults("matchenum"),"match message {\n\tMessage.Data(value) => value,\n\tMessage.Empty => 0,\n}");
   assert.equal(defaults("module"),"module Bits {\n\texport fn invert(x: bool) -> bool {\n\t\treturn !x;\n\t}\n}");
   assert.equal(defaults("import"),"import Bits.invert as flip;");
+  assert.equal(defaults("fold"),"fold x in xs with total: i32 = 0 { total + x }");
   assert.equal(defaults("map"),"map x in xs { x + 1 }");
   assert.equal(defaults("accept"),"accept identity(3);");
   const entries = [
@@ -46,6 +47,8 @@ async function main() {
     [grammar,"return module(x);",["module","entity.name.function"]],
     [grammar,"accept encode(16384);",["accept","keyword.other.contract"],["encode","entity.name.function"]],
     [grammar,"return map x in xs { x + 1 };",["map","keyword.control.fold"],["in","keyword.control"]],
+    [grammar,"return fold x in xs with total:i32=0 {total+x};",["fold","keyword.control.fold"],["with","keyword.control"]],
+    [grammar,"return fold(with);",["fold","entity.name.function"]],
     [grammar,"return map(x);",["map","entity.name.function"]],
     [grammar,"enum Reply { Need(Amount), Full }",["enum","storage.type"],["Reply","entity.name.type"]],
     [grammar,"Reply.Need(n) => { return n; },",["Need","entity.name.type"],["=>","keyword.operator"]],

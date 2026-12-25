@@ -28,7 +28,7 @@
 <main id="main">
 <section class="opening wrap">
   <div>
-    <p class="eyebrow"><span class="dot"></span> <span class="version-brand">Clockwing &nbsp; / &nbsp; </span>Research preview 0.8.9</p>
+    <p class="eyebrow"><span class="dot"></span> <span class="version-brand">Clockwing &nbsp; / &nbsp; </span>Research preview 0.8.10</p>
     <h1>A programming language for hard <span>real-time</span> systems</h1>
     <p class="intro">Write a function. Specify which results it may return and when they must arrive. Clockwing compiles your program to WebAssembly and generates proofs for Lean to check.</p>
     <div class="actions">
@@ -145,6 +145,34 @@ entry transpose[4] every 1ms deadline 158us
     fallback [[0; 4]; 4];</pre>
     </div>
   </div>
+  <div class="pair examples construction" id="fold">
+    <div>
+      <h3>Carry a value through a sequence</h3>
+      <p>A <code>fold</code> starts with a typed value. Each item updates it in order. With the digits 1, 0, 9 and 3, the accumulator goes from 0 to 1, 10, 109 and 1093.</p>
+      <p>Clockwing checks the range at every update. The contract checks the result independently using place values. Under the example profile, 24 instructions give a response bound of 78 µs. A deadline of 77 µs fails.</p>
+      <p>The accumulator can also hold a record or an optional value. Try selecting the first minimum of a prefix. An empty prefix returns <code>none</code>.</p>
+      <div class="more"><a href="editor.html?example=decimal&amp;panel=trace">Trace the digits →</a><a href="editor.html?example=cheapest&amp;panel=tests">Test the first minimum →</a><a href="editor.html?example=advance&amp;panel=timing">Check 128 updates →</a><a href="clockwing-language.pdf#page=31">Loop comparison, p. 31 ↗</a></div>
+    </div>
+    <div class="source">
+      <div class="filebar"><span>decimal.cw</span><a href="editor.html?example=decimal">Edit source ↗</a></div>
+      <pre class="tokens" id="fold-source" tabindex="0">type Digit = int[0..=9];
+
+fn decimal(digits: [Digit; 4]) -&gt; int[0..=9999]
+    ensures {
+        result == digits[0] * 1000 + digits[1] * 100
+                + digits[2] * 10 + digits[3]
+    }
+{
+    return fold d in digits
+        with value: int[0..=9999] = 0 {
+            10 * value + d
+        };
+}
+
+entry decimal sporadic 500us deadline 78us
+    fallback 0;</pre>
+    </div>
+  </div>
   <div class="pair examples construction" id="restart">
     <div>
       <h3>Restart one instance</h3>
@@ -201,7 +229,7 @@ entry summarize[3] every 2ms deadline 200us
       <p>The energy and peak functions both need the power of each complex sample. Mark <code>power</code> as a <code>shared fn</code> to let the compiler reuse a value when the operands, branch condition and state owner agree.</p>
       <p>The detector uses 58 instructions instead of 82. All eight assertions still run. With the example host prices the response bound drops from 194 to 146 µs, exactly the declared deadline.</p>
       <p>In the editor, request 39 reads register 8. Follow <strong>First use</strong> to the calculation in <code>energy</code>. Lean checks the register assignment, the returned values and the location of the first failed check.</p>
-      <div class="more"><a href="editor.html?example=pulse&amp;panel=ir">Inspect the registers →</a><a href="editor.html?example=pulse&amp;panel=timing">Check the deadline →</a><a href="https://github.com/Ox24/clockwing/blob/main/docs/sharing.md">Read the proof guide ↗</a><a href="clockwing-language.pdf#page=12">Theorem 1, p. 12 ↗</a></div>
+      <div class="more"><a href="editor.html?example=pulse&amp;panel=ir">Inspect the registers →</a><a href="editor.html?example=pulse&amp;panel=timing">Check the deadline →</a><a href="https://github.com/Ox24/clockwing/blob/main/docs/sharing.md">Read the proof guide ↗</a><a href="clockwing-language.pdf#page=13">Theorem 1, p. 13 ↗</a></div>
     </div>
     <div class="source">
       <div class="filebar"><span>pulse.cw · Frames</span><a href="editor.html?example=pulse">Open detector ↗</a></div>
@@ -296,7 +324,7 @@ recent = bit;</pre>
     <div>
       <h3>One library in two projects</h3>
       <p>A display encoder and a counter reader use the same byte decoder. Verify both together. Lean can use the proof of the decoder and its three sizes twice. Each application still needs its own functional proof, deadline check and review of the final binary.</p>
-      <div class="more"><a href="proofs.html">Compare proof assignments →</a><a href="editor.html?example=pixel">Edit the encoder →</a><a href="clockwing-language.pdf#page=21">Theorem 5, p. 21 ↗</a></div>
+      <div class="more"><a href="proofs.html">Compare proof assignments →</a><a href="editor.html?example=pixel">Edit the encoder →</a><a href="clockwing-language.pdf#page=22">Theorem 5, p. 22 ↗</a></div>
     </div>
     <div class="source">
       <div class="filebar"><span>elapsed.cw</span><a href="editor.html?example=elapsed">Open counter reader ↗</a></div>
@@ -366,8 +394,8 @@ entry elapsed sporadic 2ms deadline 120us fallback 0;</pre>
   <h2>Clockwing language paper</h2>
   <div class="publication">
     <div><h3><a href="clockwing-language.pdf">A Programming Language for Real-Time Systems with Machine-Checked Deadline Contracts</a></h3>
-      <p class="small">Timur Tasci · Independent research preprint · Version 0.8.9</p>
-      <p>The paper presents the language, its execution semantics and the evidence required for a hard deadline. It covers functional correctness, checked register reuse, state invariants, restart and recovery, replayable counterexamples, data dependencies, verification of the delivered WebAssembly and scheduling for periodic and sporadic work.</p></div>
+      <p class="small">Timur Tasci · Independent research preprint · Version 0.8.10</p>
+      <p>The paper presents the language, its execution semantics and the evidence required for a hard deadline. It covers functional correctness, typed folds, checked register reuse, state invariants, restart and recovery, replayable counterexamples, data dependencies, verification of the delivered WebAssembly and scheduling for periodic and sporadic work.</p></div>
     <div><a class="button" href="clockwing-language.pdf">Read paper ↗</a>
       <a href="language-citation.bib">BibTeX ↓</a>
       <a href="https://github.com/Ox24/clockwing/tree/main/paper">Reproduce the results ↗</a></div>
@@ -386,5 +414,5 @@ entry elapsed sporadic 2ms deadline 120us fallback 0;</pre>
   <aside class="notice"><strong>Research software.</strong> The examples run without a real-time kernel. Hardware timing, live EtherCAT operation and machine safety have not been validated.</aside>
 </section>
 </main>
-<footer><div class="wrap row"><a href="https://ox24.github.io/">← Timur Tasci · Independent research</a><span>Clockwing 0.8.9</span></div></footer>
+<footer><div class="wrap row"><a href="https://ox24.github.io/">← Timur Tasci · Independent research</a><span>Clockwing 0.8.10</span></div></footer>
 </body></html>

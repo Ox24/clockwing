@@ -532,7 +532,7 @@
     ui("out").textContent=s.kind+(s.value?"   "+s.value:"");
     ui("report").dataset.kind=s.failed?"bad":"ok";
     const failures={limit:"Loop limit exceeded",reset:"State reset",invariant:"State invariant failed on entry",preserve:"State invariant failed before commit",requires:"Precondition failed",ensures:"Postcondition failed",assert:"Assertion failed"};
-    ui("verdict").textContent=s.failed?failures[s.kind]:s.kind==="restart"?"Instance restarted":"Source trace";
+    ui("verdict").textContent=s.failed?failures[s.kind]:s.kind==="restart"?"Instance restarted":s.kind==="fold"?"Fold accumulator":"Source trace";
   }
   function trace(text) {
     let count=0;
@@ -804,6 +804,7 @@
     add("delay",single("delay",data.delay));
     add("restart",single("restart",data.restart));
     add("rolling",single("rolling",data.rolling));
+    for (const [key,item] of Object.entries(data.folds)) add(key,single(key,item));
     for (const [key,item] of Object.entries(data.instances)) add(key,single(key,item));
     for(const [key,name,about,calls,answer] of [
       ["pixel","RGB565 pixel","Pack three little-endian 16-bit components into a single display word.",

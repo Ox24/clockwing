@@ -170,6 +170,18 @@ jobs:
           node research/reuse.mjs --check
           python3 research/groups.py --check
           git diff --exit-code -- research/results site/examples.json
+  folds:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - *checkout
+      - *tools
+      - *build
+      - name: Check typed folds, application theorems and delivered guest files
+        run: |
+          python3 tools/test_folds.py --full
+          node research/folds.mjs --check
+          git diff --exit-code -- research/results site/examples.json
   recovery:
     runs-on: ubuntu-latest
     timeout-minutes: 180
@@ -242,6 +254,7 @@ jobs:
           node research/invariants.mjs --kit --check
           node research/sharing.mjs --kit --check
           node research/reuse.mjs --kit --check
+          node research/folds.mjs --kit --check
           node research/recovery.mjs --kit --check
           node research/mailbox-recovery.mjs --kit --check
           node research/decoder.mjs --kit --check

@@ -116,25 +116,37 @@ def asset():
         ["windows([1; 15], [2; 15])","windows([-128; 15], [-128; 15])"],"[40; 8]")
     wire = {p.name:p.read_bytes().decode("utf-8") for p in sorted((ROOT/"projects/wire").glob("*.cw*"))
             if p.suffix in (".cw",".cwp",".cwt",".cwr")}
-    def stateful(folder, key, title, about, calls, candidate):
+    def standalone(folder, key, title, about, calls, candidate):
         path = ROOT / "projects" / folder
         return {"name": title, "about": about, "calls": calls, "candidate": candidate,
                 "source": (path / f"{key}.cw").read_text(encoding="utf-8"),
                 "tests": (path / f"{key}.cwt").read_text(encoding="utf-8")}
+    folds = {
+        "decimal": standalone("fold", "decimal", "Decimal digits",
+            "Trace the accumulator from 0 to 1093. The four positions have different weights.",
+            ["decimal([1, 0, 9, 3])", "decimal([3, 9, 0, 1])", "decimal([9; 4])"], "1093"),
+        "cheapest": standalone("fold", "cheapest", "First minimum",
+            "Return the index and cost of the first minimum in a prefix. Change < to <= in the body and run the tests.",
+            ["cheapest([7, -1, -1, -4], 3)", "cheapest([7, -1, -1, -4], 4)",
+             "cheapest([7, -1, -1, -4], 0)"], "some(Pick { at: 1, cost: -1 })"),
+        "advance": standalone("fold", "advance", "Maximum range",
+            "Each of the 128 positions advances the argument by one. Inspect the instruction count or reduce the deadline.",
+            ["advance(255)", "advance(0)"], "383"),
+    }
     instances = {
-        "decode": stateful("decoder", "decode", "Streaming integer decoder",
+        "decode": standalone("decoder", "decode", "Streaming integer decoder",
             "A first byte starts a new integer. Trace the interrupted prefix, then read the tokens for 300 and 42.",
             ["decode(255, true)", "decode(255, false)", "decode(172, true)",
              "decode(2, false)", "decode(42, true)"], "Token.More"),
-        "parallel": stateful("recovery", "parallel", "Nested state",
+        "parallel": standalone("recovery", "parallel", "Nested state",
             "Restart only the child or its whole left branch. The two words on the right keep their history.",
             ["parallel(15, 100, false, false)", "parallel(28, 101, false, true)",
              "parallel(30, 102, true, false)", "parallel(31, 103, false, false)"], "[3, 7, 3, 7]"),
-        "transmit": stateful("recovery", "transmit", "Packet sender",
+        "transmit": standalone("recovery", "transmit", "Packet sender",
             "A trusted start marker begins an epoch. The eight-bit serial wraps within the epoch.",
             ["transmit(10, false)", "transmit(11, false)", "transmit(30, true)"],
             "Packet { present: true, start: true, seq: 0, sample: 10 }"),
-        "receive": stateful("recovery", "receive", "Packet receiver",
+        "receive": standalone("recovery", "receive", "Packet receiver",
             "The calls cross a counter wrap, a gap and an ambiguous jump. Only adjacent observations can yield a change.",
             ["receive(true, true, 255, 12)", "receive(true, false, 0, 5)",
              "receive(true, false, 2, 200)", "receive(true, false, 3, 201)",
@@ -143,7 +155,7 @@ def asset():
             "Reading { status: Status.Start, change: none(Delta) }")
     }
     instances["receive"]["script"] = (ROOT / "projects/recovery/receive.cwr").read_text(encoding="utf-8").strip()
-    bundle = {"instances": instances, "wire": wire, "pulse": pulse, "windows": windows, "rolling": rolling, "page": page, "restart": restart, "delay": delay, "trend": trend, "features": features, "window":window, "programs": programs, "mailbox": mailbox, "events":events, "starter": starter,
+    bundle = {"folds": folds, "instances": instances, "wire": wire, "pulse": pulse, "windows": windows, "rolling": rolling, "page": page, "restart": restart, "delay": delay, "trend": trend, "features": features, "window":window, "programs": programs, "mailbox": mailbox, "events":events, "starter": starter,
               "host": (ROOT / HOST).read_text(encoding="utf-8")}
     return ("window.ClockwingPrograms=" + json.dumps(bundle) + ";\n").encode()
 

@@ -485,6 +485,37 @@ async function check(browser,base,width,offline) {
   assert.equal(await verdict(),"126 µs ≤ 126 µs");
   await download("proof","rolling");
   await shot("rolling");
+  for (const [key,checks,time,replies] of [
+    ["decimal",5,78,/1 · Ok · 1093\n2 · Ok · 3901\n3 · Ok · 9999/],
+    ["cheapest",7,276,/1 · Ok · some\(Pick \{ at: 1, cost: -1 \}\)\n2 .*at: 3, cost: -4.*\n3 · Ok · none/],
+    ["advance",5,300,/1 · Ok · 383\n2 · Ok · 128/]
+  ]){
+    await page.goto(url+"?example="+key);
+    await page.waitForSelector("#example:enabled");
+    assert.equal(await source(),read("projects/fold/"+key+".cw"));
+    assert.equal(await page.locator("#ink .kw").filter({hasText:/^(fold|with)$/}).count(),2);
+    await mode("calls");await click("guest");assert.match(await output(),replies);
+    if(key==="decimal"){
+      await click("trace");
+      const digits=await page.evaluate(()=>{
+        const steps=[],slider=document.getElementById("position");
+        for(let i=Number(slider.min);i<=Number(slider.max)&&steps.length<5;i++){
+          slider.value=i;
+          slider.dispatchEvent(new Event("input",{bubbles:true}));
+          if(document.getElementById("verdict").textContent==="Fold accumulator")
+            steps.push(document.getElementById("out").textContent);
+        }
+        return steps;
+      });
+      assert.deepEqual(digits,["0 (seed)","1","10","109","1093"].map(s=>"fold   value = "+s));
+      await shot("fold");
+    }
+    await mode("tests");await click("test");
+    assert((await output()).includes(" "+checks+" checks"));
+    await mode("timing");await click("time");
+    assert.equal(await verdict(),time+" µs ≤ "+time+" µs");
+    await download("proof",key);
+  }
   for(const [key,checks,time,replies] of [
     ["parallel",7,"88 µs ≤ 250 µs",/2 · Ok · \[15, 7, 100, 100\]\n3 · Ok · \[3, 7, 101, 101\]/],
     ["decode",33,"256 µs ≤ 300 µs",/4 · Ok · Token\.Done\(300\)\n5 · Ok · Token\.Done\(42\)/],
