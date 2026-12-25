@@ -190,9 +190,11 @@ elab "#clockwing_library" : command => do
       args ← numbers s!"CW_ARGS_{keys.idxOf k}" []
     unless args.length == i.inputs.length do throwError "wrong number of initial arguments"
     examples := args :: examples
-    match ClockwingFront.Functions.historyOf doc i.header with
-    | none => logInfo m!"Unit {i.header.name} {i.code.length} {i.states.length}."
-    | some depth => logInfo m!"Unit {i.header.name} {i.code.length} {i.states.length} history {depth}."
+    let history := match ClockwingFront.Functions.historyOf doc i.header with
+      | none => ""
+      | some depth => s!" history {depth}"
+    let inv := if i.invariants.isEmpty then "" else s!" invariants {i.invariants.length}"
+    logInfo m!"Unit {i.header.name} {i.code.length} {i.states.length}{history}{inv}."
   literal "source" raw
   literal "images" images
   literal "listings" (images.map ClockwingFront.Image.code)

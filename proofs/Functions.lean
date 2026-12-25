@@ -132,11 +132,29 @@ def completeCall (ev : Evaluation) (f : Function) (g : Atom) (path : Option (Lis
   set {last with literals := before.literals}
   return res
 
+/-- Rebuild the predicate environment at each boundary. Only local cells,
+    the size parameter, earlier constants and builtins are available. -/
+def invariantChecks (f : Function) (scope : Scope) (post : Bool) : Emit (List Nat) := do
+  if f.invariants.isEmpty then return []
+  let fixed ← match f.dimension with
+    | none => pure []
+    | some (k,n) => insert [] k (.one (lit n)) false none
+  let env ← f.cells.foldlM (fun acc (k,_,_) => do
+    let x ← need (lookup scope (if post then staged k else k))
+    insert acc k x false none) fixed
+  f.invariants.mapM fun t => do
+    let c ← scalar (← eval f.declared (fun _ _ _ => failure) env 64 truth t)
+    obligation (if post then .ensure else .require) truth c
+    return (← get).size - 1
+
 def publishCall (ev : Evaluation) (f : Function) (g : Atom) (path : Option (List Nat))
+    (entering : List Nat)
     (before : Graph) (vars scope : Scope) (v : Data) : Emit Data := do
   let root := path == some []
   guard (conforms f.out v)
   let old ← if path.isSome then stage f vars scope before.cells.length else pure scope
+  let leaving ← invariantChecks f old true
+  modify fun r => {r with invariants := (entering.zip leaving).reverse ++ r.invariants}
   let res ← if root then zipData publish 8 f.out v else pure v
   if root then recordWriters res
   completeCall ev f g path before vars old res
@@ -160,13 +178,14 @@ def applyFunction (h : Header) (applyEarlier : Apply) (f : Function)
   let step : Option Step := path.map fun here => fun name id xs =>
     applyEarlier id xs truth (some (here ++ [name]))
   let ev : Evaluation := fun env => eval m call env 64
+  let entering ← invariantChecks f scope false
   for x in f.pre do
     let c ← scalar (← ev scope g x)
     obligation (if root then .require else .check) g c
-  let scope ← f.pre.foldlM (fun acc x => refinePath m acc x true) scope
+  let scope ← (f.invariants ++ f.pre).foldlM (fun acc x => refinePath m acc x true) scope
   let code ← need (Flow.lower f)
   let (vars,some v) ← block m ev step 32 scope g true code | failure
-  publishCall ev f g path before vars scope v
+  publishCall ev f g path entering before vars scope v
 
 def invoke (h : Header) : Nat → List Function → Apply
   | 0 => fun _ _ _ _ _ => failure
@@ -195,7 +214,7 @@ def elaborate (doc : Module) (h : Header) (fallback : Data) : Option Image := do
   let (_,g) ← (run doc h fallback).run {}
   if respects (historyOf doc h) g.ops.reverse then
     some ⟨h,g.ops.reverse,g.inputs.reverse,g.outputs.reverse,g.cells.reverse,
-          g.owners.reverse,g.calls.reverse,[],g.payloads⟩
+          g.owners.reverse,g.calls.reverse,[],g.payloads,g.invariants.reverse⟩
   else none
 
 def read (source : List Nat) : Option Image := do

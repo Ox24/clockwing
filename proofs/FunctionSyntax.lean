@@ -39,6 +39,7 @@ structure Function where
   pre : List Term
   post : List Term
   cells : List (Nat × Data × Data)
+  invariants : List Term
   code : Commands
   /-- Immutable declaration environment. Later declarations cannot change a body. -/
   declared : Table
@@ -200,8 +201,10 @@ def function (m : Table) (id : Nat) (xs : Seq) : Option (Function × Seq) := do
   let (history,ts) ← readHistory afterCap
   let (pre,rs) ← conditions m (kw "requires") [] ts
   let (post,.body items::rest) ← conditions m (kw "ensures") [] rs | none
-  let (cells,actions) ← stateRows m (items.length+1) [] items
-  return (⟨id,params,out,cap,history,pre,post,cells,← body m 17 actions,m,none⟩,rest)
+  let (cells,afterCells) ← stateRows m (items.length+1) [] items
+  let (invariants,actions) ← conditions m (kw "invariant") [] afterCells
+  guard (invariants.isEmpty || !cells.isEmpty)
+  return (⟨id,params,out,cap,history,pre,post,cells,invariants,← body m 17 actions,m,none⟩,rest)
 
 namespace Family
 

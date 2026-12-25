@@ -35,6 +35,13 @@ class TestDeployment(unittest.TestCase):
     def check(self,examples=None):
         return system.check(self.manifest,self.root,examples)
 
+    def test_all_deployments_import_the_job_proofs(self):
+        def imports(source):
+            return {line for line in source.splitlines() if line.startswith("import ")}
+        job = imports(review.SCRIPT.read_text(encoding="utf-8"))
+        for mode in ({}, {"events":True}, {"mixed":True}, {"mixed":True,"refute":True}):
+            self.assertLessEqual(job,imports(system.template(1,**mode)),mode)
+
     def test_guest_without_author_proof(self):
         report=self.check({0:"0,65"})
         self.assertEqual(report["theorem"],"ReviewSystem.deadlines")

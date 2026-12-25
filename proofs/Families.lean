@@ -60,9 +60,8 @@ private theorem named {m : Table} {id : Nat} {xs rest : Seq} {f : Function}
   simp only [bindSome,guardSome] at h
   repeat' (obtain ⟨_,_,h⟩ := h)
   split at h <;> try contradiction
-  simp only [bindSome] at h
-  obtain ⟨_,_,_,_,h⟩ := h
-  cases h
+  simp only [bindSome,guardSome] at h
+  repeat' (obtain ⟨_,_,h⟩ := h)
   rfl
 
 private def Complete (doc : Module) : Prop :=

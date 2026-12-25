@@ -289,6 +289,7 @@ impl Writer {
         let mut last_import = false;
         let mut note = false;
         let mut state = false;
+        let mut clause = false;
         let mut wide_else = None;
         let mut at_start = true;
         let mut continued = false;
@@ -325,10 +326,15 @@ impl Writer {
                 self.line(1);
             }
             if body && at_start {
-                if state && w != "state" {
+                clause = w == "invariant"
+                    && items[i + 1..]
+                        .iter()
+                        .find(|token| !matches!(token, Item::Note(..)))
+                        .is_some_and(|token| token.first() == "{");
+                if state && w != "state" && !clause {
                     self.line(2);
                 }
-                state = w == "state";
+                state = w == "state" || clause;
                 at_start = false;
             }
             if self.pending > 0 {
@@ -417,6 +423,11 @@ impl Writer {
             note = false;
             last_block = x.is_block();
             prev = prev.followed_by(x.last());
+            if body && clause && w == "{" {
+                self.line(1);
+                clause = false;
+                at_start = true;
+            }
             if (top || body) && w == ";" {
                 self.line(1);
                 at_start = true;

@@ -150,7 +150,7 @@ pub(crate) fn image(s: &mut String, p: &Program) {
     writeln!(s,"def expected : Image := ⟨taskHeader, Scan.program, Scan.inputs, Scan.outputs, Scan.cellsDeclared,
   [{}],
   [{}],
-  [{}], payloads⟩",owners.join(",\n   "),calls.join(",\n   "),delays.join(",\n   ")).unwrap();
+  [{}], payloads, {:?}⟩",owners.join(",\n   "),calls.join(",\n   "),delays.join(",\n   "),p.invariants).unwrap();
 }
 
 fn declarations(s: &mut String, p: &Program, h: &Profile) {
@@ -210,7 +210,15 @@ pub(crate) fn prelude(s: &mut String, full: bool) {
         library(s, module);
     }
     if full {
-        library(s, include_str!("../../proofs/Clockwing/Origin.lean"));
+        for proof in [
+            include_str!("../../proofs/Clockwing/Origin.lean"),
+            include_str!("../../proofs/Contract.lean"),
+            include_str!("../../proofs/Library.lean"),
+            include_str!("../../proofs/Invariants.lean"),
+            include_str!("../../proofs/Clockwing/GuestState.lean"),
+        ] {
+            library(s, proof);
+        }
     }
 }
 
@@ -264,7 +272,11 @@ pub fn attest(p: &Program, h: &Profile, source: &str, profile: &str, file: &[u8]
 theorem from_source : Delivered source profile Delivery.published ⟨{},{},{}⟩ :=
   delivered _ _ _ _ expected host Delivery.plan expansion configuration cells budgets
     Scan.layout rfl Delivery.verified Delivery.artifact Delivery.service
+theorem invariants : ClockwingState.Guest.Protected source profile Delivery.published :=
+  ClockwingState.Guest.protected_file expansion configuration rfl Delivery.verified
+    Delivery.artifact (by decide +kernel)
 #print axioms from_source
+#print axioms invariants
 end Origin",
         b.reachable_begin, b.finish, b.paired
     )

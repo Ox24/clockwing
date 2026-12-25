@@ -3,6 +3,7 @@
 import ReviewInput
 import LibraryReview
 import Retention
+import Invariants
 import Intervals
 set_option autoImplicit false
 set_option maxHeartbeats 32000000
@@ -42,6 +43,9 @@ theorem verified : Functions.Checked source :=
 
 theorem retained : ClockwingHorizon.Certified source := ClockwingHorizon.certified verified
 
+theorem invariants : ClockwingState.Certified source :=
+  ClockwingState.certified parsed (by decide +kernel) verified
+
 #print axioms parsed
 #print axioms nonempty
 #print axioms prepared
@@ -49,4 +53,5 @@ theorem retained : ClockwingHorizon.Certified source := ClockwingHorizon.certifi
 #print axioms safe
 #print axioms verified
 #print axioms retained
+#print axioms invariants
 end ReviewLibrary

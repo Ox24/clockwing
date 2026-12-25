@@ -21,7 +21,7 @@ NAME = rf"(?:{IDENT}\.)?{IDENT}(?:\[[1-9][0-9]{{0,2}}\])?"
 
 
 def prepare():
-    run = subprocess.run(["lake", "build", "ReviewInput", "LibraryReview", "Retention", "Intervals"],
+    run = subprocess.run(["lake", "build", "ReviewInput", "LibraryReview", "Retention", "Invariants", "Intervals"],
                          cwd=ROOT, capture_output=True, timeout=900)
     if run.returncode:
         raise review.Rejected((run.stdout + run.stderr).decode("utf-8", "replace")[-2000:])
@@ -53,7 +53,7 @@ def initial_values(samples):
 
 
 def evidence(log, size, project):
-    required = {"parsed", "nonempty", "prepared", "listed", "safe", "verified", "retained"}
+    required = {"parsed", "nonempty", "prepared", "listed", "safe", "verified", "retained", "invariants"}
     if project:
         required.update(("linked", "project"))
     expected = None
@@ -61,7 +61,7 @@ def evidence(log, size, project):
     for line in log.splitlines():
         if not line.strip():
             continue
-        row = re.fullmatch(r"Unit ([0-9]{1,220}) ([0-9]{1,3}) ([0-9]{1,3})(?: history ([0-9]|1[0-6]))?\.", line)
+        row = re.fullmatch(r"Unit ([0-9]{1,220}) ([0-9]{1,3}) ([0-9]{1,3})(?: history ([0-9]|1[0-6]))?(?: invariants ([1-9][0-9]{0,2}))?\.", line)
         if row and expected is None:
             name = units_name(int(row[1]))
             ops, cells = int(row[2]), int(row[3])
@@ -70,6 +70,11 @@ def evidence(log, size, project):
             unit = dict(name=name, operations=ops, cells=cells)
             if row[4] is not None:
                 unit["history"] = int(row[4])
+            if row[5] is not None:
+                count = int(row[5])
+                if not cells or 2 * count + 2 * cells + 1 > ops:
+                    raise review.Rejected("invalid state invariant count")
+                unit["invariants"] = count
             units.append(unit)
             continue
         total = re.fullmatch(rf"Read {size} source bytes and ([1-9][0-9]{{0,2}}) units\.", line)
@@ -143,6 +148,8 @@ def main():
         for entry in report["definitions"]:
             cell = "cell" if entry["cells"] == 1 else "cells"
             clause = f' · history {entry["history"]} (ReviewLibrary.retained)' if "history" in entry else ""
+            if "invariants" in entry:
+                clause += f' · state invariants {entry["invariants"]} (ReviewLibrary.invariants)'
             print(entry["name"], "·", entry["operations"], "operations ·", entry["cells"], "private", cell+clause)
         print("All definitions satisfy their contracts. Each has an admissible initial call.")
         print("This result covers functions only. It gives no timing or binary guarantee.")

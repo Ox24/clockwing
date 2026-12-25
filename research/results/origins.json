@@ -17,6 +17,7 @@
       "profile": 122,
       "source": 1342
     },
+    "state_theorem": "Review.invariants",
     "theorem": "Review.result"
   },
   "blocks/pair.cw": {
@@ -37,6 +38,7 @@
       "profile": 122,
       "source": 727
     },
+    "state_theorem": "Review.invariants",
     "theorem": "Review.result"
   },
   "blocks/stereo.cw": {
@@ -57,6 +59,7 @@
       "profile": 122,
       "source": 827
     },
+    "state_theorem": "Review.invariants",
     "theorem": "Review.result"
   },
   "devices/rank.cw": {
@@ -77,6 +80,7 @@
       "profile": 174,
       "source": 1121
     },
+    "state_theorem": "Review.invariants",
     "theorem": "Review.result"
   },
   "examples/diverter.cw": {
@@ -97,6 +101,7 @@
       "profile": 234,
       "source": 442
     },
+    "state_theorem": "Review.invariants",
     "theorem": "Review.result"
   },
   "examples/envelope.cw": {
@@ -117,6 +122,7 @@
       "profile": 122,
       "source": 391
     },
+    "state_theorem": "Review.invariants",
     "theorem": "Review.result"
   },
   "examples/level.cw": {
@@ -137,6 +143,7 @@
       "profile": 122,
       "source": 317
     },
+    "state_theorem": "Review.invariants",
     "theorem": "Review.result"
   },
   "examples/limit.cw": {
@@ -157,6 +164,7 @@
       "profile": 122,
       "source": 454
     },
+    "state_theorem": "Review.invariants",
     "theorem": "Review.result"
   },
   "examples/thermal.cw": {
@@ -177,6 +185,7 @@
       "profile": 122,
       "source": 331
     },
+    "state_theorem": "Review.invariants",
     "theorem": "Review.result"
   },
   "networks/fan.cw": {
@@ -197,6 +206,7 @@
       "profile": 117,
       "source": 236
     },
+    "state_theorem": "Review.invariants",
     "theorem": "Review.result"
   },
   "networks/filter.cw": {
@@ -217,6 +227,7 @@
       "profile": 117,
       "source": 355
     },
+    "state_theorem": "Review.invariants",
     "theorem": "Review.result"
   },
   "networks/sensor.cw": {
@@ -237,6 +248,7 @@
       "profile": 116,
       "source": 238
     },
+    "state_theorem": "Review.invariants",
     "theorem": "Review.result"
   },
   "timed/settle.cw": {
@@ -257,6 +269,7 @@
       "profile": 122,
       "source": 571
     },
+    "state_theorem": "Review.invariants",
     "theorem": "Review.result"
   },
   "timed/warm.cw": {
@@ -277,6 +290,7 @@
       "profile": 112,
       "source": 331
     },
+    "state_theorem": "Review.invariants",
     "theorem": "Review.result"
   }
 }

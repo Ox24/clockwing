@@ -164,6 +164,38 @@ impl<'src> Run<'src, '_> {
         Ok(())
     }
 
+    // Each owner checks its own state, including in a nested step. The
+    // output predicate observes updated source variables directly, before
+    // they can replace the caller's store. Do not consult the lowered IR.
+    fn invariant(&mut self, f: &Function, env: &Locals, entering: bool) -> Eval<()> {
+        if f.invariants.is_empty() {
+            return Ok(());
+        }
+        let mut cells = Locals::default();
+        if let Some((key, n)) = &f.size {
+            cells.push(key, Value::Int(*n as i32));
+        }
+        for (key, _, _, _) in &f.cells {
+            cells.push(key, env.lookup(key).ok_or("missing state")?);
+        }
+        for x in &f.invariants {
+            let yes = self.expression(x, &mut cells)?.truth()?;
+            self.event(
+                x.line,
+                if entering { "invariant" } else { "preserve" },
+                format_args!("{yes}"),
+            )?;
+            if !yes {
+                return Err(Halt::Fault(if entering {
+                    Fault::Precondition
+                } else {
+                    Fault::Postcondition
+                }));
+            }
+        }
+        Ok(())
+    }
+
     fn invoke(&mut self, f: &'src Function, args: Vec<Value>) -> Eval<Value> {
         let mut env = Locals::default();
         if let Some((key, n)) = &f.size {
@@ -185,11 +217,13 @@ impl<'src> Run<'src, '_> {
             self.layout.push((path, t));
             env.push(key, v);
         }
+        self.invariant(f, &env, true)?;
         self.require(&f.requires, &mut env, true)?;
         let mut checks = env.clone();
         let Transfer::Return(answer) = self.block(&f.code, &mut env, &mut checks)? else {
             return Err("body did not return".into());
         };
+        self.invariant(f, &env, false)?;
         for (key, _, _, line) in &f.cells {
             let v = env.lookup(key).ok_or("missing state")?;
             let path = format!("{}{key}", self.path);

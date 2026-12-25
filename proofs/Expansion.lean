@@ -109,6 +109,7 @@ structure Graph where
   owners : List Owner := []
   calls : List Call := []
   delays : List Delay := []
+  invariants : List (Nat × Nat) := []
   steps : Nat := 0
   invoked : Nat := 0
   literals : List (Int × Nat) := []
@@ -338,12 +339,13 @@ structure Image where
   calls : List Call
   delays : List Delay
   payloads : Payloads
+  invariants : List (Nat × Nat)
 deriving DecidableEq
 
 def elaborate (doc : Document) : Option Image := do
   let (_,g) ← (run doc).run {}
   return ⟨doc.header,g.ops.reverse,g.inputs.reverse,g.outputs.reverse,g.cells.reverse,
-          g.owners.reverse,g.calls.reverse,g.delays.reverse,[]⟩
+          g.owners.reverse,g.calls.reverse,g.delays.reverse,[],[]⟩
 
 def readTask (source : List Nat) : Option Image := lex source >>= parse >>= elaborate
 

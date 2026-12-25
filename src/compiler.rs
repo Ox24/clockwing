@@ -20,6 +20,8 @@ pub struct Program {
     pub period: u32,
     pub release: Release,
     pub functions: Vec<FunctionCost>,
+    /// Entry and commit check slots for each state invariant, in commit order.
+    pub(crate) invariants: Vec<(usize, usize)>,
     /// Repeated literal uses that share an immutable register. Diagnostic only.
     pub shared_literals: usize,
     /// Each payload is visible when every enclosing tag equals its required case.
@@ -578,6 +580,7 @@ fn empty<'s>() -> Parser<'s> {
             period: 0,
             release: Release::Every,
             functions: vec![],
+            invariants: vec![],
             shared_literals: 0,
             payloads: BTreeMap::new(),
             deadline: 0,

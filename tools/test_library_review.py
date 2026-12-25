@@ -130,13 +130,17 @@ fn constant() -> u8 { return 7; }
     def test_incomplete_or_unexpected_output_is_rejected(self):
         word = 128+ord("a")
         log = f"Unit {word} 3 2.\nRead 43 source bytes and 1 units.\n"
-        for key in ["parsed","nonempty","prepared","listed","safe","verified","retained"]:
+        for key in ["parsed","nonempty","prepared","listed","safe","verified","retained","invariants"]:
             log += f"'ReviewLibrary.{key}' depends on axioms: [propext, Quot.sound]\n"
         self.assertEqual(reader.evidence(log,43,False),[dict(name="a",operations=3,cells=2)])
         for size in (0, 1, 16):
             history = log.replace("3 2.", f"3 2 history {size}.")
             self.assertEqual(reader.evidence(history,43,False)[0]["history"], size)
-        for bad in (log.replace("3 2.", "3 2 history 17."), log.replace("3 2.", "3 2 history -1."),
+        both = log.replace("3 2.", "12 2 history 1 invariants 2.")
+        self.assertEqual(reader.evidence(both,43,False),[dict(name="a",operations=12,cells=2,history=1,invariants=2)])
+        for bad in (both.replace("invariants 2.", "invariants 0."), both.replace("12 2", "12 0"),
+                    both.replace("12 2", "8 2"), both.split("'ReviewLibrary.invariants'")[0],
+                    log.replace("3 2.", "3 2 history 17."), log.replace("3 2.", "3 2 history -1."),
                     log.replace("3 2.", "3 2 history 00."), log+log, log.split("'ReviewLibrary.retained'")[0], log.replace("propext","sorryAx"), log.replace("prepared","verified"),
                     log.replace("1 units","2 units"),log.replace("3 2.","3 17."),
                     log.replace("43 source","41 source"),log+"warning\n",log.split("Read")[0]):

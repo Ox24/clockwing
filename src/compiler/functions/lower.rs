@@ -164,6 +164,7 @@ impl Builder<'_> {
         })?;
         self.call(index, args, truth(), f.line, Some(String::new()))
             .map_err(|why| located(f.line, why))?;
+        self.check_initial_invariants()?;
         if let Some(depth) = f.history {
             horizon::check(&self.p, depth, f.line)?;
         }
@@ -244,6 +245,82 @@ impl Builder<'_> {
         published.record_writers(&mut self.p, &mut Vec::new())?;
         Ok(published)
     }
+    // A clause observes one owner's state at two boundaries. Rebuild the
+    // scope so parameters, other instances, return values and temporary
+    // path refinements cannot enter either copy of the predicate.
+    fn invariant_checks(&mut self, f: &Function, env: &Env, post: bool) -> Check<Vec<usize>> {
+        if f.invariants.is_empty() {
+            return Ok(vec![]);
+        }
+        let mut cells = Env::default();
+        if let Some((key, n)) = &f.size {
+            cells.bind(key, Data::int(*n as i32), false, None)?;
+        }
+        for (name, _, _, _) in &f.cells {
+            let from = if post {
+                format!("after.{name}")
+            } else {
+                name.clone()
+            };
+            let data = env.get(&from).ok_or("lost a state binding")?;
+            cells.bind(name, data.clone(), false, None)?;
+        }
+        let mut marks = vec![];
+        for x in &f.invariants {
+            let before = self.p.functions.len();
+            let claim = self
+                .expr(x, &cells, truth())
+                .and_then(|v| v.scalar()?.boolean())
+                .map_err(|why| x.error(format!("state invariant in {} — {why}", f.name)))?;
+            if self.p.functions.len() != before {
+                return Err(x.error("state invariants cannot call user functions".to_owned()));
+            }
+            let point = if post { "before commit" } else { "on entry" };
+            self.obligation(
+                claim,
+                truth(),
+                x.line,
+                if post { Op::Ensure } else { Op::Require },
+                format!("state invariant {point} in {}", f.name),
+            )?;
+            marks.push(self.p.code.len() - 1);
+        }
+        Ok(marks)
+    }
+
+    /// Reject a false initial predicate even in check-only and browser
+    /// builds. Unknown inputs and results never provide evidence for a
+    /// state predicate. Lean independently checks the seed and induction.
+    fn check_initial_invariants(&self) -> Check<()> {
+        if self.p.invariants.is_empty() {
+            return Ok(());
+        }
+        let mut regs = [None; 256];
+        for (pc, op) in self.p.code.iter().enumerate() {
+            let reg = |i: u8| regs[usize::from(i)];
+            regs[pc] = (|| match *op {
+                Op::Old(k) => Some(self.p.initial[usize::from(k)]),
+                Op::Const(v) => Some(v),
+                Op::Not(i) => Some(1 - reg(i)?),
+                Op::Binary(b, i, j) => b.apply(reg(i)?, reg(j)?),
+                Op::Select(c, i, j) => reg(if reg(c)? == 1 { i } else { j }),
+                _ => None,
+            })();
+        }
+        for &(pc, _) in &self.p.invariants {
+            let Op::Require(i) = self.p.code[pc] else {
+                return Err("missing invariant check".into());
+            };
+            if regs[usize::from(i)] != Some(1) {
+                return Err(located(
+                    self.p.lines[pc],
+                    format!("initial state violates {}", self.p.checks[&pc]),
+                ));
+            }
+        }
+        Ok(())
+    }
+
     fn call(
         &mut self,
         index: usize,
@@ -307,6 +384,7 @@ impl Builder<'_> {
         if self.path.is_some() {
             self.state(f, &mut scope)?
         }
+        let entering = self.invariant_checks(f, &scope, false)?;
         for x in &f.requires {
             let claim = self.expr(x, &scope, guard)?.scalar()?.boolean()?;
             self.obligation(
@@ -317,7 +395,7 @@ impl Builder<'_> {
                 format!("precondition of {}", f.name),
             )?;
         }
-        for x in &f.requires {
+        for x in f.invariants.iter().chain(&f.requires) {
             self.refine(&mut scope, x, true)?;
         }
         let mut checks = scope.clone();
@@ -341,6 +419,8 @@ impl Builder<'_> {
         if self.path.is_some() {
             self.stage(f, &scope, &mut checks, base, at)?;
         }
+        let leaving = self.invariant_checks(f, &checks, true)?;
+        self.p.invariants.extend(entering.into_iter().zip(leaving));
         let result = if root {
             self.publish(f, &data, at)?
         } else {

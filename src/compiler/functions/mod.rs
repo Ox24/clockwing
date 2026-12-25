@@ -134,6 +134,7 @@ struct Function {
     history: Option<usize>,
     requires: Vec<Expr>,
     ensures: Vec<Expr>,
+    invariants: Vec<Expr>,
     cells: Vec<(String, Type, Data, usize)>,
     code: Vec<Line>,
     line: usize,
@@ -322,6 +323,14 @@ pub fn check_definitions(src: &str) -> Check<String> {
             p.states.len()
         )
         .unwrap();
+        if !p.invariants.is_empty() {
+            writeln!(
+                report,
+                "  state invariants {} · initial values checked · preservation needs verification",
+                p.invariants.len()
+            )
+            .unwrap();
+        }
         if let Some(depth) = p.functions.first().and_then(|f| f.history) {
             writeln!(
                 report,

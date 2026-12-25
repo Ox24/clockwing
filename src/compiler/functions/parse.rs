@@ -716,6 +716,23 @@ impl<'a> Reader<'a> {
                 .map_err(|why| pos.annotate(at, format!("initial value of '{n}' — {why}")))?;
             cells.push((n, t, init, at));
         }
+        let mut invariants = vec![];
+        // Contextual so an existing binding named invariant stays legal.
+        while self.peek() == "invariant"
+            && self
+                .words
+                .get(self.index + 1)
+                .is_some_and(|t| t.word == "{")
+        {
+            if cells.is_empty() {
+                return Err(self.focus().annotate(
+                    self.line(),
+                    "a state invariant needs local state".to_owned(),
+                ));
+            }
+            self.take()?;
+            invariants.push(self.braced(0)?);
+        }
         let code = self.statements(0)?;
         Ok(Function {
             name,
@@ -726,6 +743,7 @@ impl<'a> Reader<'a> {
             history,
             requires,
             ensures,
+            invariants,
             cells,
             code,
             line,

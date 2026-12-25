@@ -82,7 +82,9 @@ fn check_origin(log: &str, full: bool) -> Check<()> {
             return Err(format!("missing checked Lean declaration {name}"));
         }
     }
-    if full != checked.contains("Origin.from_source") {
+    if full != checked.contains("Origin.from_source")
+        || full != checked.contains("Origin.invariants")
+    {
         return Err("wrong source proof scope".into());
     }
     Ok(())
@@ -308,6 +310,7 @@ pub(super) fn functions(source: &Unit, options: &[String]) -> Check<String> {
         "LibraryProof.expanded",
         "LibraryProof.verified",
         "LibraryProof.retained",
+        "LibraryProof.invariants",
     ] {
         if !checked.contains(item) {
             return Err(format!("missing checked theorem {item}"));

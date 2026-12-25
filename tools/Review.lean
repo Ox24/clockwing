@@ -3,6 +3,7 @@
 import ReviewInput
 import Intervals
 import FirstScan
+import Clockwing.GuestState
 set_option autoImplicit false
 set_option maxHeartbeats 32000000
 set_option maxRecDepth 50000
@@ -69,6 +70,10 @@ theorem result : Delivered source profile binary limits ∧ FirstScan.Possible s
   ⟨delivered _ _ _ _ image host plan code config ownership budget layout rfl verified artifact service,
    feasible⟩
 
+theorem invariants : ClockwingState.Guest.Protected source profile binary :=
+  ClockwingState.Guest.protected_file code config rfl verified artifact (by decide +kernel)
+
+#print axioms invariants
 #print axioms code
 #print axioms config
 #print axioms verified

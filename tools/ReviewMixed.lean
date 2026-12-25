@@ -3,6 +3,7 @@
 import FirstScan
 import ReviewInput
 import Intervals
+import Clockwing.GuestState
 set_option autoImplicit false
 set_option maxHeartbeats 32000000
 set_option maxRecDepth 50000

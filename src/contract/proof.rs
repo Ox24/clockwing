@@ -159,6 +159,7 @@ pub fn library(
         include_str!("../../proofs/Contract.lean"),
         include_str!("../../proofs/Library.lean"),
         include_str!("../../proofs/Retention.lean"),
+        include_str!("../../proofs/Invariants.lean"),
     ] {
         origin::library(&mut s, text);
     }
@@ -212,6 +213,9 @@ end Definition{i}"
             p.states.len()
         )
         .unwrap();
+        if !p.invariants.is_empty() {
+            writeln!(summary,"  state invariants {} · initialized, preserved on commit and restored on reset (LibraryProof.invariants)", p.invariants.len()).unwrap();
+        }
         if let Some(depth) = p.functions.first().and_then(|f| f.history) {
             let calls = if depth == 0 { "call" } else { "calls" };
             writeln!(summary,"  history {depth} · equal arguments over {} consecutive successful {calls} determine the final result fields (LibraryProof.retained)",depth+1).unwrap();
@@ -240,9 +244,12 @@ theorem verified : Functions.Checked source := by
         "  subst i
   exact Definition{}.sound
 theorem retained : ClockwingHorizon.Certified source := ClockwingHorizon.certified verified
+theorem invariants : ClockwingState.Certified source :=
+  ClockwingState.certified expanded (by decide +kernel) verified
 #print axioms expanded
 #print axioms verified
 #print axioms retained
+#print axioms invariants
 end LibraryProof",
         programs.len() - 1
     )

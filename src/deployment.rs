@@ -108,6 +108,7 @@ impl Bundle<'_> {
         for i in 0..self.jobs.len() {
             for name in [
                 format!("Job{i}.Origin.from_source"),
+                format!("Job{i}.Origin.invariants"),
                 format!("Deployment.ready{i}"),
             ] {
                 if !names.contains(name.as_str()) {

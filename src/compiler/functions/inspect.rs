@@ -110,6 +110,14 @@ pub(crate) fn inspect_source(source: &str, rows: bool, files: SourceMap) -> Chec
                     }
                 }
             }
+            if !p.invariants.is_empty() {
+                writeln!(
+                    result,
+                    "  State invariants {} · includes nested instances",
+                    p.invariants.len()
+                )
+                .unwrap();
+            }
             if !binding.is_empty() {
                 writeln!(result, "  Entry · {binding}").unwrap();
             }

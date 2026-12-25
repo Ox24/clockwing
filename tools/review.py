@@ -16,7 +16,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "tools/Review.lean"
 AXIOMS = {"propext", "Classical.choice", "Quot.sound"}
-CHECKS = {"code", "config", "safe", "verified", "encoded", "decoded", "feasible", "result"}
+CHECKS = {"code", "config", "safe", "verified", "encoded", "decoded", "feasible", "result", "invariants"}
 FILES = (("source", 65536), ("profile", 16384), ("binary", 65536))
 
 
@@ -39,7 +39,7 @@ def cli_env():
 def prepare():
     # Build only the local Lean modules. There is no invocation of Cargo,
     # Clockwing, an SMT solver or a WebAssembly runtime.
-    p = subprocess.run(["lake", "build", "FirstScan", "ReviewInput", "Intervals"], cwd=ROOT,
+    p = subprocess.run(["lake", "build", "FirstScan", "ReviewInput", "Intervals", "Clockwing.GuestState"], cwd=ROOT,
                        capture_output=True, timeout=600)
     if p.returncode:
         raise Rejected((p.stdout+p.stderr).decode("utf-8", "replace")[-2000:])
@@ -193,6 +193,7 @@ def review(task, profile, binary, example=None):
             "sizes":{k:len(v) for k,v in data.items()},
             "opcodes":dict(zip(("begin","finish","joint"),limits,strict=True)),
             "sample":example if example else "offset 0, nearest input values to zero",
+            "state_theorem":"Review.invariants",
             "theorem":"Review.project" if extra else "Review.result"}
 
 
@@ -213,6 +214,7 @@ def main():
         print(json.dumps(report,indent=2))
     else:
         print("Lean checked the source, host assumptions, initial witness and direct WebAssembly file.")
+        print("Review.invariants covers declared state invariants in the decoded guest across every finite call history.")
         if report["theorem"] == "Review.project":
             print("Review.project includes the ordered manifest, every source file and the link.")
         for k,digest in report["sha256"].items():
