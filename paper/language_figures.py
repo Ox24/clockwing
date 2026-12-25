@@ -104,6 +104,18 @@ def functions():
     assert variants["packed"] == sum(p["packed"] for p in samples) == 0
     assert all(p["determined"] == (p["contract"] == "value") and
                p["allowed"] == (2720 if p["determined"] else 3072) for p in samples)
+    # Count by the minimum distance to the faulty edge's source.
+    # From the seed there are 5 ordered edge pairs that hit any
+    # non-seed target and 3 that miss it but reach the third state.
+    replay = load("replay")
+    assert replay["tables"] == 3**6
+    assert replay["programs"] == replay["native"] == replay["lean"] == 6 * 3**6
+    assert replay["prefixes"] == (1 + 2 + 4) * replay["programs"]
+    assert replay["calls"] == [2 * 3**6, 4 * 5 * 3**4, 4 * 3 * 5 * 3**2]
+    assert replay["exported"] == replay["reversed"] == replay["repaired"] == sum(replay["calls"])
+    assert replay["shortened"] == sum(replay["calls"][1:])
+    assert replay["unreachable"] == 4 * (3**4 + 3 * 4 * 3**2)
+    assert replay["exported"] + replay["unreachable"] == replay["programs"]
     maps = load("maps")
     assert maps["pairs"] == maps["identical_guests"] == len(maps["rows"]) == 32
     assert maps["programs"] == 2*maps["pairs"] == 64
@@ -370,5 +382,6 @@ if __name__=="__main__":
     trace()
     slots(data)
     edge(data)
+    print("4,374 three-state programs, 3,618 tests and 756 unreachable cases checked")
     print("19 structured entries, 950,000 executions, 32 map pairs, 40 specialization pairs and 242,500 contract assignments checked")
     print("14 task guests, 100,504 block cases and 125,000 service replays checked")

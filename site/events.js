@@ -135,7 +135,7 @@
       const proof=engine.events(current.manifest,files,true);
       if(!proof.ok)throw Error(proof.text);
       const instructions=[
-        "Clockwing 0.8.1 · Event model for two sporadic handlers","",
+        "Clockwing 0.8.2 · Event model for two sporadic handlers","",
         "Research preview. Use simulated I/O only. Run code at your own risk.",
         "The files are proof inputs. The browser has not checked a Lean theorem.",
         "Use the trusted kit, CLI and review tools. Never run downloaded proof scripts.",

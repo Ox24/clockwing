@@ -77,6 +77,8 @@
 .panel .small {margin:6px 0 0}
 .welcome .sub {margin-top:50px;font-size:25px}
 .explain {max-width:840px}
+#case-source {white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}
+#case-result {font-size:16px;min-height:4.05em}
 .construction {margin:54px auto 34px;border-top:1px solid #9db5ac;padding-top:36px}
 .proof-steps+.explain {margin-top:32px}
 .welcome .shell {background:#103439;color:#ecf5f0;padding:22px 26px;border-radius:5px;line-height:1.84}

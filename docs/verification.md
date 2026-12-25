@@ -7,6 +7,7 @@
 | `check FILE` | Is every function well formed? | Types, ranges, bounded expansion and local storage | No proof of assertions or elapsed time |
 | `check FILE HOST` | Can the selected entry meet these costs? | Arithmetic admission, workspace, response and relevant freshness or phase constraints | Assumed prices, no shared workload |
 | `explore FILE [FUNCTION]` | Is there a bad argument or previous state in the declared ranges? | Complete finite check when the product has at most 500,000 cases | Previous state may be unreachable |
+| [`refute FILE CASE`](#check-a-counterexample) | Can a valid sequence of calls from initialization violate a function obligation? | Lean checks the supplied call history, first failed instruction and negation of the library claim | One function and a concrete sequence. No time claim. |
 | [`verify FILE`](functions.md) | Does every definition meet its functional obligations? | Lean checks the original source, including unused helpers, and initialization witnesses | A library has no deployment or time claim |
 | [`verify FILE HOST --emit DIR`](origin.md) | Does the delivered guest meet the specified entry and host model? | Admission, solver checks and a source-to-binary proof for the selected entry | Requires Z3 and Lean, time and execution model are conditional |
 | `prove` | Can a valid input sequence violate an assertion or postcondition? | Exhaustion of the finite reachable graph | Budget exhaustion is inconclusive |
@@ -68,6 +69,38 @@ The last example has a precondition on the message length. The default witness p
 The report lists each name, operation count and number of private state cells. `--json` includes a digest of the linked source and each original project file. A missing obligation, invalid witness, tactic failure or timeout leaves the claim unestablished. A library result alone says nothing about a particular guest, a deadline or uniqueness. Check these separately with [independent delivery review](origin.md) and [contract review](contracts.md#review-a-claim-without-the-compiler).
 
 The independent reviewers use Lake to build local proof modules and locate the project's Lean toolchain. Each review then runs Lean directly with those modules and the standard library. The time limit applies to that proof process. A timeout is inconclusive, and never establishes a counterexample or a successful proof. Checking time on the development machine is separate from application timing.
+
+## Check a counterexample
+
+A counterexample to a contract can start in a state that the program never enters. A regression test must start with the actual initial values. The [worked example](../projects/window) illustrates the difference.
+
+### Find and save
+
+Use `explore FILE [FUNCTION] --save-case NEW.cwt` or `verify FILE [HOST] --save-case NEW.cwt` for structured sources and projects. Without a host, `verify` checks all definitions. With a host it checks the entry and its expansion. A violation remains a nonzero exit even when the file is written. The solver path first obtains a satisfying answer and a complete assignment to the requested numeric observations. The evaluator derives the failed instruction again. Missing, duplicated, inconsistent or out-of-range observations cannot produce a regression.
+
+1. Recover the argument and prior scalar cells. A slot identifies one zero-based instruction in the expansion, so different calls or iterations on the same line can be distinguished.
+2. Start at the declared seed. Search breadth first through successful function calls, retaining one predecessor per distinct state. Enumerate typed values, including one canonical absence for an option. On a large input domain, the search can first try the target tuple as a **typed input** to a delay register. It must still reach the target by executing the function. No command sets the cells directly.
+3. Require the exact previous cells, including inactive fields. A fault that resets to the seed cannot shorten a successful prefix. On exhaustion of this finite graph the chosen cells cannot be reached this way. At 32,768 attempted transitions the search can instead stop with **unknown** reachability. This cap is separate from the 500,000 contexts in `explore`.
+4. Format the proposed test and read it back. The source interpreter and register machine must agree on each call, result, fault and stored state. The final call must reach the same prior cells and violate the same first obligation. Write only to a new file.
+
+No file is expected on successful verification, timeout, invalid model, rejected timing assumption or failed replay. A different witness could still have a successful prefix. The search neither exhausts all possible failing witnesses nor proves correctness by failing to find one. The [source implementation](../src/compiler/functions/execute/regression.rs) is a test generator outside the proof.
+
+### When no initialized test exists
+
+[Dual rails](../projects/window/rails.cw) store a bit and its complement. Equal cells lie in the declared ranges and violate the output clause. [Rails.declared_fails](../projects/window/Rails.lean) refutes the universal library claim. The same proof file establishes that every initialized run preserves the sum of the bits at one and that **no** test can reproduce any violation. This stronger conclusion uses an explicit invariant proof. A failed search on its own does not provide such a theorem.
+
+### Check the negative claim
+
+```sh
+clockwing refute projects/window/broken.cw projects/window/sequence.cwt
+python tools/review_case.py projects/window/broken.cw projects/window/sequence.cwt --expect push 10 --json
+```
+
+Success means **the violation is proved**. Both commands check one test group of `accept` calls to one concrete function. A successful group prefix is mandatory. The final call must satisfy its preconditions and fail a checked obligation. A refused input, an incorrect expected answer, a malformed test and a fully successful execution are rejected. The test comment is descriptive. Changing its claimed line or slot cannot change the derived instruction. The optional `--expect` checks a particular name and slot.
+
+In [Counterexample.lean](../proofs/Counterexample.lean), `ClockwingCase.inspect` independently reads both byte strings. The theorem `sound` establishes `Reproduces`. It identifies a function in the expanded source, its initialized state, a `Completed` prefix and a `Breaks` derivation, in which every earlier obligation in the last call holds. Then `refutes` derives `¬ Functions.Checked source`. One broken definition suffices to refute that universal claim. This result says nothing about unrelated functions, host timing or what the correct answer should be.
+
+Use `refute FILE TEST --lean` to print a **proposed** script. `--check Case.lean` first compares it with a fresh generation and checks only the regenerated text. For independent review use the [fixed checker](../tools/review_case.py) in a trusted checkout. It needs Python and Lean with Lake and uses no compiler, generated producer proof or solver. It reads a `.cwp` manifest and each dependency when given a project and reports input digests with `--json`. A timeout or inconclusive check leaves the claim unestablished. Check a repair with both `test` and `verify`.
 
 ## Functional contracts
 

@@ -28,7 +28,7 @@
 <main id="main">
 <section class="opening wrap">
   <div>
-    <p class="eyebrow"><span class="dot"></span> <span class="version-brand">Clockwing &nbsp; / &nbsp; </span>Research preview 0.8.1</p>
+    <p class="eyebrow"><span class="dot"></span> <span class="version-brand">Clockwing &nbsp; / &nbsp; </span>Research preview 0.8.2</p>
     <h1>A programming language for hard <span>real-time</span> systems</h1>
     <p class="intro">Write a function. Specify which results it may return and when they must arrive. Clockwing compiles your program to WebAssembly and generates proofs for Lean to check.</p>
     <div class="actions">
@@ -182,6 +182,37 @@ python tools/review.py programs/maximum.cw profiles/local.host maximum-build/pro
     <li><h3>Verify delivery</h3><p>The final command reads the source, host assumptions and exact guest bytes in a separate Lean checker. It does not execute the supplied module or rely on its generated proof script.</p></li>
   </ol>
   <p class="explain"><a href="editor.html?example=edit&amp;panel=contract">Try the edit-distance example.</a> Rotating three distinct bytes takes two edits. The program returns 2, yet its two clauses also permit 1 and 3. A <a href="https://github.com/Ox24/clockwing/blob/main/docs/specifications.md#two-ways-to-pass-a-weak-check">separate Lean proof</a> establishes the minimum for all pairs of three-byte words.</p>
+  <div class="pair construction" id="counterexample">
+    <div>
+      <h3>Reproduce a counterexample</h3>
+      <p>The function <code>push</code> should return true exactly when its last three inputs are all true. The original implementation forgets to check the current bit. Two calls establish the history that exposes the error on the third.</p>
+      <div class="source">
+        <div class="filebar"><span>sequence.cwt</span><a href="editor.html?example=window">Repair in the editor →</a></div>
+        <pre class="tokens" id="case-source" tabindex="0">test replay_2_10 {
+    accept push(true);
+    accept push(true);
+    accept push(false);
+}</pre>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="switch" aria-label="Detector implementation" role="group">
+        <button type="button" data-repair="original" aria-pressed="true" disabled>Original</button>
+        <button type="button" data-repair="fixed" aria-pressed="false" disabled>Repair</button>
+        <button type="button" data-repair="lost" aria-pressed="false" disabled>Lost state</button>
+      </div>
+      <pre id="case-body" tabindex="0">let hit = older &amp;&amp; recent;
+older = recent;
+recent = bit;</pre>
+      <dl class="fact">
+        <div><dt>Saved test</dt><dd id="case-test">Failed on call 3</dd></div>
+        <div><dt>Output clause over 8 cases</dt><dd id="case-clause">Failed</dd></div>
+        <div><dt>Value checks</dt><dd id="case-values">Failed</dd></div>
+      </dl>
+      <output id="case-result" class="issue" aria-live="polite">The third input is false. The function tries to return true.</output>
+    </div>
+  </div>
+  <p class="explain">Each <code>accept</code> requires a successful call. It leaves the returned value unspecified. Choose <strong>Lost state</strong> to see a change that passes this test and its output clause but fails an <code>expect</code> check. <a href="https://github.com/Ox24/clockwing/tree/main/projects/window">Check the failure and the repair with Lean ↗</a></p>
   <p class="small">The browser runs the compiler and can export proof inputs. The local verification commands run the theorem prover. An inconclusive solver response or a failed proof leaves the claim unverified.</p>
   <div class="more"><a href="https://github.com/Ox24/clockwing/blob/main/docs/contracts.md">Contract semantics ↗</a><a href="https://github.com/Ox24/clockwing/blob/main/docs/verification.md">Proof obligations ↗</a><a href="https://github.com/Ox24/clockwing/blob/main/docs/models.md">Design references ↗</a></div>
 </section>
@@ -236,8 +267,8 @@ python tools/review.py programs/maximum.cw profiles/local.host maximum-build/pro
   <h2>Clockwing language paper</h2>
   <div class="publication">
     <div><h3><a href="clockwing-language.pdf">A Programming Language for Real-Time Systems with Machine-Checked Deadline Contracts</a></h3>
-      <p class="small">Timur Tasci · Independent research preprint · Version 0.8.1</p>
-      <p>The paper presents the language, its execution semantics and the evidence required for a hard deadline. It covers functional correctness, incomplete contracts, verification of the delivered WebAssembly, and scheduling for periodic and sporadic work.</p></div>
+      <p class="small">Timur Tasci · Independent research preprint · Version 0.8.2</p>
+      <p>The paper presents the language, its execution semantics and the evidence required for a hard deadline. It covers functional correctness, replayable counterexamples, incomplete contracts, verification of the delivered WebAssembly and scheduling for periodic and sporadic work.</p></div>
     <div><a class="button" href="clockwing-language.pdf">Read paper ↗</a>
       <a href="language-citation.bib">BibTeX ↓</a>
       <a href="https://github.com/Ox24/clockwing/tree/main/paper">Reproduce the results ↗</a></div>
@@ -256,5 +287,5 @@ python tools/review.py programs/maximum.cw profiles/local.host maximum-build/pro
   <aside class="notice"><strong>Research software.</strong> The examples run without a real-time kernel. Hardware timing, live EtherCAT operation and machine safety have not been validated.</aside>
 </section>
 </main>
-<footer><div class="wrap row"><a href="https://ox24.github.io/">← Timur Tasci · Independent research</a><span>Clockwing 0.8.1</span></div></footer>
+<footer><div class="wrap row"><a href="https://ox24.github.io/">← Timur Tasci · Independent research</a><span>Clockwing 0.8.2</span></div></footer>
 </body></html>

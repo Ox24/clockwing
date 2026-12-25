@@ -53,6 +53,26 @@ async function check(browser,base,width,offline) {
   assert.equal(await page.locator("#sample .kw").count()>4,true);
   assert.equal(await page.locator("#sample .spec").count()>4,true);
   assert.equal(await page.locator("#array-source .kw").filter({hasText:/^map$/}).count(),2);
+  const sourceCase=read("projects/window/sequence.cwt").split("\n").slice(1).join("\n").trimEnd();
+  assert.equal(await page.textContent("#case-source"),sourceCase);
+  assert.equal(await page.locator("#case-source .spec").filter({hasText:/^accept$/}).count(),3);
+  assert.equal(await page.locator("#counterexample .filebar a").getAttribute("href"),"editor.html?example=window");
+  for(const [choice,regression,clause,answers,reason] of [
+    ["fixed","Passed","Passed","9 passed",/current bit/],
+    ["lost","Passed","Passed","Failed",/three false/],
+    ["original","Failed on call 3","Failed","Failed",/third input/]
+  ]){
+    const button=page.locator("[data-repair="+choice+"]");
+    assert(await button.isEnabled());
+    await button.click();
+    assert.equal(await button.getAttribute("aria-pressed"),"true");
+    assert.equal(await page.innerText("#case-test"),regression);
+    assert.equal(await page.innerText("#case-clause"),clause);
+    assert.equal(await page.innerText("#case-values"),answers);
+    assert.match(await page.innerText("#case-result"),reason);
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"Case width "+width);
+  }
+  if(!offline)await page.locator("#counterexample").screenshot({path:out+"/repair"+width+".png"});
   const arraySource=await page.textContent("#array-source");
   const compact=x=>x.replace(/\s+/g,"");
   const deployed=read("programs/transpose.cw").replace(/^\/\/.*\n/,"").replace(/fn twice\[[\s\S]*?\n\}/,"");
@@ -122,6 +142,7 @@ async function check(browser,base,width,offline) {
   assert.equal(await plain.innerText("#sample"),read("programs/maximum.cw").trimEnd());
   assert.match(await plain.innerText("#caution"),/simulated I\/O/);
   assert(await plain.locator("noscript").count());
+  assert.equal(await plain.textContent("#case-source"),sourceCase);
   const roadmap=plain.locator("nav a[href='roadmap.html']");
   assert(await roadmap.isVisible());
   await roadmap.click();
@@ -131,7 +152,8 @@ async function check(browser,base,width,offline) {
   assert.equal(await plain.locator("#cycle li").count(),4);
   assert.match(await plain.innerText("#support"),/simulated I\/O/);
   assert.match(await plain.innerText("#next"),/What has to pass/);
-  assert.match(await plain.innerText("#next"),/regression test/);
+  assert.match(await plain.innerText("#next"),/private helpers/);
+  assert.match(await plain.innerText("#support"),/3,618/);
   assert.match(await plain.innerText("#support"),/map/);
   assert.equal(await plain.locator("#planned li").count(),3);
   assert(await plain.locator("nav a[aria-current=page]").isVisible());

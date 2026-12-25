@@ -91,6 +91,31 @@
       verdict==="Alternative permitted");
     ui("openContract").href=link("maximum","contract")+(clauses==="upper"?"&clauses=upper":"");
   }
+  function repair(which) {
+    const demo=data.window;
+    const source=which==="original"?demo.source:which==="fixed"?demo.fixed:
+      demo.fixed.replace("older = recent;","older = false;");
+    const body=source.split("\n").filter(line=>/^    (let hit|older =|recent =)/.test(line));
+    ui("case-body").textContent=body.map(line=>line.trim()).join("\n");
+    const saved=engine.evaluate(36,source,demo.sequence);
+    const contract=engine.evaluate(39,source,"push");
+    const values=engine.evaluate(36,source,demo.resultsSuite);
+    const original=which==="original", lost=which==="lost";
+    if (saved.ok!==!original || contract.ok!==!original || values.ok!==(which==="fixed") ||
+        (original && (!saved.text.includes("Postcondition") || !contract.text.includes("slot 10") ||
+          !values.text.includes("Postcondition"))) ||
+        (lost && !values.text.includes("expected true, got false"))) {
+      for (const id of ["case-test","case-clause","case-values"]) ui(id).textContent="Unavailable";
+      report("case-result","Unexpected result. Check the program and the tests in a matching kit.",true);
+      return;
+    }
+    ui("case-test").textContent=saved.ok?"Passed":"Failed on call 3";
+    ui("case-clause").textContent=contract.ok?"Passed":"Failed";
+    ui("case-values").textContent=values.ok?"9 passed":"Failed";
+    report("case-result",original?"The third input is false. The function tries to return true.":
+      lost?"Three true inputs should give false, false, true. Clearing the older bit gives three false answers.":
+      "The repair checks the current bit and saves the two most recent bits for the next call.",!values.ok);
+  }
   function timing(limit) {
     const source=maximumVariant(original,{limit});
     const outcome=engine.evaluate(0,source,data.host);
@@ -128,6 +153,12 @@
     showExample();
     group("clauses","both",contract);
     group("limit","120",timing);
+    const failed=engine.explore({source:data.window.source},"push");
+    if (failed.ok || failed.text.split("\0")[1]!==data.window.sequence ||
+        ui("case-source").textContent!==data.window.sequence.split("\n").slice(1).join("\n").trimEnd())
+      throw Error("The generated counterexample differs from the saved test.");
+    ClockwingSyntax.draw(ui("case-source"),ui("case-source").textContent);
+    group("repair","original",repair);
   }
   init().catch(error=>{
     report("actual","Interactive examples unavailable",true);

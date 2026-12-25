@@ -1,6 +1,6 @@
 # Reproducing the Clockwing experiments
 
-## Functions, deployment and independent review in version 0.8.1
+## Functions, deployment and independent review in version 0.8.2
 
 [Paper](../output/pdf/clockwing-language.pdf) · [Language guide](../docs/functions.md) · [Proof scope](../docs/verification.md) · [Arrival model](../docs/events.md)
 
@@ -13,6 +13,7 @@ The studies separate four questions. Do the two source readers agree on selected
 | [Control flow](results/control.json) | 384 generated programs × 256 data arrays × 4 prior states, each with a setup call | All 786,432 calls agree, including 148,224 assertion failures | Checks a finite family of nested loops and transfers |
 | [Size specialization](results/families.json) | Five algorithms at eight lengths, each compared with a fixed-size definition | All 40 module pairs are byte-identical, with matching costs and replies across 20,480 calls | Equivalence of the tested compilations only |
 | [Array construction](results/maps.json) | Eight computations at four lengths, with `map` and indexed loops | All 32 module pairs match byte for byte. All 8,192 ordinary and 32,768 timed cases agree. | Four lengths and the stated data and fault distributions |
+| [Counterexample replay](results/replay.json) | All 729 three-state, two-input tables × 6 single-edge errors | 3,618 matching executable tests and 756 unreachable failures without a file | Complete finite family. The Lean batch evaluates test cases. Selected violations have separate kernel proofs. |
 | [Executables](results/programs.json) | 19 entry programs × 10,000 calls × 5 execution paths | All 950,000 statuses and 128-byte result images match the Python oracle | The paths share source and compiler logic. Calls include histories and deliberate faults. They are not independent statistical samples. |
 | [Specification changes](results/contracts.json) | 16 sets of clauses, each observed at two scopes | Two determine the output, one also determines state | This mutation study uses one transition system |
 | [Local timing and workspace](results/local.json) | 19 programs × 3 policies × 6 price sets × 27 combinations of limits | 2,736 accepted, 6,498 refused. All 228 native comparisons agreed. | Hypothetical costs and known instruction counts |
@@ -29,15 +30,36 @@ node research/events.mjs --check
 node research/control.mjs --check
 node research/families.mjs --check
 node research/maps.mjs --check
+node research/replay.mjs --check
+python tools/test_case_review.py
 node research/values.mjs --check
 node research/variants.mjs --check
 python tools/test_projects.py --full
 python tools/test_events_review.py
 ```
 
-The first ten commands also support `--kit` in a native archive. Retain the Rust compiler for the native comparison. For the source-reader study, [the driver](frontends.py) labels acceptance of the checked source structure. A false user assertion can be well formed. Functional validity is a separate check. [The execution driver](programs.py) builds inputs and reference responses independently with integer formulas, state transitions and fixed byte packing. It calls generated Rust natively and runs direct and Rust-compiled WebAssembly on both V8 and Wasmtime. The cases include malformed values, invalid input, sequence errors, time reversal, late and stale responses, an exact deadline and recovery after a fault. The 190,000 expected responses include 176,213 successes and 13,787 faults. Digests bind the stimuli, expected output, source and direct guest.
+The first twelve commands also support `--kit` in a native archive. Retain the Rust compiler for the native comparison. For the source-reader study, [the driver](frontends.py) labels acceptance of the checked source structure. A false user assertion can be well formed. Functional validity is a separate check. [The execution driver](programs.py) builds inputs and reference responses independently with integer formulas, state transitions and fixed byte packing. It calls generated Rust natively and runs direct and Rust-compiled WebAssembly on both V8 and Wasmtime. The cases include malformed values, invalid input, sequence errors, time reversal, late and stale responses, an exact deadline and recovery after a fault. The 190,000 expected responses include 176,213 successes and 13,787 faults. Digests bind the stimuli, expected output, source and direct guest.
 
 For [FIFO arrivals](events.mjs), compare admission with independent arithmetic and replay 65,536 arrivals with both tie orders. A start at the 35,000 ns limit is admitted. Raising entry cost by 1 ns in that case makes the worst start too late. [The fixed review](results/events-review.json) checks the source, profiles, manifest, initialization and two actual modules. Its theorem quantifies over permitted arrival sequences. The test trace supplies regression evidence only.
+
+## From a counterexample to a test
+
+[Reproduce the study](replay.mjs) · [Counts and digest](results/replay.json) · [Independent test reader](../tools/ReadCases.lean) · [Proof and exercises](../projects/window)
+
+A universal contract includes states that initialization may exclude. The test writer has to decide whether it can produce a real call history for the selected state. Use three states, two Boolean inputs, initial state zero and every deterministic transition table. Each table has six entries. For each of the 729 tables, six programs return an incorrect value on exactly one chosen edge. The postcondition requires the return value to equal the new state. The wrong result, 3, is a legal return value but never a state.
+
+An independent oracle tries all seven words of length zero through two, then appends the chosen final bit. Every shortest path to a state is simple. In a graph of three states that requires at most two edges, so a failed search here establishes unreachability. On a shortest path to the failing edge's source, no earlier call can have started there. All prefix calls therefore succeed. The oracle enumerates 30,618 prefixes across the 4,374 programs.
+
+| Calls including the failure | Programs | Expected export |
+|---|---:|---|
+| 1 | 1,458 | A single call from initialization |
+| 2 | 1,620 | One successful setup call |
+| 3 | 540 | Two successful setup calls |
+| No path | 756 | No file |
+
+The Rust executable and browser compiler agree on the diagnostic and produce identical saved tests. Each exported sequence matches the first shortest word in the enumeration. The browser reruns all 3,618 tests, observes the postcondition failure and passes each after repair. Flipping the final bit also makes each sequence pass on the defective source. Dropping the first call makes all 2,160 nontrivial histories pass. These controls check that the tests isolate the relevant transition.
+
+The Lean reader evaluates each source and either the generated test or, for unreachable cases, just the selected final argument at the seed. It returns the same instruction for all exported tests and no failure on the 756 one-call controls. This batch uses ordinary evaluation. The graph argument establishes the negative cases. The separate [reviewer tests](../tools/test_case_review.py) check kernel proofs for selected examples and reject altered claims. The table gives exhaustive counts for this family only. It gives no estimate of success on larger programs or arbitrary user code.
 
 ## Arrays and edit distance
 

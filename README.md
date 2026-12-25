@@ -85,6 +85,22 @@ python tools/review.py programs/maximum.cw profiles/local.host checked-maximum/p
 
 Proof commands need Z3 and Lean. The fixed reviewer uses Python and Lean from a trusted checkout. It never needs a proof script from the producer. The [verification guide](docs/verification.md) distinguishes executable checks, proof obligations and environmental assumptions.
 
+## Reproduce a counterexample
+
+[Try the repair exercise](https://ox24.github.io/clockwing/editor.html?example=window). A function should detect three consecutive true inputs. It checks the two stored bits and forgets the current one. The checker finds an invalid return. Clockwing then searches for ordinary calls that establish the required state.
+
+```sh
+clockwing explore projects/window/broken.cw --save-case failed.cwt
+clockwing test projects/window/broken.cw failed.cwt
+clockwing refute projects/window/broken.cw failed.cwt
+clockwing test projects/window/fixed.cw failed.cwt
+clockwing verify projects/window/fixed.cw
+```
+
+Run these commands separately. **The first two should fail.** The first writes a new [test](projects/window/sequence.cwt). The second fails at `push(false)` after two `push(true)` calls. `refute` succeeds when Lean establishes the violation from initialization. The repair passes both the test and its functional proof.
+
+A saved `accept` call requires success. Add `expect` checks for specific answers. The [full example](projects/window) proves why losing a stored bit can pass the original regression, how two more clauses prevent that mistake and why the change requires a fresh deadline check.
+
 ## Write programs with control flow and state
 
 [search.cw](programs/search.cw) uses a bounded loop with an early return. The return type distinguishes absence from a match at index zero. The postcondition rules out returning a later duplicate.
@@ -164,14 +180,14 @@ Read the [design rationale](docs/models.md), [implementation limits](docs/functi
 
 ## Development roadmap
 
-**[Clockwing 0.8.1](https://github.com/Ox24/clockwing/releases/tag/v0.8.1)** adds `map` for fixed-size arrays. Use `return map x in xs { x - bias };` to build an array of differences. The [ordered traversal proof](proofs/Maps.lean) covers the independent reader. The [comparison with explicit loops](research/results/maps.json) produced 32 pairs of identical WebAssembly files.
+**[Clockwing 0.8.2](https://github.com/Ox24/clockwing/releases/tag/v0.8.2)** adds replayable counterexamples, `accept` tests and independent proofs of violations. In the [three-state study](research/results/replay.json), the CLI and browser exported identical tests for 3,618 reachable failures. They withheld a test for 756 failures that require an unreachable prior state.
 
 Clockwing supports typed functions, multi-file projects, contracts and deadline checks. The current backend expands bounded calls and loops. A structured program can use at most 256 instructions and 16 persistent scalar cells. Host memory, scheduling and I/O still need target-specific evidence.
 
 | Stage | Work |
 |---|---|
-| Next · 0.8.2 | Save reproducible counterexamples as regression tests. Distinguish failures from initialization from those requiring an arbitrary state. |
-| Planned | Give libraries private helpers, study mixed release policies and check the age of retained samples across distributed nodes. |
+| Next · 0.8.3 | Give multi-file projects explicit public interfaces and private helpers. Bind proofs to the imported definitions. |
+| Planned | Study mixed release policies, track the age of retained samples across nodes and prove state invariants from initialization. |
 | Open research | Justify execution costs on a specific machine, compose timing across devices and verify larger programs without expanding every call. |
 
 Small compatible changes ship as patches when the implementation, proof checks, examples, paper and tools agree. Each release records the tested revision, downloads and checksums. See the [support matrix and release cycle](https://ox24.github.io/clockwing/roadmap.html), [acceptance checklist and upgrade notes](docs/roadmap.md) and [release history](https://github.com/Ox24/clockwing/releases).
@@ -192,6 +208,8 @@ node research/variants.mjs --check
 node research/control.mjs --check
 node research/families.mjs --check
 node research/maps.mjs --check
+node research/replay.mjs --check
+python tools/test_case_review.py
 python tools/test_library_review.py
 python research/contracts.py --check --verify
 python tools/test_docs.py

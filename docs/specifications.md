@@ -41,6 +41,12 @@ To test why the distinction matters, the driver replaces the body with `return i
 
 The algorithm follows the unit-cost instance of [Wagner and Fischer’s string correction problem](https://doi.org/10.1145/321796.321811). The [separate test oracle](../research/programs.py) enumerates all 20 ways of pairing ordered positions across two length-three words. It uses no dynamic programming row.
 
+## Remembering the last two calls
+
+In the [three-input detector](../projects/window) the output is completely determined for each call. There are four possible ways to update the two stored bits. The [output-only contract](../projects/window/fixed.cw) permits all four. An implementation that clears the older bit after every call satisfies the clause for every old state and input. It never signals three successive true inputs.
+
+[Window.every_history](../projects/window/Behavior.lean.inc) relates the actual implementation to a recurrence on **input sequences**. It starts with two zeros, emits the conjunction of the last two inputs and the current bit, then shifts by one place. Induction covers any finite number of admissible calls. [Window.lost_sample](../projects/window/Mutant.lean.inc) proves that the edited function satisfies its own source contract and disagrees with that recurrence on three true inputs. The [stronger source contract](../projects/window/specified.cw) constrains both next cells. Check these examples with `python tools/test_case_review.py -v`, or add `--kit` in a native kit.
+
 ## State your own claim
 
 Inspect the module’s register listing with `clockwing ir programs/search.cw` for the layout. Generate the library proof with `clockwing verify programs/search.cw --lean`. The proof includes all definitions, the source bytes and a checked equation recovering them in declaration order. It has no dependency on a clock, profile or physical target.

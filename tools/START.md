@@ -1,4 +1,4 @@
-# Clockwing 0.8.1
+# Clockwing 0.8.2
 
 ## Caution · Research preview
 
@@ -40,6 +40,10 @@ In a Windows kit replace `./clockwing` with `.\clockwing.exe` in PowerShell. Use
 ```
 
 The search checks 32,768 inputs. The fourth motion call is late and resets both child instances. The mailbox project shows how several files can form one program. [The FIFO workbench](workbench/events.html) lets two independent sources release jobs at the same instant.
+
+### Save and replay a failing test
+
+Open the [repair exercise](workbench/editor.html?example=window). The code intentionally fails. Use **Explore inputs**, then **Add to tests**. Insert `&& bit` at the end of the expression that computes `hit`. Run the tests again. The [lesson](projects/window/README.md) shows how to verify the failure and the repair with Lean, check what the specification omits and compare two deadlines.
 
 ### Check a library from its source
 

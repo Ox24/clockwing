@@ -306,6 +306,8 @@ python tools/review.py programs/maximum.cw profiles/local.host maximum-build/pro
 | `inspect FILE` | Which functions and sizes can I call, where are they defined, and how much storage and work do they require? |
 | `check FILE` | Does every definition have valid types, bounded control flow and storage? |
 | `explore FILE [FUNCTION]` | Does a complete enumeration of the declared inputs and previous states find a failed assertion or contract? |
+| `explore FILE [FUNCTION] --save-case NEW.cwt` | Can the failed instruction be reached by ordinary calls from the initial state? |
+| `refute FILE CASE.cwt` | Can Lean confirm that this particular history violates the source contract? |
 | `verify FILE` | Can Lean establish the claims for every definition, including helpers unused by an entry? |
 | `contract FILE --verify` | For the selected entry, can two different return values satisfy the written obligations under the same conditions? |
 | `check FILE HOST` | Does the entry meet its static resource and time bounds using the given costs? |
@@ -322,7 +324,7 @@ An entry proof covers its expansion. Use the library check too when you intend t
 The [variable-length encoder](../programs/varint.cw) encodes all 65,536 unsigned 16-bit integers. Run `clockwing explore programs/varint.cw`. Now change `limit 2` to `limit 1` in a copy. The first failing argument is 16,384. Both versions use bounded control flow, but only the original establishes that the loop is finished.
 
 ```text
-counterexample · encode · line 16 · loop still active after 1 iteration
+counterexample · encode · line 16 · loop still active after 1 iteration · slot 19
   while n >= 128 limit 1 {
 Reproduce from initialization with encode(16384)
 ```
@@ -330,6 +332,21 @@ Reproduce from initialization with encode(16384)
 On a failed symbolic check Z3 may choose a different example. Clockwing replays the solver's observations in its integer evaluator and checks the suggested call from initialization. A failure from another prior state includes that state's values. Some states inside declared ranges may never be reachable. For an entry, `clockwing prove FILE` separately explores the reachable graph from the declared seed.
 
 `explore` checks the selected entry or the only function in a library. Supply a function name to select a helper. It checks at most 500,000 argument and prior-state combinations. An incomplete search is inconclusive. An empty initial precondition domain is an error. Neither a test nor a successful search discharges the target timing assumptions.
+
+### Save a regression
+
+Use `clockwing explore projects/window/broken.cw --save-case failed.cwt`. This command should fail. It also writes an [executable test](../projects/window/sequence.cwt) to a **new** file. The old state that causes the violation takes two successful calls to reach. In the [editor exercise](https://ox24.github.io/clockwing/editor.html?example=window), choose **Explore inputs** and **Add to tests**. Each `accept` call requires success, so the third one fails on the original code.
+
+```sh
+clockwing test projects/window/broken.cw failed.cwt
+clockwing refute projects/window/broken.cw failed.cwt
+clockwing test projects/window/fixed.cw failed.cwt
+clockwing verify projects/window/fixed.cw
+```
+
+Run these separately. `test` on the broken source fails. `refute` succeeds when Lean establishes the failure. Both checks on the repair should pass. Preserve value tests alongside the regression. A change to a requirement can make `accept` succeed without repairing a returned value. Follow the [full exercise](../projects/window) to see a change that passes a proof but loses a sample.
+
+`verify FILE [HOST] --save-case NEW.cwt` can save a symbolic counterexample in the same format. The [replay check](verification.md#check-a-counterexample) must reproduce the prior state and failed instruction. An unreachable state, a search limit, a timing rejection or a timeout produces no test.
 
 ## Data and control flow
 
@@ -630,7 +647,7 @@ There are two distinct obligations in `velocity`. Each child computes the differ
 
 ### Tests
 
-A `.cwt` file contains groups of expectations. Each group starts fresh. Calls within the group share their respective instances. `expect` checks a typed value. `refuse` accepts only a failed precondition. A parse error, out-of-range literal, unknown function or failed assertion still fails the test.
+A `.cwt` file contains groups of expectations. Each group starts fresh. Calls within the group share their respective instances. `expect` checks a typed value. `accept` requires success and advances the stored state without comparing a return value. `refuse` accepts only a failed precondition. A parse error, out-of-range literal, unknown function or failed assertion still fails the test.
 
 ```text
 test axes {

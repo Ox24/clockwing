@@ -1,12 +1,12 @@
 # Clockwing development roadmap
 
-[Public roadmap](https://ox24.github.io/clockwing/roadmap.html) · [Current release](https://github.com/Ox24/clockwing/releases/tag/v0.8.1) · [Release history](https://github.com/Ox24/clockwing/releases) · [Builds](https://github.com/Ox24/clockwing/actions)
+[Public roadmap](https://ox24.github.io/clockwing/roadmap.html) · [Current release](https://github.com/Ox24/clockwing/releases/tag/v0.8.2) · [Release history](https://github.com/Ox24/clockwing/releases) · [Builds](https://github.com/Ox24/clockwing/actions)
 
-Clockwing 0.8.1 is a research preview. Use simulated I/O in an isolated environment. The [execution notice](https://ox24.github.io/clockwing/#caution) applies to the tools, examples and generated programs.
+Clockwing 0.8.2 is a research preview. Use simulated I/O in an isolated environment. The [execution notice](https://ox24.github.io/clockwing/#caution) applies to the tools, examples and generated programs.
 
 This file tracks decisions and acceptance tests. The release tag records what shipped. Targets may move when a design changes or a proof fails.
 
-## Released in 0.8.1
+## Released in 0.8.2
 
 | Area | What you can do | Evidence and limits |
 |---|---|---|
@@ -14,13 +14,24 @@ This file tracks decisions and acceptance tests. The release tag records what sh
 | Control flow | Use early returns, pattern matching, bounded loops, size parameters and integer expressions in types. | [Grammar](syntax.md) and [bounded encoder](../programs/varint.cw). A loop limit requires proof that the loop exits within the stated iteration count. |
 | Memory and errors | Keep private state per instance. Handle expected errors as values. Commit changes on success or reset on a detected fault and request the fallback. | [Structured limits](functions.md#limits-of-this-implementation) and [typed replies](../programs/credit.cw). A fixed guest page does not include host memory, queues or the engine stack. |
 | Contracts | Prove every definition, including unused helpers. Check whether a contract uniquely determines outputs and optionally new state. Review the delivered guest separately. | [Verification](verification.md) and [contract checks](contracts.md). A unique answer can still encode a wrong requirement. A failed proof attempt can be inconclusive. |
+| Regression tests | [Capture](../projects/window) a failing call history from initialization. Recheck the failure with Lean and run the test after a repair. | [Replay rules](verification.md#check-a-counterexample). No file on timeout, unreachable state or failed replay. A passing test cannot establish an all-input claim. |
 | Timing | Analyze isolated invocations, periodic reservations and sporadic handlers on a shared FIFO queue. Include the fault path. | [Systems](systems.md) and [events](events.md). The models assume bounded execution, service and I/O. There is no general proof for an arbitrary scheduler. |
 | Communication | Analyze end-to-end freshness, sample delivery and clock uncertainty under specified bounds. Exercise process images and adapters. | [Routes](routes.md) and [host experiments](domain.md). The examples supply hypothetical bounds. A real network and devices require independent evidence. |
 | Developer tools | Create a project, inspect signatures, format, test, trace and simulate programs. Use the [editor](https://ox24.github.io/clockwing/editor.html) or [VS Code](../editors/README.md). | The browser executes the compiler and guest locally. Run the independent Lean checks separately. |
 
 The full [design rationale](models.md) explains why ordinary functions and activation policies are separate. See [0.7.0](https://github.com/Ox24/clockwing/releases/tag/v0.7.0) for the earlier task, block and periodic system model. These sources remain supported.
 
-### Fixed-size array transformations
+### Reproducible counterexamples
+
+- [x] Identify the failing function, its source location, the expanded instruction and the chosen arguments and prior state. Preserve helper calls and project locations.
+- [x] Export a test only after [replaying the printed calls](../src/compiler/functions/execute/regression.rs) from initialization. Keep existing files. Distinguish unreachable cells, search limits, invalid witnesses and timing rejections.
+- [x] Prove that a [confirmed failure](../proofs/Counterexample.lean) refutes the universal library claim. Check a multi-file case with the [independent reviewer](../tools/review_case.py).
+- [x] Compare the browser, native compiler and a finite reachability oracle on [4,374 programs](../research/results/replay.json). Check each exported test before and after the repair. Use Lean to evaluate each recorded example independently.
+- [x] Publish the [exercise](https://ox24.github.io/clockwing/editor.html?example=window), [history theorem](../projects/window/Behavior.lean.inc), [negative example](../projects/window/Mutant.lean.inc), [editor support](../editors) and [paper](../paper).
+
+**Upgrade from 0.8.1.** Existing `expect` and `refuse` checks keep their meanings. Use `accept` to demand success without requiring a specific result. The guest interface and local price model are unchanged. Diagnostics now include a zero-based instruction number and explain timing rejections. Recreate generated evidence with the matching release.
+
+### Fixed-size array transformations in [0.8.1](https://github.com/Ox24/clockwing/releases/tag/v0.8.1)
 
 - [x] Specify [scope, evaluation order, shape and failures](syntax.md#expressions). The [compiler](../src/compiler/functions/lower/expression.rs) charges the body at each position. The [reference reader](../proofs/FunctionCode.lean) traverses the same source independently.
 - [x] Check [511 labelled sources](../research/results/frontends.json) in both readers. The negative cases cover variable output lengths, bad indices, invalid element types and resource limits.
@@ -30,23 +41,23 @@ The full [design rationale](models.md) explains why ordinary functions and activ
 
 **Upgrade from 0.8.0.** Existing explicit loops and calls named `map(...)` remain valid. A binder only starts before `name in`. There is no change to the guest interface or the local host model. Regenerate proof text from the reviewed source with the new toolchain. Check old proof files with their original release. Recheck every deadline and delivered file after recompilation. The release checker also compares archived sources and generated files against the reference build.
 
-## Next milestone · 0.8.2
+## Next milestone · 0.8.3
 
-**Reproduce proof failures in tests.** When a proof fails with a concrete counterexample, a programmer should be able to save the case, fix the program and keep a regression test. The existing diagnostic reports a witness. The next step is a checked route from that witness to a repeatable test.
+**Reusable libraries.** Split a program into components without exposing their internal names. Multiple files already work in one ordered namespace. The next milestone must let independent libraries use the same local helper name safely.
 
-- [ ] Report the failed obligation, the expression or source location, the typed call and the prior state.
-- [ ] Export a regression only after reproducing the actual failure from initialization. Preserve existing files.
-- [ ] Distinguish a failure that needs an arbitrary old state from a reachable call history. Never invent expected answers or export a timeout as a counterexample.
-- [ ] Show the test failing on the original code and passing after a repair. Include stateful programs, helpers and a project with several files. Verify the corrected implementation separately.
-- [ ] Update the CLI, browser guide, editor support, evidence, paper and both public pages together.
+- [ ] Specify public names, private definitions and explicit imports. Document how existing `source` projects retain their meaning.
+- [ ] Run a program that calls two libraries with identically named private helpers. Reject missing exports, access to private helpers, ambiguous imports and dependency cycles.
+- [ ] Resolve the same files independently in Lean. Include file identity and dependency choices in the proof. Detect a changed dependency even if a stale generated file is supplied.
+- [ ] Preserve source locations in tests, diagnostics and the editor. Verify a library, test a client and check an entry against its deadline and exact guest.
+- [ ] Update the grammar, guides, editor, evidence, paper, project page and research homepage with the release.
 
 ## Planned work
 
 These priorities are ordered. They have no assigned release date.
 
-1. **Reusable libraries.** Give multi-file projects explicit public names and private helpers. Test two modules with the same private name, a missing export and a cyclic dependency. Bind the proof to the resolved files and check that modifying a dependency invalidates it.
-2. **Mixed release policies.** Study scheduled work and sporadic arrivals on the same processor. Require an interference bound covering every legal arrival, a queue bound, a fault path and a reproducible deadline miss before offering this as an admission check.
-3. **Retained samples across nodes.** Track the age of a value kept in private state when a later output uses it. Include a counterexample where the newest packet meets the freshness bound and the older value changes the answer.
+1. **Mixed release policies.** Study scheduled work and sporadic arrivals on the same processor. Require an interference bound covering every legal arrival, a queue bound, a fault path and a reproducible deadline miss before offering this as an admission check.
+2. **Retained samples across nodes.** Track the age of a value kept in private state when a later output uses it. Include a counterexample where the newest packet meets the freshness bound and the older value changes the answer.
+3. **State invariants.** Let a programmer state a property of stored values. Check that the initial values establish it, every admitted call preserves it and the fault reset restores it. Keep this claim separate from safety for arbitrary old states.
 
 ## Open research
 

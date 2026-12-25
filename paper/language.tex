@@ -7,7 +7,7 @@
 \DisableLigatures{encoding=T1,family=pcr}
 \usepackage[hidelinks]{hyperref}
 \hypersetup{pdftitle={Clockwing. A Programming Language for Real-Time Systems with Machine-Checked Deadline Contracts},
- pdfauthor={Timur Tasci},pdfsubject={Independent research preprint, Clockwing 0.8.1},
+ pdfauthor={Timur Tasci},pdfsubject={Independent research preprint, Clockwing 0.8.2},
  pdfkeywords={programming languages, hard real time, contracts, embedded systems, Lean, WebAssembly, temporal isolation}}
 \urlstyle{same}
 \makeatletter
@@ -35,12 +35,12 @@
 with Machine-Checked Deadline Contracts}
 \author{\IEEEauthorblockN{Timur Tasci}
 \IEEEauthorblockA{Independent Researcher\\
-Research preprint \enspace$\cdot$\enspace Version 0.8.1 \enspace$\cdot$\enspace 25 December 2026}}
+Research preprint \enspace$\cdot$\enspace Version 0.8.2 \enspace$\cdot$\enspace 25 December 2026}}
 \begin{document}
 \maketitle
 
 \begin{abstract}
-We present Clockwing, a small programming language for computations with hard deadlines. Programmers write functions over bounded values, combine stateful instances and specify results independently of release policy. We investigate three questions. Does the implementation satisfy its contract? Does that contract determine the result a caller observes? Can every invocation hand its result or fallback to the host by the deadline? A Rust compiler emits a fixed-memory WebAssembly module. A separate Lean reader reconstructs the program from source bytes. We check functional obligations, characterize the freedom left by the specification and validate the particular module against the reconstructed program. For periodic reservations and sporadic handlers on one processor, proofs compose the file guarantees with bounds on processor service, dispatch and publication. A fault-path example gives a machine-checked deadline violation after a one-nanosecond increase in a single cost. In a separate study of 28 contracts with optional data, 24 determine the returned value but only three determine every stored result field. For edit distance we prove minimality and exhibit an implementation that satisfies the local clauses yet returns the wrong distance. Across nineteen programs, 950,000 executions agree with independent functional oracles. These experiments test the implementation. A hard deadline on physical equipment additionally requires justified bounds for its host, processor and communication path.
+We present Clockwing, a small programming language for computations with hard deadlines. Programmers write functions over bounded values, combine stateful instances and specify results independently of release policy. We investigate three questions. Does the implementation satisfy its contract? Does that contract determine the result a caller observes? Can every invocation hand its result or fallback to the host by the deadline? A Rust compiler emits a fixed-memory WebAssembly module. A separate Lean reader reconstructs the program from source bytes. We check functional obligations, characterize the freedom left by the specification and validate the particular module against the reconstructed program. For periodic reservations and sporadic handlers on one processor, proofs compose the file guarantees with bounds on processor service, dispatch and publication. A fault-path example gives a machine-checked deadline violation after a one-nanosecond increase in a single cost. In a separate study of 28 contracts with optional data, 24 determine the returned value but only three determine every stored result field. For edit distance we prove minimality and exhibit an implementation that satisfies the local clauses yet returns the wrong distance. In a complete family of 4,374 three-state programs, 3,618 contract violations admit an executable test from initialization. The other 756 require unreachable states. Across nineteen programs, 950,000 executions agree with independent functional oracles. These experiments test the implementation. A hard deadline on physical equipment additionally requires justified bounds for its host, processor and communication path.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -59,7 +59,7 @@ The distinction matters in systems code. A function might be called in isolation
 
 We separate four artifacts. A \emph{module} defines computations, types and contracts. An optional \emph{entry} selects a function, release discipline, output on fault and relative deadline. A \emph{profile} supplies host assumptions. A \emph{manifest} specifies a joint scheduling problem. This separation lets a programmer test and verify a library before choosing a target, then revisit the deployment without rewriting the algorithm.
 
-Our first contribution is a bounded imperative language with explicit state instances, checked control flow and a transaction boundary. We give a source-level method for checking both conformance and determinacy, including the distinction between an absent value and its unused representation. Second, an independent reader and a file-specific Lean proof connect the source, profile and exact guest bytes. Third, two scheduling arguments extend the guest evidence to a hard handoff bound, one for periodic reservations and one for sporadic arrivals. Both account for rejection paths. We exhibit a concrete instance where ignoring one such path changes the admission decision.
+Our first contribution is a bounded imperative language with explicit state instances, checked control flow and a transaction boundary. We give a source-level method for checking both conformance and determinacy, including the distinction between an absent value and its unused representation. We also give a checkable negative result. A test can refute the library claim from an initialized state, even when reaching the violation requires several successful calls. Second, an independent reader and a file-specific Lean proof connect the source, profile and exact guest bytes. Third, two scheduling arguments extend the guest evidence to a hard handoff bound, one for periodic reservations and one for sporadic arrivals. Each argument covers the corresponding fault paths. We exhibit a concrete instance where ignoring one such path changes the admission decision.
 
 We use established methods including interval analysis, synchronous state updates, translation validation and response-time analysis. Section~\ref{sec:related} places the design in that context. The implementation and reproduction data accompany the paper~\cite{artifact08}.
 
@@ -787,6 +787,7 @@ Command & Evidence or diagnostic\\
 \code{trace} & Source decisions with a comparison against register execution.\\
 \code{check} & Static restrictions and, with a profile, admission arithmetic.\\
 \code{explore} & Exhaustive search over a declared argument and old-state domain, subject to a limit.\\
+\code{refute} & Proof that the given test reaches a violation in the source program from initialization.\\
 \code{prove} & Reachable state exploration or shortest failing prefix.\\
 \code{verify} & Without a host, checks all function definitions. With a host, checks the selected entry. Use \code{--emit} to retain the guest and proof.\\
 \code{contract} & Search for a second answer. Add \code{--verify} to check the conclusion in Lean.\\
@@ -833,6 +834,66 @@ Lean~\cite{lean} checks the functional obligation separately. Generic interval l
 For formulas whose remaining data dependence consists of at most nine comparisons, the checker can generalize each distinct comparison to a Boolean. A proof for all assignments covers the ones induced by actual inputs. The converse fails. For example, treating $x<0$ and $0\le x$ as independent discards their complementarity. Failure of the stronger test causes a return to the original goal. A separate path tries integer arithmetic on correlated thresholds of one scalar. These are proof search strategies. The kernel checks the resulting terms against the original obligation.
 
 A library proof checks a feasible initial case and the universal functional claims for each definition, including helpers unused by the selected entry. It makes no claim about scheduling. A timed entry proof follows the chosen expansion. The two checks can be used together.
+
+\subsection{Which failures can become tests?}
+\label{sec:replay}
+
+Consider a receiver that recognizes three consecutive ones. Its two stored bits initially represent two zeros. The following program omits the current bit in the calculation of \code{hit}. The result clause still includes it.
+\begin{source}
+\begin{verbatim}
+fn push(bit: bool) -> bool
+    ensures { result ==
+        (older && recent && bit) }
+{
+    state older: bool = false;
+    state recent: bool = false;
+
+    let hit = older && recent;
+    older = recent;
+    recent = bit;
+    return hit;
+}
+
+entry push sporadic 5ms deadline 200us
+    fallback false;
+\end{verbatim}
+\end{source}
+The assignment $I=0,\sigma=(1,1)$ refutes~\eqref{eq:vc}. Calling the function on zero from its initial state gives a correct answer. The argument alone loses the failure. A test must also establish the old cells. The first two calls below reach $(1,1)$. The last call tries to return one and fails the postcondition at instruction 10, numbering from zero.
+\begin{source}
+\begin{verbatim}
+test replay_2_10 {
+    accept push(true);
+    accept push(true);
+    accept push(false);
+}
+\end{verbatim}
+\end{source}
+The test language separates three observations. An \code{expect} requires a successful result equal to a specified value. An \code{accept} requires success without restricting the result. A \code{refuse} requires a precondition rejection. These commands do not make a failed assertion successful. Each test group starts afresh.
+
+For \code{explore} and \code{verify}, the option \code{--save-case} requests a test of a particular function violation. First, the evaluator recomputes the instruction values and identifies the first failed obligation. The search starts with the declared initial state. Its edges are typed calls with successful outcomes. A reset would return to the seed and cannot shorten such a path. The search uses breadth-first order, storing one predecessor per distinct state. It compares all old cells, including fields hidden by a tag. For a wide input that could hold the target cells it may first try those values as one ordinary typed argument tuple. The call must establish the cells by execution.
+
+The generator formats the prefix and failing call, then reads the printed test back. The source interpreter and the register machine must agree on every call. The last call must reach the requested cells and fail at the requested instruction. This last condition distinguishes copies of a check in separate loop iterations. The bound of 32,768 attempted edges limits the diagnostic work. Exhausting the budget leaves reachability unknown. An unreachable assignment, a timeout and a rejected deadline yield no test. A different violating assignment could be reachable.
+
+\subsection{A checkable negative result}
+
+The test and program can be checked without trusting the search. Write $B$ and $T$ for their source and test bytes. The fixed Lean reader parses one group of successful-call demands on one named function $f$. It reads the program independently, expands its functions and checks argument types and initial values. For a data row $x$ and state $s$, write $D_f(x,s)$ for all assumptions and $G_{f,j}(x,s)$ for the obligation at instruction $j$. For an entire successful prefix $\vec{x}$, write $\sigma_0 \xrightarrow{\vec{x}}_f s$ for the relation \code{Completed} with the output history existentially quantified. The notation includes commitment of each staged successor.
+
+\begin{theorem}[Reproduced violation]
+\label{thm:reproduced}
+Suppose the independent checker \code{ClockwingCase.inspect} returns slot $k$ for $B,T,f$. The test decodes to a prefix $\vec{x}$ followed by $x$ for the named definition in $B$. For some $s$,
+\begin{align*}
+ &\sigma_0 \xrightarrow{\vec{x}}_f s \ \land\ D_f(x,s),\\
+ &\bigwedge_{j<k}G_{f,j}(x,s)\ \land\ \neg G_{f,k}(x,s).
+\end{align*}
+Consequently \code{Functions.Checked} is false for $B$.
+\end{theorem}
+\begin{IEEEproof}
+The reader verifies the layout and seed and derives the data rows from the test bytes. Induction on the instruction list shows that the absence of a first violation is equivalent to the conjunction of all obligations. Induction on successful prefix calls then constructs a \code{Completed} derivation. On the final row, the domain check establishes admissibility. A second induction on instructions derives \code{Breaks}. Its terminal rule gives a failed obligation and its preceding rules establish all earlier ones. Applying the library claim to this definition and the admitted final context gives a contradiction. The proofs are \code{ClockwingCase.sound} and \code{ClockwingCase.refutes}.
+\end{IEEEproof}
+
+The theorem concerns a source violation. The function, prefix and slot come from the rechecked data. Comments, the original solver assignment, the minimality of the prefix and the behavior of a physical target are outside the claim. The command \code{refute} returns success when it establishes the violation. After a successful repair the same test should pass and this negative check should fail.
+
+The converse implication is false. In \code{rails.cw} the two stored bits $p,n$ start at $(0,1)$ and become $(x,1-x)$ on input $x$. The function returns $[p\ne n]$ and promises a true result. At $(0,0)$ both cells are in range and the promise is false. At initialization $p+n=1$, and the update preserves this invariant. Theorems in \code{Rails.lean} establish from the source bytes that the universal library claim is false, every finite Boolean input word has a successful run, and no test bytes can satisfy \code{Reproduces} for this source. Replacing the second update with $n'=x$ admits a two-call counterexample.
 
 \subsection{An independent application specification}
 
@@ -991,6 +1052,25 @@ By induction on the instruction list, choosing the actual value at each writer p
 \end{IEEEproof}
 
 Lean checks conformance, ownership, layout and the existence of an admitted initial input separately. These premises exclude vacuous success through an empty initial domain or contradictory requirements. To prove uniqueness it suffices to show agreement for two arbitrary permitted assignments. Some proofs drop redundant arithmetic hypotheses and prove agreement on a larger relation. The implication from permission to the relaxed constraints is itself proved. A counterexample must satisfy the full relation. The checker verifies a concrete program column and a different permitted column at the same context. The quantification includes declared states that may be unreachable.
+
+\subsection{State left unconstrained by a repair}
+
+The detector from Section~\ref{sec:replay} separates a successful regression from a correct history. Including the current bit in \code{hit} repairs the failed return. Also replacing \code{older = recent} by \code{older = false} preserves the result clause for every old state and input. The saved test passes. On three ones the program now returns three zeros. The intended outputs are $0,0,1$.
+
+For an input list $z$ let $H_{u,v}([])=[]$ and define
+\[
+ H_{u,v}(x::z)=(u\land v\land x)::H_{v,x}(z).
+\]
+Theorem \code{Window.every\_history} establishes existence of a successful run with answers $H_{0,0}(z)$ for every finite Boolean list $z$ on the repaired source. The proof uses induction over calls and the actual staged assignments. The theorem \code{Window.lost\_sample} proves that the edited source satisfies the weaker library claim and disagrees with $H$ on three ones.
+
+In eight input and prior-state contexts the output clause permits 32 assignments of result and next state. Adding the following two clauses reduces this count to eight. We also checked the recurrence for the strengthened source.
+\begin{source}
+\begin{verbatim}
+ensures { after(older) == recent }
+ensures { after(recent) == bit }
+\end{verbatim}
+\end{source}
+The two extra checks change the expansion from 12 to 16 instructions. Under the example local profile the response bound rises from 54 to 62\us. At a 60\us{} deadline only the first version passes admission. A change to a specification can therefore require a new timing argument even if the returned values stay the same.
 
 \subsection{Values and their representations}
 
@@ -1384,6 +1464,37 @@ A separate generator varies two nested loops independently between \code{for} an
 
 For each program we enumerate $4^4$ four-element arrays and four prior states. Each of the 393,216 cases starts with a call that installs the requested state. The reference algorithm visits a two-by-two matrix in row order, records the expected transfers and computes the returned value and next state. For all 786,432 calls including setup, native and browser source traces agreed. The transfers, commits and resets matched the reference. The direct guest returned the expected status and all 128 output bytes. The two families produced identical reply sequences. The 148,224 intentional assertion failures exercise the reset path. The next setup call reads the retained state before writing its own argument. These finite checks complement Lemmas~\ref{lem:cases} and~\ref{lem:iteration}. They do not establish equivalence for all source programs.
 
+\subsection{Reachability of reported failures}
+\label{sec:replaystudy}
+
+To test the search in Section~\ref{sec:replay}, we generated all $3^6=729$ deterministic transition tables on three states and one Boolean input. A function starts in state zero, advances according to the table and must return the new state. For each of the six possible state--input pairs we constructed a separate version returning 3 on that edge. The return type permits 3, but no successor equals 3. Every version therefore violates exactly one declared context. The experiment asks whether the checker can turn that particular context into a test.
+
+An independent enumerator tries the seven binary words of lengths zero through two as prefixes. A shortest path to the faulty edge's source is simple. It has at most two edges and cannot visit that source earlier. Its prefix calls are therefore successful. Appending the faulty bit completes a shortest test. Across 4,374 programs the enumerator examines 30,618 prefixes.
+
+\begin{table}[t]
+\centering\footnotesize
+\caption{Shortest tests in the complete three-state family. Length counts the failing call. The native and browser compilers agreed with the independent oracle in every row.}
+\label{tab:replay}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Calls & Programs & Tests saved & Pass after repair\\
+\midrule
+1 & 1,458 & 1,458 & 1,458\\
+2 & 1,620 & 1,620 & 1,620\\
+3 & 540 & 540 & 540\\
+No path & 756 & 0 & ---\\
+\midrule
+Total & 4,374 & 3,618 & 3,618\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The counts in Table~\ref{tab:replay} also follow by direct counting. Either faulty bit at state zero needs one call, giving $2\cdot729$ programs. Otherwise fix one of the two remaining states as the target and one of the two bits as faulty. Five of the nine ordered pairs of outgoing edges from the seed include the target, leaving four edges free. This gives $4\cdot5\cdot3^4$ two-call cases. To need three calls, the seed must reach the third state while avoiding the target (three choices), and the third state must reach the target (five choices). The target has two free edges. This gives $4\cdot3\cdot5\cdot3^2$ cases. The remaining 756 have no path.
+
+The native executable and browser compiler saved byte-identical tests for all 3,618 reachable failures. In each case the calls matched the first shortest word in the enumeration. Each test failed on the faulty program and passed on its repair. Flipping the final bit also made all 3,618 pass on the faulty programs. Removing the first call made all 2,160 multiple-call tests pass. These controls check that both the failing argument and its history matter.
+
+A separate Lean evaluator processed the source and saved test for every reachable case. It agreed on the first failed instruction. For each unreachable case it found no violation on the selected final argument alone at the seed. The latter observation by itself cannot establish unreachability. That conclusion follows from the graph argument. The batch uses ordinary evaluation. Separate proof checks instantiate Theorem~\ref{thm:reproduced} on selected cases. These counts describe the complete family, with no inference about the frequency of reachable failures in larger programs.
+
 \subsection{Specification experiments}
 
 We evaluated every subset of four clauses in the full Thermal example. These clauses constrain the hot case, cold case, middle band and stored successor, respectively. For each of 16 subsets, 332 contexts and four Boolean writer assignments give 21,248 candidate rows in total. Separate enumeration, the CLI, browser and solver agree on the observed choices. We checked the two observations of each variant in Lean.
@@ -1535,6 +1646,8 @@ Size parameters draw on generic instantiation and compile-time constants. In SPA
 
 Kind~2 separates properties of a concrete component from realizability of a contract~\cite{kind2check,realizable}. IronSpec tests specifications and analyzes mutations to find weaknesses in formal requirements~\cite{ironspec}. The \code{specdet} tool asks whether contracts in Verus permit only observationally equivalent outputs at the same inputs~\cite{specdet}. Our question is closely related. We keep the concrete program expressions and free every final output and successor writer for one invocation. We can ask separately about source values, their packed fields and the entire state transition. The reusable projection theorem checks a particular observation against the source elaboration. Feasibility and conformance support the single-alternative test. None of these tests decides whether an arbitrary temporal contract has a realizing strategy.
 
+The concrete playback option in Kani~\cite{kaniplayback} generates Rust tests from verification results. Becker, Belo Louren\c{c}o and March\'e~\cite{giantsteps} compare ordinary and giant-step assertion checking to separate program errors from incomplete annotations. Clockwing's replay problem adds an explicit initial state. The independent reader must reconstruct the earlier calls and establish exactly which obligation the last admissible call violates. The dual-rail example illustrates why a solver model alone does not supply this evidence.
+
 \subsection{Verified compilation and Rattle}
 
 V\'elus proves semantic preservation through a compiler for Lustre~\cite{velus}. Translation validation instead checks results of particular translations~\cite{translation}. Clockwing uses generic proofs for the integer guest lowering, execution and scheduling arguments, together with per-file checks of source elaboration, layout, byte identity and timing inputs. Acceptance of a triple says nothing about an unrelated program just because the same compiler produced it.
@@ -1594,6 +1707,22 @@ python tools/review.py "$p" "$h" \
 \end{verbatim}
 \end{source}
 
+For a negative claim use the supplied test. The first two commands below should succeed precisely because the original function violates its postcondition. The third runs the same test on the repair. The final two commands check the new contract and review the amended program under its host assumptions.
+\begin{source}
+\begin{verbatim}
+w=projects/window
+t="$w/sequence.cwt"
+./clockwing refute "$w/broken.cw" "$t"
+python tools/review_case.py "$w/broken.cw" \
+    "$t" --expect push 10
+./clockwing test "$w/fixed.cw" "$t"
+./clockwing contract "$w/specified.cw" \
+    --state --require-unique
+./clockwing verify "$w/specified.cw" \
+    profiles/local.host
+\end{verbatim}
+\end{source}
+
 The following commands reproduce the image-level task and the independent review of its module.
 \begin{source}
 \begin{verbatim}
@@ -1645,6 +1774,8 @@ node research/variants.mjs --kit --check
 node research/control.mjs --kit --check
 node research/families.mjs --kit --check
 node research/maps.mjs --kit --check
+node research/replay.mjs --kit --check
+python tools/test_case_review.py --kit
 node research/events.mjs --kit --check
 node research/local.mjs --kit --check
 python research/language.py --kit --check
@@ -1654,16 +1785,16 @@ node research/system.mjs --kit --check
 python paper/language_figures.py
 \end{verbatim}
 \end{source}
-The program and block comparisons need Rust for native drivers. The function experiment uses the Python Wasmtime package. The figure builder uses ReportLab. The repository records results under \code{research/results}. The build instructions in \code{paper/README.md} describe the \LaTeX{} and BibTeX passes.
+The replay study uses the packaged command line and browser compiler. The separate case tests check the source proofs for the detector, its modified version and the dual rails. The program and block comparisons need Rust for native drivers. The function experiment uses the Python Wasmtime package. The figure builder uses ReportLab. The repository records results under \code{research/results}. The build instructions in \code{paper/README.md} describe the \LaTeX{} and BibTeX passes.
 
 \section{Conclusion}
 
-A programmer can write and verify a Clockwing function before deciding how it will be released. Checking that a program meets its specification leaves open which other answers the specification permits. The distinction between an absent value and an unused payload makes the choice of observation material even in a four-element search. Deployment adds a different obligation. Every required response, including a fallback, must reach its stated endpoint on time. For two restricted scheduling disciplines we connect that claim to particular source and guest files under explicit execution and service assumptions. The one-nanosecond counterexample shows how a missing fault path can change the conclusion. Justifying these assumptions for an actual host and device path remains the central engineering task in a physical deployment.
+A programmer can write and verify a Clockwing function before deciding how it will be released. Checking that a program meets its specification leaves open which other answers the specification permits. A violation in an arbitrary declared state may have no corresponding run. When one exists, a checked sequence can preserve the evidence through diagnosis and repair. Deployment adds a different obligation. Every required response, including a fallback, must reach its stated endpoint on time. For two restricted scheduling disciplines we connect that claim to particular source and guest files under explicit execution and service assumptions. The one-nanosecond counterexample shows how a missing fault path can change the conclusion. Justifying these assumptions for an actual host and device path remains the central engineering task in a physical deployment.
 
 \section*{Availability and disclosure}
 The language guide and workbench are at \url{https://ox24.github.io/clockwing/}. The source and release archives are at \url{https://github.com/Ox24/clockwing}. This independent preprint has not been peer reviewed. OpenAI Codex assisted with research, design, implementation, proofs, experiments, figures and writing. No safety certification is claimed.
 
-\IEEEtriggeratref{26}
+\IEEEtriggeratref{28}
 \bibliographystyle{IEEEtran}
 \bibliography{references,refinement,language,citation,route-citation,timer-citation,refinement-citation,guard-citation,latch-citation}
 \end{document}

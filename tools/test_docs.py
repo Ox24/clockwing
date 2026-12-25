@@ -200,7 +200,7 @@ class Examples(unittest.TestCase):
             s = re.sub(r"//[^\n]*", "", s)
             return re.findall(r"\w+|\.\.=|==|<=|>=|!=|->|=>|\|\||&&|\.\.|\S", s)
         sources = [p for p in parts if re.search(r"^fn ", p, re.M)]
-        self.assertEqual(len(sources), 10)
+        self.assertEqual(len(sources), 11)
         signatures = next(p for p in sources if p.startswith("fn offsets[")).split("\n\n")
         master_spans = (ROOT/"programs/segments.cw").read_text(encoding="utf-8")
         original = [line for line in master_spans.splitlines() if line.startswith("fn ")]
@@ -264,6 +264,51 @@ class Examples(unittest.TestCase):
             self.assertTrue(any("slots & Slot ownership & 161 & 40 & 5,112 & 352 & 500" in x for x in table))
             self.assertTrue(any("prefix & Running totals & 67 & 26 & 3,205 & 164 & 200" in x for x in table))
             self.assertTrue(any("search & First match & 97 & 35 & 3,455 & 224 & 250" in x for x in table))
+
+    def test_paper_and_browser_replay(self):
+        def read(name):
+            return (ROOT / name).read_text(encoding="utf-8")
+        demo = ROOT / "projects/window"
+        text = read("paper/language.tex")
+        parts = re.findall(r"\\begin\{verbatim\}\n(.*?)\n\\end\{verbatim\}", text, re.S)
+        broken = next(s for s in parts if s.startswith("fn push("))
+        regression = next(s for s in parts if s.startswith("test replay_"))
+        page = read("site/index.html")
+        shown = re.search(r'<pre [^>]*id="case-source"[^>]*>(.*?)</pre>', page, re.S)
+        self.assertIsNotNone(shown)
+        self.assertEqual(regression, unescape(shown[1]))
+        self.assertEqual(regression, read("projects/window/sequence.cwt").split("\n", 1)[1].strip())
+        self.assertIn(regression, read("projects/window/README.md"))
+        statements = next(s for s in parts if s.startswith("ensures { after(older)"))
+        for clause in statements.splitlines():
+            self.assertIn(clause, read("projects/window/specified.cw"))
+        for name in ("broken.cw", "fixed.cw", "specified.cw", "rails.cw", "results.cwt", "sequence.cwt"):
+            subprocess.run([CLI, "fmt", demo/name, "--check"], cwd=ROOT, timeout=60, check=True, capture_output=True)
+        with TemporaryDirectory() as temp:
+            path, case = Path(temp)/"printed.cw", Path(temp)/"saved.cwt"
+            path.write_bytes((broken+"\n").encode())
+            cmd = subprocess.run([CLI,"explore",path,"--save-case",case],cwd=ROOT,
+                                 timeout=60,capture_output=True)
+            self.assertEqual(cmd.returncode, 1)
+            self.assertIn(b"slot 10", cmd.stderr)
+            # Ignore only the generated comment. The rest is executable source.
+            self.assertEqual(case.read_text(encoding="utf-8").split("\n",1)[1].strip(), regression)
+            for program, rc in ((path,1), (demo/"fixed.cw",0), (demo/"specified.cw",0)):
+                outcome = subprocess.run([CLI,"test",program,case],cwd=ROOT,timeout=60,capture_output=True)
+                self.assertEqual(outcome.returncode, rc)
+                if rc:
+                    self.assertIn(b"Postcondition",outcome.stderr)
+            for name in ("printed","actual"):
+                source = path if name == "printed" else demo/"broken.cw"
+                subprocess.run([CLI,"wasm",source,WORK,Path(temp)/(name+".wasm")],
+                               cwd=ROOT,timeout=60,check=True,capture_output=True)
+            self.assertEqual((Path(temp)/"printed.wasm").read_bytes(),(Path(temp)/"actual.wasm").read_bytes())
+        replay = json.loads(read("research/results/replay.json"))
+        for value in [replay["exported"], replay["programs"], replay["unreachable"]]:
+            for record in [text, read("site/roadmap.html"), read("research/README.md")]:
+                self.assertIn(f"{value:,}",record)
+        for i, count in enumerate(replay["calls"], 1):
+            self.assertIn(f"{i} & {count:,} & {count:,} & {count:,}",text)
 
     def test_home_programs(self):
         page=(ROOT/"site/index.html").read_text(encoding="utf-8")

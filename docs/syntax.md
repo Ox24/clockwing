@@ -138,11 +138,14 @@ The parser distinguishes record constructors and enumeration labels by earlier d
 suite       = test { test } EOF
 test        = "test" name "{" check { check } "}"
 check       = "expect" invocation "==" literal ";"
+            | "accept" invocation ";"
             | "refuse" invocation ";"
 invocation  = target "(" list(literal) ")"
 ```
 
-A test name must be unique within its `.cwt` file. A `.cwr` [simulation script](functions.md#simulate-timed-calls) takes one invocation per line. Optionally precede it with six unsigned integers and a vertical bar. A double slash introduces a comment. A `.cwp` project is a separate line-oriented format. Each content line is `source filename.cw`. For constraints on filenames and ordering see [multiple files](functions.md#multiple-files). Deployment manifests use `.cws`. They describe a [periodic system](systems.md) or an [event queue](events.md).
+A test name must be unique within its `.cwt` file. A group begins with fresh instances. `expect` requires success and equality to a typed value. `accept` requires success, commits the call and ignores the result. `refuse` requires a failed precondition. None of these commands can inject state or suppress an assertion. The [counterexample reviewer](verification.md#check-a-counterexample) reads a single group of `accept` calls to the same instance.
+
+A `.cwr` [simulation script](functions.md#simulate-timed-calls) takes one invocation per line. Optionally precede it with six unsigned integers and a vertical bar. A double slash introduces a comment. A `.cwp` project is a separate line-oriented format. Each content line is `source filename.cw`. For constraints on filenames and ordering see [multiple files](functions.md#multiple-files). Deployment manifests use `.cws`. They describe a [periodic system](systems.md) or an [event queue](events.md).
 
 ## Checking the reference
 

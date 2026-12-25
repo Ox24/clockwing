@@ -23,7 +23,7 @@
 <main id="main">
 <section class="hero wrap">
   <div>
-    <p class="eyebrow"><span class="dot"></span> Clockwing &nbsp; / &nbsp; Research preview 0.8.1</p>
+    <p class="eyebrow"><span class="dot"></span> Clockwing &nbsp; / &nbsp; Research preview 0.8.2</p>
     <h1>Periodic tasks and I/O</h1>
     <p class="intro">Use Clockwing’s task notation to bind individual I/O ports, retain state across releases and connect periodic jobs. This tutorial follows a fan controller from source to a deadline proof. For general programs, start with <a class="under" href="index.html#language">functions and entries</a>.</p>
     <div class="actions"><a class="button" href="#language">Write a task <span>↓</span></a><a class="under" href="lab.html?task=thermal">Open workbench →</a></div>
@@ -172,9 +172,10 @@
   </div>
   <dl class="proof-steps">
     <div><dt>check</dt><dd>Reject unsafe arithmetic, overlapping ports, missing assignments and unsupported host budgets. This is the compiler’s admission check.</dd></div>
+    <div><dt>refute</dt><dd>For a structured function, check whether a saved test reproduces the first failed obligation from initialization. <a href="index.html#counterexample">Replay a failure</a> or <a href="editor.html?example=window">repair the function</a>.</dd></div>
     <div><dt>prove</dt><dd>Explore the reachable states. For Thermal, expect two states and 332 transitions. This check isolates program behavior from timing and transport faults.</dd></div>
     <div><dt>verify</dt><dd>Z3 checks that initialization admits an input, then seeks a violation over all declared states. Lean checks the generated register program, its contracts and the timing inequalities. This step checks the compiled plan.</dd></div>
-    <div><dt>contract</dt><dd>Check whether the same inputs and previous state permit a different output. Add <code>--state</code> to include the next state. Lean checks the proof of agreement or the counterexample against the source. <code>--require-unique</code> fails the build if a choice remains. <a class="under" href="https://github.com/Ox24/clockwing/blob/v0.8.1/docs/contracts.md">Read the definition ↗</a></dd></div>
+    <div><dt>contract</dt><dd>Check whether the same inputs and previous state permit a different output. Add <code>--state</code> to include the next state. Lean checks the proof of agreement or the counterexample against the source. <code>--require-unique</code> fails the build if a choice remains. <a class="under" href="https://github.com/Ox24/clockwing/blob/v0.8.2/docs/contracts.md">Read the definition ↗</a></dd></div>
     <div><dt>wasm · attest</dt><dd>Emit an import-free WebAssembly file. A separate reader in Lean parses the program and profile, expands blocks and checks state ownership. It connects those files to the exact module bytes, call behavior and operation counts.</dd></div>
     <div><dt>Independent review</dt><dd>In a trusted source kit, run <code>python tools/review.py examples/thermal.cw profiles/local.host fan.wasm</code>. This checks the three files and an accepted first call using Lean. It needs no compiler, external solver or proof supplied by the program author.</dd></div>
   </dl>
@@ -261,7 +262,7 @@
   <h2>Clockwing language paper</h2>
   <div class="main-paper">
     <p class="paper-title"><a href="clockwing-language.pdf">A Programming Language for Real-Time Systems with Machine-Checked Deadline Contracts</a></p>
-    <p class="note">Timur Tasci · Independent research preprint · 25 December 2026 · 28 pages</p>
+    <p class="note">Timur Tasci · Independent research preprint · 25 December 2026 · 30 pages</p>
     <p>The paper covers functions, state, task notation, verification of the delivered WebAssembly and response bounds for periodic and event-driven systems.</p>
     <div class="actions"><a class="button" href="clockwing-language.pdf">Read paper ↗</a><a href="language-citation.bib" class="under">BibTeX ↓</a><a class="under" href="https://github.com/Ox24/clockwing/tree/main/paper">Sources and reproduction ↗</a></div>
   </div>
@@ -280,5 +281,5 @@
   <aside class="notice"><strong>Research software.</strong> The examples run without a real-time kernel. Hardware timing, live EtherCAT operation and machine safety have not been validated.</aside>
 </section>
 </main>
-<footer><div class="wrap row"><a href="https://ox24.github.io/">← Timur Tasci · Independent research</a><span>Clockwing 0.8.1</span></div></footer>
+<footer><div class="wrap row"><a href="https://ox24.github.io/">← Timur Tasci · Independent research</a><span>Clockwing 0.8.2</span></div></footer>
 </body></html>
