@@ -130,7 +130,8 @@ class Recovery(unittest.TestCase):
                     local, linked = baseline.read_bytes(), (directory/"program.wasm").read_bytes()
                     self.assertEqual(len(local), len(linked))
                     self.assertEqual([(a,b) for a,b in zip(local,linked) if a != b], [(0,244)])
-                    with self.assertRaisesRegex(review.Rejected, "encode|binary"):
+                    offset = next(i for i, (a, b) in enumerate(zip(local, linked)) if a != b)
+                    with self.assertRaisesRegex(review.Rejected, f"encoded binary differs at byte {offset} "):
                         review.review(RX, profile, baseline)
 
 

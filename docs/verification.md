@@ -41,6 +41,8 @@
 
 `build` requires admission. It does not silently invoke Lean or Z3. All runtime guards stay in the target. For a release, run the proof checks separately against the exact task, profile and compiler revision. An edited theorem proves only the edited statement.
 
+If the submitted WebAssembly differs from the encoding for the source and profile, the independent reader reports the first differing byte, counting from zero. For a strict prefix it reports the length of the shorter file. This early comparison can only reject a file. On a match, Lean must still prove both encoding and decoding in the kernel.
+
 ## File and proof scope
 
 - A [structured file](functions.md) contains ordinary functions and an optional entry. [The library theorem](../proofs/Library.lean) quantifies over each definition recovered by the source reader. Entry verification instead follows the selected function and everything it calls. Run both before publishing a reusable library and its deployment. A [supplemental theorem](specifications.md) can tie the same source to an independent mathematical specification, including a property over a finite sequence of calls.
