@@ -1,4 +1,4 @@
-# Clockwing 0.8.9
+# Clockwing 0.8.10
 
 ## Caution · Research preview
 
@@ -17,6 +17,18 @@ Extract the archive. Open [Clockwing](workbench/index.html) for a first example 
 1. Run `maximum([8, -3, 5, 2])` and the all-negative call. Then change `var best = xs[0];` to `var best = 0;`. The test on the negative array fails. Restore the original code.
 2. Delete the `ensures` clause containing `any`. Check the alternative result `9` for the first call. Both `8` and `9` meet the remaining clause. Restore the clause to require a result that occurs in the array.
 3. Keep the implementation and both clauses. Set the deadline to `94us`, then `93us`. The first is accepted. The second fails admission. The bound assumes the hypothetical prices in `profiles/local.host`. It is not a measurement of this computer.
+
+### Trace a typed accumulator
+
+Open [Decimal digits](workbench/editor.html?example=decimal&panel=trace) to follow four updates. The initial value is 0. The digits 1, 0, 9 and 3 produce 1093. The independent contract checks that value using place weights.
+
+```sh
+clockwing trace projects/fold/decimal.cw 'decimal([1,0,9,3])'
+clockwing test projects/fold/cheapest.cw projects/fold/cheapest.cwt
+clockwing check projects/fold/advance.cw profiles/local.host
+```
+
+The [fold guide](docs/folds.md) explains empty prefixes, tie handling and the cost of the longest range. Run `python tools/test_folds.py --kit --full` for the application proofs and binary checks.
 
 ### Process an interrupted stream
 

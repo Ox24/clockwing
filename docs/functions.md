@@ -173,6 +173,26 @@ The call `ratios([-2147483648, 1, 0], -1)` returns `[none, some(-1), some(0)]`. 
 
 Use `for` for a changing prefix, a recurrence or an early exit. If `n: int[0..=4]` then `map i in 0..n { i }` is rejected because the number of results could change. A fixed-capacity array, a count and `for i in 0..n` express that case. See [running totals](../programs/prefix.cw). For a single answer, use `sum`, `any` or `all` where applicable.
 
+## Reduce a sequence with a typed accumulator
+
+```clockwing
+type Digit = int[0..=9];
+
+fn decimal(digits: [Digit; 4]) -> int[0..=9999]
+    ensures { result == digits[0] * 1000 + digits[1] * 100 + digits[2] * 10 + digits[3] }
+{
+    return fold d in digits with value: int[0..=9999] = 0 { 10 * value + d };
+}
+
+entry decimal sporadic 500us deadline 78us fallback 0;
+```
+
+The body sees the next digit and the value produced by the preceding step. The first step sees 0. A left fold makes the order explicit. The compiler checks the range at every update. A tighter type such as `u8` would reject this program because three digits can represent 999.
+
+An accumulator can hold a record, an array, an enumeration or an optional value. For a prefix of variable length, `fold i in 0..count with best: Pick? = none(Pick) { ... }` starts with no selection and returns that seed when `count` is zero. It still reserves work for the maximum count. Use a loop for statements and early returns.
+
+[Trace a decimal conversion](https://ox24.github.io/clockwing/editor.html?example=decimal&panel=trace) · [Check a first minimum and its deadline](folds.md)
+
 ## Compare an algorithm with a stronger specification
 
 [Inspect edit distance](https://ox24.github.io/clockwing/editor.html?example=edit&panel=contract). This function finds the fewest insertions, deletions and substitutions needed to transform one three-byte word into another. Match costs zero. Every edit costs one.

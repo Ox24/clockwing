@@ -148,6 +148,7 @@ The search returns `some(1)` and `none`. [Step through the first call](https://o
 
 | Example | What to look for |
 |---|---|
+| [Ordered fold](projects/fold/) | Carry a typed value through a sequence. Check a prefix minimum, four decimal digits and a 128-position range. |
 | [Streaming decoder](projects/decoder/) | Use `let token = step collect(byte) restart if first;` to start a new value on the current byte. [Interrupt a stream](https://ox24.github.io/clockwing/recovery.html) and [prove the round trip](projects/decoder/RoundTrip.lean.inc). |
 | [Independent state](projects/recovery/parallel.cw) | Restart one child or its whole subtree. [Observe both branches](https://ox24.github.io/clockwing/recovery.html#scope) and [check sibling independence](projects/recovery/Parallel.lean.inc). |
 | [Two endpoints](projects/recovery/) | Recover from a broken sequence. [Compare duplicates, gaps and deadline faults](https://ox24.github.io/clockwing/recovery.html#messages) and check which previous data can affect the first output. |
@@ -187,6 +188,30 @@ clockwing mixed events/overload.cws --witness events/tie.txt --verify
 ```
 
 The first command proves the three deadlines for every legal arrival order under the supplied assumptions. The second proves **a deadline miss** in a different deployment. In that case the event and periodic job each pass their local checks. Dispatch alone can force the periodic job to start 2 ns after its deadline. [Inspect both proofs](https://ox24.github.io/clockwing/mixed.html) and [reverse the tie](https://ox24.github.io/clockwing/mixed.html?case=miss) to see why a refused upper bound and a concrete miss are different.
+
+## Carry a typed value through a sequence
+
+The initial value after `with` is available before the first item. The body computes the next value. In this example the order of the four digits determines the result.
+
+```clockwing
+type Digit = int[0..=9];
+
+fn decimal(digits: [Digit; 4]) -> int[0..=9999]
+    ensures { result == digits[0] * 1000 + digits[1] * 100 + digits[2] * 10 + digits[3] }
+{
+    return fold d in digits with value: int[0..=9999] = 0 { 10 * value + d };
+}
+
+entry decimal sporadic 500us deadline 78us fallback 0;
+```
+
+```sh
+clockwing trace projects/fold/decimal.cw 'decimal([1,0,9,3])'
+clockwing verify projects/fold/decimal.cw
+clockwing check projects/fold/decimal.cw profiles/local.host
+```
+
+The intermediate values are 0, 1, 10, 109 and 1093. The type constrains every update. Under the example profile the response bound is 78 µs. A 77 µs deadline is rejected. [Step through the evaluation](https://ox24.github.io/clockwing/editor.html?example=decimal&panel=trace) or [carry an optional record](docs/folds.md#keep-the-first-minimum) to find the first minimum in a prefix.
 
 ## Share a pure calculation
 
@@ -296,7 +321,9 @@ Read the [design rationale](docs/models.md), [implementation limits](docs/functi
 
 ## Development roadmap
 
-**[Clockwing 0.8.9](https://github.com/Ox24/clockwing/releases/tag/v0.8.9)** adds [scoped restart](docs/recovery.md). It checks a [round trip between two programs](projects/decoder) for all 65,536 unsigned 16-bit integers. [Two communicating endpoints](projects/recovery) demonstrate when the first difference after loss is valid. The studies cover 1,000 message histories and 8,192 pairs of deliveries under specified timing assumptions.
+**[Clockwing 0.8.10](https://github.com/Ox24/clockwing/releases/tag/v0.8.10)** adds [typed folds](docs/folds.md) over arrays and bounded ranges. In [five comparisons with explicit loops](research/results/folds.json), both forms produced identical WebAssembly. They agreed across 27,234 valid calls, 388 assertion failures and 10 late completions. The [Lean proof](proofs/Iterations.lean) covers evaluation order, empty selections and the first error.
+
+The [0.8.9 release](https://github.com/Ox24/clockwing/releases/tag/v0.8.9) adds [scoped restart](docs/recovery.md). It checks a [round trip between two programs](projects/decoder) for all 65,536 unsigned 16-bit integers. [Two communicating endpoints](projects/recovery) demonstrate when the first difference after loss is valid. The studies cover 1,000 message histories and 8,192 pairs of deliveries under specified timing assumptions.
 
 The [0.8.8 release](https://github.com/Ox24/clockwing/releases/tag/v0.8.8) adds [proof reuse across projects](docs/reuse.md) and an [independent checker](tools/review_group.py). In [512 source pairs](research/results/reuse.json), the conservative rule reused 120 of 896 matching helper definitions. Native and browser executions agreed across 131,072 simulated calls.
 
@@ -314,8 +341,8 @@ Clockwing supports typed functions, multi-file projects, contracts and deadline 
 
 | Stage | Work |
 |---|---|
-| Next · 0.8.10 | Carry a typed value through a bounded sequence. Compare a left fold with explicit loops, including empty ranges, intermediate checks and worst-case cost. |
-| Planned | Improve the analysis of related state cells, collect timing evidence on a documented target and make proof reuse more precise. |
+| Next · 0.8.11 | Check relationships between state cells across calls. Revisit the 21 conservative refusals in the history study. |
+| Planned | Collect timing evidence on a documented target, improve proof reuse and verify larger programs. |
 | Open research | Justify execution costs on a specific machine, compose timing across devices and verify larger programs without expanding every call. |
 
 Small compatible changes ship as patches when the implementation, proof checks, examples, paper and tools agree. Each release records the tested revision, downloads and checksums. See the [support matrix and release cycle](https://ox24.github.io/clockwing/roadmap.html), [acceptance checklist and upgrade notes](docs/roadmap.md) and [release history](https://github.com/Ox24/clockwing/releases).

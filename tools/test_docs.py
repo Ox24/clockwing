@@ -200,7 +200,7 @@ class Examples(unittest.TestCase):
             s = re.sub(r"//[^\n]*", "", s)
             return re.findall(r"\w+|\.\.=|==|<=|>=|!=|->|=>|\|\||&&|\.\.|\S", s)
         sources = [p for p in parts if re.search(r"^(?:shared )?fn ", p, re.M)]
-        self.assertEqual(len(sources), 17)
+        self.assertEqual(len(sources), 18)
         signatures = next(p for p in sources if p.startswith("fn offsets[")).split("\n\n")
         master_spans = (ROOT/"programs/segments.cw").read_text(encoding="utf-8")
         original = [line for line in master_spans.splitlines() if line.startswith("fn ")]
@@ -217,7 +217,7 @@ class Examples(unittest.TestCase):
                 capture_output=True).stdout)
             for name, cue in (("maximum","fn maximum("), ("motion","fn motion("), ("search","fn find("),
                               ("prefix","fn prefix("), ("center","fn center["), ("credit","fn transfer("),
-                              ("transpose","fn transpose["), ("edit","fn edit("),
+                              ("transpose","fn transpose["), ("edit","fn edit("), ("decimal","fn decimal("),
                               ("rolling","fn rolling["), ("windows","fn windows("), ("decode","fn decode(byte:"),
                               ("difference","fn difference(sample: u8")):
                 with self.subTest(program=name):
@@ -225,7 +225,8 @@ class Examples(unittest.TestCase):
                     if name == "credit":
                         sample = next(p for p in sources if "fn change(" in p)+"\n"+sample
                     folder = {"difference":"projects/trend","rolling":"projects/rolling",
-                              "windows":"projects/pulse","decode":"projects/decoder"}.get(name,"programs")
+                              "windows":"projects/pulse","decode":"projects/decoder",
+                              "decimal":"projects/fold"}.get(name,"programs")
                     master = ROOT/folder/(name+".cw")
                     self.assertEqual(tokens(sample), tokens(master.read_text(encoding="utf-8")))
                     path = Path(work)/(name+".cw")
@@ -361,12 +362,12 @@ class Examples(unittest.TestCase):
     def test_home_programs(self):
         page=(ROOT/"site/index.html").read_text(encoding="utf-8")
         with TemporaryDirectory() as work:
-            for element, example in (("array-source","transpose"), ("sample","maximum")):
+            for element, example in (("array-source","transpose"), ("sample","maximum"), ("fold-source","decimal")):
                 block = re.search(r'<pre [^>]*id="'+element+r'"[^>]*>(.*?)</pre>',page,re.S)
                 self.assertIsNotNone(block,element)
                 shown = Path(work)/"shown.cw"
                 shown.write_bytes((unescape(block[1]).strip()+"\n").encode())
-                original = ROOT/"programs"/(example+".cw")
+                original = ROOT/("projects/fold" if example=="decimal" else "programs")/(example+".cw")
                 for path, stem in [(shown,"visible"),(original,"actual")]:
                     subprocess.run([CLI,"wasm",path,WORK,Path(work)/(example+stem+".wasm")],
                                    cwd=ROOT,check=True,timeout=60,capture_output=True)
@@ -530,6 +531,44 @@ class Examples(unittest.TestCase):
         self.assertEqual(manuscript.count(r"\includegraphics"), len(graphics))
         self.assertEqual(len(graphics), 12)
         self.assertIn("twelve vector figures", read("paper/README.md"))
+
+    def test_typed_folds(self):
+        def read(name):
+            return (ROOT/name).read_text(encoding="utf-8")
+        records = json.loads(read("research/results/folds.json"))
+        paper = read("paper/language.tex")
+        guide = read("docs/folds.md")
+        self.assertIn('theorem ordered', read("proofs/Iterations.lean"))
+        self.assertIn('theorem digits_back', read("projects/fold/Meaning.lean.inc"))
+        self.assertIn('theorem advance', read("projects/fold/Meaning.lean.inc"))
+        self.assertIn('"fold" binder "with" name ":" type "=" expression',read("docs/syntax.md"))
+        for app in ("decimal","cheapest"):
+            self.assertIn(read("projects/fold/"+app+".cw").strip(),guide)
+        labels = {"decimal":"Decimal digits","cheapest":"First minimum","advance":"128 increments",
+                  "bounds":"Signed endpoints","guarded":"Guarded call"}
+        self.assertEqual(len(labels), records["pairs"])
+        self.assertEqual(len(labels), records["same_guest"])
+        self.assertEqual(set(labels),{r["name"] for r in records["rows"]})
+        self.assertEqual(records["lean_guests"], 2*len(labels))
+        self.assertEqual(records["refused_sources"],13)
+        for row in records["rows"]:
+            self.assertEqual(row["fold"], row["loop"])
+            item = row["fold"]
+            self.assertEqual(item["response_us"],30+2*item["slots"])
+            values = [row["cases"],item["slots"],item["bytes"],item["response_us"]]
+            self.assertIn(labels[row["name"]]+" & "+" & ".join(f"{n:,}" for n in values),paper)
+        pairs = sum(2*r["cases"] for r in records["rows"])
+        self.assertEqual(pairs,records["successful"]+records["assertions"])
+        self.assertEqual(records["late"],records["programs"])
+        for doc in ("paper/language.tex","research/README.md"):
+            raw=read(doc)
+            self.assertIn(f'{pairs+2*records["programs"]:,}', raw)
+            for cmd in ("python tools/test_folds.py --kit --full","node research/folds.mjs --kit --check"):
+                self.assertIn(cmd,raw,doc)
+        for doc in ("paper/language.tex","research/README.md","docs/folds.md","README.md",
+                    "site/roadmap.html","docs/roadmap.md"):
+            for key in ("successful","assertions"):
+                self.assertIn(f"{records[key]:,}",read(doc),doc)
 
     def test_scoped_restart(self):
         def read(name):

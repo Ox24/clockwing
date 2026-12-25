@@ -7,7 +7,7 @@
 \DisableLigatures{encoding=T1,family=pcr}
 \usepackage[hidelinks]{hyperref}
 \hypersetup{pdftitle={Clockwing. A Programming Language for Real-Time Systems with Machine-Checked Deadline Contracts},
- pdfauthor={Timur Tasci},pdfsubject={Independent research preprint, Clockwing 0.8.9},
+ pdfauthor={Timur Tasci},pdfsubject={Independent research preprint, Clockwing 0.8.10},
  pdfkeywords={programming languages, hard real time, contracts, embedded systems, Lean, WebAssembly, temporal isolation}}
 \urlstyle{same}
 \makeatletter
@@ -35,7 +35,7 @@
 with Machine-Checked Deadline Contracts}
 \author{\IEEEauthorblockN{Timur Tasci}
 \IEEEauthorblockA{Independent Researcher\\
-Research preprint \enspace$\cdot$\enspace Version 0.8.9 \enspace$\cdot$\enspace 25 December 2026}}
+Research preprint \enspace$\cdot$\enspace Version 0.8.10 \enspace$\cdot$\enspace 25 December 2026}}
 \begin{document}
 \maketitle
 
@@ -309,6 +309,42 @@ entry transpose[4] every 1ms deadline 158us
 \end{source}
 
 The two functions make different promises. The first specifies every position. The second specifies what happens after two applications. A function that returns its argument satisfies the second promise. It fails the first on any asymmetric matrix. For the selected size the entry expands to 64 operations. An invocation of \code{twice[4]} takes 128 operations under the same counting rule. The deadline only applies to the selected entry.
+
+\subsection{Carrying a typed value through a sequence}
+\label{sec:fold}
+
+A single output may depend on the order of every input. For decimal conversion the step $u(z,d)=10z+d$ appends a digit to the right of a partial number. Reading 1, 0, 9 and 3 gives the successive values 1, 10, 109 and 1093. The declaration specifies a range for every intermediate value. The postcondition describes the intended result separately, by place value.
+
+\begin{source}
+\begin{verbatim}
+type Digit = int[0..=9];
+
+fn decimal(digits: [Digit; 4]) -> int[0..=9999]
+    ensures {
+        result == digits[0] * 1000
+                + digits[1] * 100
+                + digits[2] * 10 + digits[3]
+    }
+{
+    return fold d in digits
+        with value: int[0..=9999] = 0 {
+            10 * value + d
+        };
+}
+
+entry decimal sporadic 500us deadline 78us
+    fallback 0;
+\end{verbatim}
+\end{source}
+
+The upper endpoints of the inferred ranges after the four steps are 9, 99, 999 and 9999. Declaring the accumulator to be an unsigned byte would fail at the third position. An output that subsequently discards high digits cannot repair this violation. The entry incurs 24 instructions. The example profile gives a response bound of 78\us{}, equal to the specified deadline. The 500\us{} separation constrains arrivals and cannot compensate for a response above 78\us{}.
+
+An accumulator can also carry a record. In \code{cheapest}, the caller gives an array of four signed bytes and a count $n$ between zero and four. The expression begins with \code{none(Pick)}. At each position $i<n$ it stores the pair $(i,c_i)$ if the previous value was absent or $c_i$ is strictly less than the previous cost. At $n=0$ the expression returns the initial value. For a returned pair $(j,v)$ the contract requires $0\le j<n$, $c_j=v$, and
+\[
+  \forall i\in[0,n),\qquad
+  c_i\ge v\ \land\ (i<j\ \Rightarrow\ c_i>v).
+\]
+The second conjunct specifies which occurrence wins a tie. Section~\ref{sec:fold-eval} tests that distinction by changing the comparison.
 
 \subsection{Sizes, indexing and missing data}
 
@@ -897,6 +933,16 @@ The first comparison in each disjunction is known at expansion time. If true it 
 \end{IEEEproof}
 
 For a reduction with operator $\circ$ and a right identity $e$, the inactive term can instead be replaced by $e$ since $x\circ e=x$. No commutativity or associativity premise is needed. A partial sum can overflow even when the final sum fits, so preserving order matters. Lean checks the plan length, arithmetic mask, ordered selection and both fold laws in \code{Iterations.lean}. The plan is the one used by the source reader. The lemma assumes the stated step function and does not prove correct translation of an arbitrary loop body.
+
+\paragraph{Failure and the initial value}
+For \code{fold}, the source expression or both endpoints are evaluated once, followed by the initial expression in the surrounding scope. Two fresh names give the item and the current value in the body. Neither is visible while evaluating the seed. Let $A$ be the value type, $E$ the set of failures, $r_0\in E+A$ the result of evaluating the seed and $u:A\times\mathbb Z\to E+A$ the update at a range position. Define a lifted step $U$ by
+\[
+ U(\mathsf{ok}(x),i)=u(x,i),\qquad
+ U(\mathsf{error}(e),i)=\mathsf{error}(e).
+\]
+The value at a reserved position is $U(r,i)$ when $m_i$ holds and $r$ otherwise. By Lemma~\ref{lem:iteration}, the result equals a left fold of $U$ over the selected range. Induction on that range, with a case split on the current result, identifies it with a monadic left fold of $u$ after a successful seed. Thus the first failure is retained, including a failure of the initial expression on an empty selection. An optional value such as \code{none} can be a successful result. It does not terminate the fold. Lean checks the argument in \code{Iteration.ordered}.
+
+Both readers check the seed and each proposed update against the declared type before selection. A selected call has the enclosing guard conjoined with the mask. Skipped calls impose no precondition, but the expanded arithmetic must remain within its checked representation. The implementation charges all reserved positions. These checks are stronger than testing the final value alone.
 
 \subsection{Ordered array construction}
 \label{sec:map-rule}
@@ -1940,6 +1986,35 @@ We paired a \code{map} expression with an explicit loop that initializes an arra
 
 For each of 64 programs we ran 128 ordinary calls and 512 timed calls. The ordinary calls compare source execution and the lowered program against a separate JavaScript function. The timed calls compare the complete input and output images and status with the oracle and exercise the direct guest. They include 2,048 faults from invalid or late frames. All 8,192 ordinary and 32,768 timed cases agreed. Within each of the 32 pairs the binaries were identical. The change detector at length four has four persistent cells, 20 operations and a 70\us{} bound. The pairs test these expansions only. \code{map} does not imply a vector instruction or concurrency.
 
+\subsection{Order, failure and the cost of a fold}
+\label{sec:fold-eval}
+
+For five computations we replaced the expression with a mutable local of the declared type and an explicit \code{for} loop. Each pair uses the same update, input and deployment. The test asks whether the language form changes observable behavior, instruction counts or guest bytes under this expansion. Table~\ref{tab:fold} reports the results. Each pair produced identical WebAssembly. Both forms use a 1,280-byte workspace and a single 64\,KiB memory page. The observation only applies to these five rewrites.
+
+\begin{table}[!t]
+\centering
+\caption{Fold and loop comparisons. Cases per form before fault injection. Counts, binary sizes and local response bounds coincide within each pair.}
+\label{tab:fold}
+\footnotesize
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Computation & Cases & Slots & Bytes & Bound (\us{})\\
+\midrule
+Decimal digits & 10,000 & 24 & 2,168 & 78\\
+First minimum & 3,125 & 123 & 4,076 & 276\\
+128 increments & 256 & 135 & 9,831 & 300\\
+Signed endpoints & 25 & 32 & 2,009 & 94\\
+Guarded call & 405 & 46 & 2,375 & 122\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The input sets were every four-digit string, every four-element array over $\{-128,-1,0,1,127\}$ at all five prefix lengths, every unsigned byte, all ordered pairs of endpoints from $-2$ to 2, and all four-element arrays over $\{-1,0,1\}$ at all five prefix lengths. The signed-range example starts at 7 and applies $z\mapsto 3z+i$. Increasing order matters. Reversing the endpoints can leave no active positions.
+
+The last example calls a function that requires a nonnegative argument. Of its 405 cases, 194 select at least one negative value. Including both forms, the execution study compared 27,234 valid calls and 388 expected assertion failures. An additional pair of calls per program exercised handoff at the declared deadline and one microsecond beyond it. In 27,642 timed calls the status, input image and all 128 output bytes agreed with the independent oracle. The ten late calls published fallback values. All ten programs were admitted at their calculated bounds and refused one microsecond below them. The independent reader regenerated the ten binaries. It agreed with the two compiler builds on 13 rejected sources, including invalid seeds, a bad intermediate value, a duplicate binder and an excessive range.
+
+The application theorems start from the original source bytes. Division and remainder of the decimal result recover the four input digits individually. The second theorem gives $x+128$ for every byte $x$ passed to the maximum-length increment program. In the first-minimum program, changing strict improvement to non-strict improvement on $[7,-1,-1,-4]$ with $n=3$ selects index 2 instead of 1. This still returns the minimum cost. The strengthened contract fails at instruction 122. The independent counterexample reviewer rejects that witness against the unmodified source.
+
 \subsection{Can a client distinguish two imports?}
 \label{sec:module-results}
 
@@ -2402,6 +2477,8 @@ A reset inside a task cannot act if the task is never invoked. An independent ou
 
 Lustre supplies a synchronous dataflow account of streams and retained values~\cite{lustre}. Multi-periodic synchronous work adds explicit relationships between different rates~\cite{multiperiodic}. Giotto separates timing and communication from platform-specific scheduling~\cite{giotto}. Clockwing adopts a common snapshot and simultaneous update within a task. It permits handoff as soon as the job completes. This gives a bounded interval of physical completion times. A fixed logical output instant would need a separate buffer and publication policy. Logical execution time has its own tradeoffs between latency and determinism~\cite{optlet}.
 
+The order of a typed fold follows ordinary left-to-right accumulation as in OCaml's \code{Array.fold\_left}~\cite{ocamlarray}. The Lustre V6 \code{red} iterator likewise passes an accumulator through a fixed number of array positions~\cite{lustreiter}. Here the surface expression binds two local names and an explicit type. A variable range can select fewer positions than are reserved, including zero. We check the range of every intermediate value and include all reserved work in the deadline argument.
+
 Bourke, Brun and Pouzet give a mechanized semantics and verified compilation for reset in a synchronous dataflow language~\cite{bourkeReset}. Our conditional restart similarly identifies an instance and includes its descendants. Here an imperative caller still evaluates the arguments and restart expression at each step. The storage proof concerns an outer transaction that either commits the candidate values or resets the whole entry. We establish the meaning of particular compositions with application theorems. We have no general preservation theorem for an optimizing compiler from an independent operational semantics of the entire surface language.
 
 Serial-number arithmetic leaves comparison at half the sequence space undefined~\cite{serial1982}. RTP sequence validation illustrates how jumps can require confirmation of a restart~\cite[Appendix~A.1]{rtp3550}. The AUTOSAR end-to-end protocol specification distinguishes repeated, missing and out-of-sequence data~\cite{autosarE2E}. These distinctions motivate the disruptions in Section~\ref{sec:restart-eval}. Our example uses a private policy with an explicit trusted start. We claim no implementation of these protocols.
@@ -2569,6 +2646,15 @@ python tools/review_group.py pair.tsv "$a" "$b"
 python tools/test_group.py --kit --full
 node research/reuse.mjs --kit --check
 python research/groups.py --kit --check
+\end{verbatim}
+\end{source}
+
+For Table~\ref{tab:fold}, the first command verifies the two application theorems, the first-minimum counterexample and three delivered guests. The second reconstructs the five loop comparisons, their negative tests and independent encodings.
+
+\begin{source}
+\begin{verbatim}
+python tools/test_folds.py --kit --full
+node research/folds.mjs --kit --check
 \end{verbatim}
 \end{source}
 

@@ -1,16 +1,16 @@
 # Clockwing development roadmap
 
-[Public roadmap](https://ox24.github.io/clockwing/roadmap.html) · [Current release](https://github.com/Ox24/clockwing/releases/tag/v0.8.9) · [Release history](https://github.com/Ox24/clockwing/releases) · [Builds](https://github.com/Ox24/clockwing/actions)
+[Public roadmap](https://ox24.github.io/clockwing/roadmap.html) · [Current release](https://github.com/Ox24/clockwing/releases/tag/v0.8.10) · [Release history](https://github.com/Ox24/clockwing/releases) · [Builds](https://github.com/Ox24/clockwing/actions)
 
-Clockwing 0.8.9 is a research preview. Use simulated I/O in an isolated environment. The [execution notice](https://ox24.github.io/clockwing/#caution) applies to the tools, examples and generated programs.
+Clockwing 0.8.10 is a research preview. Use simulated I/O in an isolated environment. The [execution notice](https://ox24.github.io/clockwing/#caution) applies to the tools, examples and generated programs.
 
 This file tracks decisions and acceptance tests. The release tag records what shipped. Targets may move when a design changes or a proof fails.
 
-## Released in 0.8.9
+## Released in 0.8.10
 
 | Area | What you can do | Evidence and limits |
 |---|---|---|
-| Programs | Write and call typed functions, construct arrays with `map` and use local variables, records, optional values and enums with data. Split a program into [modules](functions.md#publish-a-module) with explicit exports. | [Programming guide](functions.md) and [multi-file examples](../projects). Functions expand before execution. There is no recursive call stack or dynamic dispatch. |
+| Programs | Write and call typed functions, construct arrays with `map`, reduce sequences with [`fold`](folds.md) and use local variables, records, optional values and enums with data. Split a program into [modules](functions.md#publish-a-module) with explicit exports. | [Programming guide](functions.md) and [multi-file examples](../projects). Functions expand before execution. There is no recursive call stack or dynamic dispatch. |
 | Computation | Reuse calculations within and across calls to a pure helper. Inspect the assigned registers. | [Rule and proofs](sharing.md). At most 1,024 requests and 256 retained instructions. No cross-call runtime cache. |
 | Control flow | Use early returns, pattern matching, bounded loops, size parameters and integer expressions in types. | [Grammar](syntax.md) and [bounded encoder](../programs/varint.cw). A loop limit requires proof that the loop exits within the stated iteration count. |
 | Memory and errors | Keep private state per instance. Handle expected errors as values. Commit changes on success or reset on a detected fault and request the fallback. | [Structured limits](functions.md#limits-of-this-implementation) and [typed replies](../programs/credit.cw). A fixed guest page does not include host memory, queues or the engine stack. |
@@ -25,7 +25,17 @@ This file tracks decisions and acceptance tests. The release tag records what sh
 
 The full [design rationale](models.md) explains why ordinary functions and activation policies are separate. See [0.7.0](https://github.com/Ox24/clockwing/releases/tag/v0.7.0) for the earlier task, block and periodic system model. These sources remain supported.
 
-### Scoped restart and recovery after loss
+### Ordered folds with typed accumulators
+
+- [x] Specify the [syntax](syntax.md#expressions), evaluation order, scope, range bounds and empty selection. Check the initial value and every proposed update.
+- [x] Carry an [optional record](../projects/fold/cheapest.cw) that keeps the first minimum. Cover signed endpoints, intermediate overflow, an inactive call and the maximum range of 128 positions.
+- [x] Prove [ordered selection and first error](../proofs/Iterations.lean). Check each of the [four digits](../projects/fold/Meaning.lean.inc) against the returned number and the exact effect of 128 increments.
+- [x] Compare [five pairs](../research/results/folds.json) against explicit loops. All five produced identical WebAssembly. Both forms together passed 27,234 valid calls. They reported 388 assertion failures and 10 late completions in separate tests.
+- [x] Add [the trace](https://ox24.github.io/clockwing/editor.html?example=decimal&panel=trace), a VS Code snippet, [verification commands](folds.md) and the study in the [paper](../output/pdf/clockwing-language.pdf).
+
+**Upgrade from 0.8.9.** `fold` before a name and `in` introduces an expression. Calls to functions named `fold` keep their meaning. Refresh the compiler and editor together. Regenerate proof scripts and versioned plans. Check budgets and deadlines when changing a loop because equivalence of the five examples does not imply identical costs for every rewrite.
+
+### Scoped restart and recovery after loss in [0.8.9](https://github.com/Ox24/clockwing/releases/tag/v0.8.9)
 
 - [x] Define the [restart rule](recovery.md) in both readers and the trace interpreter. Check initialization, invariants, nested state, strict evaluation and the cost of selecting the seed.
 - [x] Prove that restarting the left branch cannot change the right branch on completed histories. Verify the [encoder and decoder](../projects/decoder) together for all 65,536 values and every admissible decoder state.
@@ -115,23 +125,22 @@ The full [design rationale](models.md) explains why ordinary functions and activ
 
 **Upgrade from 0.8.0.** Existing explicit loops and calls named `map(...)` remain valid. A binder only starts before `name in`. There is no change to the guest interface or the local host model. Regenerate proof text from the reviewed source with the new toolchain. Check old proof files with their original release. Recheck every deadline and delivered file after recompilation. The release checker also compares archived sources and generated files against the reference build.
 
-## Next milestone · 0.8.10
+## Next milestone · 0.8.11
 
-**Typed accumulators.** Carry a value through a fixed sequence with a left fold. This should express a computation such as returning both a minimum and its position, while keeping the work bound visible.
+**Relationships between histories.** Track equality and complementary Boolean values across calls. Establish when those facts let a result forget earlier inputs, even if a single cell could retain them.
 
-- [ ] Specify order, scope, range limits, intermediate types and the initial value on an empty range.
-- [ ] Check records, optional values and bounded arithmetic against explicit loops. Reject unsafe intermediate operations even if the final value would fit its type.
-- [ ] Compare the compiler, source interpreter and independent Lean reader. Test contracts and failures in each.
-- [ ] Verify a noncommutative example, a short sequence and a maximum-length one. Report the cost and compare the emitted WebAssembly with the loop version.
-- [ ] Update the grammar, guide, editor, interactive examples, paper and regression suite. Publish the release with upgrade notes.
+- [ ] Define how the analysis establishes and preserves a relation through initialization, commit and reset.
+- [ ] Check the relation independently. Reject a changed initializer, a mismatched write or a failure path that violates it.
+- [ ] Repeat all 2,187 history claims. Explain each of the 21 conservative refusals and report any that remain. Require zero false acceptances against the finite oracle.
+- [ ] Replay the affected traces and document changes to proof size, program cost and deployment checks.
 
 ## Planned work
 
 These priorities are ordered. They have no assigned release date.
 
-1. **Relationships between histories.** Track equal or complementary cells across calls. Measure the effect on the 21 conservative refusals in the history study.
-2. **Physical timing evidence.** Document a target, measure dispatch and memory costs and identify the remaining assumptions required for worst-case execution-time analysis.
-3. **More precise proof reuse.** Track relevant dependencies so an unrelated earlier edit need not invalidate later proofs. Compare the result against the 776 equal images checked again in the initial study.
+1. **Physical timing evidence.** Document a target, measure dispatch and memory costs and identify the remaining assumptions required for worst-case execution-time analysis.
+2. **More precise proof reuse.** Track relevant dependencies so an unrelated earlier edit need not invalidate later proofs. Compare the result against the 776 equal images checked again in the initial study.
+3. **Larger verified programs.** Study how to verify calls without expanding every body. Preserve the link from source contracts to actual binary costs.
 
 ## Open research
 

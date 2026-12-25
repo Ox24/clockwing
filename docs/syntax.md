@@ -127,6 +127,7 @@ primary     = digits | "true" | "false" | name | "result"
             | "if" expression valueBlock "else" valueBlock
             | "match" expression "{" items(arm) "}"
             | ("all" | "any" | "sum" | "map") binder valueBlock
+            | "fold" binder "with" name ":" type "=" expression valueBlock
 valueBlock  = "{" expression "}"
 label       = typeName "." name
 arm         = pattern "=>" expression
@@ -139,6 +140,10 @@ callable    = target | "len" | "min" | "max" | "clamp" | "abs" | "get"
 Binary operators at one level associate to the left. Equality and inequality compare integers, Booleans or members of the same enumeration. Two members are equal if they have the same label and any value attached to that label is equal. Arrays compare element by element at equal lengths. Records must have the same declaration. Two optional values of compatible type are equal when both are absent or both carry equal payloads. These rules apply recursively. An implementation evaluates both operands and charges every component even if an earlier component already differs.
 
 An `if` expression has values in both arms. A `match` expression covers one enumeration or an optional type, without duplicate arms. A case declared with a type takes exactly one constructor argument and requires one immutable name in its pattern. A case without a type takes neither an argument nor parentheses. For example, `Reply.Need(2)` matches `Reply.Need(n)` and `Reply.Full` matches `Reply.Full`. A record can carry multiple fields. The binding is a copy scoped to that arm, as is the `some` binding for an option. No arm can read an inactive field. These rules apply to both forms of `match`. The body of a reduction is an expression. `all`, `any` and `sum` introduce reductions when followed by a binder. The same lookahead distinguishes `map x in xs { x }` from a call like `map(xs)`. Those words remain available as ordinary function names elsewhere.
+
+**Ordered folds.** In `fold x in source with z: T = seed { update }`, evaluate the source or its two endpoints in order, then evaluate the seed once. The seed must satisfy `T`. Visit each selected item in order, binding it to `x` and the current value to `z`. The body is a single expression. Both names are immutable, distinct, local to the body and cannot shadow a live name. The result of each update must satisfy `T` before it becomes the next value. An empty selection returns the seed. An inactive position preserves the current value and imposes no call obligation. All reserved positions must type-check. The first active failed call follows the enclosing fault rule. See [order, bounds and examples](folds.md).
+
+The parser recognizes `fold` before a name and `in`. The delimiter `with` introduces the accumulator. Both words remain usable as ordinary names.
 
 **Array construction.** In `map x in source { body }`, evaluate `source` once in the enclosing scope. For a range evaluate its start then its exclusive stop once. Positions follow array order or increasing integer order. Each body receives a fresh immutable binding `x` without shadowing a live name. It inherits the enclosing path condition. The binding ends before the next position. A body is an expression. It cannot perform a stateful step. Calls in a selected body must satisfy the callee’s requirements. An assertion fault follows the enclosing function’s fault rule. A returned `none` is a value.
 

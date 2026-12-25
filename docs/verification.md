@@ -91,6 +91,15 @@ Use `clockwing ir projects/pulse/pulse.cw --slots` to list each request, its reg
 - `clockwing verify FILE HOST` and `python tools/review.py FILE HOST GUEST` cover the selected deployment. At the end of every finite list of calls to the decoded guest, its published memory satisfies the predicates. An open transaction can hold intermediate values that would fail the predicate if published.
 - A state predicate says nothing about whether an output is the right answer. Use result clauses and, when needed, a separate functional specification such as the [four-sample proof](../projects/rolling/Behavior.lean.inc).
 
+## Verify a typed fold
+
+The [order theorem](../proofs/Iterations.lean) relates masked positions to an ordinary left fold, including the first error. The [application proofs](../projects/fold/Meaning.lean.inc) use the actual sources for four decimal digits and 128 ordered updates. In the native kit, check both, verify the entry binaries independently and replay the [first-minimum counterexample](folds.md#keep-the-first-minimum).
+
+```sh
+python tools/test_folds.py --kit --full
+node research/folds.mjs --kit --check
+```
+
 ## Check a restart and the first result after loss
 
 The [restart rule](recovery.md) applies before evaluating the child’s preconditions. The proof checks the stored invariant, the selected initial or retained values and all proposed updates. `verify FILE` proves the stated local obligations. To check a property over a sequence of calls, the [recovery test driver](../tools/test_recovery.py) appends application theorems to regenerated source proofs and checks their dependencies.
