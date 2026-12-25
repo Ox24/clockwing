@@ -110,7 +110,7 @@ fn conjunction(items: Vec<String>) -> String {
 
 // The generated proofs use Lean's bundled case analysis tactic API.
 // Keep the primitive IR prefix unchanged for older, task-only proofs.
-pub(crate) const TACTICS: &str = "import Lean.Meta.Tactic.Cases\nimport Lean.Elab.Tactic.Basic\n";
+pub(crate) const TACTICS: &str = "import Lean.Meta.Tactic.Cases\nimport Lean.Meta.Tactic.Generalize\nimport Lean.Elab.Tactic.Basic\n";
 
 pub fn vc(p: &Program) -> String {
     build(p, true)
@@ -139,11 +139,12 @@ pub(crate) fn build(p: &Program, embed: bool) -> String {
     · decide +kernel
     · first
       | exact fun _ => ClockwingBounds.plain _ _ _ _ _ (by decide +kernel)
-      | simp only [program,ClockwingBounds.Checks,ClockwingBounds.explicit,ClockwingLower.Logic.domain,
+      | dsimp only [program,ClockwingBounds.Checks,ClockwingBounds.explicit,ClockwingLower.Logic.domain,
           ClockwingLower.Logic.value,ClockwingLower.Logic.readReg,ClockwingLower.Logic.asks,
           calculate,List.getD,List.getElem?_cons_zero,List.getElem?_cons_succ,
-          Option.getD,Nat.reduceAdd,Nat.sub_zero,Nat.reduceSub,true_and,and_true]
-        all_goals clockwing_predicates
+          Option.getD,Nat.reduceAdd,Nat.sub_zero,Nat.reduceSub]
+        try simp only [true_and,and_true]
+        all_goals first | clockwing_comparisons | clockwing_scalar | clockwing_predicates
   | rw [bridge]
     unfold contract
     first

@@ -26,11 +26,12 @@ theorem safe : AllSafe listings := by
       · decide +kernel
       · first
         | exact fun _ => ClockwingBounds.plain _ _ _ _ _ (by decide +kernel)
-        | simp only [ClockwingBounds.Checks,ClockwingBounds.explicit,ClockwingLower.Logic.domain,
+        | dsimp only [ClockwingBounds.Checks,ClockwingBounds.explicit,ClockwingLower.Logic.domain,
             ClockwingLower.Logic.value,ClockwingLower.Logic.readReg,ClockwingLower.Logic.asks,
             calculate,List.getD,List.getElem?_cons_zero,List.getElem?_cons_succ,
-            Option.getD,Nat.reduceAdd,Nat.sub_zero,Nat.reduceSub,true_and,and_true]
-          all_goals clockwing_predicates
+            Option.getD,Nat.reduceAdd,Nat.sub_zero,Nat.reduceSub]
+          try simp only [true_and,and_true]
+          all_goals first | clockwing_comparisons | clockwing_scalar | clockwing_predicates
     | simp only [Safe,ClockwingIR.walk,List.getD,List.getElem?_cons_zero,List.getElem?_cons_succ,
         Option.getD, ClockwingIR.calculate,Nat.sub_zero,Nat.reduceSub]
       first | simp [truncDiv, fits] <;> omega | simp only [truncDiv,fits,true_and] <;> omega

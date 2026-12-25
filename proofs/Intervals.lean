@@ -3,6 +3,7 @@
    instruction list. User assertions are a separate obligation. -/
 import Clockwing.Semantics
 import Lean.Meta.Tactic.Cases
+import Lean.Meta.Tactic.Generalize
 import Lean.Elab.Tactic.Basic
 set_option autoImplicit false
 namespace ClockwingBounds
@@ -485,3 +486,85 @@ macro "clockwing_choices" : tactic => `(tactic|
        or_false,false_or,true_or,or_true])
    all_goals first | (intros; trivial) | omega
    done))
+
+namespace ClockwingComparisons
+
+/- A candidate proof for results that depend on a small set of comparisons.
+   Generalization strengthens the goal, as the comparisons need not be
+   independent. Failure of this technique makes no claim about the program. -/
+def bit (b : Bool) : Int := if b then 1 else 0
+theorem asBit (p : Prop) [Decidable p] :
+    (if p then 1 else 0 : Int) = bit (decide p) := by
+  simp [bit]
+
+open Lean Lean.Meta Lean.Elab.Tactic
+
+private def operand (x : Expr) : Bool :=
+  x.isFVar || (x.getAppFn.isFVar && x.getAppArgs.all (fun e => !e.hasFVar)) || !x.hasFVar
+
+private def test (e : Expr) : Bool := Id.run do
+  if !e.hasFVar || !e.isAppOfArity ``decide 2 then return false
+  let c := e.getArg! 0
+  let some op := c.getAppFn.constName? | return false
+  if ![``Eq,``Ne,``LE.le,``LT.lt,``GE.ge,``GT.gt].contains op then return false
+  let n := c.getAppNumArgs
+  return n ≥ 2 && operand (c.getArg! (n-2)) && operand (c.getArg! (n-1))
+
+elab "clockwing_generalize_comparisons" : tactic => liftMetaTactic fun g => g.withContext do
+  let target ← instantiateMVars (← g.getType)
+  let rest := target.replace fun e => if test e then some (mkConst ``Bool.false) else none
+  if rest.hasFVar then throwError "data values remain after abstracting comparisons"
+  let atoms ← IO.mkRef (#[] : Array Expr)
+  Expr.forEachWhere test (fun e => do
+    let a ← atoms.get
+    if !a.contains e then
+      if a.size ≥ 9 then throwError "more than nine input comparisons"
+      atoms.set (a.push e)) target true
+  let terms ← atoms.get
+  if terms.isEmpty then throwError "no comparison-only obligations"
+  let (bits, generalized) ← g.generalize (terms.map fun expr => {expr : GeneralizeArg})
+  let (_,closed) ← generalized.revert bits
+  if (← closed.getType).hasFVar then throwError "not a closed comparison formula"
+  pure [closed]
+
+end ClockwingComparisons
+
+macro "clockwing_comparisons" : tactic => `(tactic|
+  (intro _
+   simp only [ClockwingComparisons.asBit]
+   clockwing_generalize_comparisons
+   decide +kernel))
+
+/- A single scalar input often has correlated threshold checks. In that case
+   try integer arithmetic on the conjunction before splitting it into cases.
+   Only the success of the arithmetic proof discharges the obligation. -/
+namespace ClockwingSingle
+open Lean Lean.Meta Lean.Elab.Tactic
+
+elab "clockwing_single_read" : tactic => liftMetaTactic fun g => g.withContext do
+  let target ← instantiateMVars (← g.getType)
+  let own (e : Expr) := e.getAppFn.isFVar && e.getAppArgs.all (fun a => !a.hasFVar)
+  let inputs ← IO.mkRef (none : Option Expr)
+  let choices ← IO.mkRef (0 : Nat)
+  -- Descend through the condition and both arms of an ite. Stop at a
+  -- complete read so the function and its application count only once.
+  target.forEach' fun e => do
+    if own e then
+      if let some prev ← inputs.get then
+        if prev != e then throwError "multiple input reads"
+      else
+        inputs.set (some e)
+      return false
+    if e.isAppOfArity ``ite 5 then
+      if (← choices.get) ≥ 12 then throwError "large scalar decision"
+      choices.modify (· + 1)
+    return true
+  if (← inputs.get).isNone then throwError "no direct input reads"
+  pure [g]
+
+end ClockwingSingle
+
+macro "clockwing_scalar" : tactic => `(tactic|
+  (intro _
+   clockwing_single_read
+   omega))

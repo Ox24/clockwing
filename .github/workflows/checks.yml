@@ -58,6 +58,7 @@ jobs:
           python3 research/frontends.py --check
           python3 tools/test_projects.py --full
           python3 tools/test_library_review.py
+          lake env lean tools/TestComparisons.lean
           python3 tools/test_formula.py
           node tools/test_language.cjs
           "$RUNNER_TEMP/solver/bin/python" research/programs.py --check
