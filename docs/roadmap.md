@@ -1,16 +1,17 @@
 # Clockwing development roadmap
 
-[Public roadmap](https://ox24.github.io/clockwing/roadmap.html) · [Current release](https://github.com/Ox24/clockwing/releases/tag/v0.8.6) · [Release history](https://github.com/Ox24/clockwing/releases) · [Builds](https://github.com/Ox24/clockwing/actions)
+[Public roadmap](https://ox24.github.io/clockwing/roadmap.html) · [Current release](https://github.com/Ox24/clockwing/releases/tag/v0.8.7) · [Release history](https://github.com/Ox24/clockwing/releases) · [Builds](https://github.com/Ox24/clockwing/actions)
 
-Clockwing 0.8.6 is a research preview. Use simulated I/O in an isolated environment. The [execution notice](https://ox24.github.io/clockwing/#caution) applies to the tools, examples and generated programs.
+Clockwing 0.8.7 is a research preview. Use simulated I/O in an isolated environment. The [execution notice](https://ox24.github.io/clockwing/#caution) applies to the tools, examples and generated programs.
 
 This file tracks decisions and acceptance tests. The release tag records what shipped. Targets may move when a design changes or a proof fails.
 
-## Released in 0.8.6
+## Released in 0.8.7
 
 | Area | What you can do | Evidence and limits |
 |---|---|---|
 | Programs | Write and call typed functions, construct arrays with `map` and use local variables, records, optional values and enums with data. Split a program into [modules](functions.md#publish-a-module) with explicit exports. | [Programming guide](functions.md) and [multi-file examples](../projects). Functions expand before execution. There is no recursive call stack or dynamic dispatch. |
+| Computation | Reuse calculations within and across calls to a pure helper. Inspect the assigned registers. | [Rule and proofs](sharing.md). At most 1,024 requests and 256 retained instructions. No cross-call runtime cache. |
 | Control flow | Use early returns, pattern matching, bounded loops, size parameters and integer expressions in types. | [Grammar](syntax.md) and [bounded encoder](../programs/varint.cw). A loop limit requires proof that the loop exits within the stated iteration count. |
 | Memory and errors | Keep private state per instance. Handle expected errors as values. Commit changes on success or reset on a detected fault and request the fallback. | [Structured limits](functions.md#limits-of-this-implementation) and [typed replies](../programs/credit.cw). A fixed guest page does not include host memory, queues or the engine stack. |
 | Data dependencies | Bound how many earlier successful calls can affect a return value. Trace retained samples to their generation and measure age at handoff. | [History contracts](history.md) and [loss recovery](../projects/restart). The analysis is conservative. The time bound requires separate network and execution assumptions. |
@@ -22,7 +23,17 @@ This file tracks decisions and acceptance tests. The release tag records what sh
 
 The full [design rationale](models.md) explains why ordinary functions and activation policies are separate. See [0.7.0](https://github.com/Ox24/clockwing/releases/tag/v0.7.0) for the earlier task, block and periodic system model. These sources remain supported.
 
-### State invariants
+### Sharing pure calculations
+
+- [x] Define `shared fn` and [the scope of reuse](sharing.md). Distinguish arguments, guards, size specializations and private state. Keep all explicit checks and writes.
+- [x] Prove [equivalence of the two register programs](../proofs/Sharing.lean), including the first failed check. Bind it to the [delivered guest](../proofs/Clockwing/GuestSharing.lean). Check each printed assignment with the independent expansion.
+- [x] [Compare 88 pairs](../research/results/sharing.json). On 35,200 simulated calls all fault codes and output bytes agreed. The transformation reduced the instruction count in 48 pairs. Under one illustrative profile the number meeting 80 µs rose from 20 to 40.
+- [x] Exercise [a program with 542 requests](../projects/pulse/windows.cw) that exceeds the limit before sharing. All 64 assertions and all eight writes fit in the 248 retained instructions.
+- [x] Add an [interactive register view](https://ox24.github.io/clockwing/editor.html?example=pulse&panel=ir), the `ir --slots` table, [cross-checks](../tools/test_sharing.py), new proof examples, a VS Code snippet and an updated paper.
+
+**Upgrade from 0.8.6.** Reuse is opt-in. Existing functions preserve their instruction order and counts. `shared` before `fn` is a modifier and remains a valid ordinary name elsewhere. A changed assignment can move a failure to a different register. Regenerate certificates and match the original check through `ir --slots`. The [reviewer](../tools/review_library.py) reports the mapping as `slots` for definitions that reused values.
+
+### State invariants in [0.8.6](https://github.com/Ox24/clockwing/releases/tag/v0.8.6)
 
 - [x] Define `invariant` over private persistent cells, including arrays and typed optional values. Cover families, nested owners, simultaneous updates and resets in the [language guide](invariants.md).
 - [x] Prove [initialization and preservation](../proofs/Invariants.lean). Show that every finite history of calls to the [decoded guest](../proofs/Clockwing/GuestState.lean) preserves the predicate, including pending and failed calls.
@@ -82,23 +93,23 @@ The full [design rationale](models.md) explains why ordinary functions and activ
 
 **Upgrade from 0.8.0.** Existing explicit loops and calls named `map(...)` remain valid. A binder only starts before `name in`. There is no change to the guest interface or the local host model. Regenerate proof text from the reviewed source with the new toolchain. Check old proof files with their original release. Recheck every deadline and delivered file after recompilation. The release checker also compares archived sources and generated files against the reference build.
 
-## Next milestone · 0.8.7
+## Next milestone · 0.8.8
 
-**Sharing repeated computations.** Pure helpers may be expanded several times with the same arguments. Reduce duplicate work while preserving every observable result, state update and failure.
+**Reuse proofs for unchanged definitions.** Large programs spend time rechecking the same library. Establish when a proof about a function can survive edits to another part of a project.
 
-- [ ] Define when two expressions may share a value. Include guards, scopes, size parameters and checked operations. Never merge distinct stateful instances.
-- [ ] Prove the conditions for reuse and compare the source interpreter with the independently reconstructed program.
-- [ ] Exercise different call sites, nested branches and an example that crosses the instruction limit before sharing. Retain negative cases with unequal inputs, different guards and private storage.
-- [ ] Compare operation counts, reserved memory and admission under unchanged host prices. Check the exact WebAssembly bytes independently.
-- [ ] Publish the evidence, migration notes, paper and examples together.
+- [ ] Define the exact scope of reusable evidence. Include the resolved definition, concrete types and size, reachable dependencies, contracts, relevant assumptions and checker version.
+- [ ] Show the same checked definition can serve callers in two different projects. Preserve the source and guest link in both cases.
+- [ ] Reject changed dependencies, wrong contracts, substituted evidence and an unsupported checker version. A missing proof should allow a fresh check.
+- [ ] Recompute the caller's memory and timing obligations and validate the final guest independently. A recycled function proof conveys no target timing evidence.
+- [ ] Publish a comparison of fresh and repeated builds, the rejected cases and reproducible commands.
 
 ## Planned work
 
 These priorities are ordered. They have no assigned release date.
 
-1. **Reuse library proofs.** Study how to reuse a function proof across calls and builds. Keep the connection to the deployed binary, stack requirements and a time bound for each call path.
-2. **Recovery after message loss.** Specify how old state, repeated messages and restart behavior affect the first output after communication resumes.
-3. **Relationships between histories.** Track equal or complementary cells across calls. Measure the effect on the 21 conservative refusals in the history study.
+1. **Recovery after message loss.** Specify how old state, repeated messages and restart behavior affect the first output after communication resumes.
+2. **Relationships between histories.** Track equal or complementary cells across calls. Measure the effect on the 21 conservative refusals in the history study.
+3. **Physical timing evidence.** Document a target, measure dispatch and memory costs and identify the remaining assumptions required for worst-case execution-time analysis.
 
 ## Open research
 

@@ -1,6 +1,6 @@
 # Reproducing the Clockwing experiments
 
-## Functions, deployment and independent review in version 0.8.6
+## Functions, deployment and independent review in version 0.8.7
 
 [Paper](../output/pdf/clockwing-language.pdf) · [Language guide](../docs/functions.md) · [Proof scope](../docs/verification.md) · [Arrival model](../docs/events.md)
 
@@ -47,6 +47,25 @@ python tools/test_events_review.py
 The first fourteen commands also support `--kit` in a native archive. Retain the Rust compiler for the native comparison. For the source-reader study, [the driver](frontends.py) labels acceptance of the checked source structure. A false user assertion can be well formed. Functional validity is a separate check. [The execution driver](programs.py) builds inputs and reference responses independently with integer formulas, state transitions and fixed byte packing. It calls generated Rust natively and runs direct and Rust-compiled WebAssembly on both V8 and Wasmtime. The cases include malformed values, invalid input, sequence errors, time reversal, late and stale responses, an exact deadline and recovery after a fault. The 190,000 expected responses include 176,213 successes and 13,787 faults. Digests bind the stimuli, expected output, source and direct guest.
 
 For [FIFO arrivals](events.mjs), compare admission with independent arithmetic and replay 65,536 arrivals with both tie orders. A start at the 35,000 ns limit is admitted. Raising entry cost by 1 ns in that case makes the worst start too late. [The fixed review](results/events-review.json) checks the source, profiles, manifest, initialization and two actual modules. Its theorem quantifies over permitted arrival sequences. The test trace supplies regression evidence only.
+
+## Sharing pure calculations
+
+The [study](sharing.mjs) compares 88 pairs of programs. For each of eight expressions we generate eleven calling patterns. The two sources in a pair differ only in the `shared` modifier. Every program runs on all 25 pairs of integers from −2 through 2 with both settings of a Boolean guard. A separate mathematical function supplies expected values. Two assertions expose changes in guard handling and in the location of later failures.
+
+The [records](results/sharing.json) give the original and retained counts, guest digests and first failures per pair. Of 2,722 requests, 2,373 remain. For 48 pairs the instruction count fell. For the other 40 the binary remained identical. Repeated inputs through two aliases can share work. Two independent definitions with identical bodies cannot. In the changed-literal group a helper receives 2 and also compares against 2. That saves a literal inside the call, even though its arguments differ from the first call.
+
+With the example profile, an 80 µs deadline admits at most 25 retained instructions. The ordinary variants meet this bound in 20 cases and the shared variants in 40. This is a separate admission check. The runs use a 1,000 µs deadline so both implementations can execute. A pair whose contract is false on some inputs still needs a correction before deployment. Timing admission alone does not establish conformance.
+
+The Lean reader checked every assignment against the original instructions on 4,400 paired inputs. For 392 of these inputs the computation failed an assertion. In 176 cases the register reporting the first failure moved. All 176 changes agree with the reported register assignment. Across both variants the guest comparison covered 35,200 calls. We observed 16,032 successes, 8,800 invalid inputs, 2,352 assertion faults and 8,016 late calls. An assertion that fails before the handoff takes precedence over lateness. The reference guest model and the native and browser compilers agreed with the oracle. These are finite evaluations.
+
+The [detector](../projects/pulse) and the larger overlapping-window program have separate kernel-checked proofs. The detector also has a mathematical specification over the full signed byte domain. The [verification guide](../docs/sharing.md) explains the distinction between an assignment, a computation proof and a file-specific timing claim.
+
+```sh
+node research/sharing.mjs --kit --check
+python tools/test_sharing.py --kit --full
+```
+
+Omit `--kit` in a built checkout. The first command also checks [both expansion limits](../docs/sharing.md#larger-programs-and-limits-of-the-evidence) on one accepted source and two rejected sources. The 256 extra byte inputs to that separate test are excluded from the paired study and its digest. The first command checks the full observation digest. The second includes the 248-instruction example and takes longer than the small programs.
 
 ## State invariants and reachability
 

@@ -1,4 +1,4 @@
-# Clockwing 0.8.6
+# Clockwing 0.8.7
 
 ## Caution · Research preview
 
@@ -82,6 +82,20 @@ python tools/review.py programs/maximum.cw profiles/local.host checked-maximum/p
 These checks establish different facts. The first covers all functions, the second checks whether the written contract fixes the result, and the third binds one timed entry to a particular binary. The final command runs the independent reviewer on data files. Use the fixed reviewer from a trusted source. Never execute Lean files received from an untrusted build. For a shared processor use the [event](docs/events.md) or [periodic](docs/systems.md) verification procedure.
 
 The [external specification examples](docs/specifications.md) include matrix transposition, minimum edit distance, a first-index search, signed division and an identity over entire histories of successful calls. Run `python tools/programs.py --kit --proof` to check their Lean theorems and four counterexamples to edited functions.
+
+## Inspect a compiler decision
+
+Open the [pulse detector](workbench/editor.html?example=pulse&panel=ir). In **View IR**, choose **Reused values**. Follow request 39 to its call, its source and its first use. Select **Explicit checks** to see all eight assertions and the final postcondition. Remove `shared` from `power` and check the same deadline. The response bound changes from 146 µs to 194 µs under the supplied prices.
+
+```sh
+./clockwing test projects/pulse/pulse.cw projects/pulse/pulse.cwt
+./clockwing ir projects/pulse/pulse.cw --slots
+./clockwing verify projects/pulse/pulse.cw
+./clockwing verify projects/pulse/pulse.cw profiles/local.host --emit checked-pulse
+python tools/review.py projects/pulse/pulse.cw profiles/local.host checked-pulse/program.wasm
+```
+
+The [guide](docs/sharing.md) describes the equivalence proof, the mathematics of the detector and a larger program with overlapping windows.
 
 ## Verify the state across calls
 

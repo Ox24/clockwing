@@ -104,6 +104,28 @@ clockwing verify programs/center.cw profiles/local.host
 
 During functional evaluation, `previous[1]` and `previous[2]` own separate histories. `previous[02]` and `previous[2]` refer to the same member. A [child step](#state-and-composition) owns a history per instance, even when two steps call the same size.
 
+## Share calculations across calls
+
+Use `shared fn` to make repeated calculations eligible for register reuse. A shared function may call earlier pure functions, use local variables and declare contracts. It cannot own persistent cells or step a stateful instance. Within a module the public spelling is `export shared fn`. Keep an ordinary `fn` when each occurrence should have a separate expansion.
+
+```clockwing
+shared fn power(i: i8, q: i8) -> int[0..=32768] {
+    let p = i * i + q * q;
+    assert p >= 0;
+    return p;
+}
+
+fn windows(xs: [i8; 15], ys: [i8; 15]) -> [int[0..=262144]; 8] {
+    return map k in 0..8 { sum j in k..(k + 8) { power(xs[j], ys[j]) } };
+}
+
+entry windows every 1ms deadline 526us fallback [0; 8];
+```
+
+This function builds eight overlapping windows of eight samples each. The power of a particular sample depends on the same pair of inputs whenever it appears. The first request emits the calculation. Each later use can read that result, but it still performs its own assertion. There are 542 requests and 248 retained instructions. Under `profiles/local.host` the bound is exactly 526 µs. Removing `shared` exceeds the instruction limit.
+
+Run `clockwing ir projects/pulse/windows.cw --slots` to inspect the assignments. `clockwing verify projects/pulse/windows.cw` checks the assignments and proves the result equivalent to the full computation. The [sharing guide](sharing.md) details the conditions, original failure locations and proof scope.
+
 ## Build an array with `map`
 
 [Trace a matrix transpose](https://ox24.github.io/clockwing/editor.html?example=transpose&panel=trace) in the editor. The first call visits four columns. Within a column it reads four rows in order. Each `map` returns one value per input position, so nesting the two expressions builds another square matrix.
@@ -843,7 +865,7 @@ The first expression returns 130. The next two calls each return 1. Calling `Enc
 | Size parameters | One per function, 1 to 32 consecutive sizes between 1 and 128, at most 128 functions after expansion |
 | Types | 128 scalar components, eight levels, 32 cases per enum |
 | Expansion | 12 nested calls and 128 expanded calls per definition, 1 to 128 possible positions per loop or reduction, 8,192 expansion steps and at most 32 guarded continuations in one statement list |
-| Executable program | 256 register instructions, including preconditions, assertions and postconditions |
+| Executable program | 1,024 requests before sharing and 256 retained instructions, including preconditions, assertions and postconditions |
 | Persistent state | 16 scalar cells per structured instance tree |
 | ABI | Separate 128-byte argument and result images. Booleans take one byte. Integers and enum tags take four little-endian bytes. Option tags are Booleans. An enum stores its tag and, in declaration order, a slot for each case with data. Nested values use the same rules. |
 | Workspace | 1,280 bytes for the reference machine. The direct WebAssembly guest reserves one 64 KiB page. The host, stack and execution engine require separate accounting. |

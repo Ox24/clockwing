@@ -19,6 +19,10 @@ The first command checks the definitions as a library. The second selects the ti
 
 For a [multi-file program](functions.md#multiple-files), pass the `.cwp` path in place of the source. The [project reader](../proofs/Project.lean) binds the manifest, exact ordered file bytes and the combined source. The export includes `units/`. A separate proof about the linked file alone omits those boundaries. A library may also have no timed entry, in which case only the first command applies.
 
+## Which value reaches the guest
+
+For a structured program, `Origin.slots` ties the request-to-register table to the source expansion. `Origin.sharing` connects the original operations to the retained program in the exact guest. `Review.sharing` repeats this step from frozen input files in the independent checker. The [pulse detector](sharing.md) illustrates the distinction between changing register numbers and changing which assertion fails.
+
 ## What survives a reset
 
 Check [rolling.cw](../projects/rolling/rolling.cw) with `profiles/local.host`. The source requires the cache to equal the sum of the stored bytes. The proof `Origin.invariants` and the fixed reviewer's `Review.invariants` connect this declaration to the published values in the decoded guest. A completed call installs a checked update or restores the initial values. An unfinished call leaves the old values published. The [guest theorem](../proofs/Clockwing/GuestState.lean) quantifies over finite sequences of exported operations in the modeled interface. It cannot cover arbitrary host memory writes.
@@ -27,7 +31,7 @@ The source, guest and profile each matter. Changing `step 2` to `step 1` in a co
 
 ## Check the files
 
-Extract the [0.8.6 kit](https://github.com/Ox24/clockwing/releases/tag/v0.8.6). Run the following in that directory. Use `.\clockwing.exe` on Windows. The native proof commands require Lean 4.19.0 and, for `attest`, Z3 4.15.3 on the path.
+Extract the [0.8.7 kit](https://github.com/Ox24/clockwing/releases/tag/v0.8.7). Run the following in that directory. Use `.\clockwing.exe` on Windows. The native proof commands require Lean 4.19.0 and, for `attest`, Z3 4.15.3 on the path.
 
 ```sh
 ./clockwing prove blocks/merge.cw

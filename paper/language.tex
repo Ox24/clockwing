@@ -7,7 +7,7 @@
 \DisableLigatures{encoding=T1,family=pcr}
 \usepackage[hidelinks]{hyperref}
 \hypersetup{pdftitle={Clockwing. A Programming Language for Real-Time Systems with Machine-Checked Deadline Contracts},
- pdfauthor={Timur Tasci},pdfsubject={Independent research preprint, Clockwing 0.8.6},
+ pdfauthor={Timur Tasci},pdfsubject={Independent research preprint, Clockwing 0.8.7},
  pdfkeywords={programming languages, hard real time, contracts, embedded systems, Lean, WebAssembly, temporal isolation}}
 \urlstyle{same}
 \makeatletter
@@ -35,12 +35,12 @@
 with Machine-Checked Deadline Contracts}
 \author{\IEEEauthorblockN{Timur Tasci}
 \IEEEauthorblockA{Independent Researcher\\
-Research preprint \enspace$\cdot$\enspace Version 0.8.6 \enspace$\cdot$\enspace 25 December 2026}}
+Research preprint \enspace$\cdot$\enspace Version 0.8.7 \enspace$\cdot$\enspace 25 December 2026}}
 \begin{document}
 \maketitle
 
 \begin{abstract}
-We present Clockwing, a programming language for computations with hard deadlines. Programmers define bounded functions, stateful instances and their contracts independently of release policy. A Rust compiler emits a fixed-memory WebAssembly module. A separate Lean reader reconstructs the computation from source bytes. We check conformance, examine which results a specification leaves open and validate the particular module. A proof connects declared state invariants to the published memory of the decoded module after every finite sequence of host calls, including resets. A second contract bounds how many earlier inputs may affect a return. In a distributed example two executions receive the same newest sample yet produce opposite answers because of a sample taken 1,978\us{} before handoff. We derive conditional deadline guarantees for periodic reservations and FIFO service shared by periodic and sporadic jobs. A separate witness can establish that a dispatch order forces a deadline miss. In a fault-path example a one-nanosecond increase in a single cost changes the result. Among 2,916 state predicates on three-state programs, 90 hold from initialization but fail the one-step induction test. Across nineteen programs, 950,000 executions agree with independent functional oracles. These experiments test the implementation. A hard deadline on physical equipment additionally requires justified bounds for its host, processor and communication path.
+We present Clockwing, a programming language for computations with hard deadlines. Programmers define bounded functions, stateful instances and their contracts independently of release policy. A Rust compiler emits a fixed-memory WebAssembly module. A separate Lean reader reconstructs the computation from source bytes. We check conformance, examine which results a specification leaves open and validate the particular module. A checked compiler transformation reuses pure calculations while preserving effects and the first failure. A proof connects declared state invariants to the published memory of the decoded module after every finite sequence of host calls, including resets. A second contract bounds how many earlier inputs may affect a return. In a distributed example two executions receive the same newest sample yet produce opposite answers because of a sample taken 1,978\us{} before handoff. We derive conditional deadline guarantees for periodic reservations and FIFO service shared by periodic and sporadic jobs. A separate witness can establish that a dispatch order forces a deadline miss. In a fault-path example a one-nanosecond increase in a single cost changes the result. Among 2,916 state predicates on three-state programs, 90 hold from initialization but fail the one-step induction test. Across nineteen programs, 950,000 executions agree with independent functional oracles. These experiments test the implementation. A hard deadline on physical equipment additionally requires justified bounds for its host, processor and communication path.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -59,7 +59,7 @@ The distinction matters in systems code. A function might be called in isolation
 
 We separate four artifacts. A \emph{module} defines computations, types and contracts. An optional \emph{entry} selects a function, release discipline, output on fault and relative deadline. A \emph{profile} supplies host assumptions. A \emph{manifest} specifies a joint scheduling problem. This separation lets a programmer test and verify a library before choosing a target, then revisit the deployment without rewriting the algorithm.
 
-Our first contribution is a bounded imperative language with explicit state instances, checked control flow and a transaction boundary. We give a source-level method for checking both conformance and determinacy, including the distinction between an absent value and its unused representation. We prove state predicates from initialization through arbitrary call sequences, including resets. We give a checkable negative result. A test can refute the library claim from an initialized state, even when reaching the violation requires several successful calls. We check a relational contract on earlier arguments and exhibit a pair of executions that distinguishes local freshness from the age of a retained input. Second, an independent reader and a file-specific Lean proof connect the source, profile and exact guest bytes. Third, we extend the guest evidence to hard handoff bounds for periodic reservations and FIFO service. For a queue shared by periodic and sporadic jobs, we bound the work that can remain from an earlier release. A separate witness can refute the deadline claim. We exhibit both a dispatch order that forces lateness and a fault path whose omission changes the admission decision.
+Our first contribution is a bounded imperative language with explicit state instances, checked control flow and a transaction boundary. We give a source-level method for checking both conformance and determinacy, including the distinction between an absent value and its unused representation. We prove state predicates from initialization through arbitrary call sequences, including resets. We give a checkable negative result. A test can refute the library claim from an initialized state, even when reaching the violation requires several successful calls. We check a relational contract on earlier arguments and exhibit a pair of executions that distinguishes local freshness from the age of a retained input. A register assignment witnesses the removal of duplicate calculations. We prove that it preserves outputs, state and the first failing obligation. Second, an independent reader and a file-specific Lean proof connect the source, profile and exact guest bytes. Third, we extend the guest evidence to hard handoff bounds for periodic reservations and FIFO service. For a queue shared by periodic and sporadic jobs, we bound the work that can remain from an earlier release. A separate witness can refute the deadline claim. We exhibit both a dispatch order that forces lateness and a fault path whose omission changes the admission decision.
 
 We use established methods including interval analysis, synchronous state updates, translation validation and response-time analysis. Section~\ref{sec:related} places the design in that context. The implementation and reproduction data accompany the paper~\cite{artifact08}.
 
@@ -550,9 +550,50 @@ The input $[3,-2,4]$ has largest magnitude 4 and total variation $5+6=11$. The c
 
 A module can use types and constants declared earlier, import functions of completed modules and define private or exported functions. A definition enters scope after its body. Each import names one explicit export and introduces a fresh local name. Imports cannot be re-exported implicitly. There is no wildcard lookup or search of the file system. This order excludes cycles, including calls between sizes of the same family. Importing the same definition twice does not allocate two states. A pair of distinct \code{step} bindings does.
 
+\subsection{Sharing a calculation between results}
+\label{sec:power}
+
+Consider a receiver that computes the energy in each of eight overlapping windows. A window contains eight complex samples. Moving it by one sample retains seven of the eight terms. Writing out each sum independently is a simple specification. Recomputing each square for each output is expensive. A programmer can make a pure helper eligible for reuse.
+
+\begin{source}
+\begin{verbatim}
+shared fn power(i: i8, q: i8)
+    -> int[0..=32768] {
+    let p = i * i + q * q;
+    assert p >= 0;
+    return p;
+}
+
+fn windows(xs: [i8; 15], ys: [i8; 15])
+    -> [int[0..=262144]; 8] {
+    return map k in 0..8 {
+        sum j in k..(k + 8) {
+            power(xs[j], ys[j])
+        }
+    };
+}
+
+entry windows every 1ms deadline 526us
+    fallback [0; 8];
+\end{verbatim}
+\end{source}
+
+The power of the pair $(-128,-128)$ is $32{,}768$. A signed sixteen-bit result would exclude this input. The two declared result ranges include the largest term and the largest eight-term sum. The loop bounds give $0\leq j\leq14$. The code has 64 uses of \code{power} on fifteen distinct pairs. Each occurrence of the assertion remains a separate obligation.
+
+The modifier \code{shared} permits the compiler to reuse values within one expanded invocation. A shared definition can update local variables, call pure helpers and include assertions. It cannot own persistent cells or advance an instance through \code{step}. A private helper can serve two public functions. Two imports of the same export refer to the same declaration. Section~\ref{sec:reuseproof} gives the rule. No value persists between releases as a result of this annotation.
+
+Consider a second computation on four complex samples. Let $p_k=x_k^2+y_k^2$, $E=\sum_{k=0}^3 p_k$ and $P=\max_{k<4} p_k$. A detector returns $E$, $P$ and the bit $2P>E$. Separate functions compute the sum and maximum, both using the same private helper. Its caller promises that the bit agrees with the returned fields. That promise alone would permit the constant result $(0,0,\mathrm{false})$.
+
+We check a second specification that defines each field from the input components. It also requires an empty list of state writes. The theorem \code{Pulse.exact\_source} connects this specification to the source for every tuple of eight signed bytes. Combining \code{Pulse.burst} with \code{Pulse.unique} gives
+\[
+  2P>E \ \Longleftrightarrow\
+  \exists!\,k\in\{0,1,2,3\},\quad 2p_k>E .
+\]
+An index attaining the maximum witnesses existence. Two different witnesses would contribute more than the entire sum, contradicting nonnegativity of the other terms. A tie at one half gives a false bit.
+
 \subsection{Budgets and release disciplines}
 
-The optional \code{budget} on a function limits the number of expanded register operations, including checks. A time budget requires additional information about the target. An entry without an arrival clause bounds one call. The clause \code{every 1ms} specifies periodic releases. The clause \code{sporadic 1ms} requires adjacent releases of that handler to be at least one millisecond apart, with no upper bound on the gap. A \code{fresh} clause optionally restricts the age of the sampled arguments at handoff. Its default is the relative deadline. For periodic and sporadic entries the deadline cannot exceed the given interval.
+The optional \code{budget} on a function limits the number of retained register instructions charged to a call, including checks and work in its callees. A use of an earlier result incurs no second charge for the calculation. A time budget requires additional information about the target. An entry without an arrival clause bounds one call. The clause \code{every 1ms} specifies periodic releases. The clause \code{sporadic 1ms} requires adjacent releases of that handler to be at least one millisecond apart, with no upper bound on the gap. A \code{fresh} clause optionally restricts the age of the sampled arguments at handoff. Its default is the relative deadline. For periodic and sporadic entries the deadline cannot exceed the given interval.
 
 \section{Explicit I/O and reusable blocks}
 \label{sec:programs}
@@ -813,6 +854,34 @@ Expand the monadic list traversal on the empty list and on a head and tail. A su
 
 Lean checks the equivalence between the traversal and this step relation, the shape, the observation rule and refusal of a nonliteral flag in \code{Maps.lean}. The element premise needs its own justification. The 8,192-step expansion limit controls compiler work. The runtime budget counts the resulting instructions, including calls expanded within each position.
 
+\subsection{Validating reuse while retaining diagnostics}
+\label{sec:reuseproof}
+
+After expansion, each register has one definition. The source reader constructs two lists. The reference $U$ assigns one register to every request after ordinary constant pooling. The retained list $V$ assigns registers only to requests that require a new instruction. An assignment $f$ maps each position of $U$ to a position of $V$. Both lists are finite. The current implementation allows at most 1,024 requests and 256 retained instructions in a structured program. The reference can therefore be too large to execute on the register machine.
+
+\paragraph{Choice of candidates}
+The table key comprises a state owner, a concrete definition including size parameters, a guard and the flattened arguments. Keys distinguish a literal from a reference to a prior request. The compiler looks for an identical instruction on the assigned operands within that context. Operand order matters. Reversing two arguments can prevent reuse even for multiplication. Constants, Boolean inversion, binary operations and selection are eligible. Inputs, state reads, explicit checks and writes always retain their own instructions. A separate context for each state instance keeps sibling computations independent. The table exists only during expansion.
+
+\paragraph{Checking the assignment}
+Let $n$ and $m$ count the consumed prefixes of $U$ and $V$. For $u_n$, rename its operand references by the assignment of the first $n$ requests, obtaining $t$. Both instructions must refer strictly backwards in their respective prefixes. The checker accepts exactly two steps.
+\begin{enumerate}
+\item If $f(n)=m$, consume the next instruction of $V$, which must equal $t$, and advance both counters.
+\item Otherwise $t$ must be eligible, and some previously consumed instruction $v_{f(n)}$ must equal $t$. Advance only $n$.
+\end{enumerate}
+Both lists and the assignment must end together. The checker needs the earlier instruction and the equality of its operands. It need not prove that the lookup policy found all possible repetitions. The library proof separately checks the actual ordered assignments against the independent source expansion.
+
+\begin{theorem}[Observable effects of sharing]
+\label{thm:reuse}
+If the assignment passes validation, $U$ and $V$ have equivalent initialization predicates, input domains and safety obligations. They have identical ordered return and state assignments on every argument and state. Either both have no failed obligation or the first failure at $i$ in $U$ corresponds to the first failure at $f(i)$ in $V$. From any common initial state their successful finite calls have the same returns and final state.
+\end{theorem}
+\begin{IEEEproof}
+After each prefix relate the value of every earlier request $k<n$ to that of register $f(k)<m$. For a fresh instruction the relation gives equality of operand values. Its result, precondition, promised property and any destination agree after renaming. Extending the register file leaves earlier reads unchanged. For a repeat, the earlier retained instruction still has the same operands. The instruction has no explicit write or admission test. Any arithmetic obligation, such as a nonzero divisor, has already succeeded if the preceding prefix has no failure. Otherwise the earlier failure determines the diagnostic. Thus a repeat cannot introduce the first failed obligation. Induction on the remaining requests gives the one-call claims. Induction on the sequence of committed calls gives the history claim.
+\end{IEEEproof}
+
+In the \code{ClockwingSharing} namespace, the Lean theorems \code{sound} and \code{histories} establish these two results. The first-failure statement holds even for a rejected implementation. An assertion can move to a smaller register number. The assignment lets a reader identify the same obligation after that change.
+
+The proof of \code{LibraryProof.sharing} also establishes a nonempty initialized domain and satisfaction of the reference obligations for every expanded definition. For an entry, \code{Origin.sharing} relates that equivalence to the admitted retained program and the decoded guest, including its transfer bounds. A separate reviewer constructs \code{Review.sharing} from supplied source, profile and file bytes. Equivalence of calculations alone does not establish a time bound. The deployed file can have different costs and failure paths from an unshared binary. Neither source positions in an editor nor the human-readable descriptions of instructions enter the register theorem.
+
 \subsection{Source execution and diagnostics}
 
 A second implementation of function execution in Rust works directly on the parsed statements. It evaluates selected branches, returns from calls, iterates through actual ranges and handles transfers without the control values of the expanded program. It represents an absent value without a payload. State is private to each call instance and staged changes survive only a successful outer call.
@@ -959,7 +1028,7 @@ Command & Evidence or diagnostic\\
 
 The compiler assigns each expression a kind and a conservative interval. For integer addition on $[a,b]$ and $[c,d]$, the interval is $[a+c,b+d]$. Multiplication takes the extrema over the four endpoint products. A divisor interval containing zero is rejected. Each intermediate must remain in the signed representation. A destination must contain the inferred range. The explicit Boolean kind prevents arbitrary integers from becoming implicit conditions.
 
-An interval abstraction loses correlations. For example, a variable $z\in[-100,100]$ gives a coarse range $[-200,200]$ for $z-z$. A destination with range $[0,0]$ would reject the expression even though equality is immediate mathematically. Such conservative failures occur before proof search. Even after a guard $z\ne0$, one interval may be unable to represent both remaining components of the range. The checked arithmetic interface handles cases where the direct operator is unavailable.
+An interval abstraction can lose correlations. For example, a variable $z\in[-100,100]$ gives a coarse range $[-200,200]$ for $z-z$. A destination with range $[0,0]$ would reject the expression even though equality is immediate mathematically. This coarse example concerns the explicit task checker. The structured proof procedure can recover selected correlations on register operands. It proves that subtracting a register from itself gives zero and that squaring one register gives a nonnegative result. The latter rule is invalid for distinct registers that merely share an interval. An overflowing square still fails the range obligation. The procedure can discharge the consequences of its intervals and leave the remaining claims for symbolic proof. Even after a guard $z\ne0$, one interval may be unable to represent both remaining components of the range. The checked arithmetic interface handles cases where the direct operator is unavailable.
 
 \subsection{Declared domains and reachability}
 
@@ -1744,6 +1813,31 @@ The supplemental proof first shows $V(x+b)=V(x)$ for a uniform shift $b$ by indu
 
 We changed the client to report zero variation whenever the first two samples agree. The new implementation satisfies the written contracts and passes nine original checks. A separate theorem shows that it fails the application requirement at $[1,1,2]$, where the variation is one. This is now a tenth test. The changed entry also fails independently on time. At length three it requires 87 instructions and a response bound of 204\us{} against 200\us{}. The original lengths two, three and four give 55, 83 and 111 instructions, hence 140, 196 and 252\us{} under the same profile. Length four is functionally correct but fails that deadline.
 
+\subsection{Which calls benefit from sharing?}
+\label{sec:sharestudy}
+
+We asked three questions. Does the transformation preserve values and failures? Which changes in calling context prevent reuse? Does reducing the instruction count change a deadline decision? We used eight expressions covering arithmetic, absolute distance, selection, signed division and clipping. For each expression we generated the eleven paired contexts in Fig.~\ref{fig:sharing}. Within a pair only the modifier \code{shared} changed. We enumerated $x,y\in\{-2,-1,0,1,2\}$ and both values of a Boolean guard. An assertion in the helper exposed errors in branch handling. A second assertion after the calls tested the location of later failures.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/language-sharing.pdf}
+\caption{Eight pairs per calling pattern. Bars sum the reduction in register instructions. New counts programs that first meet an 80\us{} deadline after sharing. Moved counts failing inputs whose first failure has a different register number. Nesting saves the most instructions here but leaves every bound above the deadline.}
+\label{fig:sharing}
+\end{figure}
+
+For each of 88 pairs, an independent reader compared the original requests of the marked definition with the ordinary program. It checked the assignment and the first failure on 50 inputs. Of the 4,400 paired inputs, 392 failed an assertion. The first failing register changed in 176 cases. Every changed position agreed with the assignment. The native and browser evaluators agreed with a separate oracle on 8,016 successful calls and both rejected the other 784.
+
+We ran the 176 guests at the deadline, one microsecond before it, one microsecond after it and with invalid input. The experiment used $D=1{,}000$\us{} so that both variants could run. In the stateful case the oracle tracked previous values and reset them on a fault. The 35,200 calls produced 16,032 normal results, 8,800 invalid inputs, 2,352 assertion faults and 8,016 late completions. A failed assertion takes precedence over late publication. All return bytes and status codes matched the expectations. The independent reader reproduced the binaries. These are finite evaluations. They do not establish that the generated examples satisfy their assertions. The experiment deliberately includes violations.
+
+Across these programs the transformation reduced 2,722 requests to 2,373 instructions. In 48 pairs the shared program was smaller. The other 40 pairs had identical guest bytes. A repeated literal argument can be reused. Changing it from one to two in the second call prevented reuse between calls, but saved one load in each second call because its assertion also uses two. Distinct guards, instances and size specializations prevented the other attempted reuses shown in the figure.
+
+For the supplied local profile the response bound in microseconds is $30+2N$ for $N$ retained instructions. We checked each program at that bound and one microsecond below it. All passed the timing test at equality and all failed just below. In a separate comparison at 80\us{} the condition becomes $N\leq25$. The number of programs meeting the timing condition rose from 20 to 40. Counting savings alone gives a poor predictor of this change. The nested programs save 81 instructions in aggregate without crossing the threshold. In the group with changed literals a total saving of eight instructions changes two decisions.
+
+\paragraph{The detector and the sliding windows}
+For the programs of Section~\ref{sec:power} we also checked proofs in the Lean kernel. The detector retains 58 of 82 instructions, including all eight assertions. With its deadline of 146\us{}, sharing changes the bound from 194\us{} to exactly 146\us{}. The larger program requests 542 instructions, above the executable limit. Each of the 49 repeated evaluations saves six instructions. Its 248 retained instructions include all 64 assertions. The bound is 526\us{}, again exactly the deadline. Neither equality case has any margin under this profile.
+
+The direct guests occupy 3,396 and 13,052 bytes respectively. Their matching pairs of entry and completion calls require at most 597 and 2,581 guest instructions in the transfer model. Each reserves one 64\,KiB memory page. The reference register workspace remains 1,280 bytes in each case. The 542-instruction list is an object of the equivalence proof. We do not report an executable of that size or infer a physical speedup from instruction counts.
+
 \subsection{Transfers, faults and retained state}
 
 A separate generator varies two nested loops independently between \code{for} and bounded \code{while}. It assigns three distinct actions to three input symbols from the set consisting of advance, break, return and assertion failure. The fourth symbol falls through. It also varies whether the first conditional has a nonempty alternative. For each of the $4\cdot24\cdot2=192$ configurations we generate a chain of conditionals and a second program using a four-label enumeration and statement \code{match}. The latter reorders labels and combines the constant increments preceding each transfer. Accumulator updates distinguish paths that would otherwise yield the same result. The two families contain 129 to 228 and 113 to 175 instructions respectively. The ranges reflect these specific programs, including the combined additions.
@@ -2062,6 +2156,8 @@ N\'eron et al.~\cite{namescopes} describe scope graphs that represent declaratio
 
 V\'elus proves semantic preservation through a compiler for Lustre~\cite{velus}. Translation validation instead checks results of particular translations~\cite{translation}. Clockwing uses generic proofs for the integer guest lowering, execution and scheduling arguments, together with per-file checks of source elaboration, layout, byte identity and timing inputs. Acceptance of a triple says nothing about an unrelated program just because the same compiler produced it.
 
+The value numbering pass in CompCert operates over extended basic blocks~\cite{compcertcse}. Monniaux and Six describe verified global common subexpression elimination and loop-invariant code motion~\cite{monniaux2021}. Bounded expansion gives Clockwing a simpler setting. An operand always refers to an earlier instruction and a calculation need never be moved across a branch. We check the mapping of failures as well as equality of effects. A user can therefore compare a counterexample with the expanded computation even when the offending register has changed.
+
 Rattle~\cite{rattle} was an explicit design reference. In the reviewed revision, contracts and proofs use AnTT, a predicative Cartesian cubical type theory. The programmer can refer to an intermediate representation and the backend has a behavioral refinement claim with explicit assumptions. The published threat model excludes time and memory consumption. A termination property alone cannot bound the delay until service is supplied or the cost of output publication. Clockwing places these resource obligations in a separate deployment judgment. The programmer can obtain automated arithmetic proofs for common cases and write additional Lean theorems when a stronger statement is required.
 
 Clockwing uses Rust for parsing, diagnostics and the bounded native kernel. Its programmer-facing syntax is deliberately independent of Rust's allocation, concurrency and general control mechanisms. Lean provides a kernel for checking integer, finite-word and inductive arguments across call histories. It also lets a reviewer inspect the definition of a job or add an application-specific theorem. Z3 is useful for model finding and symbolic tests. This division of labor is a design choice. A different proof assistant could establish comparable propositions with a suitable semantics and library. None can infer an unobserved processor supply guarantee from a source program.
@@ -2172,6 +2268,16 @@ python tools/review_system.py --events \
 \end{verbatim}
 \end{source}
 
+For the shared functions, inspect the assignment and check both the external detector specification and the full window program. The last command regenerates the data for Fig.~\ref{fig:sharing} and compares all observations with the recorded digests.
+
+\begin{source}
+\begin{verbatim}
+./clockwing ir projects/pulse/pulse.cw --slots
+python tools/test_sharing.py --kit --full
+node research/sharing.mjs --kit --check
+\end{verbatim}
+\end{source}
+
 For the sliding sum, the first test also checks the proof of the behavior on every byte history, negative cases for the correspondence of the two predicates and changes to the host file. The second command replays Table~\ref{tab:inv}.
 
 \begin{source}
@@ -2232,7 +2338,7 @@ The replay study uses the packaged command line and browser compiler. The separa
 
 \section{Conclusion}
 
-A programmer can write and verify a Clockwing function before deciding how it will be released. Checking that a program meets its specification leaves open which other answers the specification permits. A violation in an arbitrary declared state may have no corresponding run. When one exists, a checked sequence can preserve the evidence through diagnosis and repair. An invariant can exclude unreachable contexts once its initialization and preservation have been established. The corresponding guest theorem refers to the published storage after each prefix of host calls. A history clause constrains how far into the past a return may depend on arguments. Translating that count into a sample age requires the release and communication model. Deployment adds a different obligation. Every required response, including a fallback, must reach its stated endpoint on time. For two restricted scheduling disciplines we connect that claim to particular source and guest files under explicit execution and service assumptions. In a mixed queue, known release phases can reduce interference, while dispatch alone can refute a deadline guarantee. The one-nanosecond counterexample shows how a missing fault path can change the conclusion. Justifying these assumptions for an actual host and device path remains the central engineering task in a physical deployment.
+A programmer can write and verify a Clockwing function before deciding how it will be released. Checking that a program meets its specification leaves open which other answers the specification permits. A violation in an arbitrary declared state may have no corresponding run. When one exists, a checked sequence can preserve the evidence through diagnosis and repair. An invariant can exclude unreachable contexts once its initialization and preservation have been established. A checked instruction assignment can retain the same first failing obligation even when its register changes. The corresponding guest theorem refers to the published storage after each prefix of host calls. A history clause constrains how far into the past a return may depend on arguments. Translating that count into a sample age requires the release and communication model. Deployment adds a different obligation. Every required response, including a fallback, must reach its stated endpoint on time. For two restricted scheduling disciplines we connect that claim to particular source and guest files under explicit execution and service assumptions. In a mixed queue, known release phases can reduce interference, while dispatch alone can refute a deadline guarantee. The one-nanosecond counterexample shows how a missing fault path can change the conclusion. Justifying these assumptions for an actual host and device path remains the central engineering task in a physical deployment.
 
 \section*{Availability and disclosure}
 The language guide and workbench are at \url{https://ox24.github.io/clockwing/}. The source and release archives are at \url{https://github.com/Ox24/clockwing}. This independent preprint has not been peer reviewed. OpenAI Codex assisted with research, design, implementation, proofs, experiments, figures and writing. No safety certification is claimed.

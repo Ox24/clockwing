@@ -33,6 +33,12 @@ An application may transform a buffer, search a set of ready jobs, decode an eve
 
 A function import controls which implementation an ordinary call can use. Rattle also has [imports for proof terms](https://github.com/anthropics/rattle/blob/main/rattle/docs/REFERENCE.md). These are separate design questions. The Clockwing [interface proof](../proofs/Interfaces.lean) connects a visible name to a source declaration. Functional correctness and timing still require separate evidence about what the selected code does.
 
+## Sharing and proof obligations
+
+[CompCert](https://compcert.org/doc/html/compcert.backend.CSE.html) uses value numbering over extended basic blocks. [Monniaux and Six](https://doi.org/10.1145/3461648.3463850) describe verified global common subexpression elimination and loop-invariant code motion. Clockwing has a smaller problem after bounded expansion. Every operand already refers to an earlier instruction. Reusing an earlier result does not move an operation across a branch or require a runtime lookup.
+
+A failure location is observable in a Clockwing counterexample. We therefore check two outputs of compilation, the retained instructions and their [assignment to original requests](sharing.md). An equivalence proof covers the first failed obligation even on an execution that violates the specification. A successful timing check on the smaller image remains separate from the proof that a particular binary and profile meet the deployment contract.
+
 ## Comparing implementation strategies
 
 | Design | Expressing an algorithm | Establishing a bound | Cost of review |

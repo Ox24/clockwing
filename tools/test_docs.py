@@ -52,7 +52,7 @@ class Examples(unittest.TestCase):
                 blocks=re.findall(r"^\x60{3}clockwing\n([^\x60]+?)\n\x60{3}",
                                   doc.read_text(encoding="utf-8"),re.M)
                 for source in blocks:
-                    if not re.search(r"^fn ",source,re.M):
+                    if not re.search(r"^(?:shared )?fn ",source,re.M):
                         continue
                     with self.subTest(doc=doc.name, source=source[:60]):
                         demo.write_bytes((source+"\n").encode())
@@ -199,8 +199,8 @@ class Examples(unittest.TestCase):
         def tokens(s):
             s = re.sub(r"//[^\n]*", "", s)
             return re.findall(r"\w+|\.\.=|==|<=|>=|!=|->|=>|\|\||&&|\.\.|\S", s)
-        sources = [p for p in parts if re.search(r"^fn ", p, re.M)]
-        self.assertEqual(len(sources), 14)
+        sources = [p for p in parts if re.search(r"^(?:shared )?fn ", p, re.M)]
+        self.assertEqual(len(sources), 15)
         signatures = next(p for p in sources if p.startswith("fn offsets[")).split("\n\n")
         master_spans = (ROOT/"programs/segments.cw").read_text(encoding="utf-8")
         original = [line for line in master_spans.splitlines() if line.startswith("fn ")]
@@ -218,12 +218,14 @@ class Examples(unittest.TestCase):
             for name, cue in (("maximum","fn maximum("), ("motion","fn motion("), ("search","fn find("),
                               ("prefix","fn prefix("), ("center","fn center["), ("credit","fn transfer("),
                               ("transpose","fn transpose["), ("edit","fn edit("),
-                              ("rolling","fn rolling["), ("difference","fn difference(sample: u8")):
+                              ("rolling","fn rolling["), ("windows","fn windows("),
+                              ("difference","fn difference(sample: u8")):
                 with self.subTest(program=name):
                     sample = next(p for p in sources if cue in p)
                     if name == "credit":
                         sample = next(p for p in sources if "fn change(" in p)+"\n"+sample
-                    folder = {"difference":"projects/trend","rolling":"projects/rolling"}.get(name,"programs")
+                    folder = {"difference":"projects/trend","rolling":"projects/rolling",
+                              "windows":"projects/pulse"}.get(name,"programs")
                     master = ROOT/folder/(name+".cw")
                     self.assertEqual(tokens(sample), tokens(master.read_text(encoding="utf-8")))
                     path = Path(work)/(name+".cw")
@@ -523,8 +525,8 @@ class Examples(unittest.TestCase):
             if marker == "listing":
                 for doc in ("README.md","docs/history.md","docs/functions.md"):
                     self.assertIn(original,read(doc))
-        self.assertEqual(manuscript.count(r"\includegraphics"),9)
-        self.assertIn("nine vector figures",read("paper/README.md"))
+        self.assertEqual(manuscript.count(r"\includegraphics"),10)
+        self.assertIn("ten vector figures",read("paper/README.md"))
 
     def test_state_invariants(self):
         def read(name):
@@ -555,6 +557,45 @@ class Examples(unittest.TestCase):
         self.assertIn("invariants.html",read("site/roadmap.html"))
         self.assertIn("theorem protected_file",read("proofs/Clockwing/GuestState.lean"))
         self.assertIn("theorem certified",read("proofs/Invariants.lean"))
+
+    def test_pure_sharing(self):
+        def read(name):
+            return (ROOT / name).read_text(encoding="utf-8")
+        data = json.loads(read("research/results/sharing.json"))
+        rows = data["rows"]
+        self.assertEqual(len(rows), data["pairs"])
+        self.assertEqual(len({(r["kind"],r["key"]) for r in rows}),data["pairs"])
+        self.assertEqual(data["byte_comparisons"],2*len(rows))
+        self.assertEqual(sum(r["shifted"] for r in rows),data["shifted_first_failures"])
+        self.assertEqual(sum(r["faults"] for r in rows)*2,data["rejected"])
+        self.assertEqual(sum(r["old"]>r["retained"] for r in rows),data["smaller"])
+        self.assertEqual(sum(r["old_sha256"]==r["new_sha256"] for r in rows),data["unchanged_guests"])
+        self.assertEqual(sum(data[k] for k in ("normal","assertion","late","invalid")),data["timed"])
+        for i,k in enumerate(("old","retained")):
+            self.assertEqual(sum(30+2*r[k]<=80 for r in rows),data["admitted_at_80us"][i])
+        for doc in ("README.md","docs/sharing.md","docs/roadmap.md","site/roadmap.html",
+                    "paper/language.tex","research/README.md"):
+            for key in ("pairs","timed"):
+                self.assertIn(f"{data[key]:,}",read(doc), doc)
+        for doc in ("docs/sharing.md","paper/language.tex","research/README.md"):
+            for cmd in ("node research/sharing.mjs --kit --check","python tools/test_sharing.py --kit --full"):
+                self.assertIn(cmd,read(doc))
+            self.assertIn(f'{data["shifted_first_failures"]:,}',read(doc))
+        for name in ("pulse","windows"):
+            self.assertIn(read(f"projects/pulse/{name}.cw").strip(),read("docs/sharing.md"))
+        self.assertIn("theorem preserved",read("proofs/Clockwing/GuestSharing.lean"))
+        self.assertIn("theorem histories",read("proofs/Sharing.lean"))
+        self.assertIn("theorem exact_source",read("projects/pulse/Meaning.lean.inc"))
+        home = read("site/index.html")
+        shown = re.search(r'<pre [^>]*id="shared-source"[^>]*>(.*?)</pre>',home,re.S)[1]
+        self.assertEqual(unescape(shown).strip(),read("projects/pulse/pulse.cw").split("\nimport ")[0].strip())
+        self.assertIn("editor.html?example=pulse&amp;panel=ir",home)
+        table = subprocess.run([CLI,"ir","projects/pulse/pulse.cw","--slots"],cwd=ROOT,
+                               check=True,timeout=60,capture_output=True).stdout.splitlines()
+        self.assertEqual(len(table),83)
+        self.assertEqual(table[40].split(b"\t")[:6],[b"39",b"8",b"8",b"3",b"14",b"Frames.power"])
+        self.assertEqual(len({line.split(b"\t")[1] for line in table[1:]}),58)
+        self.assertTrue((ROOT/"paper/figures/language-sharing.pdf").read_bytes().startswith(b"%PDF-"))
 
     def test_release_and_roadmap(self):
         def read(name):

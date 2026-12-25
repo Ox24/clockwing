@@ -264,6 +264,69 @@ def arrivals(programs):
     f.c.save()
 
 
+def sharing():
+    from itertools import product
+    data = load("sharing")
+    rows = data["rows"]
+    patterns = [
+        ("nested", "Nested condition"),
+        ("literal", "Same literal"),
+        ("repeated", "Same arguments"),
+        ("paths", "Two wrappers"),
+        ("aliases", "Two import names"),
+        ("changed", "Different literals"),
+        ("exchanged", "Reversed arguments"),
+        ("separated", "Opposite guards"),
+        ("different", "Distinct definitions"),
+        ("sizes", "Distinct sizes"),
+        ("instances", "Distinct instances"),
+    ]
+    kinds = ("gain","product","energy","distance","nearest","mean","clip","mix")
+    assert set(product(kinds,dict(patterns))) == {(r["kind"],r["key"]) for r in rows}
+    assert data["pairs"] == len(rows) == 88 and data["programs"] == 2*len(rows)
+    assert data["byte_comparisons"] == data["programs"]
+    assert all(r["old"] >= r["retained"] and r["faults"] >= r["shifted"] >= 0 for r in rows)
+    # Derive the condition independently of the compiler report.
+    def admits(r,side):
+        return 10 + 10 + 2*r[side] + 10 <= 80
+    counts = [sum(admits(r,side) for r in rows) for side in ("old","retained")]
+    assert counts == data["admitted_at_80us"] == [20,40]
+    assert data["newly_admitted"] == counts[1]-counts[0]
+    assert all((r["old"] == r["retained"]) == (r["old_sha256"] == r["new_sha256"]) for r in rows)
+    assert data["unchanged_guests"] == sum(r["old"] == r["retained"] for r in rows)
+    assert sum(r["old"] for r in rows) == data["ordinary_sum"]
+    assert sum(r["retained"] for r in rows) == data["retained_sum"]
+    assert sum(r["shifted"] for r in rows) == data["shifted_first_failures"]
+    assert 2*sum(r["faults"] for r in rows) == data["rejected"]
+    f.setup("language-sharing",212)
+    f.text(0,200,"Call pattern",bold=True)
+    f.text(138,200,"Instructions saved","mid",ink,True)
+    f.text(204,200,"New","mid",ink,True)
+    f.text(247,200,"Moved","end",ink,True)
+    f.line(0,194,252,194)
+    f.line(94,18,94,189)
+    for i,(key,label) in enumerate(patterns):
+        group = [r for r in rows if r["key"] == key]
+        saved = sum(r["old"] - r["retained"] for r in group)
+        gained = sum(admits(r,"retained") and not admits(r,"old") for r in group)
+        shifted = sum(r["shifted"] for r in group)
+        y = 181 - 15.5*i
+        f.text(0,y,label)
+        if saved:
+            f.box(94,y-.5,saved*.9,6.6,green)
+        f.text(98+saved*.9,y,saved,color=ink if saved else muted)
+        f.text(204,y,gained,"mid",rust if gained else muted,bool(gained))
+        f.text(247,y,shifted,"end",ink if shifted else muted)
+        if i==5:
+            f.line(0,y-5.5,252,y-5.5)
+    f.line(0,17,252,17)
+    f.text(0,4,"All 88 pairs",bold=True)
+    f.text(138,4,data["ordinary_sum"]-data["retained_sum"],"mid",green,True)
+    f.text(204,4,data["newly_admitted"],"mid",rust,True)
+    f.text(247,4,data["shifted_first_failures"],"end",ink,True)
+    f.c.save()
+
+
 def invariants():
     from itertools import product
     import re
@@ -603,6 +666,8 @@ if __name__=="__main__":
     mixed(programs)
     history()
     invariants()
+    sharing()
+    print("88 paired programs and admission differences checked")
     print("2,916 invariant classifications and first exit depths checked")
     print("Both history witnesses matched the three program, profile and guest identities")
     print("894 mixed admissions and 106 unresolved placements checked against the calendar")

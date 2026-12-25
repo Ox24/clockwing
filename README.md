@@ -175,6 +175,29 @@ clockwing mixed events/overload.cws --witness events/tie.txt --verify
 
 The first command proves the three deadlines for every legal arrival order under the supplied assumptions. The second proves **a deadline miss** in a different deployment. In that case the event and periodic job each pass their local checks. Dispatch alone can force the periodic job to start 2 ns after its deadline. [Inspect both proofs](https://ox24.github.io/clockwing/mixed.html) and [reverse the tie](https://ox24.github.io/clockwing/mixed.html?case=miss) to see why a refused upper bound and a concrete miss are different.
 
+## Share a pure calculation
+
+A helper can be used by several parts of the same program. In the [pulse detector](projects/pulse/pulse.cw), two consumers need the same power samples.
+
+```clockwing
+shared fn power(i: i8, q: i8) -> int[0..=32768] {
+    let p = i * i + q * q;
+    assert p >= 0;
+    return p;
+}
+```
+
+The compiler reuses a value only when the guard, inputs, concrete function and state owner match. Every assertion still runs. [Open View IR](https://ox24.github.io/clockwing/editor.html?example=pulse&panel=ir) to follow request 39 to its earlier calculation at register 8. The proof checks the entire assignment against a separate expansion of the source.
+
+```sh
+./clockwing ir projects/pulse/pulse.cw --slots
+./clockwing verify projects/pulse/pulse.cw
+./clockwing verify projects/pulse/pulse.cw profiles/local.host --emit checked-pulse
+python tools/review.py projects/pulse/pulse.cw profiles/local.host checked-pulse/program.wasm
+```
+
+With [the example host](profiles/local.host), the response bound drops from 194 to 146 µs. A 146 µs deadline is admitted with no margin. A 145 µs deadline is refused. The [sliding-window example](projects/pulse/windows.cw) requests 542 operations, retains 248 and executes all 64 assertions. See the [semantics and independent checks](docs/sharing.md).
+
 ## Prove a state invariant
 
 ```clockwing
@@ -247,7 +270,9 @@ Read the [design rationale](docs/models.md), [implementation limits](docs/functi
 
 ## Development roadmap
 
-**[Clockwing 0.8.6](https://github.com/Ox24/clockwing/releases/tag/v0.8.6)** adds [state invariants](docs/invariants.md) and a [proof about the decoded WebAssembly guest](proofs/Clockwing/GuestState.lean). A [finite study of 2,916 programs](research/results/invariants.json) distinguishes 1,098 inductive predicates, 1,728 reachable failures and 90 predicates that required strengthening for induction.
+**[Clockwing 0.8.7](https://github.com/Ox24/clockwing/releases/tag/v0.8.7)** adds `shared fn` and a [proof of register reuse](proofs/Sharing.lean). In [88 program pairs](research/results/sharing.json), 48 programs used fewer instructions and 40 produced identical guests. All 35,200 simulated calls agreed on results and fault codes. Under illustrative prices, 40 programs met an 80 µs deadline after sharing, up from 20.
+
+The [0.8.6 release](https://github.com/Ox24/clockwing/releases/tag/v0.8.6) adds [state invariants](docs/invariants.md) and a [proof about the decoded WebAssembly guest](proofs/Clockwing/GuestState.lean). A [finite study of 2,916 programs](research/results/invariants.json) distinguishes 1,098 inductive predicates, 1,728 reachable failures and 90 predicates that required strengthening for induction.
 
 The [0.8.5 release](https://github.com/Ox24/clockwing/releases/tag/v0.8.5) adds source-level history contracts and a trace of sample origins across communication links. In the [finite-state study](research/results/retention.json), 1,029 of 1,050 true claims passed. The checker refused 21 valid claims and accepted no false claim among 2,187 declarations. The [loss and recovery study](research/results/lineage.json) compared 73,450 jobs across 522 traces.
 
@@ -255,12 +280,12 @@ The [0.8.4 release](https://github.com/Ox24/clockwing/releases/tag/v0.8.4) combi
 
 The [0.8.3 module study](research/results/modules.json) compared 256 stateful programs with their flat equivalents. Every pair produced identical WebAssembly. Swapping the two imports changed the answers in all 240 pairs where the functions differed.
 
-Clockwing supports typed functions, multi-file projects, contracts and deadline checks. The current backend expands bounded calls and loops. A structured program can use at most 256 instructions and 16 persistent scalar cells. Host memory, scheduling and I/O still need target-specific evidence.
+Clockwing supports typed functions, multi-file projects, contracts and deadline checks. The current backend expands bounded calls and loops. A structured program can use at most 1,024 requests, 256 retained instructions and 16 persistent scalar cells. Host memory, scheduling and I/O still need target-specific evidence.
 
 | Stage | Work |
 |---|---|
-| Next · 0.8.7 | Share repeated pure computations in larger functions and prove that the transformation preserves the program’s behavior. |
-| Planned | Reuse library proofs, specify recovery after message loss and improve the analysis of related state cells. |
+| Next · 0.8.8 | Reuse checked proofs for unchanged library functions. Verify each new caller, deployment and guest independently. |
+| Planned | Specify recovery after message loss, improve the analysis of related state cells and collect timing evidence on a documented target. |
 | Open research | Justify execution costs on a specific machine, compose timing across devices and verify larger programs without expanding every call. |
 
 Small compatible changes ship as patches when the implementation, proof checks, examples, paper and tools agree. Each release records the tested revision, downloads and checksums. See the [support matrix and release cycle](https://ox24.github.io/clockwing/roadmap.html), [acceptance checklist and upgrade notes](docs/roadmap.md) and [release history](https://github.com/Ox24/clockwing/releases).

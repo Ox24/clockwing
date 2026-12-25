@@ -75,6 +75,10 @@ The report lists each name, operation count and number of private state cells. `
 
 The independent reviewers use Lake to build local proof modules and locate the project's Lean toolchain. Each review then runs Lean directly with those modules and the standard library. The time limit applies to that proof process. A timeout is inconclusive, and never establishes a counterexample or a successful proof. Checking time on the development machine is separate from application timing.
 
+## Check a register assignment
+
+Use `clockwing ir projects/pulse/pulse.cw --slots` to list each request, its register and the earliest request that computed it. `clockwing verify projects/pulse/pulse.cw` checks all the numbers through `LibraryProof.slots` and the meaning of the assignment through `LibraryProof.sharing`. For an independent check run `python tools/review_library.py projects/pulse/pulse.cw --json`. The `slots` list for `detect` has 82 elements and 58 distinct values. The [equivalence proof](sharing.md#what-lean-establishes) covers initial values, admitted inputs, ordered writes, successful histories and the first violated promise. The deployment proof checks the assigned program against the actual guest and recalculates its timing bound.
+
 ## Check a state invariant
 
 [State invariants](invariants.md) express relations between persisted values. They are checked on the actual initial values. Verification also requires a feasible call from initialization, a proof of preservation on every admissible transition and agreement between the two occurrences of each predicate.
