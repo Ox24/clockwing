@@ -87,7 +87,15 @@ def functions():
     }
     programs = runs["programs"]
     assert set(programs) == set(labels)
-    assert (readers["accepted"], readers["rejected"]) == (229, 282)
+    # The corpus grows as the grammar changes. Recount each outcome and
+    # compare the paper with those records, without a second numeric fixture.
+    accepted = sum(row["result"].startswith("accept ") for row in readers["cases"])
+    rejected = sum(row["result"] == "reject" for row in readers["cases"])
+    assert (readers["accepted"], readers["rejected"]) == (accepted, rejected)
+    assert accepted + rejected == len(readers["cases"])
+    sentence = (f"{accepted + rejected} labeled cases, including {accepted} accepted "
+                f"and {rejected} required rejections")
+    assert sentence in (ROOT/"paper/language.tex").read_text(encoding="utf-8")
     variants = load("variants")
     orders = {",".join(p) for p in permutations(("Flag","Pair","Blank"))}
     samples = variants["samples"]

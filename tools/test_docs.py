@@ -369,6 +369,16 @@ class Examples(unittest.TestCase):
                 self.assertEqual((Path(work)/(example+"visible.wasm")).read_bytes(),
                                  (Path(work)/(example+"actual.wasm")).read_bytes(),example)
 
+    def test_independent_reader_counts(self):
+        data = json.loads((ROOT/"research/results/frontends.json").read_bytes())
+        accepted = sum(x["result"].startswith("accept ") for x in data["cases"])
+        rejected = sum(x["result"] == "reject" for x in data["cases"])
+        self.assertEqual((data["accepted"], data["rejected"]), (accepted, rejected))
+        self.assertEqual(accepted + rejected, len(data["cases"]))
+        text = (ROOT/"paper/language.tex").read_text(encoding="utf-8")
+        self.assertIn(f"{accepted + rejected} labeled cases, including {accepted} accepted "
+                      f"and {rejected} required rejections", text)
+
     def test_program_totals(self):
         paper=(ROOT/"paper/language.tex").read_text(encoding="utf-8")
         data=json.loads((ROOT/"research/results/programs.json").read_bytes())
