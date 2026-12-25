@@ -75,6 +75,23 @@ fn project(mode: u32, text: &str) -> Check<String> {
     Ok(output)
 }
 
+// A failed exploration always returns an error. When replay succeeds the
+// optional second field is a complete .cwt file. Neither source nor
+// diagnostics may contain a zero byte in the editor protocol.
+fn explore_case(
+    source: &str,
+    name: &str,
+    project: Option<&crate::project::Project>,
+) -> Check<String> {
+    crate::contract::examine_with(source, name, crate::contract::MAX_CASES, |failure| {
+        let (why, case) = failure.reproduce(project);
+        match case {
+            Some(case) => format!("{why}\0{}", case.suite),
+            None => why,
+        }
+    })
+}
+
 // Ordered source units. Only names explicitly supplied by the editor exist.
 fn sources(mode: u32, text: &str) -> Check<String> {
     use crate::project::{Claim, Project};
@@ -99,6 +116,9 @@ fn sources(mode: u32, text: &str) -> Check<String> {
     if mode == 37 {
         return Ok(source.to_string());
     }
+    if mode == 49 {
+        return explore_case(source, config, Some(&project)).map_err(|why| project.locate(why));
+    }
     let program = compile(source)?;
     let host = Profile::parse(config)?;
     let module = wasm(&program, &host)?;
@@ -108,7 +128,7 @@ fn sources(mode: u32, text: &str) -> Check<String> {
 
 fn execute(mode: u32, source: &[u8], metrics: &mut Vec<i64>) -> Check<String> {
     let s = std::str::from_utf8(source).map_err(|_| "invalid UTF-8")?;
-    if matches!(mode, 37 | 38) {
+    if matches!(mode, 37 | 38 | 49) {
         return sources(mode, s);
     }
     if matches!(mode, 26 | 27 | 33..=35) {
@@ -116,6 +136,16 @@ fn execute(mode: u32, source: &[u8], metrics: &mut Vec<i64>) -> Check<String> {
     }
     let mut parts = s.splitn(4, '\0');
     let source = parts.next().unwrap();
+    if mode == 50 {
+        return append_tests(
+            source,
+            parts.next().unwrap_or(""),
+            parts.next().unwrap_or(""),
+        );
+    }
+    if mode == 48 {
+        return explore_case(source, parts.next().unwrap_or(""), None);
+    }
     if mode == 47 {
         return crate::inspect(source, true);
     }

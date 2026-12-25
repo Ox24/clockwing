@@ -58,6 +58,17 @@ fn axes(p: &Program) -> (Vec<Axis>, Vec<Axis>, Vec<i32>) {
 /// alternative outputs. Unlike reachability this visits even unreachable
 /// old states. Exhausting the budget is an explicit inconclusive result.
 pub fn examine(source: &str, name: &str, limit: usize) -> Check<String> {
+    examine_with(source, name, limit, |v| v.describe(None))
+}
+
+/// Format or save a concrete failure. Timeouts, empty domains and parse
+/// errors never invoke the callback and can never produce a test.
+pub fn examine_with(
+    source: &str,
+    name: &str,
+    limit: usize,
+    report: impl FnOnce(Violation<'_>) -> String,
+) -> Check<String> {
     let definitions = crate::compiler::definitions(source)?;
     let names = || {
         definitions
@@ -98,7 +109,14 @@ pub fn examine(source: &str, name: &str, limit: usize) -> Check<String> {
         }
         trials += 1;
         match evaluate(p, &env, None, &mut result) {
-            Err(pc) => return Err(failure(p, Some(source), &env, pc)),
+            Err(pc) => {
+                return Err(report(Violation {
+                    program: p,
+                    source: Some(source),
+                    context: &env,
+                    pc,
+                }))
+            }
             Ok(true) => allowed += 1,
             Ok(false) => (),
         }

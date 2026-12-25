@@ -4,6 +4,7 @@
 import Clockwing.Events
 import Project
 import Library
+import Counterexample
 import Lean
 
 open Lean Lean.Elab Lean.Elab.Command
@@ -180,5 +181,23 @@ elab "#clockwing_library" : command => do
   literal "listings" (images.map ClockwingFront.Image.code)
   literal "examples" examples.reverse
   logInfo m!"Read {raw.length} source bytes and {images.length} units."
+
+/- The elaborator chooses only a proposed name and slot. The checker
+   independently decodes both buffers again in the kernel. -/
+elab "#clockwing_case" : command => do
+  let raw ← file "CW_SOURCE" 65536
+  let tests ← file "CW_TEST" 65536
+  let some (doc, _) := ClockwingFront.Functions.document raw | throwError "cannot read source"
+  let some [_, _, .body (_ :: command)] := ClockwingFront.Functions.Scan.read tests |
+    throwError "expected one nonempty test"
+  let some (.invoke id _, _) := ClockwingFront.Functions.expr doc.table command |
+    throwError "expected a function call"
+  let some slot := ClockwingCase.inspect raw tests id |
+    throwError "test did not reproduce an admitted final failure"
+  literal "source" raw
+  literal "suite" tests
+  literal "target" id
+  literal "slot" slot
+  logInfo m!"Failure {id} {slot} from {raw.length} source bytes and {tests.length} test bytes."
 
 end ClockwingReview

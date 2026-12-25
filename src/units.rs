@@ -146,7 +146,42 @@ pub(super) fn link(input: &str, output: &str) -> Check<String> {
     ))
 }
 
+pub(super) fn case_path(path: &str) -> Check<&str> {
+    if Path::new(path).extension().is_none_or(|x| x != "cwt") {
+        return Err("supply a new .cwt file after --save-case".into());
+    }
+    Ok(path)
+}
+
 impl Unit {
+    pub(super) fn violation(
+        &self,
+        v: clockwing_lang::contract::Violation<'_>,
+        save: Option<&str>,
+    ) -> String {
+        let project = match self {
+            Self::Single(..) => None,
+            Self::Multiple(_, p) => Some(p),
+        };
+        let Some(path) = save else {
+            return v.describe(project);
+        };
+        let (why, case) = v.reproduce(project);
+        let Some(case) = case else {
+            return why;
+        };
+        // Open only after replay. create_new refuses existing files, including
+        // symlinks. A saved diagnostic never turns the failed check green.
+        match super::deployment::put(Path::new(""), path, case.suite.as_bytes()) {
+            Ok(()) => format!("{why}\nSaved failing test to {}", diagnostic::label(path)),
+            Err(e) => format!("{why}\nCould not save the test · {}", diagnostic::label(&e)),
+        }
+    }
+
+    pub(super) fn feasible(&self, p: &clockwing_lang::Program, save: Option<&str>) -> Check<()> {
+        super::feasible_with(p, Some(self), |v| self.violation(v, save))
+    }
+
     pub(super) fn compile(&self) -> Check<clockwing_lang::Program> {
         clockwing_lang::compile(self).map_err(|why| self.locate(why))
     }

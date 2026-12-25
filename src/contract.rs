@@ -5,18 +5,18 @@ use crate::{core::Op, Check, Program};
 use std::fmt::Write;
 
 mod finite;
-pub use finite::{candidate, cases, examine, explore};
+pub use finite::{candidate, cases, examine, examine_with, explore};
 /// Shared offline and browser bound for a single functional search.
 pub const MAX_CASES: usize = 500_000;
 
 #[cfg(not(target_arch = "wasm32"))]
 mod proof;
 #[cfg(not(target_arch = "wasm32"))]
-pub use proof::library;
+pub use proof::{library, refutation};
 #[cfg(not(target_arch = "wasm32"))]
 mod symbolic;
 #[cfg(not(target_arch = "wasm32"))]
-pub use symbolic::{analyze, counterexample, query};
+pub use symbolic::{analyze, counterexample, counterexample_with, query};
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub enum Scope {
@@ -202,7 +202,7 @@ impl Analysis<'_> {
 /// Re-evaluate the implementation or a complete assignment to its writers.
 /// A failed requirement excludes a context. A false assertion or postcondition
 /// excludes a result. Arithmetic and assignment failures exclude results too.
-fn evaluate(
+pub(crate) fn evaluate(
     p: &Program,
     context: &[i32],
     choice: Option<&[i32]>,
@@ -248,64 +248,134 @@ fn evaluate(
     fail.map_or(Ok(true), Err)
 }
 
-/// Explain one failed operation. This is diagnostic information, never
-/// evidence in place of a proof. In particular a legal previous state
-/// need not be reachable by the deployed program.
-fn failure(p: &Program, source: Option<&str>, context: &[i32], pc: usize) -> String {
-    let line = p.lines[pc];
-    let kind = p
-        .checks
-        .get(&pc)
-        .map(String::as_str)
-        .unwrap_or(match p.code[pc] {
-            Op::Ensure(_) => "postcondition",
-            Op::Assert(_) => "assertion",
-            _ => "arithmetic or destination range",
-        });
-    let mut why = format!("counterexample · {} · line {line} · {kind}", p.name);
-    if let Some(text) = source.and_then(|s| s.lines().nth(line.saturating_sub(1))) {
-        // Suppress terminal control characters in arbitrary comments.
-        let excerpt: String = text
-            .trim()
-            .chars()
-            .filter(|c| !c.is_control())
-            .take(200)
-            .collect();
-        if !excerpt.is_empty() {
-            write!(why, "\n  {excerpt}").unwrap()
+/// A violation obtained from concrete evaluation. The register index, model
+/// and source travel together. Export never reconstructs them from a message.
+pub struct Violation<'a> {
+    program: &'a Program,
+    source: Option<&'a str>,
+    context: &'a [i32],
+    pc: usize,
+}
+
+/// A self-contained test which failed on the exact obligation after a
+/// successful prefix. It makes no claim about the intended return value.
+#[derive(Debug)]
+pub struct Regression {
+    pub suite: String,
+    pub calls: usize,
+    pub last: String,
+    pub searched: usize,
+}
+
+impl Violation<'_> {
+    /// Preserve the inexpensive single-call diagnostic for normal checks.
+    pub fn describe(&self, project: Option<&crate::project::Project>) -> String {
+        self.report(project, false).0
+    }
+
+    /// Search only on request. The text is still a failure diagnostic, even
+    /// if a useful regression has been obtained.
+    pub fn reproduce(
+        &self,
+        project: Option<&crate::project::Project>,
+    ) -> (String, Option<Regression>) {
+        self.report(project, true)
+    }
+
+    fn report(
+        &self,
+        project: Option<&crate::project::Project>,
+        search: bool,
+    ) -> (String, Option<Regression>) {
+        let Self {
+            program: p,
+            source,
+            context,
+            pc,
+        } = *self;
+        let line = p.lines[pc];
+        let kind = p
+            .checks
+            .get(&pc)
+            .map(String::as_str)
+            .unwrap_or(match p.code[pc] {
+                Op::Ensure(_) => "postcondition",
+                Op::Assert(_) => "assertion",
+                _ => "arithmetic or destination range",
+            });
+        let location = |n: usize| {
+            project.and_then(|proj| proj.location(n)).map_or_else(
+                || format!("line {n}"),
+                |(file, _, row)| format!("{file}:{row}"),
+            )
+        };
+        // Keep the first linked row for the command-line diagnostic renderer.
+        let mut why = format!(
+            "counterexample · {} · line {line} · {kind} · slot {pc}",
+            p.name
+        );
+        if let Some(text) = source.and_then(|s| s.lines().nth(line.saturating_sub(1))) {
+            let excerpt: String = text
+                .trim()
+                .chars()
+                .filter(|c| !c.is_control())
+                .take(200)
+                .collect();
+            if !excerpt.is_empty() {
+                write!(why, "\n  {excerpt}").unwrap()
+            }
         }
-    }
-    for call in p
-        .functions
-        .iter()
-        .skip(1)
-        .rev()
-        .filter(|f| (f.start..f.end).contains(&pc))
-    {
-        write!(why, "\n  called {} on line {}", call.name, call.line).unwrap();
-    }
-    if let Some(call) = p.owner(pc) {
-        write!(why, "\n  instance {}", call.path).unwrap();
-    }
-    let prior = seeded(p, context);
-    if prior {
-        let call = source
-            .filter(|_| !p.functions.is_empty())
-            .and_then(|s| crate::compiler::failing_call(s, p, context));
-        if let Some(expr) = call {
-            write!(why, "\nReproduce from initialization with {expr}").unwrap()
-        } else {
-            write!(why, "\nAt initialization · {}", row(p, context, true)).unwrap()
+        let mut origin = format!("{} · {kind} at {} · slot {pc}", p.name, location(line));
+        for call in p
+            .functions
+            .iter()
+            .skip(1)
+            .rev()
+            .filter(|f| (f.start..f.end).contains(&pc))
+        {
+            let at = location(call.line);
+            write!(why, "\n  called {} on {at}", call.name).unwrap();
+            write!(origin, "\n// Called {} at {at}", call.name).unwrap();
         }
-    } else {
-        write!(
-            why,
-            "\nConditions · {}\nThe previous state is in range. Reachability is unknown.",
-            row(p, context, true)
-        )
-        .unwrap();
+        if let Some(call) = p.owner(pc) {
+            write!(why, "\n  instance {}", call.path).unwrap();
+            write!(origin, "\n// Instance {}", call.path).unwrap();
+        }
+        let initial = seeded(p, context);
+        let mut saved = None;
+        if let Some(src) = source.filter(|_| !p.functions.is_empty() && (initial || search)) {
+            match crate::compiler::reproduce(src, p, context, pc, &origin) {
+                Ok(case) => saved = Some(case),
+                Err(message) if search => write!(why, "\nNo test exported · {message}").unwrap(),
+                Err(_) => (),
+            }
+        }
+        if search || !initial {
+            write!(why, "\nConditions · {}", row(p, context, true)).unwrap();
+        }
+        match &saved {
+            Some(case) if initial => {
+                write!(why, "\nReproduce from initialization with {}", case.last).unwrap();
+            }
+            Some(case) => {
+                write!(
+                    why,
+                    "\nReproduced from initialization in {} calls · {} transitions searched\n\
+                     Failing call · {}",
+                    case.calls, case.searched, case.last
+                )
+                .unwrap();
+            }
+            None if initial && !search => {
+                write!(why, "\nAt initialization · {}", row(p, context, true)).unwrap();
+            }
+            None if !initial && !search => {
+                why.push_str("\nThe previous state is in range. Reachability is unknown.");
+            }
+            None => (),
+        }
+        (why, saved)
     }
-    why
 }
 
 /// Substitute only the output ports. Preserve the implementation's next

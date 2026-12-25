@@ -80,6 +80,14 @@ fn parse(text: &str, names: &[String]) -> Check<Vec<i32>> {
         } else {
             raw.to_string()
         };
+        if !value
+            .strip_prefix('-')
+            .unwrap_or(&value)
+            .bytes()
+            .all(|c| c.is_ascii_digit())
+        {
+            return Err(bad.into());
+        }
         let value = value.parse::<i32>().map_err(|_| bad)?;
         if words.next() != Some(")") || values.insert(name, value).is_some() {
             return Err(bad.into());
@@ -151,13 +159,23 @@ fn ask(
     }))
 }
 
-/// Keep the named solver values for inspection, and fetch the numeric
-/// observations from the *same* model for independent integer replay.
-/// Never suggest a source-level example solely because a solver said sat.
+/// Fetch only the observations. Derive named checks, outputs and successor
+/// cells by integer replay, without trusting a second copy of the model.
 pub fn counterexample(
     p: &Program,
     source: Option<&str>,
+    solve: impl FnMut(String) -> Check<String>,
+) -> Check<String> {
+    counterexample_with(p, source, solve, |v| v.describe(None))
+}
+
+/// Interpret only an in-domain, independently reproduced failing model.
+/// The callback has no access to unvalidated solver text.
+pub fn counterexample_with(
+    p: &Program,
+    source: Option<&str>,
     mut solve: impl FnMut(String) -> Check<String>,
+    report: impl FnOnce(Violation<'_>) -> String,
 ) -> Check<String> {
     let ids: Vec<_> = p
         .code
@@ -167,7 +185,7 @@ pub fn counterexample(
         .map(|(i, _)| i)
         .collect();
     let names: Vec<_> = ids.iter().map(|i| format!("v{i}")).collect();
-    let mut question = smt::witness(p);
+    let mut question = smt::smt(p);
     writeln!(question, "(echo \"replay-model\")").unwrap();
     if !names.is_empty() {
         writeln!(question, "(get-value ({}))", names.join(" ")).unwrap()
@@ -176,8 +194,9 @@ pub fn counterexample(
     let (printed, numeric) = result
         .split_once("replay-model")
         .ok_or("missing replay data")?;
-    let mut lines = printed.lines();
-    if lines.next() != Some("sat") || lines.next() != Some("sat") {
+    if !printed.split_whitespace().eq(["sat", "sat"])
+        || (names.is_empty() && !numeric.trim().is_empty())
+    {
         return Err("unexpected solver response to counterexample request".into());
     }
     let mut context = vec![0; p.code.len()];
@@ -194,13 +213,25 @@ pub fn counterexample(
             return Err("solver observation out of range".into());
         }
     }
-    let pc = evaluate(p, &context, None, &mut vec![0; p.code.len()])
+    let mut replayed = vec![0; p.code.len()];
+    let pc = evaluate(p, &context, None, &mut replayed)
         .err()
         .ok_or("solver witness failed concrete replay")?;
-    let why = failure(p, source, &context, pc);
-    let values = lines.collect::<Vec<_>>().join("\n");
+    let why = report(Violation {
+        program: p,
+        source,
+        context: &context,
+        pc,
+    });
+    let complete = matches!(p.code[pc], Op::Assert(_) | Op::Ensure(_));
+    let values = smt::labels(p)
+        .into_iter()
+        .filter(|(_, slot)| complete || *slot < pc)
+        .map(|(name, slot)| format!("({name} {})", replayed[slot]))
+        .collect::<Vec<_>>()
+        .join("\n");
     Ok(format!(
-        "{why}\nSolver values · a check value of 0 means failure.\n{values}"
+        "{why}\nReplayed values · 0 marks a failed check. Proposed writes are discarded.\n{values}"
     ))
 }
 

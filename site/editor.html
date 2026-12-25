@@ -83,7 +83,7 @@
           <label for="tests">Unit tests · cases.cwt</label>
           <textarea id="tests" class="edit" rows="8" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>
           <div class="commands"><button id="test" class="button">Run tests</button><button id="prettyTests" class="secondary" aria-keyshortcuts="Alt+Shift+F">Format tests</button></div>
-          <p class="hint">Each test gets fresh state. Calls inside one test share the same history.</p>
+          <p class="hint">Each test starts fresh. Use <code>expect</code> for a value, <code>accept</code> for success and <code>refuse</code> for a failed precondition.</p>
         </div>
         <div class="pane" id="timingPane" hidden>
           <label for="host">Host assumptions · profile.host</label>
@@ -129,6 +129,10 @@
             <pre id="stepLine"></pre>
           </div>
           <pre id="out" tabindex="0"></pre>
+          <div class="commands" id="regression" hidden>
+            <button type="button" class="button" id="appendRegression">Add to tests</button>
+            <button type="button" class="under" id="downloadRegression">Download .cwt ↓</button>
+          </div>
           <p id="detail"></p>
         </div>
       </section>
@@ -144,6 +148,7 @@
         <p>Open a <code>.cw</code> source file or select a <code>.cwp</code> manifest and all its source files together. Include a <code>.host</code> profile, <code>.cwt</code> tests or a <code>.cwr</code> call script if you have them. The editor uses UTF-8 and LF line endings. No files are uploaded.</p>
         <p><strong>Run calls</strong> evaluates functions without a clock. <strong>Run WebAssembly</strong> compiles a fresh guest, supplies the calls and compares the fault code and every output byte with the reference implementation. The simulated times come from the host profile.</p>
         <p>When a check gives a location, select <strong>Show line</strong> to go to the offending name or operator. In a project this opens the source file that contains the error. A failing test, an invalid call or a malformed profile opens the corresponding input.</p>
+        <p><strong>Explore inputs</strong> checks up to 500,000 argument and prior-state combinations. For a failed check it can search up to 32,768 transitions for a history from initialization. If the printed calls reproduce the same failure, choose <strong>Add to tests</strong> or download a separate <code>.cwt</code> file. A passing test covers one history. Verify the repaired function separately.</p>
         <p><strong>Trace calls</strong> follows ordinary function calls one step at a time. Use the slider or arrow keys to inspect branches, assignments, checked conditions and state updates. An assertion failure opens at the failed step. The compiled guest pays for every expanded branch even when only one appears in the source trace.</p>
         <p>To inject a fault, open Motion estimation and choose <strong>Try a late call</strong>. A stamped call starts with the expected sequence, received sequence, validity (0 or 1), input age, start and completion check followed by <code>|</code>. Start and completion are offsets from the release. Age and both offsets use microseconds.</p>
         <p><strong>Check code</strong> checks every definition and every declared size. Select a function to see its signature, find its declaration or append an editable call. A call template can still fail a precondition. <strong>Explore inputs</strong> tries the declared input and state ranges up to 500,000 combinations, including unreachable states. <strong>View IR</strong> shows the instructions for the timed entry. The compiler runs locally. No proof checker runs in this page.</p>
@@ -163,5 +168,5 @@ clockwing verify program.cw
 clockwing attest program.cw profile.host program.wasm --check Origin.lean</pre></div>
   </section>
 </main>
-<footer><div class="wrap row"><a href="index.html">← Language guide</a><a href="project.html">System workbench →</a><span>Clockwing 0.8.1</span></div></footer>
+<footer><div class="wrap row"><a href="index.html">← Language guide</a><a href="project.html">System workbench →</a><span>Clockwing 0.8.2</span></div></footer>
 </body></html>

@@ -1,0 +1,18 @@
+{
+  "tables": 729,
+  "programs": 4374,
+  "prefixes": 30618,
+  "exported": 3618,
+  "unreachable": 756,
+  "calls": [
+    1458,
+    1620,
+    540
+  ],
+  "native": 4374,
+  "lean": 4374,
+  "shortened": 2160,
+  "reversed": 3618,
+  "repaired": 3618,
+  "sha256": "ab664bff1bccbfad059abd87454d18cdc7cd2a615478bd77565c6c7c67e5521a"
+}

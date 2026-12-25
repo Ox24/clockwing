@@ -11,8 +11,11 @@ mod interpret;
 mod lower;
 mod parse;
 mod value;
-pub use execute::{compare_return, evaluate, simulate, test_program, trace_calls, Simulation};
-pub(crate) use execute::{failing_call, trace_source};
+pub use execute::{
+    append_tests, compare_return, evaluate, failing_test, simulate, test_program, trace_calls,
+    FailingTest, Simulation,
+};
+pub(crate) use execute::{reproduce, trace_source};
 pub use inspect::inspect;
 pub(crate) use inspect::inspect_source;
 pub use lower::compile;

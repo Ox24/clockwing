@@ -156,6 +156,7 @@ fn ends_value(previous: &str) -> bool {
             | "var"
             | "expect"
             | "refuse"
+            | "accept"
     ) {
         return false;
     }

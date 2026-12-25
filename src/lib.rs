@@ -31,8 +31,9 @@ mod reach;
 pub mod refine;
 mod timing;
 pub use compiler::{
-    check_definitions, compare_return, compile, evaluate, format_source, inspect, simulate,
-    test_program, trace_calls, FunctionCost, Instance, Program, Release, Simulation,
+    append_tests, check_definitions, compare_return, compile, evaluate, failing_test,
+    format_source, inspect, simulate, test_program, trace_calls, FailingTest, FunctionCost,
+    Instance, Program, Release, Simulation,
 };
 pub use reach::{prove, Coverage};
 pub use timing::{analyze, capacity, Link, Profile, Report, Window};

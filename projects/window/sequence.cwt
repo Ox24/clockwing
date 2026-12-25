@@ -1,0 +1,6 @@
+// push · postcondition of push at line 2 · slot 10
+test replay_2_10 {
+    accept push(true);
+    accept push(true);
+    accept push(false);
+}

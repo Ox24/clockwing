@@ -6,7 +6,7 @@
   const code = ui("code");
   const demos = new Map(), drafts = new Map();
   let active, draft, currentPanel = "calls", engine;
-  let members=[];
+  let members=[], regression=null;
   let mark = null, importCount = 0, steps = [];
   const single = (key, example) => ({
     ...example, path:key+".cw", files:{[key+".cw"]:example.source}, host:data.host,
@@ -22,6 +22,8 @@
   }
   function status(title,text="",kind="ok",detail="") {
     steps=[];
+    regression=null;
+    ui("regression").hidden=true;
     ui("trace").setAttribute("aria-expanded","false");
     ui("stepper").hidden=true;
     ui("outline").hidden=true;
@@ -315,6 +317,9 @@
     files(); listing(); promptText(); format();
     panel(first?new URLSearchParams(location.search).get("panel"):"calls");
     status("Ready","Run a function or check the source.","waiting");
+    if (active==="window" && !draft.edited && currentPanel==="calls") {
+      action("explore");return;
+    }
     if (first && new URLSearchParams(location.search).get("panel")==="functions") {
       action("check"); return;
     }
@@ -476,6 +481,45 @@
     const firstFault=steps.findIndex(s=>s.failed);
     showTrace(firstFault<0 ? 0 : firstFault);
   }
+  function exploration(result,source) {
+    if (result.ok) {
+      status("Exhaustive search passed",result.text);
+      return;
+    }
+    const [why,suite]=result.text.split("\0");
+    rejected(Error(why));
+    if (!suite) return;
+    regression={source,suite};
+    ui("verdict").textContent="Counterexample reproduced";
+    ui("regression").hidden=false;
+    ui("detail").textContent="This test fails from initial state. After a repair, every call must succeed. Add expected values to check the answers.";
+  }
+  function keepRegression(download) {
+    if (!regression) return;
+    try {
+      const {source,suite}=regression;
+      // Guard programmatic changes as well as normal editor input events.
+      if (linked(engine,snapshot())!==source) throw Error("The program changed. Explore inputs again.");
+      if (download) {
+        save("regression.cwt",suite);
+        return;
+      }
+      const tests=ui("tests"), before=tests.value;
+      const joined=checked(engine.evaluate(50,source,before,suite));
+      if (!joined.startsWith(before) || !joined.endsWith(suite)) throw Error("Cannot preserve the test buffer.");
+      panel("tests");
+      tests.value=joined;
+      tests.dispatchEvent(new Event("input",{bubbles:true}));
+      tests.focus({preventScroll:true});
+      tests.setSelectionRange(joined.length-suite.length,joined.length);
+      tests.scrollTop=tests.scrollHeight;
+      status("Regression added","Run tests before and after the repair. Save the project to keep the edited test file.","waiting");
+    } catch (e) {
+      // Keep the separate download available if an existing test name
+      // conflicts, a test is unfinished or the combined file is too big.
+      ui("detail").textContent="Tests unchanged. "+String(e.message||e);
+    }
+  }
   function action(kind) {
     try {
       const edit=snapshot();
@@ -510,11 +554,11 @@
         case "test": status("Unit tests passed", get(36,draft.tests)); break;
         case "check": outline(get(47)); break;
         case "explore": {
-          const result=engine.evaluate(39,source,chosen()?.name||"");
+          const result=engine.explore(edit,chosen()?.name||"");
           if (!result.ok && result.text.startsWith("Choose a function from ")) {
             outline(get(47));
             ui("detail").textContent="Choose a function, then select Explore this function.";
-          } else status("Exhaustive search passed",checked(result));
+          } else exploration(result,source);
           break;
         }
         case "ir": status("Intermediate representation",get(4)); break;
@@ -612,6 +656,8 @@
     };
     ui("pretty").onclick=()=>layout("code");
     ui("prettyTests").onclick=()=>layout("tests");
+    ui("appendRegression").onclick=()=>keepRegression(false);
+    ui("downloadRegression").onclick=()=>keepRegression(true);
     ui("work").addEventListener("keydown",editingKey);
     ui("save").onclick=()=>save(draft.path,code.value);
     ui("reset").onclick=()=>{
@@ -679,6 +725,7 @@
     ui("example").replaceChildren();
     for (const [key,program] of Object.entries(data.programs)) add(key,single(key,program));
     add("start",{...data.starter,path:"main.cw",binding:"app",case:"distance(-5, 3)",candidate:"9"});
+    add("window",single("broken",data.window));
     const box=data.mailbox;
     add("mailbox",{...box,path:"mailbox.cw",binding:"periodic",host:data.host,calls:box.calls.join("\n"),
       case:box.calls[0],candidate:box.results[0].replace("data: none","data: none(u8)")});

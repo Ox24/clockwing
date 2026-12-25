@@ -13,6 +13,7 @@ pub struct Project {
 #[derive(Clone, Copy)]
 pub enum Claim {
     Library,
+    Refutation,
     Delivered,
     Expansion,
 }
@@ -205,7 +206,8 @@ impl Project {
         // Do not display a second, linked row alongside the original one.
         let local = message
             .replacen(&format!("line {n} column "), "column ", 1)
-            .replacen(&format!("line {n} — "), "", 1);
+            .replacen(&format!("line {n} — "), "", 1)
+            .replacen(&format!(" · line {n} · "), " · ", 1);
         format!("{file}:{line} · {local}")
     }
 
@@ -229,6 +231,12 @@ impl Project {
                 "",
                 "Functions.Checked source",
                 "_,linked,LibraryProof.verified",
+            ),
+            Claim::Refutation => (
+                "CaseProof",
+                "",
+                "ClockwingCase.Reproduces source CaseProof.suite CaseProof.target CaseProof.slot ∧ ¬ Functions.Checked source",
+                "_,linked,CaseProof.reproduced,CaseProof.refuted",
             ),
             Claim::Delivered => (
                 "Origin",

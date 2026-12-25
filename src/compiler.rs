@@ -3,10 +3,10 @@ use std::collections::{BTreeMap, BTreeSet};
 mod functions;
 mod instances;
 pub use functions::{
-    check_definitions, compare_return, evaluate, format_source, inspect, simulate, test_program,
-    trace_calls, FunctionCost, Release, Simulation,
+    append_tests, check_definitions, compare_return, evaluate, failing_test, format_source,
+    inspect, simulate, test_program, trace_calls, FailingTest, FunctionCost, Release, Simulation,
 };
-pub(crate) use functions::{definitions, failing_call, inspect_source, trace_source};
+pub(crate) use functions::{definitions, inspect_source, reproduce, trace_source};
 mod temporal;
 pub use instances::Instance;
 use instances::{Definitions, Destination, Interface};

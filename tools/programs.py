@@ -54,7 +54,16 @@ def asset():
         "tests": (start / "main.cwt").read_bytes().decode(),
         "calls": (start / "calls.cwr").read_bytes().decode(),
     }
-    bundle = {"programs": programs, "mailbox": mailbox, "events":events, "starter": starter,
+    # A deliberately incorrect program for the counterexample exercise.
+    # It is kept separate from the verified deployment catalog.
+    window = {"name": "Repair a failing function",
+              "source": (ROOT / "projects/window/broken.cw").read_text(encoding="utf-8"),
+              "fixed": (ROOT / "projects/window/fixed.cw").read_text(encoding="utf-8"),
+              "sequence": (ROOT / "projects/window/sequence.cwt").read_text(encoding="utf-8"),
+              "resultsSuite": (ROOT / "projects/window/results.cwt").read_text(encoding="utf-8"),
+              "tests": "", "calls": ["push(true)", "push(true)", "push(false)"],
+              "about": "Find three consecutive set bits. Save the failing test, include the current bit in hit, then run the test and explore again."}
+    bundle = {"window":window, "programs": programs, "mailbox": mailbox, "events":events, "starter": starter,
               "host": (ROOT / HOST).read_text(encoding="utf-8")}
     return ("window.ClockwingPrograms=" + json.dumps(bundle) + ";\n").encode()
 
@@ -139,19 +148,31 @@ def author(cli, module, negative=False):
             base = run(cli, "verify", modified, "--lean")
     else:
         base = run(cli, "verify", src, "--lean")
+    check_proof(base, spec, module, claims)
+
+
+def check_proof(base, spec, module, claims):
+    """Only use reviewed proof supplements from this trusted checkout."""
     proof = base.replace(b"\r\n", b"\n") + b"\n" + spec
-    check = subprocess.run(["lean", "--tstack=65536", "-j1", "--stdin"], input=proof,
+    check = subprocess.run(["lean", "--tstack=65536", "-j1", "--stdin"], input=proof, cwd=ROOT,
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=900)
-    log = check.stdout
-    if check.returncode or b"sorry" in log or b"warning:" in log or b"error:" in log:
+    if check.returncode:
+        raise RuntimeError(check.stdout.decode("utf-8", "replace")[-4000:])
+    check_axioms(check.stdout, ["LibraryProof.verified", *(module + "." + claim for claim in claims)])
+    print("Lean checked", module, ", ".join(claims), flush=True)
+
+
+def check_axioms(log, required):
+    if b"sorry" in log or b"warning:" in log or b"error:" in log:
         raise RuntimeError(log.decode("utf-8", "replace")[-4000:])
     for line in log.splitlines():
         if b"depends on axioms: [" in line:
             axioms = set(line.split(b"depends on axioms: [")[1].removesuffix(b"]").split(b", "))
-            assert axioms <= {b"propext", b"Classical.choice", b"Quot.sound"}, line
-    for theorem in ("LibraryProof.verified", *(module + "." + claim for claim in claims)):
-        assert f"'{theorem}'".encode() in log
-    print("Lean checked", module, ", ".join(claims), flush=True)
+            if not axioms <= {b"propext", b"Classical.choice", b"Quot.sound"}:
+                raise RuntimeError("Unexpected axioms "+line.decode("utf-8", "replace"))
+    for theorem in required:
+        if not any(line.startswith(f"'{theorem}' ".encode()) for line in log.splitlines()):
+            raise RuntimeError("Lean did not report "+theorem)
 
 
 def extension(cli):

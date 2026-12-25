@@ -57,7 +57,11 @@
 .studio .report[data-kind=waiting]{background:#f5f5ec}
 .studio .report[data-kind=waiting] h2{color:var(--muted)}
 #out{margin:8px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;max-height:240px;font:14px/1.57 var(--mono);tab-size:3}
-#out:empty,#detail:empty{display:none}
+#out:empty,#detail:empty,#regression[hidden]{display:none}
+#regression{margin-top:14px;gap:12px 18px}
+#regression button{font-size:14px}
+#regression .button{padding:9px 14px}
+#detail{overflow-wrap:anywhere}
 .instructions{gap:16px;margin-top:18px}
 #context{flex:1 1 270px;margin:0;line-height:1.55;font-size:16px;color:#27474b}
 .studio .help{margin:24px 0 0;padding:16px 0}

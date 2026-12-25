@@ -1,6 +1,8 @@
 # Editing Clockwing
 
-[Download the VSIX](https://github.com/Ox24/clockwing/releases/download/v0.8.1/clockwing-0.8.1-vscode.vsix) or copy the [extension directory](vscode) into a development editor profile. It is declarative. It adds syntax highlighting, comment and bracket rules, snippets and a [compiler problem matcher](vscode/README.md#compiler-diagnostics). Use the same CLI for building and checking code in any editor.
+[Download the VSIX](https://github.com/Ox24/clockwing/releases/download/v0.8.2/clockwing-0.8.2-vscode.vsix) or copy the [extension directory](vscode) into a development editor profile. It is declarative. It adds syntax highlighting, comment and bracket rules, snippets and a [compiler problem matcher](vscode/README.md#compiler-diagnostics). Use the same CLI for building and checking code in any editor.
+
+To reproduce an error, use `clockwing explore FILE --save-case NEW.cwt`. Open the saved file and run `clockwing test FILE NEW.cwt`. The [example](../projects/window) explains how to complement the generated `accept` calls with explicit `expect` values.
 
 The [problem matcher reference](https://code.visualstudio.com/api/references/contribution-points#contributes.problemMatchers) describes how VS Code uses the file, line, column and message from the first line of a diagnostic. Tests exercise that mapping with an absolute path, including a Windows drive letter and spaces. The [VS Code syntax guide](https://code.visualstudio.com/api/language-extensions/syntax-highlight-guide) describes the TextMate scopes. The optional tokenizer check uses `vscode-textmate` 9.4.1 and `vscode-oniguruma` 2.0.1. Install them with `@vscode/vsce` 4.1.1 in a temporary directory, add that directory's `node_modules` to `NODE_PATH`, and put its `node_modules/.bin` on `PATH`.
 

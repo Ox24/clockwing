@@ -149,15 +149,17 @@ pub fn smt(p: &Program) -> String {
     s
 }
 
-/// Request an interpretable model only after the violation query was satisfiable.
-pub fn witness(p: &Program) -> String {
-    let mut query = smt(p);
-    let mut names = vec![];
-    let mut sources = p.inputs.iter();
+/// A common set of names for the optional SMT script and the host's own
+/// replay. Do not copy arbitrary solver output into a diagnostic.
+pub(super) fn labels(p: &Program) -> Vec<(String, usize)> {
+    let mut names: Vec<(String, usize)> = vec![];
     for (i, op) in p.code.iter().enumerate() {
         let name = match *op {
             Op::Clock(_) => "snapshot_offset".to_string(),
-            Op::Input(_) => format!("input_{}", sources.next().unwrap().0),
+            Op::Input(q) => format!(
+                "input_{}",
+                p.inputs.iter().find(|(_, port)| *port == q).unwrap().0
+            ),
             Op::Old(k) => format!("old_{}", p.states[k as usize]),
             Op::Write(q, _) => {
                 let (name, _) = p.outputs.iter().find(|(_, port)| *port == q).unwrap();
@@ -172,11 +174,10 @@ pub fn witness(p: &Program) -> String {
                 }
                 // One source check may be expanded once per iteration or
                 // call. Keep the first label and distinguish later slots.
-                if names.contains(&label) {
+                if names.iter().any(|(name, _)| name == &label) {
                     label.push_str(&format!(".slot{i}"));
                 }
-                writeln!(query, "(define-fun {label} () Int v{a})").unwrap();
-                names.push(label);
+                names.push((label, a as usize));
                 continue;
             }
             _ => continue,
@@ -188,9 +189,21 @@ pub fn witness(p: &Program) -> String {
         } else {
             name
         };
+        names.push((name, i));
+    }
+    names
+}
+
+/// Request an interpretable model only after the violation query was satisfiable.
+pub fn witness(p: &Program) -> String {
+    let mut query = smt(p);
+    let mut names = vec![];
+    for (name, i) in labels(p) {
         writeln!(query, "(define-fun {name} () Int v{i})").unwrap();
         names.push(name);
     }
-    writeln!(query, "(get-value ({}))", names.join(" ")).unwrap();
+    if !names.is_empty() {
+        writeln!(query, "(get-value ({}))", names.join(" ")).unwrap();
+    }
     query
 }

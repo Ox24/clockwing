@@ -159,11 +159,17 @@ pub(super) fn invocation(m: &Module, text: &str) -> Check<(String, Vec<Data>)> {
     Ok(call)
 }
 
+pub(super) enum Outcome {
+    Value(Data),
+    Accept,
+    Refuse,
+}
+
 pub(super) struct Expectation {
     pub line: usize,
     pub name: String,
     pub args: Vec<Data>,
-    pub expected: Option<Data>,
+    pub expected: Outcome,
 }
 
 pub(super) fn suite(m: &Module, text: &str) -> Check<Vec<(String, Vec<Expectation>)>> {
@@ -202,16 +208,21 @@ impl<'a> Reader<'a> {
                     return Err("more than 4096 expectations".into());
                 }
                 let line = self.line();
-                let refuse = self.eat("refuse");
-                if !refuse {
-                    self.want("expect")?
-                }
-                let (name, args) = self.call()?;
-                let expected = if refuse {
+                let outcome = if self.eat("accept") {
+                    Some(Outcome::Accept)
+                } else if self.eat("refuse") {
+                    Some(Outcome::Refuse)
+                } else if self.eat("expect") {
                     None
                 } else {
+                    return Err("expected 'expect', 'accept' or 'refuse'".into());
+                };
+                let (name, args) = self.call()?;
+                let expected = if let Some(outcome) = outcome {
+                    outcome
+                } else {
                     self.want("==")?;
-                    Some(self.initial(false)?)
+                    Outcome::Value(self.initial(false)?)
                 };
                 self.want(";")?;
                 steps.push(Expectation {

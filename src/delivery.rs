@@ -185,7 +185,7 @@ pub(super) fn run(
     if let Some(path) = supplied {
         compare(path, &script)?;
     }
-    validate(p, h, texts, &bytes, script)
+    validate(p, h, texts, &bytes, script, None)
 }
 
 fn validate(
@@ -194,15 +194,13 @@ fn validate(
     texts: Option<(&Unit, &str)>,
     bytes: &[u8],
     script: String,
+    save: Option<&str>,
 ) -> Check<String> {
     let bounds = Bounds::new(p, h)?;
-    super::feasible_at(p, texts.map(|(s, _)| &**s)).map_err(|why| {
-        if let Some((s, _)) = texts {
-            s.locate(why)
-        } else {
-            why
-        }
-    })?;
+    match texts {
+        Some((source, _)) => source.feasible(p, save).map_err(|why| source.locate(why))?,
+        None => super::feasible(p)?,
+    }
     let log = checker("lean", &["--tstack=65536", "--stdin"], script)?;
     check_declarations(&log, &bounds, p.clock().is_some(), false)?;
     if let Some((source, profile)) = texts {
@@ -239,19 +237,70 @@ pub(super) fn price(p: &Program, h: &Profile, args: &[String]) -> Check<String> 
     refine::price(p, h, &words)
 }
 
-pub(super) fn functions(source: &Unit, options: &[String]) -> Check<String> {
-    let (script, summary) = clockwing_lang::contract::library(
-        source,
-        |q| checker("z3", &["-T:20", "-in"], q),
-        |p| super::feasible_at(p, Some(source)),
-    )
-    .map_err(|why| source.locate(why))?;
-    let script = source.proof(script, Claim::Library);
+pub(super) fn refute(source: &Unit, case: &str, options: &[String]) -> Check<String> {
+    let suite =
+        String::from_utf8(binary(case, 65536)?).map_err(|_| "expected a UTF-8 test file")?;
+    let (script, finding) =
+        clockwing_lang::contract::refutation(source, &suite).map_err(|why| {
+            if why.starts_with("test line ") {
+                super::diagnostic::file(case, &suite, why)
+            } else {
+                source.locate(why)
+            }
+        })?;
+    let script = source.proof(script, Claim::Refutation);
     match options {
         [] => (),
         [flag] if flag == "--lean" => return Ok(script),
         [flag, path] if flag == "--check" => compare(path, &script)?,
         _ => return Err(HELP.into()),
+    }
+    let log = checker("lean", &["--tstack=65536", "--stdin"], script)?;
+    let checked = declarations(&log)?;
+    for item in ["CaseProof.reproduced", "CaseProof.refuted"] {
+        if !checked.contains(item) {
+            return Err(format!("missing checked theorem {item}"));
+        }
+    }
+    let project = source.validate(&log)?;
+    let at = match source {
+        Unit::Multiple(_, p) => p
+            .location(finding.line)
+            .map(|(name, _, row)| format!("{name}:{row}")),
+        Unit::Single(..) => None,
+    }
+    .unwrap_or_else(|| format!("line {}", finding.line));
+    Ok(format!(
+        "{project}Lean confirmed a counterexample · {} · call {} · {at} · slot {}\n\
+         CaseProof.reproduced · The earlier calls succeed from initialization. \
+         The final call meets its preconditions and violates an obligation.\n\
+         CaseProof.refuted · At least one function violates its specification. No host or timing claim.",
+        finding.name, finding.calls, finding.slot
+    ))
+}
+
+pub(super) fn functions(source: &Unit, options: &[String]) -> Check<String> {
+    let (save, print, check) = match options {
+        [] => (None, false, None),
+        [flag] if flag == "--lean" => (None, true, None),
+        [flag, path] if flag == "--check" => (None, false, Some(path)),
+        [flag, path] if flag == "--save-case" => {
+            (Some(super::units::case_path(path)?), false, None)
+        }
+        _ => return Err(HELP.into()),
+    };
+    let (script, summary) = clockwing_lang::contract::library(
+        source,
+        |q| checker("z3", &["-T:20", "-in"], q),
+        |p| source.feasible(p, save),
+    )
+    .map_err(|why| source.locate(why))?;
+    let script = source.proof(script, Claim::Library);
+    if print {
+        return Ok(script);
+    }
+    if let Some(path) = check {
+        compare(path, &script)?;
     }
     let log = checker("lean", &["--tstack=65536", "--stdin"], script)?;
     let checked = declarations(&log)?;
@@ -270,21 +319,23 @@ pub(super) fn compiled(
     profile: &str,
     options: &[String],
 ) -> Check<String> {
-    let dir = match options {
-        [] => None,
-        [flag, path] if flag == "--emit" => Some(std::path::Path::new(path)),
+    let (dir, save) = match options {
+        [] => (None, None),
+        [flag, path] if flag == "--emit" => (Some(std::path::Path::new(path)), None),
+        [flag, path] if flag == "--save-case" && !p.functions.is_empty() => {
+            (None, Some(super::units::case_path(path)?))
+        }
         _ => return Err(HELP.into()),
     };
     let h = Profile::parse(profile)?;
-    let report = clockwing_lang::analyze(p, &h);
-    report.require()?;
+    let report = super::admission(p, &h)?;
     let bytes = clockwing_lang::wasm(p, &h)?;
     let script = source.proof(
         refine::attest(p, &h, source, profile, &bytes)?,
         Claim::Delivered,
     );
-    let text = validate(p, &h, Some((source, profile)), &bytes, script.clone())?;
-    let mut result = format!("{}{}", report.display(p, &h), text);
+    let text = validate(p, &h, Some((source, profile)), &bytes, script.clone(), save)?;
+    let mut result = format!("{report}{text}");
     if let Some(dir) = dir {
         use super::deployment::put;
         std::fs::create_dir(dir)

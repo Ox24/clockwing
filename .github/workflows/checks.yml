@@ -58,6 +58,7 @@ jobs:
           python3 research/frontends.py --check
           python3 tools/test_projects.py --full
           python3 tools/test_library_review.py
+          python3 tools/test_case_review.py
           lake env lean tools/TestComparisons.lean
           python3 tools/test_formula.py
           node tools/test_language.cjs
@@ -69,6 +70,7 @@ jobs:
           node research/control.mjs --check
           node research/families.mjs --check
           node research/maps.mjs --check
+          node research/replay.mjs --check
           python3 tools/test_events_review.py
           python3 tools/review_system.py --events events/streams.cws dist/events/streams --example 0=0,0,1,0,0,0,0,0 --compare research/results/events-review.json
       - name: Verify reusable blocks and hard-deadline deployments
@@ -173,6 +175,10 @@ jobs:
           node research/control.mjs --kit --check
           node research/families.mjs --kit --check
           node research/maps.mjs --kit --check
+          node research/replay.mjs --kit --check
+          python3 tools/review_case.py projects/window/broken.cw projects/window/sequence.cwt --expect push 10
+          ./clockwing refute projects/window/broken.cw projects/window/sequence.cwt
+          ./clockwing test projects/window/fixed.cw projects/window/sequence.cwt
           ./clockwing events events/streams.cws --check events/generated/streams
           ./clockwing verify programs/library.cw
           python3 research/origins.py --kit --check --only merge pair stereo

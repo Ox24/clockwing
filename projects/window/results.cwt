@@ -1,0 +1,14 @@
+test detect {
+    expect push(true) == false;
+    expect push(true) == false;
+    expect push(true) == true;
+    expect push(false) == false;
+}
+
+test gap {
+    expect push(true) == false;
+    expect push(false) == false;
+    expect push(true) == false;
+    expect push(true) == false;
+    expect push(true) == true;
+}

@@ -24,7 +24,7 @@
     },
     {
       "name": "keyword.other.contract.clockwing",
-      "match": "\\b(?:requires|ensures|assert|budget|expect|refuse)\\b"
+      "match": "\\b(?:requires|ensures|assert|budget|expect|accept|refuse)\\b"
     },
     {
       "name": "storage.type.clockwing",

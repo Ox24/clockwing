@@ -20,13 +20,14 @@ const HELP: &str = concat!(
   clockwing trace FILE [--frames] 'function(args)' [...]
   clockwing simulate FILE HOST FILE.cwr [--frames]
   clockwing inspect FILE [--rows]
-  clockwing explore FILE [FUNCTION]
+  clockwing explore FILE [FUNCTION] [--save-case NEW.cwt]
   clockwing test FILE TESTS.cwt
+  clockwing refute FILE CASE.cwt [--lean | --check Case.lean]
   clockwing check FILE [HOST]
   clockwing guard TASK HOST [--rtl | --lean | --verify | --replay TRACE]
   clockwing guard TASK HOST --limits MAX_OFFER_GAP MAX_HELD_AGE
-  clockwing verify FILE [--lean | --check Library.lean]
-  clockwing verify FILE HOST [--emit NEW_DIR]   (requires lean and z3 on PATH)
+  clockwing verify FILE [--lean | --check Library.lean | --save-case NEW.cwt]
+  clockwing verify FILE HOST [--emit NEW_DIR | --save-case NEW.cwt]   (requires lean and z3 on PATH)
   clockwing audit TASK HOST OBSERVATIONS.csv
   clockwing schedule TASK HOST [TASK HOST ...]
   clockwing events FILE.cws [--simulate TRACE | --verify | --lean | --emit NEW_DIR | --check DIR]
@@ -97,23 +98,44 @@ fn feasible(p: &clockwing_lang::Program) -> Check<()> {
     feasible_at(p, None)
 }
 fn feasible_at(p: &clockwing_lang::Program, source: Option<&str>) -> Check<()> {
+    feasible_with(p, source, |v| v.describe(None))
+}
+fn feasible_with(
+    p: &clockwing_lang::Program,
+    source: Option<&str>,
+    report: impl FnOnce(clockwing_lang::contract::Violation<'_>) -> String,
+) -> Check<()> {
     let smt = checker("z3", &["-T:20", "-in"], clockwing_lang::smt(p))?;
     match smt.split_whitespace().collect::<Vec<_>>().as_slice() {
         ["sat", "unsat"] => (),
         ["unsat", _] => return Err("empty precondition domain at initialization".into()),
         ["sat", "sat"] => {
-            return Err(clockwing_lang::contract::counterexample(p, source, |q| {
-                checker("z3", &["-T:20", "-in"], q)
-            })?);
+            return Err(clockwing_lang::contract::counterexample_with(
+                p,
+                source,
+                |q| checker("z3", &["-T:20", "-in"], q),
+                report,
+            )?);
         }
         _ => return Err(format!("inconclusive solver response — {smt}")),
     }
     Ok(())
 }
 
-fn verify(p: &clockwing_lang::Program, h: &Profile) -> Check<String> {
+// Both check and verify report the numeric bound, budget, remaining
+// margin and all failed conditions before any proof request or file write.
+fn admission(p: &clockwing_lang::Program, h: &Profile) -> Check<String> {
     let report = analyze(p, h);
-    report.require()?;
+    let text = report.display(p, h);
+    if report.errors.is_empty() {
+        Ok(text)
+    } else {
+        Err(text)
+    }
+}
+
+fn verify(p: &clockwing_lang::Program, h: &Profile) -> Check<String> {
+    let report = admission(p, h)?;
     feasible(p)?;
     let scan = checker("lean", &["--stdin"], clockwing_lang::vc(p))?;
     let timing = checker("lean", &["--stdin"], clockwing_lang::lean(p, h)?)?;
@@ -135,7 +157,7 @@ fn verify(p: &clockwing_lang::Program, h: &Profile) -> Check<String> {
     {
         return Err("missing expected Lean declarations".into());
     }
-    Ok(format!("{}Z3 · feasible initialization, no one-step violation\nLean · layout, executable image, functional and timing obligations checked\nThese results depend on the IR translation and supplied host bounds.\n{scan}{timing}",report.display(p,h)))
+    Ok(format!("{}Z3 · feasible initialization, no one-step violation\nLean · layout, executable image, functional and timing obligations checked\nThese results depend on the IR translation and supplied host bounds.\n{scan}{timing}",report))
 }
 fn run(a: &[String]) -> Check<String> {
     if a.is_empty() || a == ["--help"] || a == ["-h"] {
@@ -158,6 +180,9 @@ fn run(a: &[String]) -> Check<String> {
             return Err(HELP.into());
         }
         return units::link(&a[1], &a[2]);
+    }
+    if a[0] == "refute" && a.len() >= 3 {
+        return delivery::refute(&units::read(&a[1])?, &a[2], &a[3..]);
     }
     if a[0] == "test" {
         if a.len() != 3 {
@@ -250,18 +275,30 @@ fn run(a: &[String]) -> Check<String> {
         return clockwing_lang::compare_return(&source, &a[3], &a[5])
             .map_err(|why| source.locate(why));
     }
-    if a[0] == "explore" && a.len() <= 3 {
-        return clockwing_lang::contract::examine(
+    if a[0] == "explore" {
+        let (name, save) = match &a[2..] {
+            [] => ("", None),
+            [name] if !name.starts_with('-') => (name.as_str(), None),
+            [flag, path] if flag == "--save-case" => ("", Some(units::case_path(path)?)),
+            [name, flag, path] if flag == "--save-case" && !name.starts_with('-') => {
+                (name.as_str(), Some(units::case_path(path)?))
+            }
+            _ => return Err(HELP.into()),
+        };
+        return clockwing_lang::contract::examine_with(
             &source,
-            a.get(2).map_or("", String::as_str),
+            name,
             clockwing_lang::contract::MAX_CASES,
+            |v| source.violation(v, save),
         )
         .map_err(|why| source.locate(why));
     }
     if a[0] == "check" && a.len() == 2 {
         return clockwing_lang::check_definitions(&source).map_err(|why| source.locate(why));
     }
-    if a[0] == "verify" && (a.len() == 2 || a[2] == "--lean" || a[2] == "--check") {
+    if a[0] == "verify"
+        && (a.len() == 2 || matches!(a[2].as_str(), "--lean" | "--check" | "--save-case"))
+    {
         return delivery::functions(&source, &a[2..]);
     }
     let p = source.compile()?;
@@ -340,16 +377,7 @@ fn run(a: &[String]) -> Check<String> {
                 _ => Err(HELP.into()),
             }
         }
-        ("check", 3) => {
-            let h = host()?;
-            let r = analyze(&p, &h);
-            let s = r.display(&p, &h);
-            if r.errors.is_empty() {
-                Ok(s)
-            } else {
-                Err(s)
-            }
-        }
+        ("check", 3) => admission(&p, &host()?),
         ("prove", 2 | 3) => {
             let limit = if a.len() == 3 {
                 a[2].parse().map_err(|_| "invalid transition limit")?

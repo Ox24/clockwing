@@ -242,3 +242,48 @@ end LibraryProof",
     .unwrap();
     Ok((s, summary))
 }
+
+/// The claim names one function and one instruction. The independent
+/// definition of Reproduces binds both files, the successful prefix, the
+/// final admissible call and the exact first broken obligation.
+pub fn refutation(source: &str, suite: &str) -> Check<(String, crate::FailingTest)> {
+    let finding = crate::failing_test(source, suite)?;
+    let mut s = String::from(include_str!("../../proofs/IR.lean"));
+    origin::prelude(&mut s, false);
+    for text in [
+        include_str!("../../proofs/Clockwing/Semantics.lean"),
+        include_str!("../../proofs/Contract.lean"),
+        include_str!("../../proofs/Library.lean"),
+        include_str!("../../proofs/LibraryReview.lean"),
+        include_str!("../../proofs/Counterexample.lean"),
+    ] {
+        origin::library(&mut s, text);
+    }
+    s.push_str(
+        "
+namespace CaseProof
+open ClockwingFront ClockwingCase
+set_option autoImplicit false
+set_option maxHeartbeats 32000000
+set_option maxRecDepth 50000
+set_option Elab.async false
+",
+    );
+    origin::bytes(&mut s, "source", source.as_bytes());
+    origin::bytes(&mut s, "suite", suite.as_bytes());
+    writeln!(
+        s,
+        "
+def target := packWord {:?}
+def slot : Nat := {}
+theorem reproduced : Reproduces source suite target slot := sound (by decide +kernel)
+theorem refuted : ¬ Functions.Checked source := refutes reproduced
+#print axioms reproduced
+#print axioms refuted
+end CaseProof",
+        finding.name.as_bytes(),
+        finding.slot
+    )
+    .unwrap();
+    Ok((s, finding))
+}

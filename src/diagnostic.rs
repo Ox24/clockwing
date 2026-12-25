@@ -4,7 +4,7 @@
 use clockwing_lang::project::{position, Project};
 use std::path::Path;
 
-fn label(path: &str) -> String {
+pub(super) fn label(path: &str) -> String {
     path.chars()
         .filter(|c| {
             !c.is_control()
@@ -119,6 +119,11 @@ pub(super) fn file(path: &str, source: &str, why: String) -> String {
 pub(super) fn project(path: &str, p: &Project, why: String) -> String {
     if let Some((line, col)) = position(&why) {
         if let Some((name, body, local)) = p.location(line) {
+            let why = if why.starts_with("counterexample ·") {
+                why.replacen(&format!(" · line {line} · "), " · ", 1)
+            } else {
+                why
+            };
             let at = Path::new(path).with_file_name(name);
             return render(&at.to_string_lossy(), body, local, col, why);
         }

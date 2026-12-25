@@ -34,7 +34,9 @@ async function main() {
   assert.equal(defaults("enum"),"enum Message { Data(u16), Empty }");
   assert.equal(defaults("matchenum"),"match message {\n\tMessage.Data(value) => value,\n\tMessage.Empty => 0,\n}");
   assert.equal(defaults("map"),"map x in xs { x + 1 }");
+  assert.equal(defaults("accept"),"accept identity(3);");
   const entries = [
+    [grammar,"accept encode(16384);",["accept","keyword.other.contract"],["encode","entity.name.function"]],
     [grammar,"return map x in xs { x + 1 };",["map","keyword.control.fold"],["in","keyword.control"]],
     [grammar,"return map(x);",["map","entity.name.function"]],
     [grammar,"enum Reply { Need(Amount), Full }",["enum","storage.type"],["Reply","entity.name.type"]],

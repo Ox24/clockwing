@@ -101,6 +101,11 @@
     "body": "let ${1:dx} = step ${2:difference}(${3:p.x});",
     "description": "Evaluate a private stateful function once per invocation"
   },
+  "Require a successful call": {
+    "prefix": "accept",
+    "body": "accept ${1:identity(3)};",
+    "description": "Check for successful execution and contract satisfaction without specifying a return value"
+  },
   "Test a function": {
     "prefix": "test",
     "body": [

@@ -80,15 +80,24 @@ impl Reply<'_> {
             format!("{:?}", self.fault)
         }
     }
-    fn check(&self, want: Option<&Data>) -> Check<()> {
-        let Some(value) = want else {
-            if self.fault == Fault::Precondition {
-                return Ok(());
+    fn check(&self, want: &parse::Outcome) -> Check<()> {
+        use parse::Outcome;
+        let value = match want {
+            Outcome::Accept if self.fault == Fault::Ok => return Ok(()),
+            Outcome::Accept => {
+                return Err(format!(
+                    "expected a successful call, got {}",
+                    self.display()
+                ))
             }
-            return Err(format!(
-                "expected a refused precondition, got {}",
-                self.display()
-            ));
+            Outcome::Refuse if self.fault == Fault::Precondition => return Ok(()),
+            Outcome::Refuse => {
+                return Err(format!(
+                    "expected a refused precondition, got {}",
+                    self.display()
+                ))
+            }
+            Outcome::Value(value) => value,
         };
         self.output
             .accepts(value)
@@ -220,37 +229,9 @@ pub(super) fn arguments(function: &Function, args: &[Data]) -> Check<Vec<i32>> {
         .collect()
 }
 
-/// Return a pasteable example only after checking that it fails in a
-/// fresh, ordinary invocation. A hidden payload beneath an absent option
-/// might be different at the ABI, so reparse the actual source literal.
-pub(crate) fn failing_call(source: &str, p: &Program, context: &[i32]) -> Option<String> {
-    let m = parse::program(source).ok()?;
-    let f = m.functions.iter().find(|f| f.name == p.name)?;
-    let inputs = p
-        .code
-        .iter()
-        .enumerate()
-        .filter_map(|(i, op)| matches!(op, Op::Input(_)).then_some(context[i]))
-        .collect::<Vec<_>>();
-    if f.params.iter().map(|(_, t)| t.size()).sum::<usize>() != inputs.len() {
-        return None;
-    }
-    let mut values = inputs.into_iter();
-    let args = f
-        .params
-        .iter()
-        .map(|(_, t)| render(t, &mut values, true))
-        .collect::<Vec<_>>();
-    let example = format!("{}({})", p.name, args.join(", "));
-    let (name, args) = parse::invocation(&m, &example).ok()?;
-    let mut interpreter = interpret::Session::new(source, None).ok()?;
-    let reply = invoke(&m, &mut Machines::new(), &mut interpreter, name, args).ok()?;
-    if matches!(reply.fault, Fault::Ok | Fault::Precondition) {
-        None
-    } else {
-        Some(example)
-    }
-}
+mod regression;
+pub(crate) use regression::reproduce;
+pub use regression::{failing_test, FailingTest};
 
 // Distinguish an error in the user's call text from a source location
 // inside the function being called. Call indices are one-based.
@@ -335,6 +316,24 @@ pub(crate) fn trace_source(
     }
 }
 
+/// Preserve the complete existing buffer, including comments. Parse the
+/// combined test file before the editor applies a change. Calls are executed
+/// only on request, so already failing tests can still receive a new case.
+pub fn append_tests(source: &str, existing: &str, new: &str) -> Check<String> {
+    let m = parse::program(source)?;
+    parse::suite(&m, new).map_err(|why| format!("new test {why}"))?;
+    let separator = if existing.is_empty() {
+        ""
+    } else if existing.ends_with('\n') {
+        "\n"
+    } else {
+        "\n\n"
+    };
+    let joined = format!("{existing}{separator}{new}");
+    parse::suite(&m, &joined).map_err(|why| format!("test {why}"))?;
+    Ok(joined)
+}
+
 /// Run a developer test file. Each group starts with fresh state. A
 /// refusal must reach the callee and fail its precondition specifically.
 pub fn test_program(source: &str, suite: &str) -> Check<String> {
@@ -357,11 +356,9 @@ pub fn test_program(source: &str, suite: &str) -> Check<String> {
                 step.name.clone(),
                 step.args.clone(),
             );
-            reply
-                .and_then(|r| r.check(step.expected.as_ref()))
-                .map_err(|why| {
-                    format!("test {name} · line {} · {} — {why}", step.line, step.name)
-                })?;
+            reply.and_then(|r| r.check(&step.expected)).map_err(|why| {
+                format!("test {name} · line {} · {} — {why}", step.line, step.name)
+            })?;
             count += 1;
         }
         writeln!(
