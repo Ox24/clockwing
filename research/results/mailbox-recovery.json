@@ -1,0 +1,60 @@
+{
+  "endpoints": {
+    "transmit": {
+      "phase": 0,
+      "period": 1000,
+      "jitter": 10,
+      "work": 124,
+      "response": 134,
+      "deadline": 150,
+      "sha256": "042472de811ab31349a0a90f5b461afef7f1aceb95fe171eed9195e7521f4ef0"
+    },
+    "receive": {
+      "phase": 244,
+      "period": 1000,
+      "jitter": 10,
+      "work": 300,
+      "response": 310,
+      "deadline": 350,
+      "sha256": "df6e54de1c856023810a4f2933acf457ab830fde7b72303fd1faa1ec9350987f"
+    }
+  },
+  "baseline": {
+    "sha256": "633888841111cd6386d84c610cba131305ff39a80d8397a1c83bf18a030ef614",
+    "offset": 2574
+  },
+  "clock_error_us": 5,
+  "transport_us": [
+    0,
+    100
+  ],
+  "single_checks": 256000,
+  "previous": 29072,
+  "current": 226528,
+  "following": 400,
+  "admitted": {
+    "count": 736,
+    "min": 244,
+    "max": 979
+  },
+  "early": {
+    "phase": 243,
+    "arrival": 239,
+    "next": 1239,
+    "wake": 238
+  },
+  "late": {
+    "phase": 980,
+    "arrival": -5,
+    "next": 995,
+    "wake": 995
+  },
+  "pair_checks": 8192,
+  "guest_calls": 32771,
+  "max_us": {
+    "first": 1564,
+    "second": 564,
+    "recovery": 2320
+  },
+  "frames_sha256": "8e8eea2e94fc6dfa4c23066db6cb27cbf95cd5467ddcf55d7cec7246ad406565"
+}

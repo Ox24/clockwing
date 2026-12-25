@@ -1,0 +1,118 @@
+{
+  "guests": {
+    "transmit": {
+      "bytes": 2800,
+      "sha256": "042472de811ab31349a0a90f5b461afef7f1aceb95fe171eed9195e7521f4ef0"
+    },
+    "receive": {
+      "bytes": 4834,
+      "sha256": "633888841111cd6386d84c610cba131305ff39a80d8397a1c83bf18a030ef614"
+    },
+    "parallel": {
+      "bytes": 1994,
+      "sha256": "d2bab0137956e46c9540d8604f42b9f8be4823ddfc480cce09cd9b5325a6d24d"
+    }
+  },
+  "calls": {
+    "transmit": 10006,
+    "receive": 140787,
+    "parallel": 8192
+  },
+  "batches": 96,
+  "serial_pairs": 65536,
+  "wraps": 1,
+  "serial": {
+    "Duplicate": 256,
+    "Next": 256,
+    "Gap": 32256,
+    "Ambiguous": 256,
+    "Stale": 32512
+  },
+  "channels": 1000,
+  "paths": 1000,
+  "skips": 300,
+  "history": {
+    "Start": 2300,
+    "Next": 4276,
+    "Missing": 418,
+    "Gap": 356,
+    "Duplicate": 170,
+    "Stale": 118,
+    "Ambiguous": 209,
+    "Hold": 329,
+    "Fault": 900,
+    "First": 624
+  },
+  "events": {
+    "pass": 300,
+    "missing": 300,
+    "skip": 300,
+    "repeat": 300,
+    "reorder": 300,
+    "start": 300,
+    "half": 300,
+    "invalid": 300,
+    "wrongId": 300,
+    "late": 300
+  },
+  "resumed": {
+    "1": 188,
+    "2": 691,
+    "4": 121
+  },
+  "recovery_us": 4310,
+  "faults": {
+    "invalid": 300,
+    "wrongId": 300,
+    "late": 300
+  },
+  "outputs": 4229,
+  "nonzero_outputs": 4229,
+  "weak": {
+    "serial": [
+      17,
+      19
+    ],
+    "samples": [
+      10,
+      250
+    ],
+    "without_check": 240,
+    "with_check": 10
+  },
+  "collisions": {
+    "distance": [
+      1,
+      257
+    ],
+    "same_delta": 15
+  },
+  "nested": 8192,
+  "source_fault": [
+    [
+      "Start",
+      null
+    ],
+    [
+      "Next",
+      1
+    ],
+    [
+      "Missing",
+      null
+    ],
+    [
+      "Start",
+      null
+    ],
+    [
+      "Next",
+      1
+    ],
+    [
+      "Next",
+      1
+    ]
+  ],
+  "frames_sha256": "1ab1b7820dc4ea8984503490a4e06ddea6e69fe7aa6b306beaf9112da7b60cff"
+}

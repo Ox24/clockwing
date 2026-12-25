@@ -1,0 +1,41 @@
+test shortest {
+    expect decode(0, false) == Token.Idle;
+    expect decode(0, true) == Token.Done(0);
+    expect decode(127, true) == Token.Done(127);
+    expect decode(128, true) == Token.More;
+    expect decode(1, false) == Token.Done(128);
+    expect decode(255, true) == Token.More;
+    expect decode(127, false) == Token.Done(16383);
+    expect decode(128, true) == Token.More;
+    expect decode(128, false) == Token.More;
+    expect decode(1, false) == Token.Done(16384);
+    expect decode(255, true) == Token.More;
+    expect decode(255, false) == Token.More;
+    expect decode(3, false) == Token.Done(65535);
+    expect decode(0, false) == Token.Idle;
+}
+
+test abandon {
+    expect decode(255, true) == Token.More;
+    expect decode(255, false) == Token.More;
+    expect decode(172, true) == Token.More;
+    expect decode(2, false) == Token.Done(300);
+    expect decode(128, true) == Token.More;
+    expect decode(42, true) == Token.Done(42);
+}
+
+test invalid {
+    expect decode(128, true) == Token.More;
+    expect decode(0, false) == Token.Overlong;
+    expect decode(10, false) == Token.Idle;
+    expect decode(255, true) == Token.More;
+    expect decode(129, false) == Token.More;
+    expect decode(0, false) == Token.Overlong;
+    expect decode(128, true) == Token.More;
+    expect decode(128, false) == Token.More;
+    expect decode(4, false) == Token.Overflow;
+    expect decode(128, false) == Token.Idle;
+    expect decode(255, true) == Token.More;
+    expect decode(255, false) == Token.More;
+    expect decode(255, false) == Token.Overflow;
+}

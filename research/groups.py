@@ -16,6 +16,7 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULT = ROOT/"research/results/group-trials.json"
+WORK = ROOT/"research/results/group-work.json"
 FILES = ["projects/wire/pixel.cwp", "projects/wire/elapsed.cwp"]
 MODES = {"fresh":["--fresh"], "reuse":[]}
 ORDER = [list(MODES)[::direction] for direction in (1,-1,1,-1,1,-1)]
@@ -101,13 +102,33 @@ def main():
     flags = parser.add_mutually_exclusive_group(required=True)
     flags.add_argument("--measure",type=Path,metavar="OUTPUT")
     flags.add_argument("--check",action="store_true")
+    flags.add_argument("--accounting",type=Path,metavar="OUTPUT")
     args = parser.parse_args()
     cli = ROOT/("" if args.kit else "target/release")/("clockwing.exe" if os.name=="nt" else "clockwing")
     work = accounting(cli)
     if args.check:
         result = json.loads(RESULT.read_bytes())
-        require(result["work"]==work,"the source files or obligation counts changed")
+        current = json.loads(WORK.read_bytes())
+        version = command(cli,"--version").decode().strip()
+        require(current==dict(version=version,work=work),"the current proof size, source or obligations changed")
+        # Preserve the measured builds verbatim. Later releases can extend the
+        # shared verification context without changing this experiment.
+        old = result["work"]
+        require(result["environment"]["clockwing"]=="0.8.8","wrong measurement release")
+        require(old["inputs"]==work["inputs"],"the paired source files changed")
+        for mode in MODES:
+            for field in ("definitions","fresh","reused","fresh_instructions"):
+                require(old["modes"][mode][field]==work["modes"][mode][field],
+                        f"different obligations in {mode} mode")
+        require(old["prelude_bytes"]==261948 and old["modes"]["fresh"]["proof_bytes"]==337749
+                and old["modes"]["reuse"]["proof_bytes"]==317289,"changed historical proof sizes")
         require(result["summary"]==stats(result["pairs"]),"inconsistent trial arithmetic")
+    elif args.accounting:
+        version = command(cli,"--version").decode().strip()
+        with args.accounting.open("x", encoding="utf-8", newline="\n") as out:
+            json.dump(dict(version=version,work=work),out,indent=2)
+            out.write("\n")
+        return
     else:
         result = measure(cli,args.measure,work)
     print(json.dumps(dict(work=work,summary=result["summary"]),indent=2))

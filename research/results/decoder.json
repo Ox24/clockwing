@@ -1,0 +1,32 @@
+{
+  "guests": {
+    "encode": {
+      "bytes": 3781,
+      "sha256": "ff41563626ff4e4314d660863d05115b9d5d3d677f58056990d448fec15b7776"
+    },
+    "decode": {
+      "bytes": 4170,
+      "sha256": "7390b1910983f6e18ce9a49504776ed4c5af6ee36e4d85ab6ebeb73c5ee31ac4"
+    }
+  },
+  "values": 65536,
+  "widths": [
+    128,
+    16256,
+    49152
+  ],
+  "calls": {
+    "encode": 65536,
+    "decode": 180096
+  },
+  "idle": 4194305,
+  "more": 8437888,
+  "terminal": {
+    "Done": 65536,
+    "Overlong": 16512,
+    "Overflow": 4128768
+  },
+  "prefixes": 16512,
+  "guest_reads": 16859521,
+  "frames_sha256": "ca53720df5031dc0c77a16cfcf24b5af911aec372e2361ee83746203dba2c426"
+}

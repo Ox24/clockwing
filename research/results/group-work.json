@@ -1,0 +1,29 @@
+{
+  "version": "0.8.9",
+  "work": {
+    "inputs": {
+      "elapsed.cw": "39407c56d6a4b5ad271b314b82232d71d12107bdf4ec66b1270ce63af446157f",
+      "elapsed.cwp": "f84c9d6fc54db5fd0b8c0b31cee3ddc6c6278e6f5e0e542f2397f83f0a912d25",
+      "pixel.cw": "737bcd9f1dc02423495ede4f8d03b76a6f9e00f12c0649617f5180bd01cdf464",
+      "pixel.cwp": "543c767596633b42e2fabaf7f47e028d95782000d2ef6875a06b8ad45516f4cc",
+      "wire.cw": "b33cc5fb6971a15589a3b1be5487719877617f991e612108cade0a6855ff3e5a"
+    },
+    "prelude_bytes": 263259,
+    "modes": {
+      "fresh": {
+        "definitions": 10,
+        "fresh": 10,
+        "reused": 0,
+        "fresh_instructions": 284,
+        "proof_bytes": 339060
+      },
+      "reuse": {
+        "definitions": 10,
+        "fresh": 6,
+        "reused": 4,
+        "fresh_instructions": 187,
+        "proof_bytes": 318600
+      }
+    }
+  }
+}

@@ -1,0 +1,45 @@
+test rollover {
+    expect receive(true, false, 254, 12) == Reading { status: Status.First, change: none(Delta) };
+    expect receive(true, false, 255, 1) == Reading { status: Status.Next, change: some(-11) };
+    expect receive(true, false, 0, 8) == Reading { status: Status.Next, change: some(7) };
+    expect receive(true, false, 1, 8) == Reading { status: Status.Next, change: some(0) };
+    expect receive(true, false, 255, 5) == Reading { status: Status.Stale, change: none(Delta) };
+    expect receive(true, false, 2, 11) == Reading { status: Status.Next, change: none(Delta) };
+    expect receive(true, false, 3, 242) == Reading { status: Status.Next, change: some(231) };
+}
+
+test holes {
+    expect receive(true, false, 0, 10) == Reading { status: Status.First, change: none(Delta) };
+    expect receive(true, false, 2, 100) == Reading { status: Status.Gap, change: none(Delta) };
+    expect receive(true, false, 4, 126) == Reading { status: Status.Gap, change: none(Delta) };
+    expect receive(true, false, 5, 129) == Reading { status: Status.Next, change: some(3) };
+    expect receive(true, false, 5, 222) == Reading { status: Status.Duplicate, change: none(Delta) };
+    expect receive(true, false, 6, 6) == Reading { status: Status.Next, change: none(Delta) };
+    expect receive(true, false, 7, 3) == Reading { status: Status.Next, change: some(-3) };
+    expect receive(false, false, 8, 2) == Reading { status: Status.Missing, change: none(Delta) };
+    expect receive(true, false, 8, 20) == Reading { status: Status.Next, change: none(Delta) };
+    expect receive(true, false, 9, 12) == Reading { status: Status.Next, change: some(-8) };
+}
+
+test half_range {
+    expect receive(true, false, 255, 210) == Reading { status: Status.First, change: none(Delta) };
+    expect receive(true, false, 126, 0) == Reading { status: Status.Gap, change: none(Delta) };
+    expect receive(true, false, 254, 40) == Reading { status: Status.Ambiguous, change: none(Delta) };
+    expect receive(true, false, 127, 11) == Reading { status: Status.Hold, change: none(Delta) };
+    expect receive(false, true, 110, 110) == Reading { status: Status.Missing, change: none(Delta) };
+    expect receive(true, false, 128, 12) == Reading { status: Status.Hold, change: none(Delta) };
+    expect receive(true, true, 200, 7) == Reading { status: Status.Start, change: none(Delta) };
+    expect receive(true, false, 201, 3) == Reading { status: Status.Next, change: some(-4) };
+    expect receive(true, false, 74, 99) == Reading { status: Status.Stale, change: none(Delta) };
+    expect receive(true, false, 202, 9) == Reading { status: Status.Next, change: none(Delta) };
+    expect receive(true, false, 203, 21) == Reading { status: Status.Next, change: some(12) };
+}
+
+test restart {
+    expect receive(false, true, 8, 10) == Reading { status: Status.Missing, change: none(Delta) };
+    expect receive(true, true, 35, 255) == Reading { status: Status.Start, change: none(Delta) };
+    expect receive(true, false, 36, 0) == Reading { status: Status.Next, change: some(-255) };
+    expect receive(true, true, 37, 42) == Reading { status: Status.Start, change: none(Delta) };
+    expect receive(true, true, 37, 0) == Reading { status: Status.Start, change: none(Delta) };
+    expect receive(true, false, 38, 255) == Reading { status: Status.Next, change: some(255) };
+}

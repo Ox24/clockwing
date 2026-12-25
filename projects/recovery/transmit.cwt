@@ -1,0 +1,6 @@
+test begin {
+    expect transmit(3, false) == Packet { present: true, start: true, seq: 0, sample: 3 };
+    expect transmit(4, false) == Packet { present: true, start: false, seq: 1, sample: 4 };
+    expect transmit(25, true) == Packet { present: true, start: true, seq: 0, sample: 25 };
+    expect transmit(26, false) == Packet { present: true, start: false, seq: 1, sample: 26 };
+}

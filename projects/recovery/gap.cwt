@@ -1,0 +1,4 @@
+test gap {
+    accept receive(true, true, 17, 10);
+    accept receive(true, false, 19, 250);
+}

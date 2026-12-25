@@ -1,0 +1,8 @@
+# Snapshot taken at task start. Hypothetical microseconds.
+jitter 10
+fixed 10
+step 2
+commit 10
+memory 1536
+phase 244
+skew 0

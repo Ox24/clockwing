@@ -1,6 +1,6 @@
 # Reproducing the Clockwing experiments
 
-## Functions, deployment and independent review in version 0.8.8
+## Functions, deployment and independent review in version 0.8.9
 
 [Paper](../output/pdf/clockwing-language.pdf) · [Language guide](../docs/functions.md) · [Proof scope](../docs/verification.md) · [Arrival model](../docs/events.md)
 
@@ -48,6 +48,39 @@ The first fourteen commands also support `--kit` in a native archive. Retain the
 
 For [FIFO arrivals](events.mjs), compare admission with independent arithmetic and replay 65,536 arrivals with both tie orders. A start at the 35,000 ns limit is admitted. Raising entry cost by 1 ns in that case makes the worst start too late. [The fixed review](results/events-review.json) checks the source, profiles, manifest, initialization and two actual modules. Its theorem quantifies over permitted arrival sequences. The test trace supplies regression evidence only.
 
+## Scoped restart, recovery and delivery
+
+The [four programs](../docs/recovery.md) use the ordinary compiler, browser engine and independent proof reader. The [test driver](../tools/test_recovery.py) rechecks their local costs, tests each deadline at equality and one microsecond below it, verifies three external specifications and independently reviews all four WebAssembly files. The [sender](../projects/recovery/transmit.cw) and [receiver](../projects/recovery/receive.cw) form one grouped proof. The [decoder](../projects/decoder) and its encoder form another.
+
+```sh
+python tools/test_recovery.py --kit --full
+node research/decoder.mjs --kit --check
+node research/recovery.mjs --kit --check
+node research/mailbox-recovery.mjs --kit --check
+```
+
+Omit `--kit` in a built checkout. The three Node studies run locally. Use `--write` in a checkout only to replace a result after reviewing a change.
+
+### Interrupted numbers
+
+The [codec study](decoder.mjs) compares the native simulator, browser compiler and generated WebAssembly on 65,536 encodes and 180,096 decodes. It checks all 128 output bytes and compares the frame with a separate arithmetic construction. A second enumeration in V8 covers 4,210,816 terminal strings. There are 128 one-byte strings, 128 × 128 strings ending on the second byte and 128 × 128 × 256 candidates reaching a third. The decoder accepts 65,536, rejects 16,512 as overlong and rejects 4,128,768 as overflow. The [record](results/decoder.json) also includes 16,512 interrupted prefixes. This second check inspects the full eight-byte token including its padding across 16,859,521 byte calls. Each interrupted prefix is followed by a first marker and 42. The [Lean proof](../projects/decoder/RoundTrip.lean.inc) permits every next value.
+
+### A discontinuity in a sequence
+
+The [state machine comparison](recovery.mjs) checks the sender, receiver and nested state on 158,985 calls. It compares all 128 input and output bytes, status and guest bytes where applicable. For the receiver it tries every pair of eight-bit serials. Of 65,536 pairs, 256 are equally distant in both directions. The receiver enters a hold state on those pairs.
+
+[One thousand scripts](results/recovery.json) vary releases 3, 4 and 5 of a ten-release stream. Each choice is an ordinary packet, missing packet, skipped invocation, repeat, reordered packet, fresh start, half-range jump, invalid input, wrong sequence ID or late gate. Earlier samples can be selected only from the current epoch. The last two messages are a trusted start at 8 and its successor at 9. There is no random sampling. For each of 4,229 observed differences, compare the two source indices and actual source values. Measured from release 5, the first subsequent difference appears after one period in 188 scripts, two in 691 and four in 121. At 310 µs charged response that last case gives 4,310 µs in the simulated schedule.
+
+As negative controls, remove the restart clause, then remove the postcondition as well. A gap from 17 to 19 with samples 10 and 250 now leads first to a failed postcondition and then to a spurious difference of 240. A [two-call witness](../projects/recovery/gap.cwt) is checked independently. The [receiver proof](../projects/recovery/Receiver.lean.inc) also distinguishes the observed modulo difference from true progress of the sender.
+
+### Two timely deliveries
+
+The [mailbox comparison](mailbox-recovery.mjs) selects the greatest arrived source index at a read. For each of 1,000 phase values, it crosses two possible sender clock errors, two responses and two transport delays for each of two generations with two receiver clock errors and two wake delays. These 256,000 vertex cases give 29,072 reads too early, 226,528 of the intended message and 400 of the following one. Exactly 736 offsets pass every vertex. The [general proof](../projects/recovery/Link.lean.inc) handles all intermediate delays and later source generations, including omissions.
+
+At the lower admissible offset, 244 µs, three arrivals with eight choices each and two reads with four choices each give 8,192 combinations. Direct WebAssembly supplies the sender frames. In each trial the receiver is put in hold, then receives the selected pair. The two samples are 81 and 3. Every pair yields a start with no change followed by −78. The [results](results/mailbox-recovery.json) include 32,771 guest calls and the response and age limits. The disruption study uses phase zero. The mailbox study uses a 244 µs receiver offset. The guests differ at one byte in their data segment. A separate negative test checks that the reviewer rejects a substituted phase-zero binary. The vertices vary mailbox availability independently of the functional execution. A vertex at zero service is part of the mathematical rectangle, with no claim that a real processor takes zero time.
+
+Under the stated service bounds, a trusted marker and its successor suffice for recovery within 2,320 µs. The oldest sample is at most 1,564 µs old. Under unbounded loss there is no such guarantee. The [model and time origins](../projects/recovery) distinguish this conditional theorem from a script with a later restart and from a single entry deadline.
+
 ## Checking proofs across projects
 
 The [Wire projects](../projects/wire) share a decoder for 16-bit integers. [Transfer](../proofs/Reuse.lean) and [coverage](../proofs/GroupReview.lean) are kernel theorems. The [fixed review](../tools/ReviewGroup.lean) checks an ordered assignment from source alone. The tests prove the pixel packing and modular difference specifications, then check both delivered guests independently. The [browser comparison](https://ox24.github.io/clockwing/proofs.html) adds seven reproducible archives.
@@ -70,7 +103,7 @@ The second program in each pair receives the 256 vectors `[255-x, x]`. In each b
 
 [The driver](groups.py) runs six pairs of verifications on the same display and counter projects. Before timing it generates both proposals and checks that the proof preludes agree. Each command launches a new compiler, solver processes and one Lean process. The order alternates within pairs. Timings use a monotonic wall clock and include process startup and proof construction. Other builds and proof checks shared the Windows host. We report the individual observations and medians without a speedup claim. Verification time is unrelated to the deadline of a running program.
 
-The [record](results/group-trials.json) includes exact source digests, proof sizes, the number of fresh safety obligations, all twelve elapsed times and paired differences. `--check` replays the deterministic accounting and checks the recorded arithmetic. The application proofs and comparison with all checks enabled are in `tools/test_group.py --kit --full`. To repeat the measurement on your machine, give a new filename.
+The [0.8.8 record](results/group-trials.json) includes exact source digests, proof sizes, the number of fresh safety obligations, all twelve elapsed times and paired differences. `--check` regenerates [the current proof sizes and assignment](results/group-work.json) and checks the historical arithmetic and input digests. Wall times remain associated with the version that produced them. The application proofs and comparison with all checks enabled are in `tools/test_group.py --kit --full`. To repeat the measurement on your machine, give a new filename.
 
 ```sh
 python research/groups.py --kit --measure my-trials.json

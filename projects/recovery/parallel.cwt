@@ -1,0 +1,9 @@
+test nested {
+    expect parallel(15, 100, false, false) == [3, 7, 3, 7];
+    expect parallel(28, 101, false, true) == [15, 7, 100, 100];
+    expect parallel(30, 102, true, false) == [3, 7, 101, 101];
+    expect parallel(31, 103, false, false) == [30, 30, 102, 102];
+    expect parallel(32, 104, true, true) == [3, 7, 103, 103];
+    expect parallel(33, 105, true, false) == [3, 7, 104, 104];
+    expect parallel(34, 106, false, false) == [33, 33, 105, 105];
+}
