@@ -71,6 +71,8 @@ def hasCall : Nat → Term → Bool
   | n+1, .op _ a b | n+1, .index a b | n+1, .remainder a b => hasCall n a || hasCall n b
   | n+1, .pick c a b | n+1, .unpack c _ a b => hasCall n c || hasCall n a || hasCall n b
   | n+1, .inject _ _ x | n+1, .invert x | n+1, .neg x | n+1, .member x _ | n+1, .many x _ => hasCall n x
+  | n+1, .accumulate _ x last _ _ init body =>
+    hasCall n x || last.any (hasCall n) || hasCall n init || hasCall n body
   | n+1, .fold _ _ x last body | n+1, .transform _ x last body =>
     hasCall n x || last.any (hasCall n) || hasCall n body
   | n+1, .vec xs => xs.any (hasCall n)

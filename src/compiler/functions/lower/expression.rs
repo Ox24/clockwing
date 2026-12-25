@@ -333,6 +333,29 @@ impl Builder<'_> {
                 let right = self.expr(b, env, guard)?.scalar()?;
                 Data::One(self.bin(*op, left, right, line)?)
             }
+            Node::Fold(f) => {
+                let items = self.items(&f.start, f.end.as_ref(), env, guard)?;
+                // Check the seed even when every position is skipped. Check
+                // each update before the mask merges it with the old value.
+                let mut acc = self.expr(&f.seed, env, guard)?;
+                f.ty.accepts(&acc)
+                    .map_err(|why| f.seed.error(format!("fold seed for '{}' — {why}", f.name)))?;
+                let mut scope = env.clone();
+                for (v, selected) in items {
+                    self.spend()?;
+                    scope.bind(&f.item, v, false, None)?;
+                    scope.bind(&f.name, acc.clone(), false, None)?;
+                    let active = self.conjunction(guard, selected, line)?;
+                    let update = self.expr(&f.body, &scope, active)?;
+                    f.ty.accepts(&update).map_err(|why| {
+                        f.body
+                            .error(format!("fold update for '{}' — {why}", f.name))
+                    })?;
+                    scope.0.truncate(env.0.len());
+                    acc = self.choose(selected, &update, &acc, line)?;
+                }
+                acc
+            }
             Node::Map(k, x, end, body) => {
                 let items = self.items(x, end.as_deref(), env, guard)?;
                 // One value in every position. A possibly absent iteration

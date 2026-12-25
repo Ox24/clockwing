@@ -188,6 +188,16 @@ struct Pattern {
     binder: Option<String>,
 }
 
+struct Fold {
+    item: String,
+    start: Expr,
+    end: Option<Expr>,
+    name: String,
+    ty: Type,
+    seed: Expr,
+    body: Expr,
+}
+
 enum Node {
     Const(Data),
     Inject(std::rc::Rc<Enumeration>, usize, Box<Expr>),
@@ -205,6 +215,7 @@ enum Node {
     Match(Box<Expr>, Vec<(Pattern, Expr)>),
     Reduce(Bin, String, Box<Expr>, Option<Box<Expr>>, Box<Expr>),
     Map(String, Box<Expr>, Option<Box<Expr>>, Box<Expr>),
+    Fold(Box<Fold>),
     Unpack(Box<Expr>, String, Box<Expr>, Box<Expr>),
 }
 
@@ -245,6 +256,12 @@ impl Expr {
                 .depth
                 .max(end.as_ref().map_or(0, |t| t.depth))
                 .max(term.depth),
+            Fold(f) => f
+                .start
+                .depth
+                .max(f.end.as_ref().map_or(0, |t| t.depth))
+                .max(f.seed.depth)
+                .max(f.body.depth),
             Match(x, arms) => x
                 .depth
                 .max(arms.iter().map(|(_, a)| a.depth).max().unwrap_or(0)),
@@ -385,6 +402,12 @@ impl Expr {
             Binary(_, a, b) | Remainder(a, b) => a.has_call() || b.has_call(),
             Reduce(_, _, x, end, term) | Map(_, x, end, term) => {
                 x.has_call() || end.as_ref().is_some_and(|t| t.has_call()) || term.has_call()
+            }
+            Fold(f) => {
+                f.start.has_call()
+                    || f.end.as_ref().is_some_and(Expr::has_call)
+                    || f.seed.has_call()
+                    || f.body.has_call()
             }
             Match(x, arms) => x.has_call() || arms.iter().any(|(_, v)| v.has_call()),
             Choice(x, a, b) | Unpack(x, _, a, b) => x.has_call() || a.has_call() || b.has_call(),

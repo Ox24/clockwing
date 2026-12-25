@@ -1097,8 +1097,8 @@ impl<'a> Reader<'a> {
         let word = self.peek();
         let left = match word {
             // Recognize a binder only before 'name in'. A call to an
-            // ordinary helper named map, all, any or sum stays a call.
-            "all" | "any" | "sum" | "map"
+            // ordinary helper named fold, map, all, any or sum stays a call.
+            "all" | "any" | "sum" | "map" | "fold"
                 if self
                     .words
                     .get(self.index + 2)
@@ -1113,17 +1113,35 @@ impl<'a> Reader<'a> {
                 } else {
                     None
                 };
-                let x = Box::new(x);
-                let body = Box::new(self.braced(d)?);
-                if kind == "map" {
-                    Node::Map(n, x, end, body)
+                if kind == "fold" {
+                    self.want("with")?;
+                    let name = self.local_name()?;
+                    self.want(":")?;
+                    let ty = self.ty(0)?;
+                    self.want("=")?;
+                    let seed = self.expr(0, d + 1)?;
+                    Node::Fold(Box::new(Fold {
+                        item: n,
+                        start: x,
+                        end: end.map(|x| *x),
+                        name,
+                        ty,
+                        seed,
+                        body: self.braced(d)?,
+                    }))
                 } else {
-                    let op = match kind {
-                        "all" => Bin::And,
-                        "any" => Bin::Or,
-                        _ => Bin::Add,
-                    };
-                    Node::Reduce(op, n, x, end, body)
+                    let x = Box::new(x);
+                    let body = Box::new(self.braced(d)?);
+                    if kind == "map" {
+                        Node::Map(n, x, end, body)
+                    } else {
+                        let op = match kind {
+                            "all" => Bin::And,
+                            "any" => Bin::Or,
+                            _ => Bin::Add,
+                        };
+                        Node::Reduce(op, n, x, end, body)
+                    }
                 }
             }
             "match" => {

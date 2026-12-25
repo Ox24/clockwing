@@ -17,6 +17,8 @@ inductive Term where
   | index (a i : Term)
   | invoke (n : Nat) (args : List Term)
   | fold (op : Binary) (k : Nat) (start : Term) (stop : Option Term) (body : Term)
+  | accumulate (k : Nat) (start : Term) (stop : Option Term)
+      (acc : Nat) (ty : Data) (seed body : Term)
   | transform (k : Nat) (start : Term) (stop : Option Term) (body : Term)
   | cases (x : Term) (arms : List (Atom × Option Nat × Term))
   | inject (t : Data) (label : Atom) (x : Term)
@@ -99,6 +101,22 @@ def primary (m : Table) (parse unary : Parser) : Parser := fun input => do
   | .tok (.word n) =>
     if n == key "true" || n == key "false" then
       return (.val (lit (if n == key "true" then 1 else 0) true),xs)
+    if n == key "fold" then
+      if let k :: i :: ys := xs then
+        if same (kw "in") i then
+          let id ← localName m k
+          let (a,tok::ts) ← parse ys | none
+          let (b,w::z::col::us) ← (do
+            if same (sym "..") tok then
+              let (stop,tail) ← parse ts
+              return (some stop,tail)
+            return (none,tok::ts)) | none
+          guard (same (kw "with") w && same (sym ":") col)
+          let acc ← localName m z
+          let (ty,eq::vs) ← typeOf m 8 us | none
+          guard (same (sym "=") eq)
+          let (seed,.body body::rest) ← parse vs | none
+          return (.accumulate id a b acc ty seed (← closed parse body),rest)
     if n == key "all" || n == key "any" || n == key "sum" || n == key "map" then
       if let k :: i :: ys := xs then
         if same (kw "in") i then

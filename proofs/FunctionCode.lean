@@ -146,6 +146,20 @@ def mapSteps (env : Scope) (id : Nat) (items : List (Data × Atom))
   let xs ← items.mapM (mapItem env id run)
   need (array xs)
 
+/-- Strict ordered fold. The declared type constrains every candidate
+    update, even for an item guarded out at run time. The guard controls
+    call obligations. Only the position mask selects the carried value. -/
+def accumulateSteps (env : Scope) (g : Atom) (id acc : Nat) (ty seed : Data)
+    (items : List (Data × Atom)) (run : Scope → Atom → Emit Data) : Emit Data := do
+  guard (conforms ty seed)
+  items.foldlM (fun carried (item,selected) => do
+    spend
+    let scope ← insert env id item false none
+    let body ← insert scope acc carried false none
+    let update ← run body (← conjunction g selected)
+    guard (conforms ty update)
+    choose selected update carried) seed
+
 def foldSteps (env : Scope) (g : Atom) (op : Binary) (id : Nat)
     (items : List (Data × Atom)) (run : Scope → Atom → Emit Data) : Emit Data := do
   let result ← items.foldlM (fun (acc : Option Atom) (item,selected) => do
@@ -170,6 +184,10 @@ def eval (m : Table) (call : Invoke) (env : Scope) : Nat → Atom → Term → E
     | .val x => return .one x
     | .missing v => return v
     | .inject ty tag x => need (inject ty tag (some (← run x)))
+    | .accumulate id a b acc ty seed body =>
+      let items ← steps run a b
+      let initial ← run seed
+      accumulateSteps env g id acc ty initial items (fun scope active => eval m call scope n active body)
     | .transform id a b body =>
       let items ← steps run a b
       mapSteps env id items (fun scope => eval m call scope n g body)

@@ -141,6 +141,20 @@ impl Run<'_, '_> {
                     _ => return Err("expected optional subject".into()),
                 }
             }
+            Fold(f) => {
+                let items = self.iterable(&f.start, f.end.as_ref(), env)?;
+                let mut acc = self.expression(&f.seed, env)?;
+                self.event(line, "fold", format_args!("{} = {acc} (seed)", f.name))?;
+                for item in items {
+                    env.push(&f.item, item);
+                    env.push(&f.name, acc);
+                    acc = self.expression(&f.body, env)?;
+                    env.0.pop();
+                    env.0.pop();
+                    self.event(line, "fold", format_args!("{} = {acc}", f.name))?;
+                }
+                acc
+            }
             Map(k, x, end, term) => {
                 let items = self.iterable(x, end.as_deref(), env)?;
                 let mut values = Vec::with_capacity(items.len());

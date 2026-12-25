@@ -107,6 +107,34 @@ theorem reduction {α β : Type} (op : α → β → α) (zero : β)
     split <;> simp [right]
   rw [equal]
 
+/-- Keep the first failure, including a failure of the seed expression. -/
+def carry {α ε : Type} (update : α → Int → Except ε α) :
+    Except ε α → Int → Except ε α
+  | .error e, _ => .error e
+  | .ok x, i => update x i
+
+private theorem toMonad {α ε : Type} (update : α → Int → Except ε α)
+    (xs : List Int) (seed : Except ε α) :
+    xs.foldl (carry update) seed =
+      (do let z ← seed; xs.foldlM update z) := by
+  induction xs generalizing seed with
+  | nil => cases seed <;> rfl
+  | cons i xs ih =>
+    rw [List.foldl_cons,ih]
+    cases seed <;> rfl
+
+/-- An ordered fold over the masked plan returns exactly the value or
+    first error of the ordinary monadic left fold. The update may depend
+    on the whole preceding value. Empty ranges keep the seed outcome. -/
+theorem ordered {α ε : Type} (update : α → Int → Except ε α)
+    (seed : Except ε α) (l h : Ty) (start stop : Int)
+    (lo : l.lo ≤ start ∧ start ≤ l.hi) (hi : h.lo ≤ stop ∧ stop ≤ h.hi) :
+    (plan l h).foldl
+      (fun r p => if p.selected start stop then carry update r p.index else r) seed =
+      (do let z ← seed; (range start stop).foldlM update z) := by
+  rw [iteration (carry update) seed l h start stop lo hi, toMonad]
+
+#print axioms ordered
 #print axioms charged
 #print axioms masks
 #print axioms selection
