@@ -145,6 +145,7 @@ async function check(browser,base,width,offline) {
   assert.equal(await plain.textContent("#case-source"),sourceCase);
   assert.equal((await plain.textContent("#module-source")).replace(/\s/g,""),read("projects/features/main.cw").replace(/\s/g,""));
   assert.equal(await plain.locator('#modules a[href="editor.html?example=features&panel=functions"]').count(),1);
+  assert.equal(await plain.locator('a[href="invariants.html"]').count(),1);
   const roadmap=plain.locator("nav a[href='roadmap.html']");
   assert(await roadmap.isVisible());
   await roadmap.click();
@@ -154,7 +155,9 @@ async function check(browser,base,width,offline) {
   assert.equal(await plain.locator("#cycle li").count(),4);
   assert.match(await plain.innerText("#support"),/simulated I\/O/);
   assert.match(await plain.innerText("#next"),/What has to pass/);
-  assert.match(await plain.innerText("#next"),/State invariants/);
+  assert.match(await plain.innerText("#next"),/Sharing repeated computations/);
+  assert.match(await plain.innerText("#support"),/2,916 programs/);
+  assert.equal(await plain.locator('#support a[href="invariants.html"]').count(),1);
   assert.match(await plain.innerText("#support"),/73,450 jobs across 522 traces/);
   assert.equal(await plain.locator('#support a[href="history.html"]').count(),2);
   assert.match(await plain.innerText("#support"),/67,404 releases across 7,169 traces/);

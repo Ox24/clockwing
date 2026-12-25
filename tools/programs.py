@@ -92,7 +92,15 @@ def asset():
                "tests": (restart_dir / "restart.cwt").read_text(encoding="utf-8"),
                "calls": (restart_dir / "loss.cwr").read_text(encoding="utf-8").splitlines(),
                "results": ["Trend.Unknown"]}
-    bundle = {"restart": restart, "delay": delay, "trend": trend, "features": features, "window":window, "programs": programs, "mailbox": mailbox, "events":events, "starter": starter,
+    rolling_dir = ROOT / "projects/rolling"
+    rolling = {"name": "Rolling sum",
+               "about": "Keep a cached total equal to the sum of the stored bytes. Inspect both checks in a trace or run the fault sequence in WebAssembly.",
+               "source": (rolling_dir / "rolling.cw").read_text(encoding="utf-8"),
+               "tests": (rolling_dir / "rolling.cwt").read_text(encoding="utf-8"),
+               "calls": (rolling_dir / "rolling.cwr").read_text(encoding="utf-8").splitlines(),
+               "results": ["17"]}
+    page = (rolling_dir / "page.cw").read_text(encoding="utf-8")
+    bundle = {"rolling": rolling, "page": page, "restart": restart, "delay": delay, "trend": trend, "features": features, "window":window, "programs": programs, "mailbox": mailbox, "events":events, "starter": starter,
               "host": (ROOT / HOST).read_text(encoding="utf-8")}
     return ("window.ClockwingPrograms=" + json.dumps(bundle) + ";\n").encode()
 

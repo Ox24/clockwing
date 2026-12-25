@@ -458,7 +458,7 @@
     ui("stepWhere").textContent="Call "+s.call+" · "+loc.path+" · line "+loc.row;
     ui("out").textContent=s.kind+(s.value?"   "+s.value:"");
     ui("report").dataset.kind=s.failed?"bad":"ok";
-    const failures={limit:"Loop limit exceeded",reset:"State reset",requires:"Precondition failed",ensures:"Postcondition failed",assert:"Assertion failed"};
+    const failures={limit:"Loop limit exceeded",reset:"State reset",invariant:"State invariant failed on entry",preserve:"State invariant failed before commit",requires:"Precondition failed",ensures:"Postcondition failed",assert:"Assertion failed"};
     ui("verdict").textContent=s.failed?failures[s.kind]:"Source trace";
   }
   function trace(text) {
@@ -469,7 +469,7 @@
       if (!count || !Number.isInteger(+row) || +row<1 || value===undefined)
         throw Error("Invalid source trace");
       const failed=kind==="limit" || kind==="reset" ||
-        (["requires","ensures","assert"].includes(kind) && value==="false");
+        (["requires","ensures","assert","invariant","preserve"].includes(kind) && value==="false");
       return {row:+row,kind,value,call:count,failed};
     });
     status("Source trace","","ok","Source and compiled code agree on values, state and faults for these calls. Steps show the source path, with no timing claim.");
@@ -730,6 +730,12 @@
     add("window",single("broken",data.window));
     add("delay",single("delay",data.delay));
     add("restart",single("restart",data.restart));
+    add("rolling",single("rolling",data.rolling));
+    add("page",single("page",{
+      name:"Buffer selection",source:data.page,tests:"test switches { expect select_page(true) == 1; expect select_page(true) == 0; }\n",
+      calls:["select_page(true)","select_page(true)","select_page(false)"],results:["1","0","0"],
+      about:"Keep page 2 reserved. Change the second assignment arm to 2, then export a failing test from the contract panel."
+    }));
     add("difference",{...single("difference",{
       name:"Sample difference",source:data.trend["difference.cw"],tests:data.trend["difference.cwt"],
       calls:["difference(15)","difference(255)","difference(128)"],results:["15","240","-127"],

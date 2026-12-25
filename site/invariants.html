@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fbf8ef">
+  <meta name="description" content="Write and verify Clockwing state invariants. Replay a real counterexample, strengthen a predicate and check recovery after a missed deadline.">
+  <link rel="canonical" href="https://ox24.github.io/clockwing/invariants.html">
+  <link rel="icon" href="brand/icon.svg">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="home.css">
+  <link rel="stylesheet" href="events.css">
+  <link rel="stylesheet" href="invariants.css">
+  <title>State invariants · Clockwing</title>
+  <script defer src="engine.js"></script>
+  <script defer src="program-data.js"></script>
+  <script defer src="syntax.js"></script>
+  <script defer src="evidence.js"></script>
+  <script defer src="run.js"></script>
+  <script defer src="invariants.js"></script>
+</head>
+<body class="welcome arrivals invariants">
+<a class="skip" href="#main">Skip to state invariants</a>
+<header><nav class="wrap" aria-label="Main">
+  <a href="index.html" class="brand"><img src="brand/clockwing.svg" alt="Clockwing" width="181" height="36"></a>
+  <div><a href="index.html#language">Language</a><a href="editor.html">Editor</a><a href="#preservation">Induction</a><a href="#recovery">Recovery</a><a href="#proof">Verification</a><a href="clockwing-language.pdf">Paper ↗</a><a href="https://github.com/Ox24/clockwing">GitHub ↗</a></div>
+</nav></header>
+<main id="main">
+<section class="wrap events-top">
+  <p class="eyebrow"><span class="dot"></span> Clockwing &nbsp; / &nbsp; Language</p>
+  <div class="pair introduction">
+    <div>
+      <h1>Proving state invariants</h1>
+      <p class="standfirst">A state invariant is a condition that must hold between calls. Declare it beside the values it protects. The verifier checks the initial state and every update that the program can commit.</p>
+      <p>This function alternates between two buffers. Page 2 exists in the storage format but must remain reserved. The type permits three values. The invariant excludes one.</p>
+      <div class="switch" role="group" aria-label="Program version">
+        <button data-variant="working" aria-pressed="true" disabled>Original</button>
+        <button data-variant="wrong" aria-pressed="false" disabled>Broken update</button>
+        <button data-variant="start" aria-pressed="false" disabled>Bad initial state</button>
+      </div>
+      <p class="small">Select a version to compile and exhaustively check this six-case program locally.</p>
+    </div>
+    <div class="source">
+      <div class="filebar"><span>page.cw</span><a href="editor.html?example=page">Edit the original →</a></div>
+      <pre class="tokens" id="listing" tabindex="0">type Page = int[0..=2];
+
+fn select_page(flip: bool) -&gt; Page {
+    state active: Page = 0;
+    invariant { active != 2 }
+
+    if flip {
+        active = if active == 0 { 1 } else { 0 };
+    }
+    return active;
+}</pre>
+    </div>
+  </div>
+  <div class="decision" id="finding" aria-live="polite">
+    <h3 id="verdict">The original preserves the invariant</h3>
+    <p id="reason">Both values of <code>flip</code> keep pages 0 and 1 within the allowed set. Page 2 is excluded on entry.</p>
+  </div>
+  <output id="failure" aria-live="assertive"></output>
+  <aside class="preview-strip"><strong>Research preview.</strong> Hypothetical costs and simulated I/O only. Run code at your own risk. <a href="index.html#caution">Warranty and liability</a></aside>
+  <noscript><p>JavaScript enables the compiler, controls and downloads. The examples and local verification commands are available below.</p></noscript>
+</section>
+<section class="wrap chapter" id="preservation">
+  <p class="eyebrow">01 &nbsp; / &nbsp; Proof obligations</p>
+  <h2>Initialization and preservation</h2>
+  <p class="standfirst">To prove the condition by induction, check that it holds initially and that every call starting in a permitted state preserves it. A reset restores the declared values. A caller still has to meet any separate <code>requires</code> clause.</p>
+  <div class="pair transitions">
+    <div>
+      <h3>Two consecutive switches</h3>
+      <p>Each call supplies <code>true</code>. The source interpreter and register machine check the result and all staged writes before a call can commit.</p>
+      <ol class="path" id="path" aria-label="Active page after each call">
+        <li><span>Initial</span><b>0</b></li>
+        <li><span>First</span><b>1</b></li>
+        <li><span>Second</span><b>0</b></li>
+      </ol>
+      <p id="outcome" class="small" aria-live="polite">A broken update can attempt to use the reserved page on the second call. The failed update never commits.</p>
+    </div>
+    <div>
+      <h3>Check all permitted states</h3>
+      <p>Some programs stay on page 0 forever. If the invariant still allows page 1, the proof must also cover calls starting there. Try strengthening the clause without changing the body.</p>
+      <div class="switch" role="group" aria-label="Program with an unreachable page">
+        <button data-variant="weak" aria-pressed="false" disabled>Allow 0 or 1</button>
+        <button data-variant="tight" aria-pressed="false" disabled>Allow only 0</button>
+      </div>
+      <pre class="tokens" id="rule" tabindex="0">invariant { active != 2 }
+active = if active == 0 { 1 } else { 0 };</pre>
+      <p id="explain" class="small" aria-live="polite">A constant choice can be safe and still violate a requirement to alternate. State that behavior separately with <code>ensures</code>.</p>
+    </div>
+  </div>
+  <details id="detail" open>
+    <summary>Compiler report and replay</summary>
+    <pre class="shell" id="report" tabindex="0">clockwing explore projects/rolling/page.cw</pre>
+  </details>
+  <div class="actions">
+    <button class="button" type="button" id="save" disabled>Download this version ↓</button>
+    <a class="under" href="#proof">Check with Lean →</a>
+  </div>
+  <output id="saved" aria-live="polite"></output>
+  <p class="small">In a <a href="https://github.com/Ox24/clockwing/blob/main/docs/invariants.md#finite-study">finite study of 2,916 programs</a>, 1,098 predicates were inductive. Another 90 held on all reachable states but failed induction. The remaining 1,728 had a failing sequence from initialization. The browser enumerates this small example. Lean checks the general preservation theorem separately.</p>
+</section>
+<section class="wrap chapter" id="recovery">
+  <p class="eyebrow">02 &nbsp; / &nbsp; Persistent storage</p>
+  <h2>A running total across calls</h2>
+  <div class="pair rolling">
+    <div>
+      <p class="standfirst">Maintain a sum by subtracting the oldest byte and adding the new one. The invariant relates the cached total to the entire buffer, including the zeros supplied on reset.</p>
+      <pre class="tokens" id="clause" tabindex="0">invariant {
+    total == sum i in 0..N { samples[i] }
+}</pre>
+      <p>Clockwing checks both copies of the predicate at runtime. For four samples, this adds ten operations and no persistent cells. With the example costs, 48 instructions give a response bound of <strong>126 µs</strong> including jitter and publication.</p>
+      <a class="under" href="editor.html?example=rolling">Edit the complete function →</a>
+    </div>
+    <div class="probe">
+      <h3>Replay the WebAssembly guest</h3>
+      <label for="sample">Fourth byte <output id="value" for="sample">57</output></label>
+      <input id="sample" type="range" min="0" max="255" step="1" value="57" disabled>
+      <p class="small">Select the fourth handoff. The first three bytes are 17, 255 and 10. The next call supplies 23.</p>
+      <div class="switch" role="group" aria-label="Fourth handoff">
+        <button data-gate="116" aria-pressed="true" disabled>126 µs · on time</button>
+        <button data-gate="117" aria-pressed="false" disabled>127 µs · late</button>
+      </div>
+      <div class="timing-table" role="region" aria-label="Rolling sum at handoff" tabindex="0">
+        <table>
+          <caption id="caption">Fourth and fifth results</caption>
+          <thead><tr><th scope="col">Call</th><th scope="col">Status</th><th scope="col">Value</th></tr></thead>
+          <tbody id="results"><tr><th scope="row">4</th><td>Ok</td><td>339</td></tr><tr><th scope="row">5</th><td>Ok</td><td>345</td></tr></tbody>
+        </table>
+      </div>
+      <output id="effect" aria-live="polite">The fifth call drops 17 and adds 23. The result is 345.</output>
+    </div>
+  </div>
+  <p class="small">The example reserves 10 µs for publication. The 127 µs case deliberately exceeds the assumed execution time. The fallback reports the fault and resets all five cells. Detecting a late handoff cannot undo the deadline miss.</p>
+  <details><summary>Inputs and execution record</summary><pre class="shell" id="trace" tabindex="0">clockwing simulate projects/rolling/rolling.cw profiles/local.host projects/rolling/rolling.cwr</pre></details>
+</section>
+<section class="wrap chapter" id="proof">
+  <p class="eyebrow">03 &nbsp; / &nbsp; Independent review</p>
+  <h2>Verify the source and delivered code</h2>
+  <p class="standfirst">The browser runs the compiler and WebAssembly. Use a trusted native kit, Lean and Z3 to check the proofs. These commands verify all three buffer sizes, build the four-byte entry under a host profile and independently check the deployed bytes.</p>
+  <pre class="shell" id="commands" tabindex="0"><code>clockwing verify projects/rolling/rolling.cw
+python tools/review_library.py projects/rolling/rolling.cw
+clockwing verify projects/rolling/rolling.cw profiles/local.host --emit checked
+python tools/review.py projects/rolling/rolling.cw profiles/local.host checked/program.wasm</code></pre>
+  <p>For a downloaded buffer selector, extract the archive to a new directory inside the kit. Its README lists the commands for the selected version. Only a reachable violation produces a replay test. A successful <code>refute</code> confirms the failure.</p>
+  <div class="actions">
+    <a class="button" href="https://github.com/Ox24/clockwing/releases/latest">Get the compiler ↗</a>
+    <a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/invariants.md">Proof rules ↗</a>
+    <a class="under" href="https://github.com/Ox24/clockwing/tree/main/projects/rolling">Code and theorems ↗</a>
+    <a class="under" href="clockwing-language.pdf#page=17">State theorem, p. 17 ↗</a>
+    <a class="under" href="history.html">History contracts →</a>
+  </div>
+</section>
+</main>
+<footer><div class="wrap row"><a href="index.html">← Clockwing</a><a href="index.html#caution">Research preview · Execution risks and liability</a></div></footer>
+</body></html>

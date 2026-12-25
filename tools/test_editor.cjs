@@ -31,6 +31,7 @@ async function main() {
     const raw=Array.isArray(body)?body.join("\n"):body;
     return expand(raw.replace(/\$\{(\d+):([^}]+)\}/g,(_,n,x)=>values[n]=expand(x)));
   };
+  assert.equal(defaults("invariant"),"invariant { active != 2 }");
   assert.equal(defaults("enum"),"enum Message { Data(u16), Empty }");
   assert.equal(defaults("matchenum"),"match message {\n\tMessage.Data(value) => value,\n\tMessage.Empty => 0,\n}");
   assert.equal(defaults("module"),"module Bits {\n\texport fn invert(x: bool) -> bool {\n\t\treturn !x;\n\t}\n}");
@@ -59,6 +60,8 @@ async function main() {
     [grammar,"entry process sporadic 5ms deadline 200us fallback 0;",["sporadic","keyword.other.activation"],["200us","constant.numeric.duration"]],
     [grammar,"expect receive(Event.Data, 1) == Status.Gap;",["expect","keyword.other.contract"],["Status","entity.name.type"]],
     [project,"source storage.cw # deterministic",["source","keyword.other"],["storage.cw","string.unquoted"]],
+    [grammar,"invariant { active != 2 }",["invariant","keyword.other.contract"]],
+    [grammar,"return invariant(x);",["invariant","entity.name.function"]],
     [grammar,"fn lag(x: u8) -> u8 history N",["history","keyword.other.contract"]],
     [grammar,"return history(x);",["history","entity.name.function"]],
     [project,"mixed 1000",["mixed","keyword.other"],["1000","constant.numeric"]],

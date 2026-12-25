@@ -47,6 +47,11 @@
     "body": "ensures { ${1:result >= 0} }",
     "description": "Prove an output condition"
   },
+  "Prove a state invariant": {
+    "prefix": "invariant",
+    "body": "invariant { ${1:active != 2} }",
+    "description": "Check a relationship between private cells at initialization, on entry and before commit"
+  },
   "Declare private state": {
     "prefix": "state",
     "body": "state ${1:last}: ${2:u8} = ${3:0};",

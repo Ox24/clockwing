@@ -20,13 +20,13 @@
 </nav></header>
 <main id="main">
 <section class="wrap overview">
-  <p class="eyebrow"><span class="dot"></span> Clockwing &nbsp; / &nbsp; Research preview 0.8.5</p>
+  <p class="eyebrow"><span class="dot"></span> Clockwing &nbsp; / &nbsp; Research preview 0.8.6</p>
   <h1>Language roadmap</h1>
-  <p class="standfirst">Clockwing 0.8.5 checks how far back a result can depend on previous inputs. You can trace the age of those samples across communication links. The next milestone concerns properties that must hold throughout the lifetime of a program.</p>
+  <p class="standfirst">Clockwing 0.8.6 lets you state a relationship between stored values and prove that the delivered WebAssembly maintains it. The next milestone aims to reduce repeated work inside larger functions.</p>
   <div class="more"><a href="#support">Language support</a><a href="#next">Next milestone</a><a href="#planned">Planned work</a><a href="#research">Open research</a><a href="#cycle">Release cycle</a></div>
 </section>
 <section class="chapter wrap" id="support">
-  <p class="eyebrow">Available &nbsp; / &nbsp; 0.8.5</p>
+  <p class="eyebrow">Available &nbsp; / &nbsp; 0.8.6</p>
   <h2>What you can build today</h2>
   <p class="standfirst">Start with a function and test it without a scheduler. Add a deadline when you know how it will be called. Follow any example below to see the source or the assumptions behind a result.</p>
   <div class="capabilities">
@@ -43,7 +43,7 @@
     </article>
     <article>
       <h3>State and errors</h3>
-      <p>Keep private state per instance and return errors as values. Detected faults reset the instance. <a href="editor.html?example=restart">Handle missing samples on restart</a></p>
+      <p>Use private state, return typed errors and prove relationships between cells with <code>invariant</code>. <a href="invariants.html">Check a buffer selector</a> or <a href="editor.html?example=restart">handle a restart</a>.</p>
       <p><strong>Limits</strong> Up to 16 persistent scalar cells per instance tree. No guest heap or blocking I/O. Host memory needs separate accounting.</p>
     </article>
     <article>
@@ -63,28 +63,29 @@
     </article>
   </div>
   <h3>Evidence for this patch</h3>
-  <p class="explain">The <a href="history.html">history study</a> compared 2,187 claims with exact results. The checker established 1,029 of the 1,050 true claims, declined 21 and accepted no false claim in this set. A separate experiment replayed 73,450 jobs across 522 traces, including faults. <a href="history.html#loss">Compare two recovery policies →</a></p>
+  <p class="explain">The <a href="invariants.html#preservation">state invariant study</a> covers 2,916 programs. Of their predicates, 1,098 were inductive and 1,728 had a reachable failure. Another 90 held on every reachable state but required a stronger predicate for induction. <a href="invariants.html?version=wrong">Replay a failure →</a></p>
   <h3>Earlier evidence</h3>
+  <p class="explain">The <a href="history.html">history study</a> compared 2,187 claims with exact results. The checker established 1,029 of the 1,050 true claims, declined 21 and accepted no false claim in this set. A separate experiment replayed 73,450 jobs across 522 traces, including faults. <a href="history.html#loss">Compare two recovery policies →</a></p>
   <p class="explain">The <a href="mixed.html">mixed workload</a> has three deadlines. The independent simulator checked 67,404 releases across 7,169 traces. In a separate deployment, dispatch alone can make a job start 2 ns after its deadline. <a href="mixed.html?case=miss">Inspect the verified counterexample →</a></p>
   <p class="explain">In the <a href="https://github.com/Ox24/clockwing/blob/main/research/modules.mjs">module study</a>, 256 pairs of programs produced identical WebAssembly with and without named modules. Swapping the two imports changed the results for 240 pairs. The other 16 combined equal functions. <a href="editor.html?example=features&amp;panel=functions">Inspect two libraries →</a></p>
   <p class="explain">The <a href="https://github.com/Ox24/clockwing/blob/main/research/replay.mjs">replay study</a> checks 4,374 three-state programs. The native and browser compilers saved identical tests for 3,618 reachable failures. For the other 756, no call sequence could reach the necessary state. <a href="editor.html?example=window">Repair a failing program →</a></p>
   <p class="preview-strip"><strong>Research preview.</strong> Use isolated tests and simulated I/O only. <a href="index.html#caution">Code execution, warranty and liability</a></p>
-  <div class="more"><a href="https://github.com/Ox24/clockwing/releases/tag/v0.8.5">Release 0.8.5 ↗</a><a href="https://github.com/Ox24/clockwing/blob/main/docs/functions.md#limits-of-this-implementation">Implementation limits ↗</a><a href="editor.html?example=start&amp;panel=tests">Start a project →</a></div>
+  <div class="more"><a href="https://github.com/Ox24/clockwing/releases/tag/v0.8.6">Release 0.8.6 ↗</a><a href="https://github.com/Ox24/clockwing/blob/main/docs/functions.md#limits-of-this-implementation">Implementation limits ↗</a><a href="editor.html?example=start&amp;panel=tests">Start a project →</a></div>
 </section>
 <section class="chapter wrap" id="next">
-  <p class="eyebrow">Next milestone &nbsp; / &nbsp; Target 0.8.6</p>
-  <h2>State invariants</h2>
+  <p class="eyebrow">Next milestone &nbsp; / &nbsp; Target 0.8.7</p>
+  <h2>Sharing repeated computations</h2>
   <div class="milestone">
     <div>
-      <p>Two fields can hold individually legal values while their combination is impossible. A queue might report an item count inconsistent with its occupied slots.</p>
-      <p>The next goal is to let a programmer state a relationship among private fields and prove it for every state the program can reach.</p>
+      <p>Two independent expressions can call the same pure helper with the same arguments. Expanding each call can spend instructions on work already done and push a program over the 256-instruction limit.</p>
+      <p>Reuse a result only when the arguments, execution conditions and checks agree. Separate state owners must remain separate.</p>
     </div>
     <div>
       <h3>What has to pass</h3>
       <ul>
-        <li>Establish the invariant on initialization and reset. Prove that each valid update preserves it.</li>
-        <li>Reject a bad initial state and an update that breaks the relationship.</li>
-        <li>Recheck the original source independently. Measure the impact on the guest and its deadline.</li>
+        <li>Compare the original and shared evaluations on normal paths and failures.</li>
+        <li>Keep private histories distinct and preserve the meaning of assertions.</li>
+        <li>Verify the delivered file independently and publish changes in operation count, storage and deadline admission.</li>
       </ul>
       <a href="https://github.com/Ox24/clockwing/blob/main/docs/roadmap.md">Track the acceptance tests ↗</a>
     </div>
@@ -94,7 +95,7 @@
   <p class="eyebrow">Planned &nbsp; / &nbsp; In priority order</p>
   <h2>After the next patch</h2>
   <ol class="trio">
-    <li><h3>Larger programs</h3><p>Study how to reuse a function proof at several call sites while bounding stack space and execution time in the delivered program.</p></li>
+    <li><h3>Library proof reuse</h3><p>Check whether a previously proved contract can serve several callers. Retain the link to the delivered program and bound the stack and execution time.</p></li>
     <li><h3>Recovery after message loss</h3><p>Specify the first safe output when communication resumes. Account for old state, repeated messages and restarts.</p></li>
     <li><h3>Relationships between histories</h3><p>Track equal and complementary fields across calls. Check whether this explains the 21 valid claims declined in the history study.</p></li>
   </ol>
