@@ -5,10 +5,12 @@ from pathlib import Path
 import shutil
 
 if __package__:
+    from . import build_record
     from .toolchain import embedded, portable
     from .projects import asset
     from .programs import asset as program_data
 else:
+    import build_record
     from toolchain import embedded, portable
     from projects import asset
     from programs import asset as program_data
@@ -18,6 +20,8 @@ ASSETS=["icon.svg","swallow.png","clockwing.svg","banner.svg","banner-dark.svg"]
 
 
 def assemble(dest, offline=False, preview=False):
+    if not preview:
+        build_record.check(ROOT)
     module=portable((ROOT/"site/compiler.wasm").read_bytes(),"compiler.wasm")
     (dest/"brand").mkdir(parents=True,exist_ok=True)
     for name in ASSETS:
@@ -25,7 +29,7 @@ def assemble(dest, offline=False, preview=False):
     src=ROOT/"site"
     (dest/"project-data.js").write_bytes(asset())
     (dest/"program-data.js").write_bytes(program_data())
-    for name in ["index.html","home.css","home.js","roadmap.html","roadmap.css","core.html","events.html","events.css","events.js","mixed.html","mixed.css","mixed.js","history.html","history.css","history.js","invariants.html","invariants.css","invariants.js","proofs.html","proofs.css","proofs.js","editor.html","editor.css","editor.js","syntax.js","run.js","guide.js","project.html","project.css","project.js","project-ui.js","studies.html","lab.html","evidence.js","timing.js","guard.js","engine.js","lab.js","inspector.js","meter.css","meter.js","paths.js","style.css","route.html","route.css","route.js","timer.html","timer.js","timer.css","domain.html","domain.css","register.js","domain.js"]:
+    for name in ["index.html","home.css","home.js","roadmap.html","roadmap.css","core.html","events.html","events.css","events.js","mixed.html","mixed.css","mixed.js","history.html","history.css","history.js","invariants.html","invariants.css","invariants.js","proofs.html","proofs.css","proofs.js","recovery.html","recovery.css","recovery.js","editor.html","editor.css","editor.js","syntax.js","run.js","guide.js","project.html","project.css","project.js","project-ui.js","studies.html","lab.html","evidence.js","timing.js","guard.js","engine.js","lab.js","inspector.js","meter.css","meter.js","paths.js","style.css","route.html","route.css","route.js","timer.html","timer.js","timer.css","domain.html","domain.css","register.js","domain.js"]:
         shutil.copyfile(src/name,dest/name)
     shutil.copyfile(ROOT/"dist/devices/rank/Tracking.lean",dest/"Tracking.lean")
     net=ROOT/"dist/networks"

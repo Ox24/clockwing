@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fbf8ef">
+  <meta name="description" content="Restart one Clockwing function instance. Run a streaming decoder, trace nested state and verify recovery after a gap in a sequence.">
+  <link rel="canonical" href="https://ox24.github.io/clockwing/recovery.html">
+  <link rel="icon" href="brand/icon.svg">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="home.css">
+  <link rel="stylesheet" href="events.css">
+  <link rel="stylesheet" href="recovery.css">
+  <title>Restarting a stateful call · Clockwing</title>
+  <script defer src="engine.js"></script>
+  <script defer src="program-data.js"></script>
+  <script defer src="syntax.js"></script>
+  <script defer src="evidence.js"></script>
+  <script defer src="run.js"></script>
+  <script defer src="recovery.js"></script>
+</head>
+<body class="welcome arrivals recovery">
+<a class="skip" href="#main">Skip to restart semantics</a>
+<header><nav class="wrap" aria-label="Main">
+  <a href="index.html" class="brand"><img src="brand/clockwing.svg" alt="Clockwing" width="181" height="36"></a>
+  <div><a href="index.html#language">Language</a><a href="editor.html">Editor</a><a href="#stream">Decoder</a><a href="#scope">Scope</a><a href="#messages">Messages</a><a href="#proof">Verification</a><a href="clockwing-language.pdf">Paper ↗</a><a href="https://github.com/Ox24/clockwing">GitHub ↗</a></div>
+</nav></header>
+<main id="main">
+<section class="wrap events-top">
+  <p class="eyebrow"><span class="dot"></span> Clockwing &nbsp; / &nbsp; Language</p>
+  <div class="pair introduction">
+    <div>
+      <h1>Restarting a stateful call</h1>
+      <p class="standfirst">A <code>step</code> call owns its state. Add <code>restart if</code> to start that instance from its initial values on the current call. Its nested instances restart with it. Other calls keep their own history.</p>
+      <p>In this decoder, the first byte marks a new integer. Even if the previous integer was cut short, the decoder can read the new byte immediately.</p>
+      <div class="actions"><a class="button" href="#stream">Run the decoder ↓</a><a class="under" href="#proof">Check the proof ↓</a></div>
+    </div>
+    <div class="source">
+      <div class="filebar"><span>decode.cw · excerpt</span><a href="editor.html?example=decode">Edit the program →</a></div>
+      <pre class="tokens" id="listing" tabindex="0">fn decode(byte: u8, first: bool) -&gt; Token
+    ensures { (result == Token.Idle) == !(open || first) }
+    ensures { after(open) == (result == Token.More) }
+{
+    state open: bool = false;
+
+    let token = step collect(byte) restart if first;
+    let active = open || first;
+    open = active &amp;&amp; token == Token.More;
+    return if active { token } else { Token.Idle };
+}</pre>
+    </div>
+  </div>
+  <output id="failure" aria-live="assertive"></output>
+  <aside class="preview-strip"><strong>Research preview.</strong> Hypothetical costs and simulated I/O only. Run code at your own risk. <a href="index.html#caution">Warranty and liability</a></aside>
+  <noscript><p>JavaScript enables the compiler, controls and downloads. Read the examples and local verification commands below.</p></noscript>
+</section>
+<section class="wrap chapter" id="stream">
+  <p class="eyebrow">01 &nbsp; / &nbsp; Stream processing</p>
+  <h2>Decode an interrupted stream</h2>
+  <div class="pair experiment">
+    <div>
+      <p>Two bytes, <code>FF FF</code>, have arrived without a terminator. The encoder now sends a new unsigned integer. Each byte carries seven bits of data. The high bit means another byte follows.</p>
+      <label for="word">New integer, 0 to 65,535</label>
+      <input type="number" min="0" max="65535" step="1" value="300" id="word" required disabled>
+      <p class="small" id="hint" role="status"></p>
+      <div class="switch" role="group" aria-label="First byte of new integer">
+        <button data-mark="yes" aria-pressed="true" disabled>Mark as first</button>
+        <button data-mark="no" aria-pressed="false" disabled>Leave unmarked</button>
+      </div>
+      <p class="small">Try 0, 3, 127, 128 and 65,535. Without a first marker, a valid byte can silently finish the old integer.</p>
+    </div>
+    <div>
+      <div class="timing-table" tabindex="0">
+        <table>
+          <caption id="encoded">The shortest encoding of 300 is AC 02.</caption>
+          <thead><tr><th>Call</th><th>Byte</th><th>First</th><th>Return value</th></tr></thead>
+          <tbody id="decoded"><tr><th>1</th><td>FF</td><td>true</td><td>More</td></tr><tr><th>2</th><td>FF</td><td>false</td><td>More</td></tr><tr class="cut"><th>3</th><td>AC</td><td>true</td><td>More</td></tr><tr><th>4</th><td>02</td><td>false</td><td>Done(300)</td></tr></tbody>
+        </table>
+      </div>
+      <div class="decision" id="decodeResult" aria-live="polite">
+        <h3 id="decodedWord">Done(300)</h3>
+        <p id="interpretation">The first marker discards the old partial value. The next two bytes give 44 + 128 × 2 = 300.</p>
+      </div>
+    </div>
+  </div>
+  <details><summary>Inputs and execution record</summary><pre class="shell" id="byteLog" tabindex="0">encode(300)
+decode(255, true)
+decode(255, false)
+decode(172, true)
+decode(2, false)</pre></details>
+  <p class="explain"><strong>Proof.</strong> For every unsigned 16-bit value and every admissible decoder state, feeding the encoder’s used bytes with a first marker yields zero to two <code>More</code> replies and then <code>Done(value)</code>. The stream closes at that point. The proof assumes successful calls and ordered delivery of the marked bytes.</p>
+  <div class="actions"><a class="under" href="editor.html?example=varint">Encoder →</a><a class="under" href="editor.html?example=decode">Decoder →</a><a class="under" href="https://github.com/Ox24/clockwing/blob/main/projects/decoder/RoundTrip.lean.inc">Round-trip theorem ↗</a></div>
+</section>
+<section class="wrap chapter" id="scope">
+  <p class="eyebrow">02 &nbsp; / &nbsp; Scope and state</p>
+  <h2>Choose which history to keep</h2>
+  <div class="pair experiment">
+    <div>
+      <p>Two calls to <code>delay</code> each save a byte and call a child, <code>retain</code>, which saves another. Each call returns its previous pair. The initial pair is <code>[3, 7]</code>.</p>
+      <p>The first call saves 15 on the left and 100 on the right. Choose which instance to restart during the second call.</p>
+      <div class="switch" role="group" aria-label="Restart on the second call">
+        <button data-branch="neither" aria-pressed="false" disabled>Neither</button>
+        <button data-branch="child" aria-pressed="true" disabled>Left child</button>
+        <button data-branch="parent" aria-pressed="false" disabled>Left parent</button>
+        <button data-branch="both" aria-pressed="false" disabled>Both</button>
+      </div>
+    </div>
+    <div class="source">
+      <div class="filebar"><span>parallel.cw · excerpt</span><a href="editor.html?example=parallel">Edit the program →</a></div>
+      <pre class="tokens" id="branches" tabindex="0">let child = step retain(x) restart if inner;
+return [own, child];
+
+// In the caller
+let l = step delay(a, inner) restart if left;
+let r = step delay(b, false);
+return [l[0], l[1], r[0], r[1]];</pre>
+    </div>
+  </div>
+  <div class="timing-table" tabindex="0">
+    <table><caption>Return values in each branch</caption>
+      <thead><tr><th>Call</th><th>Left parent</th><th>Left child</th><th>Right parent</th><th>Right child</th></tr></thead>
+      <tbody id="stateRows"><tr><th>1</th><td>3</td><td>7</td><td>3</td><td>7</td></tr><tr><th>2</th><td>15</td><td class="active">7</td><td>100</td><td>100</td></tr><tr><th>3</th><td>28</td><td>28</td><td>101</td><td>101</td></tr></tbody>
+    </table>
+  </div>
+  <p id="scopeNote" class="explain" aria-live="polite">The left child reads its seed, 7. Its parent still reads 15. The right branch reads 100 in both cells.</p>
+  <details><summary>Source trace for the second call</summary><pre class="shell" id="states" tabindex="0">clockwing trace parallel.cw 'parallel(15,100,false,false)' 'parallel(28,101,false,true)'</pre></details>
+  <p class="explain">The compiler reserves space for both branches and charges the operations that select initial values. A successful call commits the updates. A runtime fault at the entry returns its fallback and resets the entire entry, including siblings.</p>
+</section>
+<section class="wrap chapter" id="messages">
+  <p class="eyebrow">03 &nbsp; / &nbsp; Communication</p>
+  <h2>Recover after a missing message</h2>
+  <div class="pair experiment">
+    <div>
+      <p>A receiver reports a difference only between adjacent accepted samples. A step of one includes 255 to 0. A jump of exactly 128 in an eight-bit counter has no unambiguous direction. The receiver waits for a trusted start marker.</p>
+      <div class="source">
+        <div class="filebar"><span>receive.cw · excerpt</span><a href="editor.html?example=receive">Edit the receiver →</a></div>
+        <pre class="tokens" id="dx" tabindex="0">let dx = step difference(accept, sample)
+    restart if status != Status.Next;</pre>
+      </div>
+      <div class="switch" role="group" aria-label="Disturbance">
+        <button data-event="gap" aria-pressed="true" disabled>Gap</button>
+        <button data-event="half" aria-pressed="false" disabled>Half turn</button>
+        <button data-event="edge" aria-pressed="false" disabled>At deadline</button>
+        <button data-event="late" aria-pressed="false" disabled>1 µs late</button>
+      </div>
+    </div>
+    <div>
+      <div class="timing-table" tabindex="0">
+        <table><caption>Each row is a separate 1 ms release.</caption>
+          <thead><tr><th>Call</th><th>Serial</th><th>Status</th><th>Change</th></tr></thead>
+          <tbody id="messagesTable"><tr><th>1</th><td>17</td><td>Start</td><td>—</td></tr><tr><th>2</th><td>19</td><td>Gap</td><td>—</td></tr><tr><th>3</th><td>20</td><td>Next</td><td>+1</td></tr><tr><th>4</th><td>0</td><td>Start</td><td>—</td></tr><tr><th>5</th><td>1</td><td>Next</td><td>−4</td></tr></tbody>
+        </table>
+      </div>
+      <p id="messageNote" class="explain" aria-live="polite">Serial 18 is missing. The receiver accepts 19 as a new baseline. It can publish a difference at 20.</p>
+    </div>
+  </div>
+  <details><summary>Inputs and execution record</summary><pre class="shell" id="rxLog" tabindex="0">receive(true, true, 17, 10)
+receive(true, false, 19, 250)</pre></details>
+  <p class="explain"><strong>Recovery bound.</strong> If a trusted start arrives at the next release and its successor one release later, both calls succeed and handoff meets the 350 µs deadline, the next difference arrives within 2.35 ms of the disturbed release. Arbitrary loss has no finite bound. An eight-bit counter alone cannot distinguish one new packet from 257.</p>
+  <p class="explain"><strong>Two nodes.</strong> The <a href="https://github.com/Ox24/clockwing/blob/main/projects/recovery/Link.lean.inc">combined proof</a> also checks independent clock errors of up to 5 µs per release, delivery within 100 µs and a receiver response of at most 310 µs. With the receiver offset at 244 µs and a mailbox that keeps the newest delivered generation, an intact pair at the next two releases gives a 2.32 ms recovery bound. The older sample is then at most 1.564 ms old.</p>
+  <div class="actions"><a class="under" href="editor.html?example=transmit">Sender →</a><a class="under" href="https://github.com/Ox24/clockwing/blob/main/projects/recovery/Receiver.lean.inc">Receiver theorem ↗</a><a class="under" href="history.html">History contracts →</a></div>
+</section>
+<section class="wrap chapter" id="proof">
+  <p class="eyebrow">04 &nbsp; / &nbsp; Independent review</p>
+  <h2>Verify the programs and their deadlines</h2>
+  <p class="standfirst">The browser compiles each example and compares its WebAssembly results with the simulator. The native kit runs Lean and Z3. The commands below check the encoder and decoder together, verify the receiver against its host profile and review its exact binary.</p>
+  <pre class="shell" id="commands" tabindex="0"><code>clockwing verify programs/varint.cw --with projects/decoder/decode.cw
+clockwing verify projects/recovery/receive.cw projects/recovery/receiver.host --emit checked
+python tools/review.py projects/recovery/receive.cw projects/recovery/receiver.host checked/program.wasm
+python tools/test_recovery.py --kit --full</code></pre>
+  <p>The last command also checks the application theorems, including the round trip, independence of the right branch and the receiver’s output over arbitrary finite histories. The local timing proof uses assumed prices. Hardware measurements and a bound on message delivery are separate requirements.</p>
+  <div class="actions">
+    <button class="button" id="download" disabled>Download this run ↓</button>
+    <a class="under" href="https://github.com/Ox24/clockwing/releases/latest">Native kit ↗</a>
+    <a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/recovery.md">Language rules ↗</a>
+    <a class="under" href="clockwing-language.pdf#page=14">Restart semantics, p. 14 ↗</a>
+    <a class="under" href="clockwing-language.pdf#page=21">Round-trip theorem, p. 21 ↗</a>
+    <a class="under" href="clockwing-language.pdf#page=40">Delivery theorem, p. 40 ↗</a>
+  </div>
+  <p id="saved" class="small" role="status">The ZIP includes the four programs you ran, your inputs, local host profile, expected results and replay commands.</p>
+</section>
+</main>
+<footer><div class="wrap row"><a href="index.html">← Clockwing</a><a href="index.html#caution">Research preview · Execution risks and liability</a></div></footer>
+</body></html>

@@ -1,5 +1,6 @@
 """Build the native CLI, portable targets, optional proofs and web compiler."""
 import argparse
+import build_record
 import delivery
 import devices
 import systems
@@ -143,6 +144,7 @@ def main():
                         help="Also compile each standalone task for thumbv7em-none-eabihf")
     args = parser.parse_args()
     os.chdir(ROOT)
+    inputs = build_record.begin(ROOT)
     toolchain.compilers()
     examples = [generate(p.stem, args.verify, args.arm) for p in sorted(Path("examples").glob("*.cw"))]
     for group in ("timed", "devices", "blocks"):
@@ -157,6 +159,7 @@ def main():
     programs.generate(CLI, OUT/"programs", args.verify, args.arm)
     run("node", "tools/differential.mjs")
     run("node", "tools/wasm_cases.mjs")
+    build_record.finish(ROOT, inputs)
 
 
 if __name__ == "__main__":

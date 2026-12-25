@@ -137,6 +137,7 @@
     if (ui("sample").textContent!==original.trimEnd()) throw Error("Example and compiled program differ.");
     ClockwingSyntax.draw(ui("sample"),original.trimEnd());
     ClockwingSyntax.draw(ui("module-source"),ui("module-source").textContent);
+    ClockwingSyntax.draw(ui("restart-source"),ui("restart-source").textContent);
     ClockwingSyntax.draw(ui("shared-source"),ui("shared-source").textContent);
     ClockwingSyntax.draw(ui("elapsed-source"),ui("elapsed-source").textContent);
     ClockwingSyntax.draw(ui("array-source"),ui("array-source").textContent);

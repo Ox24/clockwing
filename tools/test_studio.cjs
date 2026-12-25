@@ -485,6 +485,44 @@ async function check(browser,base,width,offline) {
   assert.equal(await verdict(),"126 µs ≤ 126 µs");
   await download("proof","rolling");
   await shot("rolling");
+  for(const [key,checks,time,replies] of [
+    ["parallel",7,"88 µs ≤ 250 µs",/2 · Ok · \[15, 7, 100, 100\]\n3 · Ok · \[3, 7, 101, 101\]/],
+    ["decode",33,"256 µs ≤ 300 µs",/4 · Ok · Token\.Done\(300\)\n5 · Ok · Token\.Done\(42\)/],
+    ["transmit",4,"134 µs ≤ 150 µs",/3 · Ok · Packet \{ present: true, start: true, seq: 0, sample: 30 \}/],
+    ["receive",34,"310 µs ≤ 350 µs",/Status\.Ambiguous.*\n6 · Ok · .*Status\.Hold/]
+  ]){
+    await page.goto(url+"?example="+key);
+    await page.waitForSelector("#example:enabled");
+    assert.equal(await source(),read("projects/"+(key==="decode"?"decoder":"recovery")+"/"+key+".cw"));
+    assert.equal(await page.locator("#ink .kw").filter({hasText:/^restart$/}).count(),
+      key==="transmit"?0:key==="parallel"?2:1);
+    await mode("calls");await click("guest");assert.match(await output(),replies);
+    if(key==="parallel"){
+      await click("trace");
+      const restart=await page.evaluate(()=>{
+        const slider=document.getElementById("position");
+        for(let i=Number(slider.min);i<=Number(slider.max);i++){
+          slider.value=i;
+          slider.dispatchEvent(new Event("input",{bubbles:true}));
+          if(document.getElementById("verdict").textContent==="Instance restarted")
+            return document.getElementById("out").textContent;
+        }
+      });
+      assert.match(restart,/restart\s+l\.child\.prev = 7/);
+      await shot("instance");
+    }
+    if(key==="receive"){
+      await click("faults");
+      assert.match(await output(),/7 · Late.*Status\.Fault.*\n8 · Ok · .*Status\.First/);
+      assert.match(await output(),/10 · Sequence.*Status\.Fault/);
+      await click("faults");
+    }
+    await mode("tests");await click("test");
+    assert((await output()).includes(" "+checks+" checks"));
+    await mode("timing");await click("time");
+    assert.equal(await verdict(),time);
+    await download("proof",key);
+  }
   await page.goto(url+"?example=pulse&panel=ir");
   await page.waitForSelector("#slotPanel:visible");
   assert.equal(await source(),read("projects/pulse/pulse.cw"));

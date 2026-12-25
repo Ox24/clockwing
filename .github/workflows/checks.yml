@@ -170,6 +170,20 @@ jobs:
           node research/reuse.mjs --check
           python3 research/groups.py --check
           git diff --exit-code -- research/results site/examples.json
+  recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - *checkout
+      - *tools
+      - *build
+      - name: Check instance restart, sibling independence and recovery bounds
+        run: |
+          python3 tools/test_recovery.py --full
+          node research/recovery.mjs --check
+          node research/mailbox-recovery.mjs --check
+          node research/decoder.mjs --check
+          git diff --exit-code -- research/results site/examples.json
   distribution:
     runs-on: ubuntu-latest
     timeout-minutes: 180
@@ -228,6 +242,9 @@ jobs:
           node research/invariants.mjs --kit --check
           node research/sharing.mjs --kit --check
           node research/reuse.mjs --kit --check
+          node research/recovery.mjs --kit --check
+          node research/mailbox-recovery.mjs --kit --check
+          node research/decoder.mjs --kit --check
           python3 research/groups.py --kit --check
           ./clockwing test projects/wire/pixel.cwp projects/wire/pixel.cwt
           ./clockwing test projects/wire/elapsed.cwp projects/wire/elapsed.cwt

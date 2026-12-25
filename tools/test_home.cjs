@@ -146,6 +146,8 @@ async function check(browser,base,width,offline) {
   assert.equal((await plain.textContent("#module-source")).replace(/\s/g,""),read("projects/features/main.cw").replace(/\s/g,""));
   assert.equal(await plain.locator('#modules a[href="editor.html?example=features&panel=functions"]').count(),1);
   assert.equal(await plain.locator('a[href="invariants.html"]').count(),1);
+  assert.equal(await plain.locator('a[href="recovery.html"]').count(),1);
+  assert(read("projects/decoder/decode.cw").includes(await plain.textContent("#restart-source")));
   assert.match(await plain.innerText("#sharing"),/58 instructions instead of 82/);
   assert.equal((await plain.textContent("#elapsed-source")).trim(),read("projects/wire/elapsed.cw").trim());
   assert.equal(await plain.locator('#proof-groups a[href="proofs.html"]').count(),1);
@@ -155,11 +157,13 @@ async function check(browser,base,width,offline) {
   await roadmap.click();
   await plain.waitForURL(/roadmap\.html$/);
   assert.equal(await plain.innerText("h1"),"Language roadmap");
-  assert.equal(await plain.locator("#support article").count(),8);
+  assert.equal(await plain.locator("#support article").count(),9);
   assert.equal(await plain.locator("#cycle li").count(),4);
   assert.match(await plain.innerText("#support"),/simulated I\/O/);
   assert.match(await plain.innerText("#next"),/What has to pass/);
-  assert.match(await plain.innerText("#next"),/Recovery after message loss/);
+  assert.match(await plain.innerText("#next"),/Typed accumulators/);
+  assert.match(await plain.innerText("#support"),/4,210,816/);
+  assert.equal(await plain.locator('#support a[href="recovery.html"]').count(),1);
   assert.match(await plain.innerText("#support"),/131,072 simulated calls/);
   assert.equal(await plain.locator('#support a[href="proofs.html"]').count(),2);
   assert.match(await plain.innerText("#support"),/88 pairs of programs/);

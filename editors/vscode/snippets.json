@@ -126,6 +126,11 @@
     "body": "entry ${1:process} ${2|every,sporadic|} ${3:1ms} deadline ${4:200us} fallback ${5:0};",
     "description": "Attach a release policy"
   },
+  "Restart an instance before a call": {
+    "prefix": "restart",
+    "body": "let ${1:token} = step ${2:collect}(${3:byte}) restart if ${4:first};",
+    "description": "Use the initial state of this instance and its descendants for the current call"
+  },
   "Step an independent instance": {
     "prefix": "step",
     "body": "let ${1:dx} = step ${2:difference}(${3:p.x});",

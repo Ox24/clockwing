@@ -24,7 +24,7 @@
     },
     {
       "name": "keyword.control.clockwing",
-      "match": "\\b(?:if|else|match|for|while|in|limit|break|continue|return|end)\\b"
+      "match": "\\b(?:restart(?=\\s+if\\b)|if|else|match|for|while|in|limit|break|continue|return|end)\\b"
     },
     {
       "name": "keyword.other.contract.clockwing",

@@ -2,7 +2,7 @@
   "name": "clockwing",
   "displayName": "Clockwing",
   "description": "Clockwing syntax, snippets and compiler diagnostics for real-time programs, tests and deployments.",
-  "version": "0.8.8",
+  "version": "0.8.9",
   "publisher": "Ox24",
   "engines": {
     "vscode": "^1.82.0"

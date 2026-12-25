@@ -8,9 +8,54 @@ from warnings import catch_warnings, simplefilter
 import zipfile
 
 if __package__:
-    from . import check_release
+    from . import build_record, check_release
 else:
-    import check_release
+    import build_record, check_release
+
+
+class BuildRecord(unittest.TestCase):
+    def setUp(self):
+        work = TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.root = Path(work.name)
+        for name in (*build_record.FIXED, *("tools/"+s for s in build_record.TOOLS),
+                     "proofs/Isolation.lean", "src/a.rs", "site/compiler.wasm",
+                     "site/examples.json", "dist/blocks/merge/Expansion.lean",
+                     "dist/blocks/merge/direct.wasm", "dist/devices/rank/Tracking.lean"):
+            p = self.root / name
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_bytes(b"fixture")
+
+    def test_require_complete_build_and_stable_sources(self):
+        with self.assertRaises(RuntimeError):
+            build_record.check(self.root)
+        before = build_record.begin(self.root)
+        with self.assertRaises(RuntimeError):
+            build_record.check(self.root)
+        (self.root/"proofs/Isolation.lean").write_bytes(b"new")
+        with self.assertRaisesRegex(RuntimeError, "Isolation"):
+            build_record.finish(self.root, before)
+        with self.assertRaises(RuntimeError):
+            build_record.check(self.root)
+
+    def test_detect_changed_compiler_inputs_and_proof_products(self):
+        build_record.finish(self.root, build_record.begin(self.root))
+        build_record.check(self.root)
+        for name in ("proofs/Isolation.lean", "src/a.rs", "site/compiler.wasm", "tools/build.py",
+                     "dist/blocks/merge/Expansion.lean", "dist/blocks/merge/direct.wasm",
+                     "dist/devices/rank/Tracking.lean"):
+            with self.subTest(name=name):
+                f = self.root/name
+                f.write_bytes(b"new")
+                with self.assertRaisesRegex(RuntimeError, name):
+                    build_record.check(self.root)
+                f.write_bytes(b"fixture")
+        (self.root/"dist/public").mkdir()
+        (self.root/"dist/public/compiler.wasm").write_bytes(b"assembled separately")
+        build_record.check(self.root)
+        (self.root/"proofs/extra.lean").write_bytes(b"extra")
+        with self.assertRaisesRegex(RuntimeError, "extra"):
+            build_record.check(self.root)
 
 
 class Artifacts(unittest.TestCase):

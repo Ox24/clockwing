@@ -1,0 +1,38 @@
+.recovery .introduction {margin-top:0;gap:32px 4%;align-items:center}
+.recovery .introduction h1 {font-size:clamp(38px,4.2vw,60px);max-width:16ch}
+.recovery .tokens {font-size:clamp(13px,1.02vw,15px);line-height:1.55}
+.recovery .standfirst {margin:14px 0}
+.recovery .experiment {align-items:start;gap:32px 5%;margin-top:28px}
+.recovery .timing-table {scrollbar-width:thin}
+.recovery .timing-table:focus-visible {outline:3px solid #ca521e;outline-offset:3px}
+.recovery .experiment caption {padding-top:0}
+.recovery .explain {margin:19px 0;max-width:87ch}
+.recovery .pair .decision p {color:inherit;margin:4px 0}
+.recovery .pair .decision {margin-top:18px}
+.recovery .decision h3 {font:600 clamp(18px,2vw,23px)/1.3 var(--mono)}
+.recovery .cut th,.recovery .cut td {border-top:2px solid #14665b}
+.recovery td.active {background:#d9ebe1;color:#035a51;font-weight:600}
+.recovery tr.fault {color:#96331b}
+.recovery #word {max-width:230px;padding:8px 11px}
+.recovery #hint:empty {display:none}
+.recovery #failure,.recovery #hint {color:#932e12}
+.recovery .button {font:600 16px/1.35 "Segoe UI",sans-serif}
+.recovery button:disabled,.recovery input:disabled {opacity:.6;cursor:default}
+.recovery details {padding:17px 0;border-bottom:1px solid var(--line);margin:14px 0 17px}
+.recovery summary {color:#055951;font-weight:600;cursor:pointer}
+.recovery .shell {font-size:14px;max-width:100%;margin:16px 0 0;overflow:auto;white-space:pre}
+.recovery #commands {margin-bottom:20px}
+@media (max-width:740px) {
+  .recovery .source .tokens {padding:16px}
+  .recovery th,.recovery td {padding:9px 5px}
+  .recovery table {font-size:14px}
+  .recovery .switch button {font-size:14px;padding:8px 10px}
+  .recovery .shell {padding:15px}
+  .recovery .experiment {gap:20px}
+  .recovery .chapter {padding:36px 0}
+}
+@media (max-width:410px) {
+  .recovery table {font-size:12px}
+  .recovery th {white-space:normal}
+  .recovery .decision {padding:16px}
+}

@@ -116,7 +116,34 @@ def asset():
         ["windows([1; 15], [2; 15])","windows([-128; 15], [-128; 15])"],"[40; 8]")
     wire = {p.name:p.read_bytes().decode("utf-8") for p in sorted((ROOT/"projects/wire").glob("*.cw*"))
             if p.suffix in (".cw",".cwp",".cwt",".cwr")}
-    bundle = {"wire": wire, "pulse": pulse, "windows": windows, "rolling": rolling, "page": page, "restart": restart, "delay": delay, "trend": trend, "features": features, "window":window, "programs": programs, "mailbox": mailbox, "events":events, "starter": starter,
+    def stateful(folder, key, title, about, calls, candidate):
+        path = ROOT / "projects" / folder
+        return {"name": title, "about": about, "calls": calls, "candidate": candidate,
+                "source": (path / f"{key}.cw").read_text(encoding="utf-8"),
+                "tests": (path / f"{key}.cwt").read_text(encoding="utf-8")}
+    instances = {
+        "decode": stateful("decoder", "decode", "Streaming integer decoder",
+            "A first byte starts a new integer. Trace the interrupted prefix, then read the tokens for 300 and 42.",
+            ["decode(255, true)", "decode(255, false)", "decode(172, true)",
+             "decode(2, false)", "decode(42, true)"], "Token.More"),
+        "parallel": stateful("recovery", "parallel", "Nested state",
+            "Restart only the child or its whole left branch. The two words on the right keep their history.",
+            ["parallel(15, 100, false, false)", "parallel(28, 101, false, true)",
+             "parallel(30, 102, true, false)", "parallel(31, 103, false, false)"], "[3, 7, 3, 7]"),
+        "transmit": stateful("recovery", "transmit", "Packet sender",
+            "A trusted start marker begins an epoch. The eight-bit serial wraps within the epoch.",
+            ["transmit(10, false)", "transmit(11, false)", "transmit(30, true)"],
+            "Packet { present: true, start: true, seq: 0, sample: 10 }"),
+        "receive": stateful("recovery", "receive", "Packet receiver",
+            "The calls cross a counter wrap, a gap and an ambiguous jump. Only adjacent observations can yield a change.",
+            ["receive(true, true, 255, 12)", "receive(true, false, 0, 5)",
+             "receive(true, false, 2, 200)", "receive(true, false, 3, 201)",
+             "receive(true, false, 131, 0)", "receive(true, false, 4, 9)",
+             "receive(true, true, 0, 25)", "receive(true, false, 1, 21)"],
+            "Reading { status: Status.Start, change: none(Delta) }")
+    }
+    instances["receive"]["script"] = (ROOT / "projects/recovery/receive.cwr").read_text(encoding="utf-8").strip()
+    bundle = {"instances": instances, "wire": wire, "pulse": pulse, "windows": windows, "rolling": rolling, "page": page, "restart": restart, "delay": delay, "trend": trend, "features": features, "window":window, "programs": programs, "mailbox": mailbox, "events":events, "starter": starter,
               "host": (ROOT / HOST).read_text(encoding="utf-8")}
     return ("window.ClockwingPrograms=" + json.dumps(bundle) + ";\n").encode()
 
