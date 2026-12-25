@@ -117,7 +117,7 @@ const ClockwingRun = (() => {
       "This checks every definition. Supply --initial 'name=value,...' for any",
       "function whose precondition excludes the default. See docs/verification.md.");
     files.push(["README.txt",[
-      "Clockwing 0.8.3    "+(timed ? "Verification inputs" : "Source files"),
+      "Clockwing 0.8.4    "+(timed ? "Verification inputs" : "Source files"),
       "",
       "Research preview. Use simulated I/O only. Keep off live machinery.",
       "Review all code before execution. You run it at your own risk.",
@@ -130,7 +130,7 @@ const ClockwingRun = (() => {
       "No tests or timing claims are certified by this archive. Review each",
       "command's result. The host prices are assumptions, not measurements.",
       "",
-      "Run from this directory with Clockwing 0.8.3, Lean 4.19.0 and Z3 4.15.3",
+      "Run from this directory with Clockwing 0.8.4, Lean 4.19.0 and Z3 4.15.3",
       "",...commands,""
     ].join("\n")]);
     return writer.zip(files);

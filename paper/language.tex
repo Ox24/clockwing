@@ -7,7 +7,7 @@
 \DisableLigatures{encoding=T1,family=pcr}
 \usepackage[hidelinks]{hyperref}
 \hypersetup{pdftitle={Clockwing. A Programming Language for Real-Time Systems with Machine-Checked Deadline Contracts},
- pdfauthor={Timur Tasci},pdfsubject={Independent research preprint, Clockwing 0.8.3},
+ pdfauthor={Timur Tasci},pdfsubject={Independent research preprint, Clockwing 0.8.4},
  pdfkeywords={programming languages, hard real time, contracts, embedded systems, Lean, WebAssembly, temporal isolation}}
 \urlstyle{same}
 \makeatletter
@@ -35,12 +35,12 @@
 with Machine-Checked Deadline Contracts}
 \author{\IEEEauthorblockN{Timur Tasci}
 \IEEEauthorblockA{Independent Researcher\\
-Research preprint \enspace$\cdot$\enspace Version 0.8.3 \enspace$\cdot$\enspace 25 December 2026}}
+Research preprint \enspace$\cdot$\enspace Version 0.8.4 \enspace$\cdot$\enspace 25 December 2026}}
 \begin{document}
 \maketitle
 
 \begin{abstract}
-We present Clockwing, a small programming language for computations with hard deadlines. Programmers write functions over bounded values, combine stateful instances and specify results independently of release policy. We investigate three questions. Does the implementation satisfy its contract? Does that contract determine the result a caller observes? Can every invocation hand its result or fallback to the host by the deadline? A Rust compiler emits a fixed-memory WebAssembly module. A separate Lean reader reconstructs the program from source bytes. We check functional obligations, characterize the freedom left by the specification and validate the particular module against the reconstructed program. For periodic reservations and sporadic handlers on one processor, proofs compose the file guarantees with bounds on processor service, dispatch and publication. A fault-path example gives a machine-checked deadline violation after a one-nanosecond increase in a single cost. In a separate study of 28 contracts with optional data, 24 determine the returned value but only three determine every stored result field. For edit distance we prove minimality and exhibit an implementation that satisfies the local clauses yet returns the wrong distance. In a complete family of 4,374 three-state programs, 3,618 contract violations admit an executable test from initialization. The other 756 require unreachable states. Across nineteen programs, 950,000 executions agree with independent functional oracles. These experiments test the implementation. A hard deadline on physical equipment additionally requires justified bounds for its host, processor and communication path.
+We present Clockwing, a small programming language for computations with hard deadlines. Programmers write functions over bounded values, combine stateful instances and specify results independently of release policy. We investigate three questions. Does the implementation satisfy its contract? Does that contract determine the result a caller observes? Can every invocation hand its result or fallback to the host by the deadline? A Rust compiler emits a fixed-memory WebAssembly module. A separate Lean reader reconstructs the program from source bytes. We check functional obligations, characterize the freedom left by the specification and validate the particular module against the reconstructed program. We derive conditional deadline guarantees for periodic reservations and for a FIFO queue shared by periodic and sporadic jobs. A separate check verifies when an allowed dispatch order forces a deadline miss. A fault-path example gives a machine-checked deadline violation after a one-nanosecond increase in a single cost. In a separate study of 28 contracts with optional data, 24 determine the returned value but only three determine every stored result field. For edit distance we prove minimality and exhibit an implementation that satisfies the local clauses yet returns the wrong distance. In a complete family of 4,374 three-state programs, 3,618 contract violations admit an executable test from initialization. The other 756 require unreachable states. Across nineteen programs, 950,000 executions agree with independent functional oracles. These experiments test the implementation. A hard deadline on physical equipment additionally requires justified bounds for its host, processor and communication path.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -59,7 +59,7 @@ The distinction matters in systems code. A function might be called in isolation
 
 We separate four artifacts. A \emph{module} defines computations, types and contracts. An optional \emph{entry} selects a function, release discipline, output on fault and relative deadline. A \emph{profile} supplies host assumptions. A \emph{manifest} specifies a joint scheduling problem. This separation lets a programmer test and verify a library before choosing a target, then revisit the deployment without rewriting the algorithm.
 
-Our first contribution is a bounded imperative language with explicit state instances, checked control flow and a transaction boundary. We give a source-level method for checking both conformance and determinacy, including the distinction between an absent value and its unused representation. We also give a checkable negative result. A test can refute the library claim from an initialized state, even when reaching the violation requires several successful calls. Second, an independent reader and a file-specific Lean proof connect the source, profile and exact guest bytes. Third, two scheduling arguments extend the guest evidence to a hard handoff bound, one for periodic reservations and one for sporadic arrivals. Each argument covers the corresponding fault paths. We exhibit a concrete instance where ignoring one such path changes the admission decision.
+Our first contribution is a bounded imperative language with explicit state instances, checked control flow and a transaction boundary. We give a source-level method for checking both conformance and determinacy, including the distinction between an absent value and its unused representation. We also give a checkable negative result. A test can refute the library claim from an initialized state, even when reaching the violation requires several successful calls. Second, an independent reader and a file-specific Lean proof connect the source, profile and exact guest bytes. Third, we extend the guest evidence to hard handoff bounds for periodic reservations and FIFO service. For a queue shared by periodic and sporadic jobs, we bound the work that can remain from an earlier release. A separate witness can refute the deadline claim. We exhibit both a dispatch order that forces lateness and a fault path whose omission changes the admission decision.
 
 We use established methods including interval analysis, synchronous state updates, translation validation and response-time analysis. Section~\ref{sec:related} places the design in that context. The implementation and reproduction data accompany the paper~\cite{artifact08}.
 
@@ -841,7 +841,7 @@ Command & Evidence or diagnostic\\
 \code{contract} & Search for a second answer. Add \code{--verify} to check the conclusion in Lean.\\
 \code{expand} & Source expansion, declarations, ownership and host admission.\\
 \code{attest} & Source, profile and supplied direct guest checked together.\\
-\code{system}, \code{events} & Periodic or sporadic deployment. Use \code{--verify} or \code{--check} to check the proof.\\
+\code{system}, \code{events}, \code{mixed} & Periodic reservations, sporadic or mixed FIFO. Use \code{--verify} or \code{--check}. With \code{--witness} a successful mixed check proves a miss.\\
 \code{simulate}, \code{run} & Timed calls or image-level traces with reported outcomes.\\
 \bottomrule
 \end{tabular}
@@ -1358,7 +1358,7 @@ Pair&80,000&13,764&4,968&33,732&200,000\\
 
 The least separation is $80000-40000-32924=7076\ns$ between Merge and Pair. Figure~\ref{fig:slots} shows the first releases. Every pair has $g=1000000\ns$, so the comparison also covers the intervening releases of the two faster programs. Each program executes with its own image and state. Data dependencies between these three programs are absent. Sharing a processor does not itself specify communication.
 
-\section{Sporadic handlers on one processor}
+\section{FIFO scheduling on one processor}
 \label{sec:events}
 
 \subsection{Arrivals and dispatch}
@@ -1403,7 +1403,86 @@ The two joint operation caps are 308 and 324. Equation~\eqref{eq:joint} gives de
 \label{fig:arrivals}
 \end{figure}
 
-A second experiment changes the dispatch allowance to 5,994\ns{}. With the receiver first, the latest router start is $2(5{,}994)+23{,}012=35{,}000$\ns{}, exactly its limit. Raising the entry price to 6,001\ns{} leaves both handlers locally admissible but requires a 35,001\ns{} start allowance under the joint rule. The checker refuses this proposal. This is a failure to establish the required start bound. The next section gives a stronger kind of evidence, an actual late completion in the execution model.
+A second experiment changes the dispatch allowance to 5,994\ns{}. With the receiver first, the latest router start is $2(5{,}994)+23{,}012=35{,}000$\ns{}, exactly its limit. Raising the entry price to 6,001\ns{} leaves both handlers locally admissible but requires a 35,001\ns{} start allowance under the joint rule. The checker refuses this proposal. This is a failure to establish the required start bound. We next extend the upper bound to periodic releases, then give conditions under which a particular order forces a miss.
+
+\subsection{Periodic and sporadic work on the same queue}
+
+A fixed release grid supplies information that a gap alone discards. We retain the FIFO rule and its treatment of ties. A periodic stream $i$ has releases $\phi_i+kP_i$ on one local clock and $g_i=P_i$. A sporadic stream retains its minimum gap. For a release of $j$ no later than one of $i$, define the directional separation
+\begin{equation}
+ \ell_{ji} =
+ \begin{cases}
+  (\phi_i-\phi_j)\bmod\gcd(P_i,P_j) & \text{both periodic},\\
+  0 & \text{otherwise}.
+ \end{cases}
+ \label{eq:offsetgap}
+\end{equation}
+Indeed, every nonnegative difference of these periodic release times has the indicated residue. Equal timestamps permit either order, so a zero residue must allow the full charge.
+
+For $j\ne i$ define the remaining charge and total bound in nanoseconds, writing $[x]^+=\max(0,x)$,
+\begin{align}
+ q_{ji}&=\min\{s+e_j,\,[\bar J_j+e_j-\ell_{ji}]^+\},\nonumber\\
+ R_i&=s+e_i+\sum_{j\ne i}q_{ji}.
+ \label{eq:mixed}
+\end{align}
+The first term in the minimum bounds the work added to the queue by one job. The second bounds how far its handoff can extend beyond the new arrival. The check requires
+\begin{equation}
+ R_i\le g_i,\qquad R_i\le\bar D_i,\qquad R_i-e_i\le\bar J_i
+ \label{eq:mixedtest}
+\end{equation}
+for each stream. Here $R_i$ includes its own dispatch even when the processor has been idle.
+
+\begin{theorem}[Mixed FIFO extension]
+\label{thm:mixed}
+Assume the file, dispatch and service conditions of Theorem~\ref{thm:fifo}, replacing the gap-only test by~\eqref{eq:mixedtest}. A legal next arrival of stream $i$ on the prescribed grid or with its required gap can start within $\bar J_i$ and complete in the model. Every such execution hands off by $r+R_i$, including a fault. There is at most one unfinished job per stream. If the prefix contains every periodic release through a horizon, each such release has a handoff by its deadline.
+\end{theorem}
+\begin{IEEEproof}
+Induct on arrivals as before. Let the next release be at $t$. All previous jobs of $i$ and all but at most one job per other stream have completed, by the inductive response bounds and~\eqref{eq:mixedtest}. It remains to justify the smaller charges in~\eqref{eq:mixed} despite the dependence between earlier handoffs.
+
+Traverse the preceding jobs in FIFO order. Let $B$ be the excess over $t$ of the preceding handoff, clipped below at zero. A completed job leaves zero excess at its position. For a job of $j$ released at $u\le t$ with handoff $h>t$, dispatch and service give $h-t\le B+s+e_j$. Independently, the inductive response bound gives
+\[
+ h-t\le u+R_j-t\le \bar J_j+e_j-\ell_{ji}.
+\]
+Thus the new excess is at most $B+q_{ji}$. Starting from zero and summing over the distinct unfinished jobs bounds the queue delay by $\sum_{j\ne i}q_{ji}$. Charging the new dispatch gives the start bound. Theorem~\ref{thm:job} gives progress and the outcome properties. Adding at most $e_i$ gives the response bound and closes the induction. Completeness supplies a job to which this result applies for each due periodic release.
+\end{IEEEproof}
+
+Lean separates the bound on present jobs from the assumption that every due job was actually released. In the namespace \code{ClockwingMixed}, \code{backlog} bounds outstanding work, \code{bounded} establishes the prefix invariant and \code{periodic} uses completeness. The file theorem \code{mixed} fixes the manifest order, phases, profiles, source and binary of every entry and the sum of the guest memories. Its extension argument covers every permitted choice of dispatch and service. It does not show that a particular operating system generates all required releases.
+
+\subsection{Three entries with different release rules}
+
+In \code{events/mixed.cws}, a function subtracts a mean from four samples, another summarizes a frame and a third handles sequence numbers. The first two run every millisecond, at offsets 0 and 200\us{}. The last can arrive at any time subject to a 750\us{} gap. The processor prices are those of the two-handler example. The entries have separate memories of 65,536 bytes each. Changing the second phase from zero to 200\us{} changes one byte of the deployed guest. We check the files at the specified phase. Table~\ref{tab:mixed} gives the bounds.
+
+\begin{table}[t]
+\centering
+\caption{One FIFO queue with periodic and sporadic releases. All durations are in nanoseconds. The start includes waiting and dispatch.}
+\label{tab:mixed}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Entry & $e_i$ & $R_i-e_i$ & $R_i$ & $\bar D_i$\\
+\midrule
+\code{center[4]} & 24,672 & 29,012 & 53,684 & 200,000\\
+\code{summarize} & 23,744 & 29,012 & 52,756 & 200,000\\
+\code{receive} & 23,012 & 57,416 & 80,428 & 210,000\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The two periodic jobs each allow a start offset of 35,000\ns{}. A uniform charge of 80,428\ns{} would fail this requirement. With the stated phases neither periodic job can still be active at the other's arrival. Both must still allow for the event. Conversely, the event has no phase restriction, so the bound charges it for both periodic jobs. Its start allowance is 70,000\ns{}.
+
+Moving the second periodic release to 55\us{} leaves a possible $35{,}000+24{,}672-55{,}000=4{,}672$\ns{} charge from the first job. The resulting response bound of 57,428\ns{} satisfies all three inequalities. At 53\us{} the start bound exceeds its allowance by 684\ns{}. This result is inconclusive. The separate charges can refer to incompatible histories.
+
+\subsection{A checked lower bound on lateness}
+
+A negative claim needs evidence of its own. Let a witness specify a finite ordered list of pairs $(r,i)$. The reader checks stream membership, arrival order, gaps, grid alignment and the presence of every due periodic release through the last timestamp. Choose dispatch exactly $s$ for every release, which the model permits. Define $b_0=0$ and, for the $k$th release, $b_k=\max(r_k,b_{k-1})+s$.
+
+\begin{theorem}[Forced miss for one dispatch choice]
+\label{thm:forced}
+If a legal complete witness has $b_k>r_k+\bar D_{i_k}$ for some $k$, no assignment of nonnegative service durations meets all deadlines for that release order and dispatch choice. The manifest cannot satisfy~\eqref{eq:mixedtest}.
+\end{theorem}
+\begin{IEEEproof}
+Write $c_k\ge0$ for the elapsed service of job $k$. Each handoff satisfies $h_k=\max(r_k,h_{k-1})+s+c_k$. Induction now gives $h_k\ge b_k$. Zero elapsed service yields the sequence $b_k$ in the abstract queue, where service is bounded above. Applying the queue bound to that sequence under~\eqref{eq:mixedtest} would contradict the strict inequality. The lower bound on actual handoff requires no assumption that a guest can execute in zero time.
+\end{IEEEproof}
+
+In \code{events/overload.cws}, the receiver and the centering job each pass their local checks. The legal witness \code{events/tie.txt} puts the receiver first at time zero. With $s=100{,}001$\ns{}, dispatch alone delays the centering job until at least 200,002\ns{}, beyond its 200,000\ns{} deadline. The theorem \code{ClockwingMixed.Miss.refuted} checks the actual trace bytes and binds the same file and local readiness conditions used in deployment. At $s=100{,}000$\ns{} this witness cannot prove lateness by dispatch alone. Failure to find such a witness leaves the question open. The next example proves a miss that depends on the guest's fault path.
 
 \section{A one-nanosecond counterexample}
 \label{sec:edge}
@@ -1603,6 +1682,19 @@ We swept seven processor loss allowances, 24 jitter limits and 33 setup prices f
 
 The native and browser implementations also replayed 65,536 arrivals against a separate FIFO model. The largest observed number of unfinished jobs was two. The maximum response of 51,960\ns{} occurred 3,288 times. Tests include both orderings of simultaneous releases, premature repeats and changes to a certified guest. Replay checks selected prefixes. Theorem~\ref{thm:fifo} supplies the unbounded-horizon argument under its assumptions.
 
+\subsection{Mixed arrivals and release order}
+
+We varied the release phase of the second periodic stream in steps of 1\us{} over a full period. Equation~\eqref{eq:mixedtest} admits 894 offsets, from 54 through 947\us{}, and leaves 106 unresolved. At twelve admitted offsets, one periodic job has a positive but reduced charge against the other. Figure~\ref{fig:mixed} shows the lower transition. The reverse order limits the upper end of the range.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/language-mixed.pdf}
+\caption{Start bound for the second periodic job near the first admissible offset. At 53\us{} the bound is 35,684 ns. At 54\us{} it is 34,684 ns. The flat portion still charges the event and the new dispatch.}
+\label{fig:mixed}
+\end{figure}
+
+A separate calendar simulator placed the event one nanosecond before, at and one nanosecond after each periodic release in the middle of three periods. Both tie orders give eight cases per admitted offset. Sixteen longer histories varied the dispatch and service times. One sparse history used longer periods to cross $2^{53}$ nanoseconds. We compared queue size, starts, handoffs, responses and margins over 67,404 releases across 7,169 traces. The browser compiler agreed throughout. The native CLI also agreed on a subset of 24 traces. There were 3,576 ties, 1,776 responses equal to the corresponding bound and 280 jobs with zero dispatch and service. At most two jobs were unfinished simultaneously. This observation does not reduce the proved capacity of three.
+
 \subsection{Explicit I/O and state exploration}
 
 Table~\ref{tab:explore} shows the effect of program state on explicit exploration. The 166 integer values and two old states of Thermal give 332 transitions. Merge has three Boolean inputs and three private Boolean cells. All eight states are reachable. Pair combines two Boolean inputs with eleven possible clock offsets. Its 1,516 reachable abstract states give $1516\cdot44=66704$ transitions. The CLI completes this check. The browser's default limit stops earlier.
@@ -1733,7 +1825,7 @@ Clockwing uses Rust for parsing, diagnostics and the bounded native kernel. Its 
 
 Real-time calculus and compositional scheduling use service descriptions to reason about delays and component interfaces~\cite{rtc,shin}. The sliding contract in~\eqref{eq:supply} is a specific service assumption. It should not be substituted for an aligned periodic resource model without a proof. Periodic offset scheduling has been studied with applications including aircraft control~\cite{schedule}. We use a fixed placement and pairwise separation. We make no optimality claim about the number of processors or utilization.
 
-Prosa, abstract response-time analysis and POET demonstrate the value of independently checkable response bounds for workload descriptions~\cite{arta,poet}. Our FIFO criterion uses a single charge per handler, justified by the minimum gap. This avoids a general busy-window search at the cost of rejecting workloads with more than one outstanding job from a handler. The emphasis here is the connection between source bytes, guest behavior at an internal clock read, queue occupancy and handoff. Work on cause-effect chains also distinguishes response from data age in distributed systems~\cite{age}. A bound on one job's completion is only a component of such an analysis.
+Prosa, abstract response-time analysis and POET demonstrate the value of independently checkable response bounds for workload descriptions~\cite{arta,poet}. Ladeira et al.~\cite{ladeira} study the assignment of offsets for FIFO telemetry. We take offsets as given and use the direction of each release separation to bound remaining work. Our FIFO criterion uses at most one charge per stream, justified by the minimum gap. This avoids a general busy-window search at the cost of rejecting workloads with more than one outstanding job from a handler. The emphasis here is the connection between source bytes, guest behavior at an internal clock read, queue occupancy and handoff. Work on cause-effect chains also distinguishes response from data age in distributed systems~\cite{age}. A bound on one job's completion is only a component of such an analysis.
 
 \section{Limitations and threats to validity}
 
@@ -1744,7 +1836,7 @@ An omitted postcondition can leave a faulty implementation admissible. A misplac
 The Lean kernel, axioms, mathematical definitions, trusted review scripts, loading and execution environment remain critical. A proof about a restricted byte interpreter does not certify a production WebAssembly engine or every output of Rust or LLVM. Timeouts and conservative intervals can reject useful programs. Replaying a large proof consumes resources outside the real-time path.
 
 \paragraph{Execution model}
-There are two separate single-core policies. We have no theorem for their coexistence on one processor. Minimum gaps permit irregular arrival times, but bursts violating the gap, migration, suspension during the charged stages, unpriced blocking, power loss and arbitrary device faults are outside the respective assumptions. The age guarantee requires trustworthy metadata. The processor hypothesis and prices have not been established for a particular target. The overrun construction demonstrates a possible trace in the stated model. It makes no prediction about how often physical hardware will realize that trace.
+Periodic and sporadic streams can share one FIFO queue. The proof does not cover mixing reserved slots with that queue. A missed periodic release violates a premise even when every dispatched job is on time. The negative FIFO check uses dispatch alone and is incomplete for positive service demands. Minimum gaps permit irregular arrival times, but bursts violating the gap, migration, suspension during the charged stages, unpriced blocking, power loss and arbitrary device faults are outside the respective assumptions. The age guarantee requires trustworthy metadata. The processor hypothesis and prices have not been established for a particular target. The overrun construction demonstrates a possible trace in the stated model. It makes no prediction about how often physical hardware will realize that trace.
 
 \paragraph{Evaluation}
 The examples are small and deliberately exercise particular design decisions. Their coverage does not measure productivity, usability for plant engineers, scalability to large deployments or safety integrity. Test oracles, compiler and proof library may reproduce the same conceptual mistake. The source-level counterexamples, different execution paths, fixed reviewer and independent event calendar reduce some of these risks without eliminating them.
@@ -1852,6 +1944,8 @@ python tools/test_case_review.py --kit
 node research/modules.mjs --kit --check
 python tools/test_modules.py --kit
 node research/events.mjs --kit --check
+node research/mixed.mjs --kit --check
+python tools/test_mixed_review.py --kit
 node research/local.mjs --kit --check
 python research/language.py --kit --check
 python research/origins.py --kit --check
@@ -1860,16 +1954,16 @@ node research/system.mjs --kit --check
 python paper/language_figures.py
 \end{verbatim}
 \end{source}
-The replay study uses the packaged command line and browser compiler. The separate case tests check the source proofs for the detector, its modified version and the dual rails. The module tests include an independent encoding comparison and both client specifications. The program and block comparisons need Rust for native drivers. The function experiment uses the Python Wasmtime package. The figure builder uses ReportLab. The repository records results under \code{research/results}. The build instructions in \code{paper/README.md} describe the \LaTeX{} and BibTeX passes.
+The replay study uses the packaged command line and browser compiler. The separate case tests check the source proofs for the detector, its modified version and the dual rails. The module tests include an independent encoding comparison and both client specifications. The mixed tests recheck a positive proof and a forced miss, then change trace, profile and guest data to challenge the reader. The program and block comparisons need Rust for native drivers. The function experiment uses the Python Wasmtime package. The figure builder uses ReportLab. The repository records results under \code{research/results}. The build instructions in \code{paper/README.md} describe the \LaTeX{} and BibTeX passes.
 
 \section{Conclusion}
 
-A programmer can write and verify a Clockwing function before deciding how it will be released. Checking that a program meets its specification leaves open which other answers the specification permits. A violation in an arbitrary declared state may have no corresponding run. When one exists, a checked sequence can preserve the evidence through diagnosis and repair. Deployment adds a different obligation. Every required response, including a fallback, must reach its stated endpoint on time. For two restricted scheduling disciplines we connect that claim to particular source and guest files under explicit execution and service assumptions. The one-nanosecond counterexample shows how a missing fault path can change the conclusion. Justifying these assumptions for an actual host and device path remains the central engineering task in a physical deployment.
+A programmer can write and verify a Clockwing function before deciding how it will be released. Checking that a program meets its specification leaves open which other answers the specification permits. A violation in an arbitrary declared state may have no corresponding run. When one exists, a checked sequence can preserve the evidence through diagnosis and repair. Deployment adds a different obligation. Every required response, including a fallback, must reach its stated endpoint on time. For two restricted scheduling disciplines we connect that claim to particular source and guest files under explicit execution and service assumptions. In a mixed queue, known release phases can reduce interference, while dispatch alone can refute a deadline guarantee. The one-nanosecond counterexample shows how a missing fault path can change the conclusion. Justifying these assumptions for an actual host and device path remains the central engineering task in a physical deployment.
 
 \section*{Availability and disclosure}
 The language guide and workbench are at \url{https://ox24.github.io/clockwing/}. The source and release archives are at \url{https://github.com/Ox24/clockwing}. This independent preprint has not been peer reviewed. OpenAI Codex assisted with research, design, implementation, proofs, experiments, figures and writing. No safety certification is claimed.
 
-\IEEEtriggeratref{34}
+\IEEEtriggeratref{43}
 \bibliographystyle{IEEEtran}
 \bibliography{references,refinement,language,citation,route-citation,timer-citation,refinement-citation,guard-citation,latch-citation}
 \end{document}

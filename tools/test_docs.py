@@ -409,6 +409,85 @@ class Examples(unittest.TestCase):
         self.assertIn(r"\code{exact\_local}", text)
         self.assertIn(r"\code{refused\_local}", text)
 
+    def test_mixed_examples_and_evidence(self):
+        def read(name):
+            return (ROOT / name).read_text(encoding="utf-8")
+        base = ROOT / ("events/generated" if KIT else "dist/events")
+        guide = read("docs/mixed.md")
+        manuscript = read("paper/language.tex")
+        results = json.loads(read("research/results/mixed.json"))
+        for file in ("docs/mixed.md", "research/README.md", "docs/roadmap.md",
+                     "site/roadmap.html", "README.md", "paper/language.tex"):
+            for key in ("calls", "comparisons"):
+                self.assertIn(f"{results[key]:,}", read(file), file)
+        self.assertIn(read("events/mixed.cws").strip(), guide)
+        for name in ("center", "frames", "stream"):
+            entry, = [l for l in listing(read("programs/"+name+".cw")) if l.startswith("entry ")]
+            self.assertIn(entry, guide)
+        self.assertIn("clockwing mixed events/mixed.cws --verify", read("README.md"))
+        self.assertIn("clockwing mixed events/overload.cws --witness events/tie.txt --verify",
+                      read("README.md"))
+        self.assertIn("node research/mixed.mjs --kit --check", manuscript)
+        self.assertIn("python tools/test_mixed_review.py --kit", manuscript)
+
+        def run(*args,code=0):
+            p = subprocess.run([CLI, *args], cwd=ROOT, capture_output=True, timeout=60)
+            self.assertEqual(p.returncode, code, p.stdout+p.stderr)
+            return p.stdout.decode().replace("\r\n","\n").strip()
+
+        import hashlib
+        with TemporaryDirectory() as work:
+            for name,record in (("mixed","mixed"), ("overload","miss")):
+                review = json.loads(read(f"research/results/{record}-review.json"))
+                folder = base / name
+                manifest = ROOT / "events" / (name+".cws")
+                self.assertEqual(hashlib.sha256(manifest.read_bytes()).hexdigest(),
+                                 review["manifest_sha256"])
+                for i,job in enumerate(review["tasks"]):
+                    source = manifest.parent / job["source"]
+                    profile = manifest.parent / job["profile"]
+                    guest = folder / f"task-{i}.wasm"
+                    for key,path in (("source",source), ("profile",profile), ("binary",guest)):
+                        self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(),job["sha256"][key])
+                    out = Path(work) / f"{name}-{i}.wasm"
+                    run("wasm", source, profile, out)
+                    self.assertEqual(out.read_bytes(), guest.read_bytes())
+                    if job["profile"] == "offset.host":
+                        # Only change the phase. The old guest is now invalid
+                        # even though the source and all service costs match.
+                        alternate = Path(work) / "zero.host"
+                        alternate.write_bytes(profile.read_bytes().replace(b"phase 200",b"phase 0"))
+                        other = Path(work) / "zero.wasm"
+                        run("wasm", source, alternate, other)
+                        self.assertEqual(len(other.read_bytes()),len(guest.read_bytes()))
+                        self.assertEqual(sum(a!=b for a,b in zip(other.read_bytes(),guest.read_bytes())),1)
+                        self.assertEqual(other.read_bytes(),(ROOT / ("programs/generated" if KIT else
+                            "dist/programs") / "frames/direct.wasm").read_bytes())
+                if name == "mixed":
+                    schedule = run("mixed",manifest)
+                    self.assertEqual(schedule,read(folder/"schedule.txt").strip())
+                    self.assertEqual(run("mixed",manifest,"--simulate","events/mixed.txt"),
+                                     read(folder/"timeline.txt").strip())
+                    rows = re.findall(r"Start ≤ (\d+) / \d+ ns · service ≤ (\d+) ns\n"
+                                      r"Response ≤ (\d+) / (\d+) ns",schedule)
+                    self.assertEqual(len(rows),3)
+                    for i,(start,service,response,deadline) in enumerate(rows):
+                        self.assertEqual(int(service),results["service"][i])
+                        self.assertEqual(int(start)+int(service),int(response))
+                        row = [f"{int(v):,}" for v in (service,start,response,deadline)]
+                        self.assertIn(" & ".join(row),manuscript)
+                        self.assertIn(" | ".join(row),guide)
+                else:
+                    run("mixed",manifest,code=1)
+                    trace = ROOT / "events/tie.txt"
+                    self.assertEqual(hashlib.sha256(trace.read_bytes()).hexdigest(),
+                                     review["trace_sha256"])
+                    miss = run("mixed",manifest,"--witness",trace)
+                    self.assertEqual(miss,read(folder/"miss.txt").strip())
+                    self.assertIn("at least 2 ns",miss)
+                    self.assertIn("200,002",guide)
+                    self.assertIn("200,002",manuscript)
+
     def test_release_and_roadmap(self):
         def read(name):
             return (ROOT / name).read_text(encoding="utf-8")

@@ -166,7 +166,14 @@ clockwing events events/streams.cws --verify
 clockwing system systems/control.cws --verify
 ```
 
-A response bound for one call does not establish a schedule. The [event model](docs/events.md) checks queue capacity, start delay and completion for every legal arrival sequence on one FIFO processor. The [periodic model](docs/systems.md) checks reservations under bounded interference. Both include fault handling. [Try simultaneous arrivals](https://ox24.github.io/clockwing/events.html) or [inspect the periodic deployment](https://ox24.github.io/clockwing/project.html).
+A local deadline check leaves a scheduling question when other work uses the same processor. The [periodic model](docs/systems.md) checks fixed reservations. The [event model](docs/events.md) checks a queue of sporadic handlers. Use [mixed deployments](docs/mixed.md) when periodic and sporadic work share a FIFO queue. All three cover fault paths.
+
+```sh
+clockwing mixed events/mixed.cws --verify
+clockwing mixed events/overload.cws --witness events/tie.txt --verify
+```
+
+The first command proves the three deadlines for every legal arrival order under the supplied assumptions. The second proves **a deadline miss** in a different deployment. In that case the event and periodic job each pass their local checks. Dispatch alone can force the periodic job to start 2 ns after its deadline. [Inspect both proofs](https://ox24.github.io/clockwing/mixed.html) and [reverse the tie](https://ox24.github.io/clockwing/mixed.html?case=miss) to see why a refused upper bound and a concrete miss are different.
 
 ## Design decisions
 
@@ -181,14 +188,16 @@ Read the [design rationale](docs/models.md), [implementation limits](docs/functi
 
 ## Development roadmap
 
-**[Clockwing 0.8.3](https://github.com/Ox24/clockwing/releases/tag/v0.8.3)** adds [named modules](docs/functions.md#publish-a-module), explicit imports and private functions. A [Lean theorem](proofs/Interfaces.lean) traces every public name to an export in the source. The [module study](research/results/modules.json) compares 256 stateful programs with their flat equivalents. Every pair produced identical WebAssembly. Swapping the two imports changed the answers in all 240 pairs where the functions differed.
+**[Clockwing 0.8.4](https://github.com/Ox24/clockwing/releases/tag/v0.8.4)** combines periodic and sporadic jobs on one processor. The [admission proof](proofs/Clockwing/Mixed.lean) checks per-job response and queue capacity. A [separate proof](proofs/Clockwing/Miss.lean) verifies a missed deadline from an exact release trace. The [independent calendar](research/results/mixed.json) compared 67,404 releases across 7,169 traces.
+
+The [0.8.3 module study](research/results/modules.json) compared 256 stateful programs with their flat equivalents. Every pair produced identical WebAssembly. Swapping the two imports changed the answers in all 240 pairs where the functions differed.
 
 Clockwing supports typed functions, multi-file projects, contracts and deadline checks. The current backend expands bounded calls and loops. A structured program can use at most 256 instructions and 16 persistent scalar cells. Host memory, scheduling and I/O still need target-specific evidence.
 
 | Stage | Work |
 |---|---|
-| Next · 0.8.4 | Bound interference and queue depth when periodic jobs and sporadic handlers share a processor. Reproduce both a successful deployment and a deadline miss. |
-| Planned | Track the age of retained samples across nodes, prove state invariants from initialization and study proof reuse across calls. |
+| Next · 0.8.5 | Track retained samples across nodes. Check the age of an older measurement that still influences a later output. |
+| Planned | Prove state invariants from initialization, study proof reuse across calls and track recovery after message loss. |
 | Open research | Justify execution costs on a specific machine, compose timing across devices and verify larger programs without expanding every call. |
 
 Small compatible changes ship as patches when the implementation, proof checks, examples, paper and tools agree. Each release records the tested revision, downloads and checksums. See the [support matrix and release cycle](https://ox24.github.io/clockwing/roadmap.html), [acceptance checklist and upgrade notes](docs/roadmap.md) and [release history](https://github.com/Ox24/clockwing/releases).
@@ -203,6 +212,8 @@ python tools/programs.py --full
 python research/frontends.py --check
 python research/programs.py --check
 node research/events.mjs --check
+node research/mixed.mjs --check
+python tools/test_mixed_review.py
 node research/local.mjs --check
 node research/values.mjs --check
 node research/variants.mjs --check

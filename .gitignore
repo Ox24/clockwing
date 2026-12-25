@@ -8,3 +8,5 @@
 __pycache__/
 .lake/
 *.pdb
+# Chromium diagnostics from browser tests on Windows
+/debug.log

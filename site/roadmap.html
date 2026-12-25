@@ -20,13 +20,13 @@
 </nav></header>
 <main id="main">
 <section class="wrap overview">
-  <p class="eyebrow"><span class="dot"></span> Clockwing &nbsp; / &nbsp; Research preview 0.8.3</p>
+  <p class="eyebrow"><span class="dot"></span> Clockwing &nbsp; / &nbsp; Research preview 0.8.4</p>
   <h1>Language roadmap</h1>
-  <p class="standfirst">Clockwing 0.8.3 adds explicit imports, public functions and private helpers. The next milestone concerns workloads that combine periodic jobs and event handlers.</p>
+  <p class="standfirst">Clockwing 0.8.4 checks periodic and sporadic work on a shared processor. The next milestone concerns a different obligation. A program can meet every deadline while an older sample in memory still affects its output.</p>
   <div class="more"><a href="#support">Language support</a><a href="#next">Next milestone</a><a href="#planned">Planned work</a><a href="#research">Open research</a><a href="#cycle">Release cycle</a></div>
 </section>
 <section class="chapter wrap" id="support">
-  <p class="eyebrow">Available &nbsp; / &nbsp; 0.8.3</p>
+  <p class="eyebrow">Available &nbsp; / &nbsp; 0.8.4</p>
   <h2>What you can build today</h2>
   <p class="standfirst">Start with a function and test it without a scheduler. Add a deadline when you know how it will be called. Follow any example below to see the source or the assumptions behind a result.</p>
   <div class="capabilities">
@@ -53,7 +53,7 @@
     </article>
     <article>
       <h3>Deadlines</h3>
-      <p>Analyze a call, periodic reservations or sporadic handlers on a shared queue. Include the fault path. <a href="events.html">Analyze event handlers</a></p>
+      <p>Check isolated calls, periodic reservations and event handlers. For a mixed FIFO queue, bound each job’s response or verify a missed deadline. <a href="mixed.html">Check a shared processor</a></p>
       <p><strong>Limits</strong> The scheduler model and worst-case costs must apply to the target. A missed deadline remains a failure even if a fallback runs.</p>
     </article>
     <article>
@@ -63,26 +63,27 @@
     </article>
   </div>
   <h3>Evidence for this patch</h3>
-  <p class="explain">In the <a href="https://github.com/Ox24/clockwing/blob/main/research/modules.mjs">module study</a>, 256 pairs of programs produced identical WebAssembly with and without named modules. Swapping the two imports changed the results for 240 pairs. The other 16 combined equal functions. <a href="editor.html?example=features&amp;panel=functions">Inspect two libraries →</a></p>
+  <p class="explain">The <a href="mixed.html">mixed workload</a> has three deadlines. The independent simulator checked 67,404 releases across 7,169 traces. In a separate deployment, dispatch alone can make a job start 2 ns after its deadline. <a href="mixed.html?case=miss">Inspect the verified counterexample →</a></p>
   <h3>Earlier evidence</h3>
+  <p class="explain">In the <a href="https://github.com/Ox24/clockwing/blob/main/research/modules.mjs">module study</a>, 256 pairs of programs produced identical WebAssembly with and without named modules. Swapping the two imports changed the results for 240 pairs. The other 16 combined equal functions. <a href="editor.html?example=features&amp;panel=functions">Inspect two libraries →</a></p>
   <p class="explain">The <a href="https://github.com/Ox24/clockwing/blob/main/research/replay.mjs">replay study</a> checks 4,374 three-state programs. The native and browser compilers saved identical tests for 3,618 reachable failures. For the other 756, no call sequence could reach the necessary state. <a href="editor.html?example=window">Repair a failing program →</a></p>
   <p class="preview-strip"><strong>Research preview.</strong> Use isolated tests and simulated I/O only. <a href="index.html#caution">Code execution, warranty and liability</a></p>
-  <div class="more"><a href="https://github.com/Ox24/clockwing/releases/tag/v0.8.3">Release 0.8.3 ↗</a><a href="https://github.com/Ox24/clockwing/blob/main/docs/functions.md#limits-of-this-implementation">Implementation limits ↗</a><a href="editor.html?example=start&amp;panel=tests">Start a project →</a></div>
+  <div class="more"><a href="https://github.com/Ox24/clockwing/releases/tag/v0.8.4">Release 0.8.4 ↗</a><a href="https://github.com/Ox24/clockwing/blob/main/docs/functions.md#limits-of-this-implementation">Implementation limits ↗</a><a href="editor.html?example=start&amp;panel=tests">Start a project →</a></div>
 </section>
 <section class="chapter wrap" id="next">
-  <p class="eyebrow">Next milestone &nbsp; / &nbsp; Target 0.8.4</p>
-  <h2>Periodic jobs and sporadic events on one processor</h2>
+  <p class="eyebrow">Next milestone &nbsp; / &nbsp; Target 0.8.5</p>
+  <h2>Retained samples across nodes</h2>
   <div class="milestone">
     <div>
-      <p>Separate checks can each promise the same processor time. The next analysis must account for both workloads when a periodic job and an event arrive together.</p>
-      <p>Today, use the <a href="project.html">periodic model</a> and the <a href="events.html">event model</a> separately. Neither proves a combined deployment.</p>
+      <p>A function compares two measurements and sends the direction of change to another node. The latest message arrived on time. How old can the earlier measurement be when the second node acts?</p>
+      <p>The <a href="route.html">route workbench</a> already tracks message timing. The next step is to account for information that survives in a function’s private state.</p>
     </div>
     <div>
       <h3>What has to pass</h3>
       <ul>
-        <li>Specify arrivals, dispatch, service and fault behavior.</li>
-        <li>Bound interference, queue capacity, memory and completion for every legal arrival pattern.</li>
-        <li>Check the manifest and guest bytes independently. Reproduce a real miss in the model and distinguish it from an inconclusive bound.</li>
+        <li>Specify when an input can still affect an output after later calls or a reset.</li>
+        <li>Compare histories with the same newest value. Show when the older sample changes the result.</li>
+        <li>Check the age bound through delivery. Reproduce a violation while all local deadlines hold.</li>
       </ul>
       <a href="https://github.com/Ox24/clockwing/blob/main/docs/roadmap.md">Track the acceptance tests ↗</a>
     </div>
@@ -92,9 +93,9 @@
   <p class="eyebrow">Planned &nbsp; / &nbsp; In priority order</p>
   <h2>After the next patch</h2>
   <ol class="trio">
-    <li><h3>Retained data across nodes</h3><p>Check how old an input can be when it affects a later answer. A fresh packet can still be combined with an older value kept in local state.</p></li>
     <li><h3>State invariants</h3><p>Check that an invariant holds at initialization, survives every valid call and holds after reset. Make the proof scope explicit.</p></li>
     <li><h3>Larger programs</h3><p>Study how to reuse a function proof at several call sites while bounding stack space and execution time in the delivered program.</p></li>
+    <li><h3>Recovery after message loss</h3><p>Specify the first safe output when communication resumes. Account for old state, repeated messages and restarts.</p></li>
   </ol>
 </section>
 <section class="chapter wrap" id="research">

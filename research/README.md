@@ -1,6 +1,6 @@
 # Reproducing the Clockwing experiments
 
-## Functions, deployment and independent review in version 0.8.3
+## Functions, deployment and independent review in version 0.8.4
 
 [Paper](../output/pdf/clockwing-language.pdf) · [Language guide](../docs/functions.md) · [Proof scope](../docs/verification.md) · [Arrival model](../docs/events.md)
 
@@ -19,6 +19,7 @@ The studies separate four questions. Do the two source readers agree on selected
 | [Specification changes](results/contracts.json) | 16 sets of clauses, each observed at two scopes | Two determine the output, one also determines state | This mutation study uses one transition system |
 | [Local timing and workspace](results/local.json) | 19 programs × 3 policies × 6 price sets × 27 combinations of limits | 2,736 accepted, 6,498 refused. All 228 native comparisons agreed. | Hypothetical costs and known instruction counts |
 | [Event admission](results/events.json) | 7 service losses × 24 start budgets × 33 dispatch prices | 5,544 individually admissible cases, 1,778 accepted together | Grid coverage is neither an acceptance probability nor a measured timing distribution |
+| [Mixed arrivals](results/mixed.json) | 1,000 periodic offsets, 7,169 traces and 67,404 releases | 894 admitted, 106 unresolved. All compared releases agree. | One workload and price set. The separate [miss](results/miss-review.json) uses larger dispatch costs. |
 
 Use the [build instructions](../README.md#build-and-reproduce) and [validation environment](../validation/README.md) to prepare a release build, Wasmtime and the browser compiler. Run from the repository root.
 
@@ -28,6 +29,8 @@ python research/frontends.py --check
 python research/programs.py --check
 python research/contracts.py --check --verify
 node research/events.mjs --check
+node research/mixed.mjs --check
+python tools/test_mixed_review.py
 node research/control.mjs --check
 node research/families.mjs --check
 node research/maps.mjs --check
@@ -41,9 +44,17 @@ python tools/test_projects.py --full
 python tools/test_events_review.py
 ```
 
-The first twelve commands also support `--kit` in a native archive. Retain the Rust compiler for the native comparison. For the source-reader study, [the driver](frontends.py) labels acceptance of the checked source structure. A false user assertion can be well formed. Functional validity is a separate check. [The execution driver](programs.py) builds inputs and reference responses independently with integer formulas, state transitions and fixed byte packing. It calls generated Rust natively and runs direct and Rust-compiled WebAssembly on both V8 and Wasmtime. The cases include malformed values, invalid input, sequence errors, time reversal, late and stale responses, an exact deadline and recovery after a fault. The 190,000 expected responses include 176,213 successes and 13,787 faults. Digests bind the stimuli, expected output, source and direct guest.
+The first fourteen commands also support `--kit` in a native archive. Retain the Rust compiler for the native comparison. For the source-reader study, [the driver](frontends.py) labels acceptance of the checked source structure. A false user assertion can be well formed. Functional validity is a separate check. [The execution driver](programs.py) builds inputs and reference responses independently with integer formulas, state transitions and fixed byte packing. It calls generated Rust natively and runs direct and Rust-compiled WebAssembly on both V8 and Wasmtime. The cases include malformed values, invalid input, sequence errors, time reversal, late and stale responses, an exact deadline and recovery after a fault. The 190,000 expected responses include 176,213 successes and 13,787 faults. Digests bind the stimuli, expected output, source and direct guest.
 
 For [FIFO arrivals](events.mjs), compare admission with independent arithmetic and replay 65,536 arrivals with both tie orders. A start at the 35,000 ns limit is admitted. Raising entry cost by 1 ns in that case makes the worst start too late. [The fixed review](results/events-review.json) checks the source, profiles, manifest, initialization and two actual modules. Its theorem quantifies over permitted arrival sequences. The test trace supplies regression evidence only.
+
+## Mixed periodic and sporadic releases
+
+The [calendar simulator](mixed.mjs) independently computes available service and schedules two phased tasks with an event source. For each of 1,000 offsets it checks the per-job response rule against the browser compiler. The start constraint admits the inclusive interval from 54 through 947 µs. At twelve admitted offsets, some interference remains but the earlier job cannot still require its full charge. The remaining 106 offsets have no guarantee under this rule.
+
+For each admitted offset we replay eight histories. Sixteen additional histories vary dispatch and service, and one sparse history crosses the exact integer limit of JavaScript numbers. The 67,404 releases include 3,576 ties. We observe 1,776 responses equal to the corresponding bound and 280 jobs with zero dispatch and service. The maximum number of unfinished jobs is two, below the proved capacity of three. The native CLI also checks 24 traces. The [record](results/mixed.json) includes a digest over the comparison.
+
+The [admission proof](results/mixed-review.json) covers all permitted prefixes under the model. Periodic completeness is an explicit premise when claiming delivery of every due job. In the [separate counterexample](results/miss-review.json), dispatch alone can take 200,002 ns for two releases at time zero. Even zero service would leave the second handoff after its 200,000 ns deadline. The [review tests](../tools/test_mixed_review.py) exercise both proof directions and changed evidence. See [the derivation](../docs/mixed.md) for what the checks assume.
 
 ## Public names and private state
 

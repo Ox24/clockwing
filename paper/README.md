@@ -2,7 +2,7 @@
 
 **A Programming Language for Real-Time Systems with Machine-Checked Deadline Contracts**
 
-Timur Tasci · Independent research preprint · 25 December 2026 · Version 0.8.3
+Timur Tasci · Independent research preprint · 25 December 2026 · Version 0.8.4
 
 [Read the paper](../output/pdf/clockwing-language.pdf) · [BibTeX](language-citation.bib) · [Source](language.tex) · [Reproduction](../research/README.md) · [Run the examples](https://ox24.github.io/clockwing/editor.html)
 
@@ -16,10 +16,10 @@ A function can meet its postconditions even when they leave more than one answer
 | Verify the source, minimum edit distance and the actual guest | V | [Edit](../programs/edit.cw), [Fixed proof](../tools/Review.lean), [six external specifications and four counterexamples](../docs/specifications.md) |
 | Reproduce a violation and prove that another cannot arise | V–VI, XI | [Three-bit detector](../projects/window), [proof of failure](../proofs/Counterexample.lean), [dual-rail invariant](../projects/window/Rails.lean), [4,374-program study](../research/results/replay.json) |
 | Check whether the contract determines an answer | VI | [Writer relation](../proofs/Contract.lean), [structural equality](../proofs/Projection.lean), [28 specifications](../research/results/values.json) |
-| Prove the deadline, then compose releases | VII–IX | [Local admission](../proofs/LocalBounds.lean), [supply](../proofs/Supply.lean), [periodic reservations](../proofs/Clockwing/System.lean), [sporadic handlers](../proofs/Clockwing/Events.lean) |
-| Construct a genuine overrun | X | [Execution witnesses](../systems/Boundary.lean.inc), [independent calendar](../research/system.mjs) |
-| Evaluate the compiler and assess deployment assumptions | XI–XIV | [Nineteen function programs](../research/results/programs.json), [32 array comparisons](../research/results/maps.json), [72 programs with data-bearing cases](../research/results/variants.json), [9,234 local resource checks](../research/results/local.json), [40 size comparisons](../research/results/families.json), [384 control flow variants](../research/results/control.json), [14 explicit tasks](../research/results/origins.json), [FIFO study](../research/results/events.json) |
-| Repeat the experiments from a release kit | XV | [Commands and dependencies](../research/README.md), [tested kits](https://github.com/Ox24/clockwing/releases/tag/v0.8.3) |
+| Prove the deadline, then compose releases | VII–IX | [Local admission](../proofs/LocalBounds.lean), [supply](../proofs/Supply.lean), [periodic reservations](../proofs/Clockwing/System.lean), [sporadic handlers](../proofs/Clockwing/Events.lean), [mixed arrivals](../proofs/Clockwing/Mixed.lean) |
+| Construct a genuine overrun | IX–X | [Dispatch lower bound](../proofs/Clockwing/Miss.lean), [Execution witnesses](../systems/Boundary.lean.inc), [independent calendar](../research/system.mjs) |
+| Evaluate the compiler and assess deployment assumptions | XI–XIV | [Nineteen function programs](../research/results/programs.json), [32 array comparisons](../research/results/maps.json), [72 programs with data-bearing cases](../research/results/variants.json), [9,234 local resource checks](../research/results/local.json), [40 size comparisons](../research/results/families.json), [384 control flow variants](../research/results/control.json), [14 explicit tasks](../research/results/origins.json), [FIFO study](../research/results/events.json), [mixed release calendar](../research/results/mixed.json) |
+| Repeat the experiments from a release kit | XV | [Commands and dependencies](../research/README.md), [tested kits](https://github.com/Ox24/clockwing/releases/tag/v0.8.4) |
 
 Run `python paper/language_figures.py` from the repository root with ReportLab installed. It checks the source, profile, guest and experiment records, then regenerates six vector figures and two operation tables. The example costs are hypothetical. A conditional deadline at handoff leaves the physical device path to be justified separately.
 

@@ -264,6 +264,89 @@ def arrivals(programs):
     f.c.save()
 
 
+def mixed(programs):
+    study, review, miss = map(load, ["mixed","mixed-review","miss-review"])
+    folder = ROOT/"events"
+    def fields(path):
+        return [int(s) for l in path.read_text(encoding="utf-8").splitlines()
+                if not l.lstrip().startswith("#") for s in l.split() if s.isdecimal()]
+    for name, result in (("mixed",review),("overload",miss)):
+        manifest = folder/(name+".cws")
+        assert result["manifest_sha256"] == sha(manifest)
+        assert [line.split()[1:] for line in manifest.read_text(encoding="utf-8").splitlines()
+                if line.startswith("run ")] == [[t["source"],t["profile"]] for t in result["tasks"]]
+        for index,task in enumerate(result["tasks"]):
+            example = programs[Path(task["source"]).stem]
+            assert task["sha256"]["source"] == example["source_sha256"]
+            assert task["sha256"]["profile"] == sha(folder/task["profile"])
+            # The deployed frame summary has a different release phase
+            # from the guest used for the isolated function experiments.
+            assert task["sizes"][-1] == example["guest_bytes"]
+            different = task["sha256"]["binary"] != example["direct_sha256"]
+            assert different == (task["profile"] == "offset.host")
+            for base in (ROOT/"dist/events", folder/"generated"):
+                path = base/name/f"task-{index}.wasm"
+                if path.is_file():
+                    assert sha(path) == task["sha256"]["binary"]
+    assert miss["trace_sha256"] == sha(folder/"tie.txt")
+    assert fields(folder/"tie.txt") == [0,1,0,0]
+    assert 2*fields(folder/"overload.cws")[0] == 200_002 > 200_000
+    setup, window, loss, opcode, entry, exit_cost, memory = fields(folder/"mixed.cws")
+    assert (setup,window,loss,opcode,entry,exit_cost,memory) == (3000,5000,1000,4,6000,1500,3*65536)
+    service, jitter, offsets = [], [], []
+    for task in review["tasks"]:
+        d = entry + exit_cost + opcode*(2304+task["opcodes"]["joint"])
+        service.append(d + loss*((d+window-loss-1)//(window-loss)))
+        host = fields(folder/task["profile"])
+        jitter.append(host[0]*1000)
+        offsets.append(host[-2])
+    assert service == study["service"] == [24672,23744,23012]
+    assert offsets == [0,200,0] and jitter == [35000,35000,70000]
+    # Both periodic streams have the same period. Compute each direction
+    # directly from the time since the most recent periodic release.
+    def remaining(j, delta):
+        return max(0, min(setup+service[j], jitter[j]+service[j]-1000*delta))
+    def starts(us):
+        base = 2*setup+service[2]
+        return [base+remaining(1,(-us)%1000), base+remaining(0,us),
+                3*setup+service[0]+service[1]]
+    assert starts(200) == [29012,29012,57416]
+    assert [a+b for a,b in zip(starts(200),service)] == [53684,52756,80428]
+    # Meeting each jitter limit suffices for the other two tests here.
+    assert all(j+e <= d <= g for j,e,d,g in zip(jitter,service,
+               [200000,200000,210000],[1000000,1000000,750000]))
+    admitted = [i for i in range(1000) if all(a<=j for a,j in zip(starts(i),jitter))]
+    assert admitted == list(range(study["first"],study["last"]+1)) == list(range(54,948))
+    assert len(admitted) == study["admitted"] == 894 and study["refused"] == 106
+    assert sum(max(starts(i)[:2])>29012 for i in admitted) == study["partial"] == 12
+    assert study["comparisons"] == 8*len(admitted)+16+1 == 7169
+    assert (study["calls"],study["ties"],study["boundary"],study["zero"]) == (67404,3576,1776,280)
+    assert [starts(i)[1] for i in [53,54,55,60]] == [35684,34684,33684,29012]
+    f.setup("language-mixed",134)
+    f.text(0,125,"Latest start of summarize (ns)",bold=True,size=9)
+    x = lambda u: 34+(u-49)*15
+    y = lambda n: 27+(n-28000)/145
+    for v in range(28000,41000,3000):
+        f.text(29,y(v)-2.5,f"{v:,}","end",muted)
+        f.line(34,y(v),246,y(v))
+    for u in range(49,64,2):
+        f.line(x(u),23,x(u),27,muted)
+        f.text(x(u),14,u,"mid",muted)
+    f.text(138,1,"Periodic release offset (µs)","mid",ink)
+    f.line(34,y(35000),246,y(35000),ink,.9,[3,2])
+    f.text(245,y(35000)+4,"35,000 ns limit","end",ink,True)
+    f.text(94,103,"Unresolved",color=rust,bold=True)
+    f.text(245,103,"Admitted","end",green,True)
+    for u in range(49,63):
+        f.line(x(u),y(starts(u)[1]),x(u+1),y(starts(u+1)[1]),muted,1)
+    for u in range(49,64):
+        if u in admitted:
+            f.dot(x(u),y(starts(u)[1]),green)
+        else:
+            f.box(x(u)-2.4,y(starts(u)[1])-2.4,4.8,4.8,rust)
+    f.c.save()
+
+
 def paths():
     f.setup("language-paths",152,510)
     f.text(1,140,"BUILD",bold=True,color=muted)
@@ -384,7 +467,10 @@ def edge(c):
 
 if __name__=="__main__":
     data=records()
-    arrivals(functions())
+    programs=functions()
+    arrivals(programs)
+    mixed(programs)
+    print("894 mixed admissions and 106 unresolved placements checked against the calendar")
     observation()
     paths()
     trace()

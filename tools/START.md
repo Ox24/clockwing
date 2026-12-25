@@ -1,4 +1,4 @@
-# Clockwing 0.8.3
+# Clockwing 0.8.4
 
 ## Caution · Research preview
 
@@ -40,6 +40,23 @@ In a Windows kit replace `./clockwing` with `.\clockwing.exe` in PowerShell. Use
 ```
 
 The search checks 32,768 inputs. The fourth motion call is late and resets both child instances. The mailbox project shows how several files can form one program. [The FIFO workbench](workbench/events.html) lets two independent sources release jobs at the same instant.
+
+### Check a shared deadline model
+
+Use the [mixed workbench](workbench/mixed.html) to compare a proved upper bound, an inconclusive analysis and a confirmed miss. These commands show the model, replay selected arrivals, and inspect a separate counterexample.
+
+```sh
+./clockwing mixed events/mixed.cws
+./clockwing mixed events/mixed.cws --simulate events/mixed.txt
+./clockwing mixed events/overload.cws --witness events/tie.txt
+```
+
+To verify the packaged evidence with Lean and Z3, run both commands below. The first proves a positive result for the specified processor. The second proves that two legal dispatches can already force a miss. **Success on the second command confirms the defect.** See the [proof assumptions and independent review](docs/mixed.md).
+
+```sh
+./clockwing mixed events/mixed.cws --check events/generated/mixed
+./clockwing mixed events/overload.cws --witness events/tie.txt --check events/generated/overload
+```
 
 ### Save and replay a failing test
 
