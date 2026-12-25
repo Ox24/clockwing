@@ -1,4 +1,4 @@
-# Clockwing 0.8.7
+# Clockwing 0.8.8
 
 ## Caution · Research preview
 
@@ -17,6 +17,10 @@ Extract the archive. Open [Clockwing](workbench/index.html) for a first example 
 1. Run `maximum([8, -3, 5, 2])` and the all-negative call. Then change `var best = xs[0];` to `var best = 0;`. The test on the negative array fails. Restore the original code.
 2. Delete the `ensures` clause containing `any`. Check the alternative result `9` for the first call. Both `8` and `9` meet the remaining clause. Restore the clause to require a result that occurs in the array.
 3. Keep the implementation and both clauses. Set the deadline to `94us`, then `93us`. The first is accepted. The second fails admission. The bound assumes the hypothetical prices in `profiles/local.host`. It is not a measurement of this computer.
+
+### Verify two projects together
+
+Open [Proof reuse across projects](workbench/proofs.html) to compare a color encoder and a wrapping counter. A shared module can supply four proofs in one Lean session. Add a check to the decoder and inspect how its cost affects the counter deadline. The [verification guide](docs/reuse.md) explains how to reproduce the proofs.
 
 ### Run the compiler
 

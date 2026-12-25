@@ -200,7 +200,7 @@ class Examples(unittest.TestCase):
             s = re.sub(r"//[^\n]*", "", s)
             return re.findall(r"\w+|\.\.=|==|<=|>=|!=|->|=>|\|\||&&|\.\.|\S", s)
         sources = [p for p in parts if re.search(r"^(?:shared )?fn ", p, re.M)]
-        self.assertEqual(len(sources), 15)
+        self.assertEqual(len(sources), 16)
         signatures = next(p for p in sources if p.startswith("fn offsets[")).split("\n\n")
         master_spans = (ROOT/"programs/segments.cw").read_text(encoding="utf-8")
         original = [line for line in master_spans.splitlines() if line.startswith("fn ")]
@@ -525,8 +525,11 @@ class Examples(unittest.TestCase):
             if marker == "listing":
                 for doc in ("README.md","docs/history.md","docs/functions.md"):
                     self.assertIn(original,read(doc))
-        self.assertEqual(manuscript.count(r"\includegraphics"),10)
-        self.assertIn("ten vector figures",read("paper/README.md"))
+        graphics = re.findall(r"\\includegraphics(?:\[[^\]]*\])?\{figures/(language-[^}]+\.pdf)\}", manuscript)
+        self.assertCountEqual(graphics, [p.name for p in (ROOT/"paper"/"figures").glob("language-*.pdf")])
+        self.assertEqual(manuscript.count(r"\includegraphics"), len(graphics))
+        self.assertEqual(len(graphics), 11)
+        self.assertIn("eleven vector figures", read("paper/README.md"))
 
     def test_state_invariants(self):
         def read(name):
@@ -597,6 +600,54 @@ class Examples(unittest.TestCase):
         self.assertEqual(len({line.split(b"\t")[1] for line in table[1:]}),58)
         self.assertTrue((ROOT/"paper/figures/language-sharing.pdf").read_bytes().startswith(b"%PDF-"))
 
+    def test_grouped_proofs(self):
+        def read(name):
+            return (ROOT / name).read_text(encoding="utf-8")
+        data = json.loads(read("research/results/reuse.json"))
+        dist = data["assigned_histogram"]
+        self.assertEqual(sum(dist.values()),data["pairs"])
+        self.assertEqual(sum(int(k)*v for k,v in dist.items()),data["assignments"])
+        self.assertEqual(data["pairs"],data["entry_attempts_rejected"])
+        self.assertEqual(data["calls"],sum(data[k] for k in ("successful","invalid","late")))
+        self.assertEqual(data["approved_pairs"],data["same_guests"]-data["same_guest_no_reuse"]+
+                         data["distinct_with_reuse"])
+        self.assertEqual(data["assignments"],120)
+        trials = json.loads(read("research/results/group-trials.json"))
+        self.assertEqual(len(trials["pairs"]),6)
+        for doc in ("README.md","docs/reuse.md","docs/roadmap.md","site/roadmap.html",
+                    "paper/language.tex","research/README.md"):
+            for key in ("pairs","calls","assignments","equal_images"):
+                self.assertIn(f"{data[key]:,}",read(doc), doc)
+        for doc in ("docs/reuse.md","paper/language.tex","research/README.md"):
+            for cmd in ("node research/reuse.mjs --kit --check","python tools/test_group.py --kit --full",
+                        "python research/groups.py --kit --check"):
+                self.assertIn(cmd,read(doc))
+        for page,key,filename in (("index","elapsed-source","elapsed"),("proofs","listing","wire")):
+            block = re.search(r'<pre [^>]*id="'+key+r'"[^>]*>(.*?)</pre>',read(f"site/{page}.html"),re.S)
+            self.assertEqual(unescape(block[1]).strip(),read(f"projects/wire/{filename}.cw").strip())
+        self.assertIn('href="proofs.html"',read("site/roadmap.html"))
+        self.assertIn('href="proofs.html"',read("site/index.html"))
+        self.assertIn("theorem transfer",read("proofs/Reuse.lean"))
+        self.assertIn("theorem checked",read("proofs/GroupReview.lean"))
+        self.assertIn("theorem elapsed",read("projects/wire/Meaning.lean.inc"))
+        self.assertTrue((ROOT/"paper/figures/language-reuse.pdf").read_bytes().startswith(b"%PDF-"))
+        with TemporaryDirectory() as work:
+            folder=Path(work)
+            row=re.search(r"\\begin\{verbatim\}\n(import Wire\.words;.*?)\n\\end\{verbatim\}",
+                          read("paper/language.tex"),re.S)[1]
+            self.assertEqual(row.split(),read("projects/wire/elapsed.cw").split())
+            for name in ("wire.cw","elapsed.cwp"):
+                (folder/name).write_bytes((ROOT/"projects/wire"/name).read_bytes())
+            (folder/"elapsed.cw").write_bytes((row+"\n").encode())
+            def run(*cmd):
+                return subprocess.run([CLI,*cmd],cwd=ROOT,capture_output=True,timeout=60,check=True).stdout
+            second=folder/"elapsed.cwp"
+            original=ROOT/"projects/wire/elapsed.cwp"
+            self.assertIn(b"8 checks",run("test",second,original.with_suffix(".cwt")))
+            self.assertEqual(run("wasm",second,WORK),run("wasm",original,WORK))
+            plan=run("verify","projects/wire/pixel.cwp","--with",second,"--plan")
+            self.assertEqual(plan.count(b"\treuse\t1\t126\t4"),4)
+
     def test_release_and_roadmap(self):
         def read(name):
             return (ROOT / name).read_text(encoding="utf-8")
@@ -606,7 +657,7 @@ class Examples(unittest.TestCase):
         self.assertEqual(package["version"], version)
         self.assertEqual(json.loads(read("editors/vscode/package.json"))["version"], version)
         self.assertIn(f'version: "{version}"', read("CITATION.cff").splitlines())
-        for script in ("run", "project", "events", "mixed", "history", "invariants", "evidence"):
+        for script in ("run", "project", "events", "mixed", "history", "invariants", "proofs", "evidence"):
             self.assertIn(version, read(f"site/{script}.js"), script)
         for name in ("index", "core", "lab", "editor", "project", "studies", "roadmap"):
             self.assertIn(version, read(f"site/{name}.html"), name)

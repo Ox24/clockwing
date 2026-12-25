@@ -39,6 +39,14 @@ A function import controls which implementation an ordinary call can use. Rattle
 
 A failure location is observable in a Clockwing counterexample. We therefore check two outputs of compilation, the retained instructions and their [assignment to original requests](sharing.md). An equivalence proof covers the first failed obligation even on an execution that violates the specification. A successful timing check on the smaller image remains separate from the proof that a particular binary and profile meet the deployment contract.
 
+## Checking several projects together
+
+[Leino and Wüstholz](https://doi.org/10.1007/978-3-319-21690-4_22) study fine-grained caching during program verification. [Why3 sessions](https://why3.gitlabpages.inria.fr/why3/manpages.html) can record and replay old proof attempts. Clockwing starts with a smaller trust question. If two documents are present in the same verification run, can one proved definition cover a position in the other document?
+
+The [assignment rule](reuse.md) compares complete, closed source declarations and requires equality of independently reconstructed images. It consumes an earlier theorem in the same kernel session. This avoids trusting a supplied cache entry or importing a compiled proof environment from the producer. As the [Lean reference on proof validation](https://lean-lang.org/doc/reference/latest/ValidatingProofs/) explains, the reviewer still has to trust or inspect the intended statement and imports. The fixed reviewer and its local libraries remain within that boundary.
+
+The cost of a simple prefix rule is measurable. In the [edit study](../research/results/reuse.json) it leaves 776 of 896 equal helper images for fresh verification. A future dependency analysis should identify a smaller relevant set of source declarations and compare the two policies against the same variants, including edited contracts, sizes and imports.
+
 ## Comparing implementation strategies
 
 | Design | Expressing an algorithm | Establishing a bound | Cost of review |

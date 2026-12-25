@@ -2,7 +2,7 @@
 
 **A Programming Language for Real-Time Systems with Machine-Checked Deadline Contracts**
 
-Timur Tasci · Independent research preprint · 25 December 2026 · Version 0.8.7
+Timur Tasci · Independent research preprint · 25 December 2026 · Version 0.8.8
 
 [Read the paper](../output/pdf/clockwing-language.pdf) · [BibTeX](language-citation.bib) · [Source](language.tex) · [Reproduction](../research/README.md) · [Run the examples](https://ox24.github.io/clockwing/editor.html)
 
@@ -11,6 +11,7 @@ A function can meet its postconditions even when they leave more than one answer
 | Topic | Sections | Evidence |
 |---|---|---|
 | Write functions, search arrays, compose private histories | II | [Maximum](../programs/maximum.cw), [first match](../programs/search.cw), [prefix sums](../programs/prefix.cw), [size parameters](../programs/center.cw), [array construction](../programs/transpose.cw), [motion](../programs/motion.cw), [typed replies](../programs/credit.cw), [encoder](../programs/varint.cw) |
+| Reuse a proof across source projects | V, XI | [Two clients](../projects/wire), [coverage theorem](../proofs/GroupReview.lean), [512 source pairs](../research/results/reuse.json), [six paired trials](../research/results/group-trials.json) |
 | Reuse pure calculations while preserving failures | II, IV, XI | [Pulse detector](../projects/pulse), [equivalence proof](../proofs/Sharing.lean), [guest connection](../proofs/Clockwing/GuestSharing.lean), [88 pairs](../research/results/sharing.json) |
 | Prove an invariant from initialization through guest reset | II, V, XI | [Rolling sum](../projects/rolling), [library proof](../proofs/Invariants.lean), [guest proof](../proofs/Clockwing/GuestState.lean), [2,916 predicates](../research/results/invariants.json) |
 | Bound the history of a result and prove an older input matters | II, IV, XI–XII | [Agreement proof](../proofs/Retention.lean), [2,187 history clauses](../research/results/retention.json), [three programs](../projects/trend), [two-input witness](../projects/trend/Trend.lean.inc), [522 traces](../research/results/lineage.json) |
@@ -22,9 +23,9 @@ A function can meet its postconditions even when they leave more than one answer
 | Prove the deadline, then compose releases | VII–IX | [Local admission](../proofs/LocalBounds.lean), [supply](../proofs/Supply.lean), [periodic reservations](../proofs/Clockwing/System.lean), [sporadic handlers](../proofs/Clockwing/Events.lean), [mixed arrivals](../proofs/Clockwing/Mixed.lean) |
 | Construct a genuine overrun | IX–X | [Dispatch lower bound](../proofs/Clockwing/Miss.lean), [Execution witnesses](../systems/Boundary.lean.inc), [independent calendar](../research/system.mjs) |
 | Evaluate the compiler and assess deployment assumptions | XI–XIV | [Nineteen function programs](../research/results/programs.json), [32 array comparisons](../research/results/maps.json), [72 programs with data-bearing cases](../research/results/variants.json), [9,234 local resource checks](../research/results/local.json), [40 size comparisons](../research/results/families.json), [384 control flow variants](../research/results/control.json), [14 explicit tasks](../research/results/origins.json), [FIFO study](../research/results/events.json), [mixed release calendar](../research/results/mixed.json) |
-| Repeat the experiments from a release kit | XV | [Commands and dependencies](../research/README.md), [tested kits](https://github.com/Ox24/clockwing/releases/tag/v0.8.7) |
+| Repeat the experiments from a release kit | XV | [Commands and dependencies](../research/README.md), [tested kits](https://github.com/Ox24/clockwing/releases/tag/v0.8.8) |
 
-Run `python paper/language_figures.py` from the repository root with ReportLab installed. It checks the source, profile, guest and experiment records, then regenerates ten vector figures and two operation tables. The example costs are hypothetical. A conditional deadline at handoff leaves the physical device path to be justified separately.
+Run `python paper/language_figures.py` from the repository root with ReportLab installed. It checks the source, profile, guest and experiment records, then regenerates eleven vector figures, two operation tables and the paired verification timings. The example costs are hypothetical. A conditional deadline at handoff leaves the physical device path to be justified separately.
 
 ## Supporting studies
 

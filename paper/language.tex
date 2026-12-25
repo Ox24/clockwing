@@ -7,7 +7,7 @@
 \DisableLigatures{encoding=T1,family=pcr}
 \usepackage[hidelinks]{hyperref}
 \hypersetup{pdftitle={Clockwing. A Programming Language for Real-Time Systems with Machine-Checked Deadline Contracts},
- pdfauthor={Timur Tasci},pdfsubject={Independent research preprint, Clockwing 0.8.7},
+ pdfauthor={Timur Tasci},pdfsubject={Independent research preprint, Clockwing 0.8.8},
  pdfkeywords={programming languages, hard real time, contracts, embedded systems, Lean, WebAssembly, temporal isolation}}
 \urlstyle{same}
 \makeatletter
@@ -35,12 +35,12 @@
 with Machine-Checked Deadline Contracts}
 \author{\IEEEauthorblockN{Timur Tasci}
 \IEEEauthorblockA{Independent Researcher\\
-Research preprint \enspace$\cdot$\enspace Version 0.8.7 \enspace$\cdot$\enspace 25 December 2026}}
+Research preprint \enspace$\cdot$\enspace Version 0.8.8 \enspace$\cdot$\enspace 25 December 2026}}
 \begin{document}
 \maketitle
 
 \begin{abstract}
-We present Clockwing, a programming language for computations with hard deadlines. Programmers define bounded functions, stateful instances and their contracts independently of release policy. A Rust compiler emits a fixed-memory WebAssembly module. A separate Lean reader reconstructs the computation from source bytes. We check conformance, examine which results a specification leaves open and validate the particular module. A checked compiler transformation reuses pure calculations while preserving effects and the first failure. A proof connects declared state invariants to the published memory of the decoded module after every finite sequence of host calls, including resets. A second contract bounds how many earlier inputs may affect a return. In a distributed example two executions receive the same newest sample yet produce opposite answers because of a sample taken 1,978\us{} before handoff. We derive conditional deadline guarantees for periodic reservations and FIFO service shared by periodic and sporadic jobs. A separate witness can establish that a dispatch order forces a deadline miss. In a fault-path example a one-nanosecond increase in a single cost changes the result. Among 2,916 state predicates on three-state programs, 90 hold from initialization but fail the one-step induction test. Across nineteen programs, 950,000 executions agree with independent functional oracles. These experiments test the implementation. A hard deadline on physical equipment additionally requires justified bounds for its host, processor and communication path.
+We present Clockwing, a programming language for computations with hard deadlines. Programmers define bounded functions, stateful instances and their contracts independently of release policy. A Rust compiler emits a fixed-memory WebAssembly module. A separate Lean reader reconstructs the computation from source bytes. We check conformance, examine which results a specification leaves open and validate the particular module. A compiler transformation shares pure calculations while preserving effects and the first failure. A separate theorem lets two clients use a common library proof while each remains responsible for its own deadline. A proof connects declared state invariants to the published memory of the decoded module after every finite sequence of host calls, including resets. A second contract bounds how many earlier inputs may affect a return. In a distributed example two executions receive the same newest sample yet produce opposite answers because of a sample taken 1,978\us{} before handoff. We derive conditional deadline guarantees for periodic reservations and FIFO service shared by periodic and sporadic jobs. A separate witness can establish that a dispatch order forces a deadline miss. In a fault-path example a one-nanosecond increase in a single cost changes the result. Among 2,916 state predicates on three-state programs, 90 hold from initialization but fail the one-step induction test. Across nineteen programs, 950,000 executions agree with independent functional oracles. These experiments test the implementation. A hard deadline on physical equipment additionally requires justified bounds for its host, processor and communication path.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -59,7 +59,7 @@ The distinction matters in systems code. A function might be called in isolation
 
 We separate four artifacts. A \emph{module} defines computations, types and contracts. An optional \emph{entry} selects a function, release discipline, output on fault and relative deadline. A \emph{profile} supplies host assumptions. A \emph{manifest} specifies a joint scheduling problem. This separation lets a programmer test and verify a library before choosing a target, then revisit the deployment without rewriting the algorithm.
 
-Our first contribution is a bounded imperative language with explicit state instances, checked control flow and a transaction boundary. We give a source-level method for checking both conformance and determinacy, including the distinction between an absent value and its unused representation. We prove state predicates from initialization through arbitrary call sequences, including resets. We give a checkable negative result. A test can refute the library claim from an initialized state, even when reaching the violation requires several successful calls. We check a relational contract on earlier arguments and exhibit a pair of executions that distinguishes local freshness from the age of a retained input. A register assignment witnesses the removal of duplicate calculations. We prove that it preserves outputs, state and the first failing obligation. Second, an independent reader and a file-specific Lean proof connect the source, profile and exact guest bytes. Third, we extend the guest evidence to hard handoff bounds for periodic reservations and FIFO service. For a queue shared by periodic and sporadic jobs, we bound the work that can remain from an earlier release. A separate witness can refute the deadline claim. We exhibit both a dispatch order that forces lateness and a fault path whose omission changes the admission decision.
+Our first contribution is a bounded imperative language with explicit state instances, checked control flow and a transaction boundary. We give a source-level method for checking both conformance and determinacy, including the distinction between an absent value and its unused representation. We prove state predicates from initialization through arbitrary call sequences, including resets. We give a checkable negative result. A test can refute the library claim from an initialized state, even when reaching the violation requires several successful calls. We check a relational contract on earlier arguments and exhibit a pair of executions that distinguishes local freshness from the age of a retained input. A register assignment witnesses the removal of duplicate calculations. We prove that it preserves outputs, state and the first failing obligation. Second, an independent reader and a file-specific Lean proof connect the source, profile and exact guest bytes. A separate coverage theorem lets projects share functional proofs of matching definitions without importing a timing claim. Third, we extend the guest evidence to hard handoff bounds for periodic reservations and FIFO service. For a queue shared by periodic and sporadic jobs, we bound the work that can remain from an earlier release. A separate witness can refute the deadline claim. We exhibit both a dispatch order that forces lateness and a fault path whose omission changes the admission decision.
 
 We use established methods including interval analysis, synchronous state updates, translation validation and response-time analysis. Section~\ref{sec:related} places the design in that context. The implementation and reproduction data accompany the paper~\cite{artifact08}.
 
@@ -1270,6 +1270,52 @@ The checker prints theorem identities and axiom dependencies. The wrapper checks
 
 This route needs Python, the checked project definitions and Lean. The front-end compiler, its proof generator and the external solver can be absent. The two routes share the specification and theorem library, so a common modeling error can survive both. There is also a trust boundary at the loader. The reviewer must select the intended files and a trusted manifest, confirm that the recorded bytes are the ones to be deployed and protect the integrity of the checker itself.
 
+\subsection{Reusing a proof across source documents}
+\label{sec:group}
+
+A change to the entry point of one project commonly leaves a library used by several projects unchanged. A table of successful results from a past build raises a question of provenance. We check two to eight ordered source documents in one session. A document is one source file or a project. Each document may name an earlier document and positions whose proofs it proposes to reuse. The earlier proofs are available in the same session.
+
+\paragraph{Example}
+One program converts a pixel from three 16-bit channel values to a 16-bit display word. Another takes two readings from a wrapping counter. A common library provides a private decoder of one little-endian word and three specializations of an array decoder. The counter client follows.
+
+\begin{source}
+\begin{verbatim}
+import Wire.words;
+
+fn elapsed(frame: [u8; 4]) -> u16 {
+    let ticks = words[2](frame);
+    let delta = ticks[1] - ticks[0];
+    if delta < 0 { return 65536 + delta; }
+    return delta;
+}
+
+entry elapsed sporadic 2ms
+    deadline 120us fallback 0;
+\end{verbatim}
+\end{source}
+
+The two projects each contain the four concrete definitions of the library, then their respective client. Both clients require a fresh proof. Only the first copy of each library definition needs one. In particular, adding a new caller does not justify skipping its obligations at the call site.
+
+\paragraph{Eligibility}
+Let $U(d)$ be the ordered, nonempty list of images reconstructed from $d$. For a project we also require that assembly of its manifest and original files yields the exact input of the reader. A matching prefix of $t$ tokens must parse on its own as a sequence of complete declarations without an entry, yielding $m$ concrete definitions. Whitespace and comments can differ. The comparison includes constants, imports, contracts and the enclosing module through its closing brace. Define $E(a,d,k)$ to require this prefix and
+\[
+  k<m,\qquad U(a)[k]=U(d)[k]=i,\qquad
+  \mathit{ordinary}(i).
+\]
+Here the entry fields of an ordinary header have their undeployed defaults. Equality compares complete images, including the port and state layouts, initialization and ordered checks. It is decided independently of the compiler's proposal. When several earlier documents are available, the compiler takes the one that supplies the most candidates and resolves a tie by document order. This search policy affects the amount of work.
+
+\begin{theorem}[Coverage of a group]
+\label{thm:group}
+Assume successful assembly and reading of each document. For every position assigned to an earlier document $a$, assume $E(a,d,k)$. If every remaining image satisfies $\mathit{Sound}$, each document satisfies $\mathit{Checked}$. In particular, every entry in the group has a fresh proof.
+\end{theorem}
+\begin{IEEEproof}
+Proceed in document order. The first document cannot refer to an earlier one. At a subsequent document, partition the positions of its list according to the proposed assignment. Induction on the list with a running index shows that each image occurs in the residual work list or has an assigned position. In the first case use the hypothesis on that list. In the second case the earlier document is already checked. Its universal statement gives $\mathit{Sound}$ for its image at $k$. Rewrite by equality of the two images. Thus every position is covered and nonemptiness gives the new document claim. An assigned position has an ordinary header, excluding entries. The assembly equalities connect these conclusions to the original files.
+\end{IEEEproof}
+
+In Lean, \code{ClockwingReuse.transfer} transports functional soundness, including the initialization witness. The theorem \code{ClockwingReview.Group.checked} checks coverage, prefix conditions and the fresh work list. A compiler-independent path takes just the source files, a table of proposed assignments and optional initial inputs. Before kernel checking, it rejects malformed proposals to avoid reducing a large false equality. Successful review still requires the kernel proofs. A plan alone certifies nothing. In particular a plan can be compatible with two versions differing only in a comment. A regenerated proof script contains the original bytes and must change in that case.
+
+The theorem makes no claim about the target. An entry uses the full expansion of its calls even when the proof of a callee is available. The file-specific certificate and timing obligations apply separately to each deployment. This differs from the optimization of Section~\ref{sec:reuseproof}, which changes the register program itself.
+
 \section{Does the specification determine a result?}
 \label{sec:unique}
 
@@ -1838,6 +1884,40 @@ For the programs of Section~\ref{sec:power} we also checked proofs in the Lean k
 
 The direct guests occupy 3,396 and 13,052 bytes respectively. Their matching pairs of entry and completion calls require at most 597 and 2,581 guest instructions in the transfer model. Each reserves one 64\,KiB memory page. The reference register workspace remains 1,280 bytes in each case. The 542-instruction list is an object of the equivalence proof. We do not report an executable of that size or infer a physical speedup from instruction counts.
 
+\subsection{How often can a helper proof be reused?}
+\label{sec:groupstudy}
+
+We separated eligibility, verification cost and execution behavior. For eligibility we constructed a six-definition reference program. A library selects the last byte in an array and adds one. A client reports the absolute distance of that result from a reference level. We varied nine binary choices. The first eight modify an earlier unused constant, an arithmetic expression, a contract, the family size limit, an import alias, operand order, the entry calculation and the release declaration. The ninth changes layout and adds comments. The $2^9$ combinations include the unmodified program. Adding a size produces a seventh concrete definition.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/language-reuse.pdf}
+\caption{Isolating one edit at a time. An equal image has the same fully qualified name and contents in both programs. Dark blocks count assigned proofs. Light blocks count matches checked again. The last column compares the complete guest binaries. The full factorial study combines these edits.}
+\label{fig:group}
+\end{figure}
+
+For each of 512 pairs we compared the native proposal with the browser compiler, with reuse enabled and disabled. A separate Lean evaluator read the sources, checked the proposed transfers, counted equal ordinary images by name and regenerated the target bytes. An attempted transfer of the entry failed in every pair. A direct calculation from the edit positions predicted the observed distribution. There were 480 cases with no transfer, 16 with three, eight with four and eight with five. Of 896 equal helper images, the prefix rule assigned only 120. An earlier unrelated edit can preclude reuse even for a definition with an unchanged image. The 776 other equalities quantify an opportunity for a more precise rule. They are not a claim that reuse under a weaker rule would preserve the desired source correspondence.
+
+Figure~\ref{fig:group} gives the individual edits. Of 16 pairs with identical guest files, 12 transferred no proofs. Among 496 pairs with different files, 28 used at least one earlier proof. Guest equality alone would therefore yield a different decision in both directions. Each modified or original second program received the 256 input pairs $(255-x,x)$ with $0\leq x<256$. In each successive group of sixteen, the penultimate call completed one microsecond late and the last had invalid input. The others completed at the declared deadline. A separate arithmetic oracle, native execution and the generated guest agreed on all 131,072 calls, including 8,192 late and 8,192 invalid responses. The finite comparison exercises the implementation of the rule. Theorem~\ref{thm:group} establishes its logical consequence.
+
+\paragraph{Proof work and elapsed time}
+The two projects in Section~\ref{sec:group} use a common prefix of 126 tokens. Its four definitions expand individually to 10, 15, 29 and 43 instructions. The two entries use 52 and 38. Without reuse the ten safety obligations cover 284 instructions in aggregate. With reuse the six fresh obligations cover 187. Both runs reconstruct ten images and require proofs of the two complete source claims. This is an accounting of verification work. The execution costs of the entries are unchanged.
+
+\input{language_trials.tex}
+
+\paragraph{Application and deployment checks}
+For the pixel program we proved in Lean that a return $p$ lies in $[0,65535]$. Write $r,g,b$ for the three little-endian input words. Its fields satisfy
+\begin{align*}
+ \floor{p/2048}&=\floor{r/2048},\\
+ \floor{p/32}\bmod64&=\floor{g/1024},\\
+ p\bmod32&=\floor{b/2048}.
+\end{align*}
+The counter program returns $(w_1-w_0)\bmod 65536$ for all pairs of input words. To interpret this as an actual tick count additionally requires no reset and fewer than 65,536 intervening ticks. These external specifications refer to the entry images reconstructed from the two projects.
+
+The two guest files occupy 3,422 and 2,561 bytes. Their paired operation bounds in the guest model are 639 and 428. The local profile gives 134\us{} against a deadline of 150\us{} for the pixel and 106\us{} against 120\us{} for the counter. With the deadlines set exactly to those bounds both pass. Reducing either by one microsecond gives a refusal.
+
+Two edits to the decoder illustrate why verification and timing have to be repeated. Adding the true postcondition that the low byte of a decoded word equals the first input byte increases the counter entry to 56 instructions. Its source proof succeeds, yet the response bound rises to 142\us{} and admission fails. Requiring the word to be strictly less than 65,535 instead yields 44 instructions and a bound of 118\us{}. The timing test passes, but the input bytes 255 and 255 violate the clause.
+
 \subsection{Transfers, faults and retained state}
 
 A separate generator varies two nested loops independently between \code{for} and bounded \code{while}. It assigns three distinct actions to three input symbols from the set consisting of advance, break, return and assertion failure. The fourth symbol falls through. It also varies whether the first conditional has a nonempty alternative. For each of the $4\cdot24\cdot2=192$ configurations we generate a chain of conditionals and a second program using a four-label enumeration and statement \code{match}. The latter reorders labels and combines the constant increments preceding each transfer. Accumulator updates distinguish paths that would otherwise yield the same result. The two families contain 129 to 228 and 113 to 175 instructions respectively. The ranges reflect these specific programs, including the combined additions.
@@ -2162,6 +2242,10 @@ Rattle~\cite{rattle} was an explicit design reference. In the reviewed revision,
 
 Clockwing uses Rust for parsing, diagnostics and the bounded native kernel. Its programmer-facing syntax is deliberately independent of Rust's allocation, concurrency and general control mechanisms. Lean provides a kernel for checking integer, finite-word and inductive arguments across call histories. It also lets a reviewer inspect the definition of a job or add an application-specific theorem. Z3 is useful for model finding and symbolic tests. This division of labor is a design choice. A different proof assistant could establish comparable propositions with a suitable semantics and library. None can infer an unobserved processor supply guarantee from a source program.
 
+\subsection{Repeated verification}
+
+Leino and W\"ustholz study fine-grained caching of verification results to reduce interactive delays~\cite{leino2015}. Why3 records proof attempts in sessions and can replay attempts marked obsolete~\cite{why3session}. Clockwing's current unit of reuse is an earlier result in one grouped proof. It can eliminate duplicate checks within that group, but it does not accelerate a later invocation by trusting stored proof results. The fixed reviewer controls the statement and the libraries it imports, both of which enter the trust argument for proof validation in Lean~\cite{leanvalidation}. Our prefix restriction trades opportunities for reuse against a simple relation between the two source documents.
+
 \subsection{Real-time analysis}
 
 Real-time calculus and compositional scheduling use service descriptions to reason about delays and component interfaces~\cite{rtc,shin}. The sliding contract in~\eqref{eq:supply} is a specific service assumption. It should not be substituted for an aligned periodic resource model without a proof. Periodic offset scheduling has been studied with applications including aircraft control~\cite{schedule}. We use a fixed placement and pairwise separation. We make no optimality claim about the number of processors or utilization.
@@ -2278,6 +2362,22 @@ node research/sharing.mjs --kit --check
 \end{verbatim}
 \end{source}
 
+For the two-project example, the first two commands use the same source documents. The third uses only the proposed assignment and the original files. The test checks the source theorems and each deployment. The final commands regenerate the edit combinations and check the arithmetic of the recorded trials. To collect new times, replace the last \code{--check} with \code{--measure new.json}.
+
+\begin{source}
+\begin{verbatim}
+a=projects/wire/pixel.cwp
+b=projects/wire/elapsed.cwp
+./clockwing verify "$a" --with "$b"
+./clockwing verify "$a" --with "$b" \
+    --plan > pair.tsv
+python tools/review_group.py pair.tsv "$a" "$b"
+python tools/test_group.py --kit --full
+node research/reuse.mjs --kit --check
+python research/groups.py --kit --check
+\end{verbatim}
+\end{source}
+
 For the sliding sum, the first test also checks the proof of the behavior on every byte history, negative cases for the correspondence of the two predicates and changes to the host file. The second command replays Table~\ref{tab:inv}.
 
 \begin{source}
@@ -2343,7 +2443,6 @@ A programmer can write and verify a Clockwing function before deciding how it wi
 \section*{Availability and disclosure}
 The language guide and workbench are at \url{https://ox24.github.io/clockwing/}. The source and release archives are at \url{https://github.com/Ox24/clockwing}. This independent preprint has not been peer reviewed. OpenAI Codex assisted with research, design, implementation, proofs, experiments, figures and writing. No safety certification is claimed.
 
-\IEEEtriggeratref{34}
 \bibliographystyle{IEEEtran}
 \bibliography{references,refinement,language,citation,route-citation,timer-citation,refinement-citation,guard-citation,latch-citation}
 \end{document}

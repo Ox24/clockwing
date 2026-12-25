@@ -327,6 +327,82 @@ def sharing():
     f.c.save()
 
 
+def trials():
+    import statistics
+    record = load("group-trials")
+    work, pairs = record["work"], record["pairs"]
+    assert len(pairs) == 6
+    for name,digest in work["inputs"].items():
+        assert sha(ROOT/"projects/wire"/name) == digest
+    a,b = (work["modes"][name] for name in ("fresh","reuse"))
+    assert [a["fresh"], b["fresh"], a["fresh_instructions"], b["fresh_instructions"]] == [10,6,284,187]
+    fresh,used = [],[]
+    for i,pair in enumerate(pairs):
+        left,right = pair[::(-1 if i%2 else 1)]
+        assert left["mode"]=="fresh" and right["mode"]=="reuse"
+        fresh.append(left["ms"])
+        used.append(right["ms"])
+    deltas=[x-y for x,y in zip(fresh,used,strict=True)]
+    for name,rows in [("fresh",fresh),("reuse",used),("fresh_minus_reuse",deltas)]:
+        assert record["summary"][name] == dict(min_ms=min(rows),median_ms=statistics.median(rows),
+                                               max_ms=max(rows))
+    def sec(x):
+        return f"{x/1000:.2f}"
+    def med(rows):
+        return sec(statistics.median(rows))
+    def signed(x):
+        return "$"+sec(x)+"$"
+    note = (
+        f'The generated proofs occupied {a["proof_bytes"]:,} bytes without transfer and '
+        f'{b["proof_bytes"]:,} with it, including a common prelude of {work["prelude_bytes"]:,} bytes. '
+        'We ran six pairs of complete checks on one Windows host, alternating which mode ran first. '
+        'Each process started afresh. Elapsed times include the solver and Lean startup. '
+        f'Median times were {med(fresh)} seconds without transfer and {med(used)} with it. '
+        'Subtracting the second mode from the first within each pair gave a median difference of '
+        f'{signed(statistics.median(deltas))} seconds and a range from '
+        f'{signed(min(deltas))} to {signed(max(deltas))}. '
+        'Other builds shared the machine. The change in proof work is reproducible. '
+        'These timings do not establish a general speedup or a bound on either guest.'
+    )
+    (f.HERE/"language_trials.tex").write_bytes((note+"\n").encode("ascii"))
+
+
+def grouped():
+    data = load("reuse")
+    rows = data["examples"]
+    labels = ["Unedited","Earlier constant","Helper body","Postcondition","Extra size",
+              "Import alias","Operand order","Entry body","Entry release","Comments"]
+    assert [r["mask"] for r in rows] == [0]+[1<<i for i in range(9)]
+    assert sum(data["assigned_histogram"].values()) == data["pairs"] == 2**9
+    assert sum(int(k)*v for k,v in data["assigned_histogram"].items()) == data["assignments"]
+    assert data["entry_attempts_rejected"] == data["pairs"]
+    assert data["same_guests"] - data["same_guest_no_reuse"] + data["distinct_with_reuse"] == data["approved_pairs"]
+    assert data["calls"] == data["successful"]+data["invalid"]+data["late"] == data["pairs"]*256
+    assert data["equal_images"] >= data["assignments"]
+    f.setup("language-reuse",203)
+    f.text(0,191,"Single edit",bold=True)
+    f.text(134,191,"Helper images","mid",ink,True)
+    f.text(201,191,"Used/equal","mid",ink,True)
+    f.text(252,191,"Guest","end",ink,True)
+    f.line(0,185,252,185)
+    for i,(r,label) in enumerate(zip(rows,labels,strict=True)):
+        y=172-15*i
+        f.text(0,y,label)
+        used,equal = r["rows"],r["equal_images"]
+        assert 0<=used<=equal<=5
+        for k in range(equal):
+            f.box(87+18*k,y-.5,15,7,green if k<used else "#A9BFB7")
+        f.text(201,y,f"{used} / {equal}","mid",ink,bool(used))
+        f.text(252,y,"Same" if r["guest_equal"] else "New","end",muted if r["guest_equal"] else rust)
+    f.line(0,30,252,30)
+    f.box(0,15,12,7,green)
+    f.text(16,15,"Assigned")
+    f.box(83,15,12,7,"#A9BFB7")
+    f.text(99,15,"Equal but checked afresh")
+    f.text(0,2,"Each block represents one matching definition.",color=muted)
+    f.c.save()
+
+
 def invariants():
     from itertools import product
     import re
@@ -667,6 +743,9 @@ if __name__=="__main__":
     history()
     invariants()
     sharing()
+    grouped()
+    trials()
+    print("512 source pairs, attempted transfers and 131,072 guest calls checked")
     print("88 paired programs and admission differences checked")
     print("2,916 invariant classifications and first exit depths checked")
     print("Both history witnesses matched the three program, profile and guest identities")

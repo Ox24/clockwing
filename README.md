@@ -78,12 +78,22 @@ python tools/review.py programs/maximum.cw profiles/local.host checked-maximum/p
 | Question | What the check establishes |
 |---|---|
 | Is the implementation correct? | `verify FILE` checks **every definition**, including unused helpers, against its stated requirements. This also works for a library without an entry. |
+| Can projects share a proof? | [`verify A --with B`](docs/reuse.md) checks two to eight documents together. Lean can reuse proofs of matching helpers within that session. Every entry and deployment requires its own check. |
 | Can a reviewer check the definitions from source alone? | [`review_library.py`](docs/verification.md#review-every-function-from-source) uses a fixed Lean proof. It accepts a single module or a multi-file project and needs no Clockwing compiler or Z3. |
 | Is the specification precise? | `contract FILE --require-unique` checks that the specified result is determined. Delete just the second `ensures`. The same code remains correct, yet the specification now allows `9` for the first call. [Try both specifications](https://ox24.github.io/clockwing/#proof). |
 | Can it meet the deadline? | `check FILE HOST` applies the host prices. Here 32 instructions at 2 µs plus 10 µs each for start, fixed work and publication give **94 µs**. A 94 µs deadline is admitted. A 93 µs deadline is refused. |
 | Which executable does the proof cover? | `verify FILE HOST --emit DIR` checks the selected entry and saves the direct WebAssembly, source, profile, proof and report in a new directory. A reviewer can check the original files and delivered bytes independently with `tools/review.py`. |
 
 Proof commands need Z3 and Lean. The fixed reviewer uses Python and Lean from a trusted checkout. It never needs a proof script from the producer. The [verification guide](docs/verification.md) distinguishes executable checks, proof obligations and environmental assumptions.
+
+### Check a library used by two programs
+
+```sh
+clockwing verify projects/wire/pixel.cwp --with projects/wire/elapsed.cwp --plan
+clockwing verify projects/wire/pixel.cwp --with projects/wire/elapsed.cwp
+```
+
+A [display encoder and a counter reader](projects/wire) share a decoder for little-endian words. The first command lists proposed proof assignments. The second proves all ten definitions with six fresh checks and four uses of earlier proofs. Both projects keep their own entry point, timing assumptions and WebAssembly file. [Edit the library and see what changes](https://ox24.github.io/clockwing/proofs.html).
 
 ## Reproduce a counterexample
 
@@ -270,7 +280,9 @@ Read the [design rationale](docs/models.md), [implementation limits](docs/functi
 
 ## Development roadmap
 
-**[Clockwing 0.8.7](https://github.com/Ox24/clockwing/releases/tag/v0.8.7)** adds `shared fn` and a [proof of register reuse](proofs/Sharing.lean). In [88 program pairs](research/results/sharing.json), 48 programs used fewer instructions and 40 produced identical guests. All 35,200 simulated calls agreed on results and fault codes. Under illustrative prices, 40 programs met an 80 µs deadline after sharing, up from 20.
+**[Clockwing 0.8.8](https://github.com/Ox24/clockwing/releases/tag/v0.8.8)** adds [proof reuse across projects](docs/reuse.md) and an [independent checker](tools/review_group.py). In [512 source pairs](research/results/reuse.json), the conservative rule reused 120 of 896 matching helper definitions. Native and browser executions agreed across 131,072 simulated calls.
+
+The [0.8.7 release](https://github.com/Ox24/clockwing/releases/tag/v0.8.7) adds `shared fn` and a [proof of register reuse](proofs/Sharing.lean). In [88 program pairs](research/results/sharing.json), 48 programs used fewer instructions and 40 produced identical guests. All 35,200 simulated calls agreed on results and fault codes. Under illustrative prices, 40 programs met an 80 µs deadline after sharing, up from 20.
 
 The [0.8.6 release](https://github.com/Ox24/clockwing/releases/tag/v0.8.6) adds [state invariants](docs/invariants.md) and a [proof about the decoded WebAssembly guest](proofs/Clockwing/GuestState.lean). A [finite study of 2,916 programs](research/results/invariants.json) distinguishes 1,098 inductive predicates, 1,728 reachable failures and 90 predicates that required strengthening for induction.
 
@@ -284,8 +296,8 @@ Clockwing supports typed functions, multi-file projects, contracts and deadline 
 
 | Stage | Work |
 |---|---|
-| Next · 0.8.8 | Reuse checked proofs for unchanged library functions. Verify each new caller, deployment and guest independently. |
-| Planned | Specify recovery after message loss, improve the analysis of related state cells and collect timing evidence on a documented target. |
+| Next · 0.8.9 | Specify which samples can affect the first result after packet loss, repeated messages or a restart. Bound recovery time and each invocation. |
+| Planned | Develop bounded reductions over typed values, improve the analysis of related state cells and collect timing evidence on a documented target. |
 | Open research | Justify execution costs on a specific machine, compose timing across devices and verify larger programs without expanding every call. |
 
 Small compatible changes ship as patches when the implementation, proof checks, examples, paper and tools agree. Each release records the tested revision, downloads and checksums. See the [support matrix and release cycle](https://ox24.github.io/clockwing/roadmap.html), [acceptance checklist and upgrade notes](docs/roadmap.md) and [release history](https://github.com/Ox24/clockwing/releases).

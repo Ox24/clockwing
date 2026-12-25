@@ -1,0 +1,117 @@
+{
+  "work": {
+    "inputs": {
+      "elapsed.cw": "39407c56d6a4b5ad271b314b82232d71d12107bdf4ec66b1270ce63af446157f",
+      "elapsed.cwp": "f84c9d6fc54db5fd0b8c0b31cee3ddc6c6278e6f5e0e542f2397f83f0a912d25",
+      "pixel.cw": "737bcd9f1dc02423495ede4f8d03b76a6f9e00f12c0649617f5180bd01cdf464",
+      "pixel.cwp": "543c767596633b42e2fabaf7f47e028d95782000d2ef6875a06b8ad45516f4cc",
+      "wire.cw": "b33cc5fb6971a15589a3b1be5487719877617f991e612108cade0a6855ff3e5a"
+    },
+    "prelude_bytes": 261948,
+    "modes": {
+      "fresh": {
+        "definitions": 10,
+        "fresh": 10,
+        "reused": 0,
+        "fresh_instructions": 284,
+        "proof_bytes": 337749
+      },
+      "reuse": {
+        "definitions": 10,
+        "fresh": 6,
+        "reused": 4,
+        "fresh_instructions": 187,
+        "proof_bytes": 317289
+      }
+    }
+  },
+  "environment": {
+    "os": "Windows",
+    "machine": "AMD64",
+    "logical_cpus": 20,
+    "python": "3.12.14",
+    "clockwing": "0.8.8",
+    "lean": "Lean (version 4.19.0, x86_64-w64-windows-gnu, commit 6caaee842e94, Release)",
+    "z3": "Z3 version 4.15.3 - 64 bit",
+    "lean_num_threads": "2"
+  },
+  "pairs": [
+    [
+      {
+        "mode": "fresh",
+        "ms": 176893
+      },
+      {
+        "mode": "reuse",
+        "ms": 174801
+      }
+    ],
+    [
+      {
+        "mode": "reuse",
+        "ms": 183893
+      },
+      {
+        "mode": "fresh",
+        "ms": 232695
+      }
+    ],
+    [
+      {
+        "mode": "fresh",
+        "ms": 191753
+      },
+      {
+        "mode": "reuse",
+        "ms": 163782
+      }
+    ],
+    [
+      {
+        "mode": "reuse",
+        "ms": 161246
+      },
+      {
+        "mode": "fresh",
+        "ms": 159897
+      }
+    ],
+    [
+      {
+        "mode": "fresh",
+        "ms": 159387
+      },
+      {
+        "mode": "reuse",
+        "ms": 172461
+      }
+    ],
+    [
+      {
+        "mode": "reuse",
+        "ms": 166529
+      },
+      {
+        "mode": "fresh",
+        "ms": 169770
+      }
+    ]
+  ],
+  "summary": {
+    "fresh": {
+      "min_ms": 159387,
+      "median_ms": 173331.5,
+      "max_ms": 232695
+    },
+    "reuse": {
+      "min_ms": 161246,
+      "median_ms": 169495.0,
+      "max_ms": 183893
+    },
+    "fresh_minus_reuse": {
+      "min_ms": -13074,
+      "median_ms": 2666.5,
+      "max_ms": 48802
+    }
+  }
+}

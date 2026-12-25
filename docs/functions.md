@@ -856,6 +856,10 @@ The first expression returns 130. The next two calls each return 1. Calling `Enc
 
 [Inspect the two measurement libraries](https://ox24.github.io/clockwing/editor.html?example=features&panel=functions). Each defines its own `normalize` and exports `measure`. The [client](../projects/features/main.cw) imports them as `peak` and `travel`. For a three-sample call the model gives 196 µs against a 200 µs deadline. Four samples require 252 µs. Follow the [independent proof and regression exercise](../projects/features/) to check the computation even if the public contract only specifies ranges.
 
+## Verify a library in two projects
+
+Use `clockwing verify projects/wire/pixel.cwp --with projects/wire/elapsed.cwp` to verify a common decoder, a display encoder and a counter reader in one session. The [assignment table](reuse.md) shows the four earlier definitions Lean can use again. The two entry points have distinct costs. [Change a postcondition](https://ox24.github.io/clockwing/proofs.html?change=contract#plan) to see how a correct additional check can cause a deadline refusal.
+
 ## Limits of this implementation
 
 | Resource | Current bound |

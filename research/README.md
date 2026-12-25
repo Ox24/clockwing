@@ -1,6 +1,6 @@
 # Reproducing the Clockwing experiments
 
-## Functions, deployment and independent review in version 0.8.7
+## Functions, deployment and independent review in version 0.8.8
 
 [Paper](../output/pdf/clockwing-language.pdf) · [Language guide](../docs/functions.md) · [Proof scope](../docs/verification.md) · [Arrival model](../docs/events.md)
 
@@ -47,6 +47,36 @@ python tools/test_events_review.py
 The first fourteen commands also support `--kit` in a native archive. Retain the Rust compiler for the native comparison. For the source-reader study, [the driver](frontends.py) labels acceptance of the checked source structure. A false user assertion can be well formed. Functional validity is a separate check. [The execution driver](programs.py) builds inputs and reference responses independently with integer formulas, state transitions and fixed byte packing. It calls generated Rust natively and runs direct and Rust-compiled WebAssembly on both V8 and Wasmtime. The cases include malformed values, invalid input, sequence errors, time reversal, late and stale responses, an exact deadline and recovery after a fault. The 190,000 expected responses include 176,213 successes and 13,787 faults. Digests bind the stimuli, expected output, source and direct guest.
 
 For [FIFO arrivals](events.mjs), compare admission with independent arithmetic and replay 65,536 arrivals with both tie orders. A start at the 35,000 ns limit is admitted. Raising entry cost by 1 ns in that case makes the worst start too late. [The fixed review](results/events-review.json) checks the source, profiles, manifest, initialization and two actual modules. Its theorem quantifies over permitted arrival sequences. The test trace supplies regression evidence only.
+
+## Checking proofs across projects
+
+The [Wire projects](../projects/wire) share a decoder for 16-bit integers. [Transfer](../proofs/Reuse.lean) and [coverage](../proofs/GroupReview.lean) are kernel theorems. The [fixed review](../tools/ReviewGroup.lean) checks an ordered assignment from source alone. The tests prove the pixel packing and modular difference specifications, then check both delivered guests independently. The [browser comparison](https://ox24.github.io/clockwing/proofs.html) adds seven reproducible archives.
+
+```sh
+python tools/test_group.py --kit --full
+node research/reuse.mjs --kit --check
+python research/groups.py --kit --check
+```
+
+### Sensitivity to edits
+
+[The generator](reuse.mjs) crosses nine binary edits of one reference program. They affect an unused constant, helper body, postcondition, family size, import alias, operand order, entry calculation, release declaration and source layout. The 512 combinations include the unmodified source. A reference rule based on the edit positions predicts how many helpers may receive an assignment. The native and browser compilers must agree on every row in both modes. A [separate Lean evaluator](../tools/ReadReuse.lean) reads both texts, checks each proposed transfer, counts images equal by name and content and compares every delivered file with a new encoding. It also tries to transfer the entry. All 512 attempts fail.
+
+The [results](results/reuse.json) show 120 assigned proofs across 32 pairs. Of 896 equal helper images, 776 had to be checked afresh. For 12 of 16 equal binaries the policy allowed no transfers. For 28 of 496 changed binaries the policy allowed at least one. These counts apply to this generated family. They do not measure the likelihood of an edit in existing software. The experiment evaluates eligibility and implementation agreement. The kernel proves the general rule separately.
+
+The second program in each pair receives the 256 vectors `[255-x, x]`. In each batch of sixteen, the fifteenth publication is late by 1 µs and the sixteenth input invalid. The other fourteen finish exactly on the deadline. The arithmetic reference, native simulator and V8 guest agreed on all 131,072 calls, including 8,192 late responses and 8,192 invalid inputs. The record includes separate digests of the source proposals and the output observations.
+
+### Paired full checks
+
+[The driver](groups.py) runs six pairs of verifications on the same display and counter projects. Before timing it generates both proposals and checks that the proof preludes agree. Each command launches a new compiler, solver processes and one Lean process. The order alternates within pairs. Timings use a monotonic wall clock and include process startup and proof construction. Other builds and proof checks shared the Windows host. We report the individual observations and medians without a speedup claim. Verification time is unrelated to the deadline of a running program.
+
+The [record](results/group-trials.json) includes exact source digests, proof sizes, the number of fresh safety obligations, all twelve elapsed times and paired differences. `--check` replays the deterministic accounting and checks the recorded arithmetic. The application proofs and comparison with all checks enabled are in `tools/test_group.py --kit --full`. To repeat the measurement on your machine, give a new filename.
+
+```sh
+python research/groups.py --kit --measure my-trials.json
+```
+
+For the additional kernel rejection tests, run `lake build` followed by `lake env lean --tstack=65536 -j1 tools/CheckReuse.lean`. The original source checkout also supplies `node tools/test_proofs_page.cjs` and `python tools/test_proofs_download.py --full`. Run those after building the site with Playwright available.
 
 ## Sharing pure calculations
 
