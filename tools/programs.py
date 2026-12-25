@@ -42,7 +42,9 @@ def asset():
                     "Reply { status: Outcome.Empty, data: none, size: 0 }"]
     }
     events = {name:(ROOT/"events"/name).read_bytes().decode("utf-8")
-              for name in ("streams.cws","events.host","arrivals.txt")}
+              for name in ("streams.cws","events.host","arrivals.txt",
+                           "mixed.cws","mixed.txt","sporadic.host","offset.host",
+                           "overload.cws","slow.host","tie.txt")}
     # This project is embedded verbatim by the native 'new' command too.
     start = ROOT / "projects/start"
     starter = {

@@ -29,6 +29,7 @@
   <h1>Event handlers on a shared processor</h1>
   <p class="standfirst">Each handler declares how soon its next event can arrive. Different handlers can be released at the same instant. Check whether both can meet their deadlines when one has to wait.</p>
   <aside class="preview-strip"><strong>Research preview.</strong> Hypothetical costs and simulated I/O only. Run code at your own risk. <a href="index.html#caution">Warranty and liability</a></aside>
+  <div class="more"><a href="mixed.html">Combine periodic work with events →</a><a href="mixed.html?case=miss">Verify a deadline counterexample →</a></div>
   <div class="handlers">
     <article><h3>0 &nbsp; <code>route</code></h3><p>Choose a queue for a packet if the requested buffer has space.</p><code>sporadic 500us deadline 160us</code><a href="editor.html?example=packets">Edit packet routing →</a></article>
     <article><h3>1 &nbsp; <code>receive</code></h3><p>Track a sequence number and report missing or out-of-order data.</p><code>sporadic 750us deadline 210us</code><a href="editor.html?example=stream">Edit sequence tracking →</a></article>

@@ -1,0 +1,55 @@
+.arrivals .mix-intro {margin:0;align-items:center}
+.arrivals .mix-intro h1 {font-size:clamp(39px,4.35vw,62px)}
+.mix-intro .source {overflow:hidden}
+.mix-intro .files {display:flex;flex-wrap:wrap;border-top:1px solid #39605e}
+.files button {flex:1;background:transparent;color:#e3efea;font:14px/1.5 var(--mono);padding:11px 8px;min-height:44px}
+.files button:hover,.files button[aria-pressed=true] {color:#fff;background:#285552;box-shadow:inset 0 -3px #8cdac6}
+.files button:focus-visible {outline-offset:-4px;outline:2px solid #fff}
+#listing {height:268px;overflow:auto;line-height:1.55}
+.mix-assumptions {margin-top:24px;align-items:end}
+.mix-assumptions .small {margin:0}
+.mix-assumptions label {display:flex;flex-direction:column;justify-content:space-between}
+#inputs .source+.source {margin-top:14px}
+#inputs .tokens {max-height:320px}
+#bounds td:nth-child(4) {font-weight:700;color:#00544b}
+.shares {display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;gap:12px 20px;align-items:center;font:15px/1.4 var(--mono);margin-top:20px}
+.shares .bar {height:24px;display:flex;border-right:2px solid #253e40}
+.mix-key,.shares .bar {background:#dfe6e2}
+.mix-key {display:inline-block;width:11px;height:11px;margin-right:5px}
+.mix-key:not(:first-child) {margin-left:14px}
+.mix-key.wait,.bar .wait {background:#b34622}
+.mix-key.service,.bar .service {background:#076c60}
+#dispatches {display:flex;font:14px/1.5 var(--mono);gap:2px;margin:12px 0}
+#dispatches span {flex:1;background:#173f40;color:white;padding:12px 8px;text-align:center}
+#dispatches span+span {background:#984423}
+#lateExplanation {font-size:16px}
+#traceStatus {overflow-wrap:anywhere;white-space:pre-line}
+#commands {white-space:pre-wrap;overflow-wrap:anywhere}
+#saved {display:block}
+#traceStatus.issue,#saved.issue {color:#8f301b}
+.arrivals .tokens {tab-size:2}
+@media (max-width: 700px) {
+  #listing {height:266px}
+  .mix-intro .files button {font-size:12px;padding:10px 6px}
+  .shares {grid-template-columns:minmax(0,1fr) max-content;font-size:13px;gap:5px 8px}
+  .shares .bar {grid-column:span 2}
+  .shares .bar:nth-child(2) {grid-row:2}
+  .shares .bar:nth-child(5) {grid-row:4}
+  .shares .bar:nth-child(8) {grid-row:6}
+  .shares .bar {height:19px;margin-bottom:8px}
+  .mix-assumptions {gap:16px}
+  #dispatches {font-size:12px}
+}
+.mix-assumptions .only-price {grid-column:span 2}
+@media (max-width: 700px) {
+  .arrivals .timing-table table,.arrivals .timing-table caption,.arrivals .timing-table tbody {display:block}
+  .arrivals .timing-table thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .arrivals .timing-table tr {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px 10px;padding:13px 0;border-top:1px solid var(--line)}
+  .arrivals .timing-table tbody td,.arrivals #records tbody td {border:0;text-align:left;white-space:normal;overflow-wrap:anywhere;padding:0;font-size:13px}
+  .arrivals .timing-table td::before {content:attr(data-field);display:block;font:12px/1.6 "Segoe UI",sans-serif;font-weight:400;color:#365555}
+  .arrivals #bounds td:first-child {grid-column:span 3;font-weight:600;font-size:15px}
+  .arrivals #bounds td:first-child::before {display:none}
+  .arrivals #bounds td:nth-child(2){grid-column:span 2}
+  .arrivals #records {max-height:405px;background:#fffef9;padding-inline:12px}
+  .arrivals #records tr {grid-template-columns:repeat(2,minmax(0,1fr))}
+}

@@ -31,6 +31,14 @@ async function loadEngine(local=window.clockwingOffline){
     if(typeof trace==="string")return evaluateParts(35,[manifest,trace,...args]);
     return evaluateParts(trace===true?34:33,[manifest,...args]);
   }
+  function mixed(manifest,files,trace){
+    const args=Object.entries(files).flat();
+    if(typeof trace==="string")return evaluateParts(53,[manifest,trace,...args]);
+    return evaluateParts(trace===true?52:51,[manifest,...args]);
+  }
+  function witness(manifest,files,trace,proof=false){
+    return evaluateParts(proof?55:54,[manifest,trace,...Object.entries(files).flat()]);
+  }
   function units(manifest,files,config){
     const proof=typeof config==="string";
     return evaluateParts(proof?38:37,[manifest,proof?config:"",...Object.entries(files).flat()]);
@@ -39,7 +47,7 @@ async function loadEngine(local=window.clockwingOffline){
     return edit.manifest===undefined?evaluate(48,edit.source,name):
       evaluateParts(49,[edit.manifest,name,...Object.entries(edit.files).flat()]);
   }
-  return {examples,evaluate,project,events,units,explore};
+  return {examples,evaluate,project,events,mixed,witness,units,explore};
 }
 function retime(profile,values){
   for(const key of ["phase","skew","step"]){

@@ -277,18 +277,18 @@ recent = bit;</pre>
   <div class="pair">
     <div>
       <p>Clockwing has its own syntax and semantics. Its compiler is written in Rust. It lowers functions to bounded register programs and emits WebAssembly directly. The guest uses fixed storage, with no heap allocation or unbounded loops.</p>
-      <p>Choose the activation model separately. An isolated call makes no claim about the next arrival. Periodic tasks need reserved execution time. Event handlers specify a minimum separation between releases.</p>
+      <p>Choose the activation model separately. An isolated call makes no claim about the next arrival. Periodic jobs have a release interval. Event handlers specify a minimum gap between arrivals.</p>
       <p>Scheduling proofs account for work that shares a processor. Communication adds a second obligation. A result can meet its local deadline and still depend on data that is too old.</p>
       <div class="more"><a href="https://github.com/Ox24/clockwing/blob/main/docs/hosts.md">Host integration ↗</a><a href="https://github.com/Ox24/clockwing/blob/main/docs/rattle.md">Proof design ↗</a></div>
     </div>
     <figure><img src="brand/swallow.png" width="1536" height="1024" alt="Clockwing’s fork-tailed swallow in flight over a factory and a river."></figure>
   </div>
   <div class="trio">
-    <div><h3>Event handlers</h3><p>Combine two sporadic handlers on one processor. Inspect a simultaneous arrival and the bound on outstanding jobs.</p><a href="events.html">Analyze a shared queue →</a></div>
+    <div><h3>Mixed workloads</h3><p>Share one processor between periodic jobs and event handlers. Prove a response bound or verify a missed deadline.</p><a href="mixed.html">Check a mixed workload →</a></div>
     <div><h3>Periodic programs</h3><p>Reserve execution time for several tasks. Check that the normal path and error handling both meet the deadline.</p><a href="project.html">Inspect the schedule →</a></div>
     <div><h3>Distributed I/O</h3><p>Trace samples through three programs. Check how network delays and clock uncertainty affect the age of an output.</p><a href="route.html">Trace a message →</a></div>
   </div>
-  <div class="more"><a href="core.html">Periodic task tutorial →</a><a href="lab.html">I/O workbench →</a><a href="domain.html">Device registers →</a><a href="studies.html">All studies →</a></div>
+  <div class="more"><a href="events.html">Sporadic handlers →</a><a href="core.html">Periodic task tutorial →</a><a href="lab.html">I/O workbench →</a><a href="domain.html">Device registers →</a><a href="studies.html">All studies →</a></div>
 </section>
 <section class="chapter wrap paper" id="paper">
   <p class="eyebrow">05 &nbsp; / &nbsp; Research</p>

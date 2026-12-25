@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fbf8ef">
+  <meta name="description" content="Verify release-to-handoff deadlines for periodic work and sporadic events on a single processor. Compare an admitted schedule with a concrete miss.">
+  <link rel="canonical" href="https://ox24.github.io/clockwing/mixed.html">
+  <link rel="icon" href="brand/icon.svg">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="home.css">
+  <link rel="stylesheet" href="events.css">
+  <link rel="stylesheet" href="mixed.css">
+  <title>Mixed real-time workloads · Clockwing</title>
+  <script defer src="engine.js"></script>
+  <script defer src="program-data.js"></script>
+  <script defer src="syntax.js"></script>
+  <script defer src="evidence.js"></script>
+  <script defer src="mixed.js"></script>
+</head>
+<body class="welcome arrivals">
+<a class="skip" href="#main">Skip to mixed workloads</a>
+<header><nav class="wrap" aria-label="Main">
+  <a href="index.html" class="brand"><img src="brand/clockwing.svg" alt="Clockwing" width="181" height="36"></a>
+  <div><a href="index.html#language">Language</a><a href="editor.html">Editor</a><a href="#proof">Proofs</a><a href="#admission">Admission</a><a href="#replay">Replay</a><a href="clockwing-language.pdf">Paper ↗</a><a href="https://github.com/Ox24/clockwing">GitHub ↗</a></div>
+</nav></header>
+<main id="main">
+<section class="wrap events-top">
+  <p class="eyebrow"><span class="dot"></span> Clockwing &nbsp; / &nbsp; Deployment</p>
+  <div class="pair mix-intro">
+    <div>
+      <h1>Periodic jobs and sporadic events</h1>
+      <p class="standfirst">Two functions process sample buffers every millisecond. A third checks incoming sequence numbers. All three share a processor, so each deadline must include time spent waiting for other work.</p>
+      <div class="more"><a href="#admission">Check all three jobs ↓</a><a href="#proof">Verify with Lean ↓</a></div>
+    </div>
+    <div class="source">
+      <div class="filebar"><span id="fileName">events/mixed.cws</span><a id="openSource" href="https://github.com/Ox24/clockwing/blob/main/events/mixed.cws">View source ↗</a></div>
+      <pre class="tokens" id="listing" tabindex="0">mixed 3000
+# Two periodic functions and one event handler. Target times are nanoseconds.
+supply 5000 loss 1000
+opcode 4 entry 6000 exit 1500
+memory 196608
+run ../programs/center.cw events.host
+run ../programs/frames.cw offset.host
+run ../programs/stream.cw sporadic.host</pre>
+      <div class="files" role="group" aria-label="Deployment files">
+        <button data-file="manifest" aria-pressed="true" disabled>Manifest</button>
+        <button data-file="center" aria-pressed="false" disabled>center</button>
+        <button data-file="frames" aria-pressed="false" disabled>summarize</button>
+        <button data-file="stream" aria-pressed="false" disabled>receive</button>
+      </div>
+    </div>
+  </div>
+  <aside class="preview-strip"><strong>Research preview.</strong> Hypothetical costs and simulated I/O only. Run code at your own risk. <a href="index.html#caution">Warranty and liability</a></aside>
+</section>
+<section class="wrap chapter" id="admission">
+  <p class="eyebrow">01 &nbsp; / &nbsp; Timing contracts</p>
+  <h2>Bound every job from release to handoff</h2>
+  <p class="standfirst">The queue serves jobs in order of arrival. Simultaneous releases may run in either order. The guarantee must cover both, including fault returns. Choose a deployment to check the original program files and host profiles in your browser.</p>
+  <div class="switch" role="group" aria-label="Deployment cases">
+    <button data-plan="base" aria-pressed="true" disabled>Shared processor</button>
+    <button data-plan="partial" aria-pressed="false" disabled>Overlapping windows</button>
+    <button data-plan="unknown" aria-pressed="false" disabled>Unresolved bound</button>
+    <button data-plan="miss" aria-pressed="false" disabled>Deadline miss</button>
+  </div>
+  <div class="pair mix-assumptions">
+    <div class="prices">
+      <label for="phase">Second release offset (µs)<input id="phase" type="number" value="200" min="0" max="999" step="1" disabled></label>
+      <label for="setup">Dispatch per job (ns)<input id="setup" type="number" value="3000" min="0" max="9999999" step="1" disabled></label>
+    </div>
+    <p class="small" id="workload">Jobs 0 and 1 run every 1,000 µs. Job 2 can arrive at any time, with at least 750 µs between releases.</p>
+  </div>
+  <div class="decision" id="verdict" role="status" aria-live="polite">
+    <h3 id="outcome">Waiting for the local compiler</h3>
+    <p id="reason">With the default assumptions, the three upper bounds are 53,684 ns, 52,756 ns and 80,428 ns. Use the command line below to reproduce them.</p>
+  </div>
+  <div id="admitted" hidden>
+    <div class="timing-table" role="region" aria-label="Per-job guarantees" tabindex="0">
+      <table>
+        <caption>Worst-case upper bounds in nanoseconds · Includes dispatch</caption>
+        <thead><tr><th>Job</th><th>Service</th><th>Wait to start</th><th>Response</th><th>Deadline</th><th>Margin</th></tr></thead>
+        <tbody id="bounds"></tbody>
+      </table>
+    </div>
+    <figure class="envelope" aria-labelledby="visualTitle">
+      <h3 id="visualTitle">Response bound as a share of the deadline</h3>
+      <div class="shares" id="shares" aria-hidden="true"></div>
+      <figcaption class="small"><span class="mix-key wait"></span>Wait and dispatch <span class="mix-key service"></span>Service <span class="mix-key"></span>Remaining time. Each job has its own deadline.</figcaption>
+    </figure>
+  </div>
+  <details><summary>Inputs to the compiler</summary><div id="inputs"></div></details>
+  <details><summary>Full admission report</summary><pre class="raw" id="report" tabindex="0"></pre></details>
+</section>
+<section class="wrap chapter" id="replay">
+  <p class="eyebrow">02 &nbsp; / &nbsp; Release order</p>
+  <h2>Check a specific execution</h2>
+  <p class="standfirst" id="directions">Enter one release time in nanoseconds and one job number per line. Include every periodic release through the last timestamp, even if several jobs arrive together.</p>
+  <div class="trace">
+    <div>
+      <label for="arrivals" id="traceName">events/mixed.txt</label>
+      <textarea id="arrivals" rows="9" maxlength="16000" disabled autocapitalize="off" spellcheck="false" wrap="off"></textarea>
+      <div class="switch">
+        <button id="reset" type="button" disabled>Reset trace</button>
+        <button id="reverse" type="button" disabled>Reverse first tie</button>
+      </div>
+    </div>
+    <div>
+      <output for="arrivals" id="traceStatus" aria-live="polite">A replay covers the supplied releases only.</output>
+      <div id="records" class="timing-table" tabindex="0" role="region" aria-label="Replay results" hidden>
+        <table>
+          <caption>Simulated times in nanoseconds</caption>
+          <thead><tr><th>Release</th><th>Job</th><th>Pending</th><th>Start</th><th>Handoff</th><th>Response</th></tr></thead>
+          <tbody id="timeline"></tbody>
+        </table>
+      </div>
+      <div id="lateDetail" hidden>
+        <div class="envelope"><h3>Earliest possible start</h3><div id="dispatches"></div><p id="lateExplanation"></p></div>
+      </div>
+      <p class="small">The simulator models queueing and handoff. It does not execute the application or measure a processor.</p>
+    </div>
+  </div>
+</section>
+<section class="wrap chapter" id="proof">
+  <p class="eyebrow">03 &nbsp; / &nbsp; Independent verification</p>
+  <h2 id="claim">Prove deadlines for every legal order</h2>
+  <p class="standfirst" id="meaning">A periodic job that must already have finished cannot delay a new release. For each earlier job, Clockwing bounds the delay by both its full dispatch and service cost and the time left in its execution window. An event can arrive at any phase.</p>
+  <p class="standfirst">The processor may lose 1,000 ns in any 5,000 ns window. The argument assumes exact periodic releases on one clock, minimum event gaps, FIFO service without additional idle time and valid operation prices. The memory check covers one fixed WebAssembly page per job. The queue, runtime and host stack require separate provisioning.</p>
+  <div class="actions">
+    <button class="button" id="archive" disabled>Export proof inputs ↓</button>
+    <a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/mixed.md">Read the derivation ↗</a>
+    <a class="under" href="events.html">Sporadic handlers →</a>
+    <a class="under" href="project.html">Periodic reservations →</a>
+  </div>
+  <output id="saved" aria-live="polite"></output>
+  <p class="small" id="recipe">For the default case, run these commands from a trusted native kit. The browser prepares proof inputs. Lean checks the claim separately.</p>
+  <pre class="shell" id="commands" tabindex="0"><code>clockwing mixed events/mixed.cws --simulate events/mixed.txt
+clockwing mixed events/mixed.cws --check events/generated/mixed
+python tools/review_system.py --mixed events/mixed.cws events/generated/mixed</code></pre>
+  <p class="small">Use a trusted compiler, Python, Lean and Z3. The independent reviewer consumes the manifest, original sources, profiles and exact WebAssembly bytes. A counterexample additionally requires the release trace. Never execute proof scripts from an untrusted archive.</p>
+</section>
+</main>
+<footer><div class="wrap row"><a href="index.html">← Clockwing</a><a href="index.html#caution">Research preview · Execution risks and liability</a></div></footer>
+</body></html>
