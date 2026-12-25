@@ -47,6 +47,14 @@ The [assignment rule](reuse.md) compares complete, closed source declarations an
 
 The cost of a simple prefix rule is measurable. In the [edit study](../research/results/reuse.json) it leaves 776 of 896 equal helper images for fresh verification. A future dependency analysis should identify a smaller relevant set of source declarations and compare the two policies against the same variants, including edited contracts, sizes and imports.
 
+## State lifetime and interruption
+
+[Bourke, Brun and Pouzet](https://doi.org/10.1145/3371112) give mechanized semantics and verified compilation for reset in a synchronous dataflow language. An important choice is which instance owns the history being discarded. Clockwing uses an unconditional child call with an optional [restart condition](recovery.md). Selection happens before the child reads its old values. An inherited request reaches every descendant. Arithmetic checks in the caller still run. The state transition commits together with its siblings on success. A runtime fault at the root has a different scope.
+
+The [streaming decoder](../projects/decoder) illustrates a boundary supplied by the caller. The [message receiver](../projects/recovery) derives a boundary from a status and a trusted epoch marker. [RFC 1982, §3.2](https://www.rfc-editor.org/rfc/rfc1982.html#section-3.2) leaves comparison at half the sequence space undefined. The example enters a hold state there. [RTP sequence validation](https://www.rfc-editor.org/rfc/rfc3550.html#appendix-A.1) illustrates how another protocol handles jumps and restart. [AUTOSAR E2E](https://www.autosar.org/fileadmin/standards/R25-11/FO/AUTOSAR_FO_PRS_E2EProtocol.pdf) distinguishes missing data, repeated frames and wrong sequence. These references motivate test cases. The program defines its own policy and makes no protocol conformance claim.
+
+Control over state lifetime is only part of recovery. The [delivery proof](../projects/recovery/Link.lean.inc) uses explicit bounds on arrivals, wake-up and clock error. A sender can meet every deadline while an unbounded outage prevents any new output. No scheduling test at one node can exclude that behavior without a condition on the link.
+
 ## Comparing implementation strategies
 
 | Design | Expressing an algorithm | Establishing a bound | Cost of review |

@@ -200,7 +200,7 @@ class Examples(unittest.TestCase):
             s = re.sub(r"//[^\n]*", "", s)
             return re.findall(r"\w+|\.\.=|==|<=|>=|!=|->|=>|\|\||&&|\.\.|\S", s)
         sources = [p for p in parts if re.search(r"^(?:shared )?fn ", p, re.M)]
-        self.assertEqual(len(sources), 16)
+        self.assertEqual(len(sources), 17)
         signatures = next(p for p in sources if p.startswith("fn offsets[")).split("\n\n")
         master_spans = (ROOT/"programs/segments.cw").read_text(encoding="utf-8")
         original = [line for line in master_spans.splitlines() if line.startswith("fn ")]
@@ -218,14 +218,14 @@ class Examples(unittest.TestCase):
             for name, cue in (("maximum","fn maximum("), ("motion","fn motion("), ("search","fn find("),
                               ("prefix","fn prefix("), ("center","fn center["), ("credit","fn transfer("),
                               ("transpose","fn transpose["), ("edit","fn edit("),
-                              ("rolling","fn rolling["), ("windows","fn windows("),
+                              ("rolling","fn rolling["), ("windows","fn windows("), ("decode","fn decode(byte:"),
                               ("difference","fn difference(sample: u8")):
                 with self.subTest(program=name):
                     sample = next(p for p in sources if cue in p)
                     if name == "credit":
                         sample = next(p for p in sources if "fn change(" in p)+"\n"+sample
                     folder = {"difference":"projects/trend","rolling":"projects/rolling",
-                              "windows":"projects/pulse"}.get(name,"programs")
+                              "windows":"projects/pulse","decode":"projects/decoder"}.get(name,"programs")
                     master = ROOT/folder/(name+".cw")
                     self.assertEqual(tokens(sample), tokens(master.read_text(encoding="utf-8")))
                     path = Path(work)/(name+".cw")
@@ -528,8 +528,57 @@ class Examples(unittest.TestCase):
         graphics = re.findall(r"\\includegraphics(?:\[[^\]]*\])?\{figures/(language-[^}]+\.pdf)\}", manuscript)
         self.assertCountEqual(graphics, [p.name for p in (ROOT/"paper"/"figures").glob("language-*.pdf")])
         self.assertEqual(manuscript.count(r"\includegraphics"), len(graphics))
-        self.assertEqual(len(graphics), 11)
-        self.assertIn("eleven vector figures", read("paper/README.md"))
+        self.assertEqual(len(graphics), 12)
+        self.assertIn("twelve vector figures", read("paper/README.md"))
+
+    def test_scoped_restart(self):
+        def read(name):
+            return (ROOT/name).read_text(encoding="utf-8")
+        website = read("site/recovery.html")
+        home = read("site/index.html")
+        source = read("projects/decoder/decode.cw")
+        self.assertIn(source.strip(),read("docs/recovery.md"))
+        for page,key in ((website,"listing"),(home,"restart-source")):
+            block = re.search(r'<pre [^>]*id="'+key+r'"[^>]*>(.*?)</pre>',page,re.S)
+            self.assertIn(unescape(block[1]),source)
+        self.assertIn('href="recovery.html"',home)
+        self.assertIn('href="recovery.html"',read("site/roadmap.html"))
+        self.assertIn('data-branch="parent"',website)
+        self.assertIn('data-event="late"',website)
+        self.assertIn("restart if",read("docs/syntax.md"))
+        self.assertIn("theorem round_trip",read("projects/decoder/RoundTrip.lean.inc"))
+        self.assertIn("theorem generations",read("projects/recovery/Receiver.lean.inc"))
+        self.assertIn("theorem composed",read("projects/recovery/Link.lean.inc"))
+        self.assertTrue((ROOT/"paper/figures/language-recovery.pdf").read_bytes().startswith(b"%PDF-"))
+        decoder = json.loads(read("research/results/decoder.json"))
+        channels = json.loads(read("research/results/recovery.json"))
+        delivery = json.loads(read("research/results/mailbox-recovery.json"))
+        self.assertEqual(delivery["baseline"]["sha256"],channels["guests"]["receive"]["sha256"])
+        self.assertNotEqual(delivery["baseline"]["sha256"],delivery["endpoints"]["receive"]["sha256"])
+        self.assertEqual(sum(channels["resumed"].values()),channels["paths"])
+        self.assertEqual(sum(channels["serial"].values()),channels["serial_pairs"])
+        self.assertEqual(sum(decoder["widths"]),decoder["values"])
+        for doc in ("paper/language.tex","research/README.md"):
+            raw=read(doc).replace("\\\n    ","").replace("\\\n","")
+            for n in [sum(decoder["terminal"].values()),decoder["guest_reads"],
+                      sum(channels["calls"].values()),channels["paths"],delivery["pair_checks"],
+                      delivery["single_checks"],delivery["max_us"]["recovery"]]:
+                self.assertIn(f"{n:,}",raw,doc)
+            for cmd in ("python tools/test_recovery.py --kit --full",
+                        "node research/decoder.mjs --kit --check",
+                        "node research/recovery.mjs --kit --check",
+                        "node research/mailbox-recovery.mjs --kit --check"):
+                self.assertIn(cmd,raw,doc)
+        for doc in ("README.md","docs/roadmap.md","site/roadmap.html"):
+            raw=read(doc)
+            for n in [decoder["values"],channels["paths"]]:
+                self.assertIn(f"{n:,}",raw,doc)
+        work = json.loads(read("research/results/group-work.json"))
+        version = re.search('^version = "([^"]+)"', read("Cargo.toml"),re.M)[1]
+        self.assertEqual(work["version"],version)
+        self.assertEqual(work["work"]["inputs"],json.loads(read("research/results/group-trials.json"))["work"]["inputs"])
+        self.assertIn('restart if first',read("docs/functions.md"))
+        self.assertIn('test_recovery.py --kit --full',read("docs/verification.md"))
 
     def test_state_invariants(self):
         def read(name):

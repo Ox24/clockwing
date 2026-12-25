@@ -1,4 +1,4 @@
-# Clockwing 0.8.8
+# Clockwing 0.8.9
 
 ## Caution · Research preview
 
@@ -17,6 +17,18 @@ Extract the archive. Open [Clockwing](workbench/index.html) for a first example 
 1. Run `maximum([8, -3, 5, 2])` and the all-negative call. Then change `var best = xs[0];` to `var best = 0;`. The test on the negative array fails. Restore the original code.
 2. Delete the `ensures` clause containing `any`. Check the alternative result `9` for the first call. Both `8` and `9` meet the remaining clause. Restore the clause to require a result that occurs in the array.
 3. Keep the implementation and both clauses. Set the deadline to `94us`, then `93us`. The first is accepted. The second fails admission. The bound assumes the hypothetical prices in `profiles/local.host`. It is not a measurement of this computer.
+
+### Process an interrupted stream
+
+Open [Restarting a stateful call](workbench/recovery.html) and try the value 3 with and without a first marker. The unmarked byte completes the earlier integer as 65,535. The marked byte starts and finishes a new value. The archive download contains source, inputs, runtime results and commands you can replay in an isolated directory.
+
+```sh
+clockwing test projects/decoder/decode.cw projects/decoder/decode.cwt
+clockwing verify programs/varint.cw --with projects/decoder/decode.cw
+python tools/test_recovery.py --kit --full
+```
+
+The final command checks the [application proofs](docs/recovery.md) and four WebAssembly programs. Run it from the kit root after installing the proof tools.
 
 ### Verify two projects together
 

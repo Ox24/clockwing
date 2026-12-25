@@ -100,7 +100,9 @@ The second change adds an executable postcondition. It increases the entry from 
 
 Across [512 edit combinations](../research/results/reuse.json), the compiler assigned 120 of 896 equal ordinary images to earlier proofs. The other 776 required fresh checks under the prefix rule. In 12 cases identical guest bytes did not yield any reusable definition. In 28 cases a changed binary retained at least one reusable proof. The [study](../research/reuse.mjs) compares the native and browser compilers, a separate Lean evaluator and 131,072 guest calls. It checks proposal decisions and generated code for this finite set. The general transfer theorem is a separate kernel result.
 
-The [paired trials](../research/results/group-trials.json) compare the same two source projects with reuse on and off. The amount of proof work changes. Parsing both sources and checking both entries remain necessary. Elapsed times include tool startup and machine load. They describe verification on one host and cannot be used to set a program deadline.
+The [paired trials](../research/results/group-trials.json) from version 0.8.8 compare the same two source projects with reuse on and off. The amount of proof work changes. Parsing both sources and checking both entries remain necessary. Elapsed times include tool startup and machine load. They describe verification on one host and cannot be used to set a program deadline.
+
+The [current accounting](../research/results/group-work.json) records the generated proof sizes for this version. Adding a grammar rule can enlarge the shared prelude without changing the assignment. The historical wall times stay with the exact source digests and sizes used for the measurement.
 
 Run the following from the kit. Use a fresh output filename for a new measurement.
 

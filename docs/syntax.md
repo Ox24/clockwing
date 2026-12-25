@@ -78,7 +78,7 @@ Constant declarations, state seeds and fallbacks accept static arithmetic inside
 ```ebnf
 block       = "{" { statement } "}"
 statement   = ("let" | "var") name [ ":" type ] "=" expression ";"
-            | "let" name [ ":" type ] "=" "step" call ";"
+            | "let" name [ ":" type ] "=" "step" call [ "restart" "if" expression ] ";"
             | name { selector } update expression ";"
             | conditional
             | "match" expression "{" items(case) "}"
@@ -96,6 +96,8 @@ selector    = "." name | "[" expression "]"
 ```
 
 Parameters, state, locals, loop and reduction variables and pattern bindings cannot shadow a visible constant, size parameter or other live binding. Record field names have their own scope. A step introduces a private child by the name on the left. It must occur once, at function-body level, before a possible early return. A function with explicit state or child steps cannot be called as a pure expression. A bare call has no statement form. Bind the value or use it directly in an expression.
+
+The optional [`restart if` clause](recovery.md) takes a Boolean expression in the caller’s scope. Evaluate it once after the arguments and before entering the child. A true value selects the initial state of this instance and all its descendants for the current call. A false value cannot cancel a restart inherited from a parent. The call always runs. `restart` remains available as an identifier elsewhere.
 
 In a `match` statement every arm has a block, including `{}` for a case with no effect. In a `match` expression each arm supplies a value. Both forms evaluate the subject once, require every case exactly once and select by the original subject. There is no fallthrough between cases. Commas separate cases. A binding from `some(name)` is immutable and visible only inside that arm. Only the selected path can change state, transfer control or fail an assertion. Every path contributes to the static cost.
 

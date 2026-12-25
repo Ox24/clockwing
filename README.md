@@ -148,6 +148,9 @@ The search returns `some(1)` and `none`. [Step through the first call](https://o
 
 | Example | What to look for |
 |---|---|
+| [Streaming decoder](projects/decoder/) | Use `let token = step collect(byte) restart if first;` to start a new value on the current byte. [Interrupt a stream](https://ox24.github.io/clockwing/recovery.html) and [prove the round trip](projects/decoder/RoundTrip.lean.inc). |
+| [Independent state](projects/recovery/parallel.cw) | Restart one child or its whole subtree. [Observe both branches](https://ox24.github.io/clockwing/recovery.html#scope) and [check sibling independence](projects/recovery/Parallel.lean.inc). |
+| [Two endpoints](projects/recovery/) | Recover from a broken sequence. [Compare duplicates, gaps and deadline faults](https://ox24.github.io/clockwing/recovery.html#messages) and check which previous data can affect the first output. |
 | [Two independent libraries](projects/features/) | Import two functions named `measure`. [Navigate both modules](https://ox24.github.io/clockwing/editor.html?example=features&panel=functions) and [check a stronger specification](projects/features/Specification.lean.inc). |
 | [Matrix transpose](programs/transpose.cw) | Build rows with nested `map` expressions. [Trace one column](https://ox24.github.io/clockwing/editor.html?example=transpose&panel=trace) and [check the signed range and shape rules](docs/functions.md#build-an-array-with-map). |
 | [Edit distance](programs/edit.cw) | Update a dynamic programming row in place. [Try an answer allowed by the contract](https://ox24.github.io/clockwing/editor.html?example=edit&panel=contract) and [prove the minimum](programs/Edit.lean.inc). |
@@ -207,6 +210,19 @@ python tools/review.py projects/pulse/pulse.cw profiles/local.host checked-pulse
 ```
 
 With [the example host](profiles/local.host), the response bound drops from 194 to 146 µs. A 146 µs deadline is admitted with no margin. A 145 µs deadline is refused. The [sliding-window example](projects/pulse/windows.cw) requests 542 operations, retains 248 and executes all 64 assertions. See the [semantics and independent checks](docs/sharing.md).
+
+## Restart part of a program
+
+A stateful call reads its own previous values. Add `restart if` to initialize just that call and its descendants before processing the current input. Other calls keep their own history. In [decode.cw](projects/decoder/decode.cw) an interrupted prefix can be followed immediately by the first byte of a new value.
+
+```sh
+clockwing eval projects/decoder/decode.cw 'decode(255,true)' 'decode(255,false)' 'decode(172,true)' 'decode(2,false)'
+clockwing verify programs/varint.cw --with projects/decoder/decode.cw
+clockwing check projects/decoder/decode.cw profiles/local.host
+python tools/test_recovery.py --kit --full
+```
+
+The replies are `More`, `More`, `More` and `Done(300)`. The group command verifies the declared contracts. The final command in a release kit also checks the round-trip theorem, including unfinished prefixes, and independently reviews the compiled examples. Omit `--kit` in a built checkout. [Try the programs and follow the verification steps](https://ox24.github.io/clockwing/recovery.html).
 
 ## Prove a state invariant
 
@@ -280,7 +296,9 @@ Read the [design rationale](docs/models.md), [implementation limits](docs/functi
 
 ## Development roadmap
 
-**[Clockwing 0.8.8](https://github.com/Ox24/clockwing/releases/tag/v0.8.8)** adds [proof reuse across projects](docs/reuse.md) and an [independent checker](tools/review_group.py). In [512 source pairs](research/results/reuse.json), the conservative rule reused 120 of 896 matching helper definitions. Native and browser executions agreed across 131,072 simulated calls.
+**[Clockwing 0.8.9](https://github.com/Ox24/clockwing/releases/tag/v0.8.9)** adds [scoped restart](docs/recovery.md). It checks a [round trip between two programs](projects/decoder) for all 65,536 unsigned 16-bit integers. [Two communicating endpoints](projects/recovery) demonstrate when the first difference after loss is valid. The studies cover 1,000 message histories and 8,192 pairs of deliveries under specified timing assumptions.
+
+The [0.8.8 release](https://github.com/Ox24/clockwing/releases/tag/v0.8.8) adds [proof reuse across projects](docs/reuse.md) and an [independent checker](tools/review_group.py). In [512 source pairs](research/results/reuse.json), the conservative rule reused 120 of 896 matching helper definitions. Native and browser executions agreed across 131,072 simulated calls.
 
 The [0.8.7 release](https://github.com/Ox24/clockwing/releases/tag/v0.8.7) adds `shared fn` and a [proof of register reuse](proofs/Sharing.lean). In [88 program pairs](research/results/sharing.json), 48 programs used fewer instructions and 40 produced identical guests. All 35,200 simulated calls agreed on results and fault codes. Under illustrative prices, 40 programs met an 80 µs deadline after sharing, up from 20.
 
@@ -296,8 +314,8 @@ Clockwing supports typed functions, multi-file projects, contracts and deadline 
 
 | Stage | Work |
 |---|---|
-| Next · 0.8.9 | Specify which samples can affect the first result after packet loss, repeated messages or a restart. Bound recovery time and each invocation. |
-| Planned | Develop bounded reductions over typed values, improve the analysis of related state cells and collect timing evidence on a documented target. |
+| Next · 0.8.10 | Carry a typed value through a bounded sequence. Compare a left fold with explicit loops, including empty ranges, intermediate checks and worst-case cost. |
+| Planned | Improve the analysis of related state cells, collect timing evidence on a documented target and make proof reuse more precise. |
 | Open research | Justify execution costs on a specific machine, compose timing across devices and verify larger programs without expanding every call. |
 
 Small compatible changes ship as patches when the implementation, proof checks, examples, paper and tools agree. Each release records the tested revision, downloads and checksums. See the [support matrix and release cycle](https://ox24.github.io/clockwing/roadmap.html), [acceptance checklist and upgrade notes](docs/roadmap.md) and [release history](https://github.com/Ox24/clockwing/releases).

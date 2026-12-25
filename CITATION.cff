@@ -2,7 +2,7 @@ cff-version: 1.2.0
 type: software
 message: "Cite the version used and the accompanying Clockwing preprint."
 title: "Clockwing"
-version: "0.8.8"
+version: "0.8.9"
 date-released: "2026-12-25"
 authors:
   - family-names: Tasci

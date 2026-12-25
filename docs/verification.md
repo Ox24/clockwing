@@ -91,6 +91,19 @@ Use `clockwing ir projects/pulse/pulse.cw --slots` to list each request, its reg
 - `clockwing verify FILE HOST` and `python tools/review.py FILE HOST GUEST` cover the selected deployment. At the end of every finite list of calls to the decoded guest, its published memory satisfies the predicates. An open transaction can hold intermediate values that would fail the predicate if published.
 - A state predicate says nothing about whether an output is the right answer. Use result clauses and, when needed, a separate functional specification such as the [four-sample proof](../projects/rolling/Behavior.lean.inc).
 
+## Check a restart and the first result after loss
+
+The [restart rule](recovery.md) applies before evaluating the child’s preconditions. The proof checks the stored invariant, the selected initial or retained values and all proposed updates. `verify FILE` proves the stated local obligations. To check a property over a sequence of calls, the [recovery test driver](../tools/test_recovery.py) appends application theorems to regenerated source proofs and checks their dependencies.
+
+```sh
+clockwing verify projects/recovery/transmit.cw --with projects/recovery/receive.cw
+clockwing verify projects/recovery/receive.cw projects/recovery/receiver.host --emit checked-receiver
+python tools/review.py projects/recovery/receive.cw projects/recovery/receiver.host checked-receiver/program.wasm
+python tools/test_recovery.py --kit --full
+```
+
+The last command checks the [packet-selection and timing argument](../projects/recovery/Link.lean.inc) as well as independent reviews of the deployed examples. Omit `--kit` in a source checkout. The proof assumes an intact pair of packets after a disturbance, a mailbox that selects the greatest arrived source generation and the declared service and clock bounds. Its 2,320 µs result runs from an actual disturbed receiver release. The [example](../projects/recovery) distinguishes this claim from a deadline on a single call.
+
 ## Check a history contract
 
 The [independent reader](../proofs/FunctionSyntax.lean) reads `history N` from the source, including size specialization. [The proof](../proofs/Retention.lean) considers two arbitrary earlier states and a common sequence of N + 1 argument tuples. When both executions finish all calls successfully, the final returned fields agree. An unannotated function imposes no such obligation. `ReviewLibrary.retained` and `LibraryProof.retained` check this for every annotated definition. The reviewer's JSON includes `history` only when a definition declares a bound.

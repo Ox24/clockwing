@@ -667,6 +667,17 @@ Calls to ordinary helpers are pure. A binding of the form `let dx = step differe
 
 There are two distinct obligations in `velocity`. Each child computes the difference from its own previous input. The parent must return the two child results in order. Swapping the elements would violate only the parent’s postcondition. A step name in `result(dx)` denotes the original return value. It is not a second invocation, and it gives no access to the child’s state. The clause leaves the choice of inputs to the two children unconstrained. The [external specification](specifications.md) checks that choice and proves the reconstruction of each coordinate over a whole history. It also proves a counterexample for two children reading the same axis.
 
+### Restart a child on the current call
+
+Consider a parser that sees one byte at a time. A marker on the first byte starts a new value even if an earlier value was interrupted. In [the decoder](../projects/decoder/decode.cw), the clause `let token = step collect(byte) restart if first;` makes the child consume that byte from its initial state. The caller, other instances and any counters outside the child keep their previous values.
+
+```sh
+clockwing eval projects/decoder/decode.cw 'decode(255,true)' 'decode(255,false)' 'decode(172,true)' 'decode(2,false)'
+clockwing trace projects/recovery/parallel.cw 'parallel(15,100,false,false)' 'parallel(28,101,false,true)'
+```
+
+The first command ends in `Token.Done(300)`. In the second, the trace shows a `restart` for `l.child.prev`. Only this cell uses its seed on the second call. A restart of the parent would also affect `l.saved`. See the [complete rule and worked proof](recovery.md). Step arguments and the restart condition must be safe even when the caller has itself restarted. Add the cost of the new checks and selections to any explicit instruction budget.
+
 ### Tests
 
 A `.cwt` file contains groups of expectations. Each group starts fresh. Calls within the group share their respective instances. `expect` checks a typed value. `accept` requires success and advances the stored state without comparing a return value. `refuse` accepts only a failed precondition. A parse error, out-of-range literal, unknown function or failed assertion still fails the test.

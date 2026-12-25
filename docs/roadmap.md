@@ -1,12 +1,12 @@
 # Clockwing development roadmap
 
-[Public roadmap](https://ox24.github.io/clockwing/roadmap.html) · [Current release](https://github.com/Ox24/clockwing/releases/tag/v0.8.8) · [Release history](https://github.com/Ox24/clockwing/releases) · [Builds](https://github.com/Ox24/clockwing/actions)
+[Public roadmap](https://ox24.github.io/clockwing/roadmap.html) · [Current release](https://github.com/Ox24/clockwing/releases/tag/v0.8.9) · [Release history](https://github.com/Ox24/clockwing/releases) · [Builds](https://github.com/Ox24/clockwing/actions)
 
-Clockwing 0.8.8 is a research preview. Use simulated I/O in an isolated environment. The [execution notice](https://ox24.github.io/clockwing/#caution) applies to the tools, examples and generated programs.
+Clockwing 0.8.9 is a research preview. Use simulated I/O in an isolated environment. The [execution notice](https://ox24.github.io/clockwing/#caution) applies to the tools, examples and generated programs.
 
 This file tracks decisions and acceptance tests. The release tag records what shipped. Targets may move when a design changes or a proof fails.
 
-## Released in 0.8.8
+## Released in 0.8.9
 
 | Area | What you can do | Evidence and limits |
 |---|---|---|
@@ -16,6 +16,7 @@ This file tracks decisions and acceptance tests. The release tag records what sh
 | Memory and errors | Keep private state per instance. Handle expected errors as values. Commit changes on success or reset on a detected fault and request the fallback. | [Structured limits](functions.md#limits-of-this-implementation) and [typed replies](../programs/credit.cw). A fixed guest page does not include host memory, queues or the engine stack. |
 | Data dependencies | Bound how many earlier successful calls can affect a return value. Trace retained samples to their generation and measure age at handoff. | [History contracts](history.md) and [loss recovery](../projects/restart). The analysis is conservative. The time bound requires separate network and execution assumptions. |
 | Contracts | Prove every definition, including unused helpers. Check whether a contract uniquely determines outputs and optionally new state. Review the delivered guest separately. | [Verification](verification.md) and [contract checks](contracts.md). A unique answer can still encode a wrong requirement. A failed proof attempt can be inconclusive. |
+| State lifetime | [Restart a child and its descendants](recovery.md) on the current call. | Only unconditional steps. A runtime fault still resets the entire entry. A communication bound requires separate availability assumptions. |
 | Proof reuse | [Check projects together](reuse.md) and inspect the assignment per function. | Up to eight documents in a single session. A complete matching declaration and image are required. No cross-build cache or timing transfer. |
 | Regression tests | [Capture](../projects/window) a failing call history from initialization. Recheck the failure with Lean and run the test after a repair. | [Replay rules](verification.md#check-a-counterexample). No file on timeout, unreachable state or failed replay. A passing test cannot establish an all-input claim. |
 | Timing | Analyze isolated invocations, periodic reservations, sporadic handlers and mixed FIFO workloads. Include the fault path. Verify a concrete deadline counterexample. | [Periodic](systems.md), [sporadic](events.md) and [mixed](mixed.md) models. The assumptions cover releases, execution, service and I/O. There is no general proof for an arbitrary scheduler. |
@@ -24,7 +25,17 @@ This file tracks decisions and acceptance tests. The release tag records what sh
 
 The full [design rationale](models.md) explains why ordinary functions and activation policies are separate. See [0.7.0](https://github.com/Ox24/clockwing/releases/tag/v0.7.0) for the earlier task, block and periodic system model. These sources remain supported.
 
-### Proofs shared between projects
+### Scoped restart and recovery after loss
+
+- [x] Define the [restart rule](recovery.md) in both readers and the trace interpreter. Check initialization, invariants, nested state, strict evaluation and the cost of selecting the seed.
+- [x] Prove that restarting the left branch cannot change the right branch on completed histories. Verify the [encoder and decoder](../projects/decoder) together for all 65,536 values and every admissible decoder state.
+- [x] Define [two endpoints](../projects/recovery), wrap, stale and missing frames, duplicates, forced restart, ambiguous jumps and the first valid difference. Remove the restart clause and reproduce a two-call failure.
+- [x] Check [1,000 communication histories](../research/results/recovery.json) and [8,192 pairs of deliveries](../research/results/mailbox-recovery.json). Bound the age of both samples and recovery time under explicit clock, service and availability assumptions.
+- [x] Compare exact binaries and verify local deadlines, including failure paths. Publish a [runnable example](https://ox24.github.io/clockwing/recovery.html), [source proofs](../projects/recovery/Receiver.lean.inc) and a revised [paper](../output/pdf/clockwing-language.pdf).
+
+**Upgrade from 0.8.8.** Existing steps preserve their history on a normal call. Add `restart if` only when a new state lifetime begins. Recheck instruction budgets after adding a condition. Regenerate proof scripts and plans with the new compiler.
+
+### Proofs shared between projects in [0.8.8](https://github.com/Ox24/clockwing/releases/tag/v0.8.8)
 
 - [x] Specify when [a verified definition can be used again](reuse.md). Compare tokens through a complete declaration and check the full image and both sources independently. Reject the wrong checker version.
 - [x] Prove [transfer](../proofs/Reuse.lean) and [coverage in document order](../proofs/GroupReview.lean). Refuse invalid dependencies, changed contracts and substituted evidence. Fall back to fresh work when no assignment is possible.
@@ -104,24 +115,23 @@ The full [design rationale](models.md) explains why ordinary functions and activ
 
 **Upgrade from 0.8.0.** Existing explicit loops and calls named `map(...)` remain valid. A binder only starts before `name in`. There is no change to the guest interface or the local host model. Regenerate proof text from the reviewed source with the new toolchain. Check old proof files with their original release. Recheck every deadline and delivered file after recompilation. The release checker also compares archived sources and generated files against the reference build.
 
-## Next milestone · 0.8.9
+## Next milestone · 0.8.10
 
-**Recovery after message loss.** Determine when a receiver may publish a result again after a gap, duplicate or restart. The latency of a single invocation cannot answer this question when state survives across calls.
+**Typed accumulators.** Carry a value through a fixed sequence with a left fold. This should express a computation such as returning both a minimum and its position, while keeping the work bound visible.
 
-- [ ] Define how the receiver distinguishes a missing, repeated, stale or restarted stream. State exactly when old samples may contribute to a new result.
-- [ ] Specify and prove what holds on the first successful result after loss. Include startup, consecutive gaps and sequence wrap, with explicit ambiguity assumptions.
-- [ ] Check the memory and execution bounds of the recovery path, including a rejected handoff and a fault during recovery. Count time to resume delivery separately from each invocation deadline.
-- [ ] Reproduce counterexamples to a weaker policy. Exercise two endpoints with simulated packets, compare the compiler and guest and supply an independent checker.
-- [ ] Publish the source, reproducible results, updated paper, release notes and an interactive example.
+- [ ] Specify order, scope, range limits, intermediate types and the initial value on an empty range.
+- [ ] Check records, optional values and bounded arithmetic against explicit loops. Reject unsafe intermediate operations even if the final value would fit its type.
+- [ ] Compare the compiler, source interpreter and independent Lean reader. Test contracts and failures in each.
+- [ ] Verify a noncommutative example, a short sequence and a maximum-length one. Report the cost and compare the emitted WebAssembly with the loop version.
+- [ ] Update the grammar, guide, editor, interactive examples, paper and regression suite. Publish the release with upgrade notes.
 
 ## Planned work
 
 These priorities are ordered. They have no assigned release date.
 
-1. **Bounded accumulation.** Explore a typed reduction that carries a user-defined value through a fixed sequence. Compare it with explicit loops, including empty inputs, errors and instruction counts.
-2. **Relationships between histories.** Track equal or complementary cells across calls. Measure the effect on the 21 conservative refusals in the history study.
-3. **Physical timing evidence.** Document a target, measure dispatch and memory costs and identify the remaining assumptions required for worst-case execution-time analysis.
-4. **More precise proof reuse.** Track relevant dependencies so an unrelated earlier edit need not invalidate later proofs. Compare the result against the 776 equal images checked again in the initial study.
+1. **Relationships between histories.** Track equal or complementary cells across calls. Measure the effect on the 21 conservative refusals in the history study.
+2. **Physical timing evidence.** Document a target, measure dispatch and memory costs and identify the remaining assumptions required for worst-case execution-time analysis.
+3. **More precise proof reuse.** Track relevant dependencies so an unrelated earlier edit need not invalidate later proofs. Compare the result against the 776 equal images checked again in the initial study.
 
 ## Open research
 

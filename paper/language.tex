@@ -7,7 +7,7 @@
 \DisableLigatures{encoding=T1,family=pcr}
 \usepackage[hidelinks]{hyperref}
 \hypersetup{pdftitle={Clockwing. A Programming Language for Real-Time Systems with Machine-Checked Deadline Contracts},
- pdfauthor={Timur Tasci},pdfsubject={Independent research preprint, Clockwing 0.8.8},
+ pdfauthor={Timur Tasci},pdfsubject={Independent research preprint, Clockwing 0.8.9},
  pdfkeywords={programming languages, hard real time, contracts, embedded systems, Lean, WebAssembly, temporal isolation}}
 \urlstyle{same}
 \makeatletter
@@ -35,12 +35,12 @@
 with Machine-Checked Deadline Contracts}
 \author{\IEEEauthorblockN{Timur Tasci}
 \IEEEauthorblockA{Independent Researcher\\
-Research preprint \enspace$\cdot$\enspace Version 0.8.8 \enspace$\cdot$\enspace 25 December 2026}}
+Research preprint \enspace$\cdot$\enspace Version 0.8.9 \enspace$\cdot$\enspace 25 December 2026}}
 \begin{document}
 \maketitle
 
 \begin{abstract}
-We present Clockwing, a programming language for computations with hard deadlines. Programmers define bounded functions, stateful instances and their contracts independently of release policy. A Rust compiler emits a fixed-memory WebAssembly module. A separate Lean reader reconstructs the computation from source bytes. We check conformance, examine which results a specification leaves open and validate the particular module. A compiler transformation shares pure calculations while preserving effects and the first failure. A separate theorem lets two clients use a common library proof while each remains responsible for its own deadline. A proof connects declared state invariants to the published memory of the decoded module after every finite sequence of host calls, including resets. A second contract bounds how many earlier inputs may affect a return. In a distributed example two executions receive the same newest sample yet produce opposite answers because of a sample taken 1,978\us{} before handoff. We derive conditional deadline guarantees for periodic reservations and FIFO service shared by periodic and sporadic jobs. A separate witness can establish that a dispatch order forces a deadline miss. In a fault-path example a one-nanosecond increase in a single cost changes the result. Among 2,916 state predicates on three-state programs, 90 hold from initialization but fail the one-step induction test. Across nineteen programs, 950,000 executions agree with independent functional oracles. These experiments test the implementation. A hard deadline on physical equipment additionally requires justified bounds for its host, processor and communication path.
+We present Clockwing, a programming language for computations with hard deadlines. Programmers define bounded functions, stateful instances and their contracts independently of release policy. A Rust compiler emits fixed-memory WebAssembly. A separate Lean reader reconstructs the computation from source bytes and checks the particular module. We distinguish conformance to a specification from whether the specification determines a result. We connect state invariants to the published memory of the decoded module, bound dependence on earlier inputs and give semantics for restarting a subtree of instances. We prove that an interrupted decoder recovers every 16-bit value, and derive the conditions under which two communicating programs can publish their first valid difference after loss. We give conditional deadline guarantees for periodic reservations and FIFO service shared by periodic and sporadic jobs. A separate witness can establish that a dispatch order forces a deadline miss. In one fault-path example a one-nanosecond increase in a single cost changes the result. Across nineteen programs, 950,000 executions agree with independent functional oracles. These experiments test the implementation. A hard deadline on physical equipment additionally requires justified bounds for its host, processor and communication path.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -59,7 +59,7 @@ The distinction matters in systems code. A function might be called in isolation
 
 We separate four artifacts. A \emph{module} defines computations, types and contracts. An optional \emph{entry} selects a function, release discipline, output on fault and relative deadline. A \emph{profile} supplies host assumptions. A \emph{manifest} specifies a joint scheduling problem. This separation lets a programmer test and verify a library before choosing a target, then revisit the deployment without rewriting the algorithm.
 
-Our first contribution is a bounded imperative language with explicit state instances, checked control flow and a transaction boundary. We give a source-level method for checking both conformance and determinacy, including the distinction between an absent value and its unused representation. We prove state predicates from initialization through arbitrary call sequences, including resets. We give a checkable negative result. A test can refute the library claim from an initialized state, even when reaching the violation requires several successful calls. We check a relational contract on earlier arguments and exhibit a pair of executions that distinguishes local freshness from the age of a retained input. A register assignment witnesses the removal of duplicate calculations. We prove that it preserves outputs, state and the first failing obligation. Second, an independent reader and a file-specific Lean proof connect the source, profile and exact guest bytes. A separate coverage theorem lets projects share functional proofs of matching definitions without importing a timing claim. Third, we extend the guest evidence to hard handoff bounds for periodic reservations and FIFO service. For a queue shared by periodic and sporadic jobs, we bound the work that can remain from an earlier release. A separate witness can refute the deadline claim. We exhibit both a dispatch order that forces lateness and a fault path whose omission changes the admission decision.
+Our first contribution is a bounded imperative language with explicit state instances, checked control flow and a transaction boundary. We give a source-level method for checking both conformance and determinacy, including the distinction between an absent value and its unused representation. We prove state predicates from initialization through arbitrary call sequences, including resets. A conditional restart lets one child consume a new input from its initial state while other children retain their histories. We check the resulting behavior in an interrupted decoder and a pair of communicating programs. We give a checkable negative result. A test can refute the library claim from an initialized state, even when reaching the violation requires several successful calls. We check a relational contract on earlier arguments and exhibit a pair of executions that distinguishes local freshness from the age of a retained input. A register assignment witnesses the removal of duplicate calculations. We prove that it preserves outputs, state and the first failing obligation. Second, an independent reader and a file-specific Lean proof connect the source, profile and exact guest bytes. A separate coverage theorem lets projects share functional proofs of matching definitions without importing a timing claim. Third, we extend the guest evidence to hard handoff bounds for periodic reservations and FIFO service. For a queue shared by periodic and sporadic jobs, we bound the work that can remain from an earlier release. A separate witness can refute the deadline claim. We exhibit both a dispatch order that forces lateness and a fault path whose omission changes the admission decision.
 
 We use established methods including interval analysis, synchronous state updates, translation validation and response-time analysis. Section~\ref{sec:related} places the design in that context. The implementation and reproduction data accompany the paper~\cite{artifact08}.
 
@@ -165,6 +165,7 @@ match old {
 The name \code{id} exists only in the present arm. A different user cannot release an occupied slot. The function returns the owner after the operation and promises to preserve the other slot. A rejected request in this protocol leaves an existing owner in place. A missed publication deadline is a different event. It invokes the entry's fallback and state reset.
 
 \subsection{Bounded iteration and early exits}
+\label{sec:encoder}
 
 A \code{let} binding is immutable. A \code{var} permits replacement, including an update of a nested field or element. A \code{for} loop takes a snapshot of an array or of the endpoints of a half-open integer range. The endpoints can depend on the input. A \code{while} loop takes a bound and creates an obligation. If control is still in the loop after the last allowed iteration, the guard must be false. Exceeding the bound cannot silently truncate a successful result.
 
@@ -440,9 +441,72 @@ entry motion every 1ms deadline 150us
 \end{verbatim}
 \end{source}
 
-Within the body, assignments take effect in source order. In a postcondition an unqualified state name denotes the old value, and \code{after} denotes its candidate successor. A parent can name a direct child's result without naming that child's private storage. Both steps occur once per successful invocation. Each is a top-level binding before any potential early return. A fault resets the entire instance tree. Section~\ref{sec:semantics} specifies what becomes visible at the module boundary.
+Within the body, assignments take effect in source order. In a postcondition an unqualified state name denotes the old value selected for this call, and \code{after} denotes its candidate successor. A parent can name a direct child's result without naming that child's private storage. Both steps occur once per successful invocation. Each is a top-level binding before any potential early return. A fault resets the entire instance tree. Section~\ref{sec:semantics} specifies what becomes visible at the module boundary.
 
 Starting from zero, the points $(5,-3)$ and $(4,3)$ yield $(5,-3)$ and $(-1,6)$. A shared history would already give a wrong answer at the first point. A \code{.cwt} test groups calls that share history. Each group starts fresh. An \code{expect} compares a returned value structurally. A \code{refuse} requires a failed precondition. A parse error or arithmetic error cannot pass as an expected refusal.
+
+\subsection{Interrupting a computation}
+\label{sec:decoder}
+
+The base-128 encoder in Section~\ref{sec:encoder} emits one to three bytes. A decoder operating on a stream has an additional concern. If a number is interrupted, the next byte might complete that number or begin another. The distinction cannot always be recovered from the byte itself. In hexadecimal, \code{FF FF 03} is a valid encoding of 65,535. A fresh value of 3 after \code{FF FF} yields exactly the same bytes. We require the environment to mark the first byte of each new value.
+
+\begin{source}
+\begin{verbatim}
+enum Token { Idle, More, Done(u16),
+             Overlong, Overflow, Fault }
+type Digit = int[0..=127];
+
+fn collect(byte: u8) -> Token {
+    state used: int[0..=2] = 0;
+    state low: Digit = 0;
+    state mid: Digit = 0;
+
+    if used == 0 {
+        if byte < 128 {
+            return Token.Done(byte);
+        }
+        low = byte - 128;
+        used = 1;
+        return Token.More;
+    }
+    if byte == 0 { return Token.Overlong; }
+    if used == 1 {
+        if byte < 128 {
+            return Token.Done(low + 128 * byte);
+        }
+        mid = byte - 128;
+        used = 2;
+        return Token.More;
+    }
+    if byte > 3 { return Token.Overflow; }
+    return Token.Done(low + 128 * mid
+                      + 16384 * byte);
+}
+
+fn decode(byte: u8, first: bool) -> Token
+    ensures { (result == Token.Idle)
+              == !(open || first) }
+    ensures { after(open)
+              == (result == Token.More) }
+{
+    state open: bool = false;
+
+    let token = step collect(byte)
+        restart if first;
+    let active = open || first;
+    open = active && token == Token.More;
+    return if active { token }
+           else { Token.Idle };
+}
+
+entry decode sporadic 500us deadline 300us
+    fallback Token.Fault;
+\end{verbatim}
+\end{source}
+
+The helper retains two digits and a count. The caller retains whether a number is open. It accepts a byte when the stream is open or that byte starts a new number. An idle call still executes the helper. Its answer is hidden, and the next accepted byte must carry a marker. The clause \code{restart if first} causes the helper to consume that byte from its initial state, even in the middle of a number.
+
+This format requires the shortest representation. A final zero after a continuation is redundant. A third byte above three would exceed the available two high bits or demand a fourth byte. These are normal, typed results. The separate \code{Fault} variant is the entry fallback. The deadline applies to the processing of one byte. A minimum interarrival separation places no upper bound on the time until a sender finishes an integer.
 
 \subsection{Relationships between persistent values}
 \label{sec:rolling}
@@ -945,6 +1009,24 @@ Suppose accesses $(p,k)$ and $(q,k)$ have the same address. Both checked lookups
 
 The lemma permits dataflow across scopes through bindings. It gives no confidentiality or hardware access protection. Its purpose is to detect, for example, an expansion that makes the two instances of \code{Confirm} share a history cell.
 
+\subsection{Choice of initial state}
+\label{sec:restart}
+
+For a path $p$ of call sites, let $S_p$ denote the stored cells at that instance and $I_p$ their declared initial values. Let $b_p$ be its local restart condition, false if absent. For a root activation set $r_\epsilon=\mathsf{false}$. On entering a child $p.q$ define
+\begin{align*}
+ r_{p.q}&=r_p\lor b_{p.q},\\
+ E_{p.q}&=\begin{cases}
+ I_{p.q}&r_{p.q},\\
+ S_{p.q}&\text{otherwise}.
+ \end{cases}
+\end{align*}
+The caller evaluates arguments and then $b_{p.q}$ in its current environment. A true $r_p$ does not suppress checks during this evaluation. The child checks the stored invariant on $S_{p.q}$ before selecting the values $E_{p.q}$. The invariant must also hold at $I_{p.q}$ by initialization. Preconditions and old values in postconditions refer to $E_{p.q}$. Proposed values must satisfy the invariant at commit. A restart changes no stored cell before the outer commit.
+
+The independent reader implements these operations in \code{restartAt} and \code{onRestart}. Combining two explicit conditions and selecting a seed incur ordinary instruction costs. Selecting a child does not allocate storage. After return, the parent's restart flag remains unchanged. This fact and the ownership check distinguish a restart from the fault transition, which restores the whole root.
+
+\paragraph{A scope test}
+The \code{parallel} program has two children. Each owns a byte initially 3 and a nested instance with a byte initially 7. Both cells return their old bytes and save the same new input. A first call supplies 15 on the left and 100 on the right. On the second call, restarting the left grandchild gives $[15,7,100,100]$. Restarting the left parent gives $[3,7,100,100]$. Requesting both has the latter effect. Lean checks the entire output history and proves that changing left inputs or restart choices cannot change the right results for completed histories with the same right inputs. This is a specification of this program. State separation by itself would permit the caller to pass a left result as a right argument.
+
 \subsection{How far can an earlier call affect a result?}
 \label{sec:retention}
 
@@ -1315,6 +1397,26 @@ Proceed in document order. The first document cannot refer to an earlier one. At
 In Lean, \code{ClockwingReuse.transfer} transports functional soundness, including the initialization witness. The theorem \code{ClockwingReview.Group.checked} checks coverage, prefix conditions and the fresh work list. A compiler-independent path takes just the source files, a table of proposed assignments and optional initial inputs. Before kernel checking, it rejects malformed proposals to avoid reducing a large false equality. Successful review still requires the kernel proofs. A plan alone certifies nothing. In particular a plan can be compatible with two versions differing only in a comment. A regenerated proof script contains the original bytes and must change in that case.
 
 The theorem makes no claim about the target. An entry uses the full expansion of its calls even when the proof of a callee is available. The file-specific certificate and timing obligations apply separately to each deployment. This differs from the optimization of Section~\ref{sec:reuseproof}, which changes the register program itself.
+
+\subsection{A round trip from an interrupted state}
+\label{sec:roundtrip}
+
+The contracts of \code{decode} alone allow a function that never returns a completed number. We add a relation between the two source documents. If $E(n)$ is the encoder's output record, let $B(n)$ contain exactly its first \code{used} bytes, in order, with just the first marked. Write $D^*(s,B)$ for the output history and final state of a sequence of completed decoder calls.
+
+\begin{theorem}[Interrupted decoding]
+\label{thm:roundtrip}
+For $0\le n<2^{16}$ and every decoder store $s$ satisfying the declared cell ranges, the encoder completes and $B(n)$ has length $k\in\{1,2,3\}$. The decoder completes with
+\[
+  D^*(s,B(n)) =
+   \big(\mathsf{More}^{k-1}\cdot\mathsf{Done}(n),s'\big)
+\]
+where the stream is closed in $s'$.
+\end{theorem}
+\begin{IEEEproof}
+Write $d_i=\floor{n/128^i}\bmod128$. For one byte the encoder returns $d_0$. For two it returns $128+d_0,d_1$, with $d_1>0$. For three it returns $128+d_0,128+d_1,d_2$, with $1\le d_2\le3$. The checked cases follow from the actual bounded loop in the encoder. On the first byte the decoder selects the initial count regardless of $s$. Each continuation records its low seven bits and keeps the stream open. The final digit passes the length and overflow tests. The weighted sum is $n$, and a completed number clears \code{open}. The Lean proof \code{Codec.round\_trip} identifies the two definitions in the reconstructed documents and constructs both completed runs.
+\end{IEEEproof}
+
+The relation specifies a transfer, including its length. It cannot establish that an actual transport preserves byte order or supplies a trustworthy marker. Section~\ref{sec:pair-link} treats the analogous question for two periodic endpoints.
 
 \section{Does the specification determine a result?}
 \label{sec:unique}
@@ -1918,6 +2020,61 @@ The two guest files occupy 3,422 and 2,561 bytes. Their paired operation bounds 
 
 Two edits to the decoder illustrate why verification and timing have to be repeated. Adding the true postcondition that the low byte of a decoded word equals the first input byte increases the counter entry to 56 instructions. Its source proof succeeds, yet the response bound rises to 142\us{} and admission fails. Requiring the word to be strictly less than 65,535 instead yields 44 instructions and a bound of 118\us{}. The timing test passes, but the input bytes 255 and 255 violate the clause.
 
+\subsection{Interruptions and renewed delivery}
+\label{sec:restart-eval}
+
+\paragraph{Decoding}
+We supplied all 65,536 values to the encoder. There are 128 one-byte encodings, 16,256 two-byte encodings and 49,152 three-byte encodings. We checked the native simulator, browser compiler and generated WebAssembly against an arithmetic oracle over 65,536 sender and 180,096 receiver calls. The comparison includes all 128 output bytes. Theorem~\ref{thm:roundtrip} covers every admissible prior store. A separate V8 test interrupts each of the 16,512 one- or two-byte continuation prefixes with a marked 42.
+
+To test rejection as well, enumerate 128 possible one-byte endings, $128^2$ combinations that end on the second byte and $128^2\cdot256$ candidates reaching a third. Among the 4,210,816 terminal strings, 65,536 yielded a number, 16,512 were overlong and 4,128,768 overflowed. We checked the eight-byte token including padding. Additional unmarked inputs after third bytes and the interruption tests brought this enumeration to 16,859,521 byte calls. This second experiment exercises the generated guest only.
+
+\paragraph{Serial numbers}
+The \code{transmit} program emits a start flag, an eight-bit serial, a sample and a presence bit. A start resets the serial to zero. A successful sender activation after a fault starts a new epoch. The receiver maintains both an ordering anchor and the sample from which it may compute a difference. It compares an unmarked serial $b$ with the anchor $a$ by $d=(b-a)\bmod256$. A repeated number has $d=0$. A successor has $d=1$. Distances 2 through 127 indicate a gap. At $d=128$ the receiver enters a hold state. Larger distances indicate an older packet. A present trusted start clears the hold. A failed activation resets the whole entry.
+
+The receiver accepts a start, an initial sample, a successor or a forward gap. It sets the anchor on acceptance. Only an immediately preceding accepted observation may supply the old operand. The application preserves the anchor across a duplicate while removing that sample from consideration. The following binding separates these two decisions.
+
+\begin{source}
+\begin{verbatim}
+let dx = step difference(accept, sample)
+    restart if status != Status.Next;
+\end{verbatim}
+\end{source}
+
+The checked rule for two samples appears in \code{Receiver.\allowbreak first\_\allowbreak publication}. Two successive completed calls yield a difference on the second call exactly when the first observation is accepted and the second is a present, unmarked successor. The value is the second sample minus the first. The proof of \code{Receiver.\allowbreak every\_history} gives the outputs from initialization. To infer adjacency of physical source indices requires a progress assumption within one epoch. If their signed separation lies strictly between $-128$ and 128, congruence to one implies equality to one. Separations 1 and 257 otherwise give indistinguishable serials. While held, no finite sequence without a trusted start can publish a change. The claim excludes an intervening root reset.
+
+Removing just the restart clause leads to an initialized two-call counterexample. With serials 17 and 19 and values 10 and 250, the second call tries to emit 240. The postcondition fails at slot 136. Removing that check as well permits the incorrect value. The separate negative checker reproduces the first failure.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/language-recovery.pdf}
+\caption{First subsequent change in 1,000 ten-release histories. Three positions vary independently. Release 5 is the final varied position. A present start is forced at 8. A held receiver needs the start and its successor. Frequencies describe this enumeration, not probabilities of network failures.}
+\label{fig:recovery}
+\end{figure}
+
+\paragraph{Disturbances}
+We enumerated all 65,536 serial pairs. There were 256 antipodal pairs. In a separate study, releases 3, 4 and 5 each received one of ten treatments. These were an ordinary packet, absence, a skipped invocation, a repeat, a reordered packet, a start, an antipodal jump, invalid input, a wrong sequence identifier and a late handoff gate. A replay could select an ordinary packet only within the current epoch. The sender began at 0. Releases 6 and 7 received ordinary packets, 8 a start and 9 its successor. The oracle tracked the absolute source indices of the two operands. All 4,229 observed differences used adjacent indices and the correct values.
+
+Figure~\ref{fig:recovery} counts from release 5 to the first later change. The counts at one, two and four periods were 188, 691 and 121. The last group required the scheduled start. The largest offset plus the modeled response was 4,310\us. In total the native simulator, browser compiler and guest agreed on 158,985 calls, including the serial pairs, the ten-release scripts, separate boundary cases and 8,192 calls to the nested-instance example.
+
+\begin{table}[t]
+\centering
+\caption{Costs of the four restart examples. $n$ counts retained instructions. $M$ counts persistent scalar cells. $R$ and $D$ are the modeled response and deadline in microseconds. $B$ gives guest bytes and $Q$ the maximum combined opcode count of a matched begin and finish.}
+\label{tab:restart-cost}
+\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Entry & $n$ & $M$ & $R$ & $D$ & $B$ & $Q$\\
+\midrule
+\code{decode}   & 113 & 4 & 256 & 300 & 4,170 & 685\\
+\code{parallel} &  29 & 4 &  88 & 250 & 1,994 & 245\\
+\code{transmit} &  52 & 2 & 134 & 150 & 2,800 & 426\\
+\code{receive}  & 140 & 5 & 310 & 350 & 4,834 & 748\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The local prices in Table~\ref{tab:restart-cost} give $R=30+2n$. The workspace bound is 1,280 bytes in each case. Each guest reserves one 64\,KiB page. A separate Lean reader checked the four binaries. Each entry passed with deadline $R$ and failed with $R-1$. The simulator also admitted a gate at 340\us{} for the receiver and returned a fault at 341\us, with 10\us{} reserved for commit. These gates deliberately exceed the usual local price envelope. The guard checks the remaining time against the deadline. Detecting an overrun cannot repair it.
+
 \subsection{Transfers, faults and retained state}
 
 A separate generator varies two nested loops independently between \code{for} and bounded \code{while}. It assigns three distinct actions to three input symbols from the set consisting of advance, break, return and assertion failure. The fourth symbol falls through. It also varies whether the first conditional has a nonempty alternative. For each of the $4\cdot24\cdot2=192$ configurations we generate a chain of conditionals and a second program using a four-label enumeration and statement \code{match}. The latter reorders labels and combines the constant increments preceding each transfer. Accumulator updates distinguish paths that would otherwise yield the same result. The two families contain 129 to 228 and 113 to 175 instructions respectively. The ranges reflect these specific programs, including the combined additions.
@@ -2201,6 +2358,39 @@ Loss violates the uninterrupted-delivery premise. Dropping generation six causes
 
 Finally, we checked the same three original functions in a second deployment with periodic reservations on a shared processor. Its minimum separation is $7388\ns$. The two experiments establish different conditional results. In particular, processor separation alone supplies no bound on a wire.
 
+\subsection{The first difference after service resumes}
+\label{sec:pair-link}
+
+The receiver in Section~\ref{sec:restart-eval} can suppress a difference indefinitely while waiting for a trusted start. A recovery claim must specify which packets become available, how the reader selects them and when it runs. Consider two independent processors with common nominal period $P>0$. Generation $k$ has nominal sender release $kP$. A receiving job has nominal release $kP+p$. The sender and receiver clocks have nonnegative absolute errors $e_s,e_r$. A source handoff takes at most $R_s$ from release. A delivered frame takes a further time in $[L,U]$ with $0\le L\le U$. Wake delay at the receiver lies in $[0,J]$.
+
+Write $\ell=L-e_s$ and $h=e_s+R_s+U$. A delivered generation $k$ arrives in $kP+[\ell,h]$. The snapshot occurs in $kP+[p-e_r,p+e_r+J]$. A mailbox selects the greatest source index delivered by that instant. An arrival exactly at the snapshot is visible. This selection rule is an explicit assumption about the host. An eight-bit counter cannot implement it over an arbitrary outage.
+
+\begin{theorem}[Generation selection]
+\label{thm:selection}
+The following condition is necessary and sufficient for generation $k$, whenever delivered, to be visible with no newer generation visible for all choices in the independent arrival and snapshot intervals.
+\begin{equation}
+ h+e_r\le p < P+\ell-e_r-J.
+ \label{eq:select-link}
+\end{equation}
+\end{theorem}
+\begin{IEEEproof}
+The latest possible target arrival must precede or coincide with the earliest snapshot. The earliest possible arrival of $k+1$ must strictly follow the latest snapshot. These give the lower and upper inequalities respectively. Each failed inequality has an endpoint witness, taking the successor to be present for the upper test. With both inequalities true, every delivered $j>k$ arrives at or after $(k+1)P+\ell$ since $P>0$. Missing generations cannot displace $k$. Lean checks the interval equivalence and the lift to arbitrary arrival functions in \code{RecoveryLink.exact} and \code{RecoveryLink.deliver}.
+\end{IEEEproof}
+
+For the verified pair take $P=1000$, $e_s=e_r=5$, $R_s=134$, $L=0$, $U=100$ and $J=10$, in microseconds. The admissible integral offsets are 244 through 979. At 243 a read at 238 can miss an arrival at 239. At 980 the following frame can arrive at 995, exactly at the last possible read. These are witnesses in the interval model. No claim is made that every endpoint can occur on a physical implementation.
+
+\begin{theorem}[Two delivered generations]
+\label{thm:recovery}
+Let $p=244$. Starting with arbitrary legal stores at both endpoints, let sender calls for generations $k,k+1$ take bytes $x,y$ and request an epoch change only on the first. Assume successful calls, intact delivery of those two frames within the stated bounds, correct field transfer and the mailbox policy above. If the receiver hands off within 310\us{} of each actual release, it publishes no difference on the first call and $y-x$ on the second. The latter handoff occurs within 2,320\us{} of the actual receiver release for $k-1$. The ages of the samples at handoff are at most 1,564\us{} for $x$ and 564\us{} for $y$.
+\end{theorem}
+\begin{IEEEproof}
+The sender emits a marked zero followed by an unmarked one, each present. By Theorem~\ref{thm:selection} the snapshots select those generations. The first call discards earlier history and saves $x$. The second returns $y-x$. The latest second handoff is $(k+1)P+p+5+310$. Subtract the earliest possible disturbed release $(k-1)P+p-5$, or the earliest possible sample times $kP-5$ and $(k+1)P-5$. The response already includes the wake delay. The proof of \code{RecoveryLink.composed} binds the local prices and exact instruction lists to both parsed sources, supplies the two completed histories and checks the event inequalities.
+\end{IEEEproof}
+
+There is a separate, weaker service assumption with a different time origin. For releases exactly two periods apart and only a 350\us{} deadline guarantee, the bound is 2,350\us. Allowing independent release errors would increase that deadline-only bound to 2,360\us. The four-period histories in Fig.~\ref{fig:recovery} lack the required pair at the next two releases.
+
+For a separate check, we enumerated two sender clock errors, two responses and two network delays for each of two successive packets and two clock errors and two wake delays for the receiver. Across 1,000 offsets and 256,000 vertex cases, the target was absent at 29,072 reads and its successor was visible at 400. Exactly 736 offsets passed all cases. With $p=244$, three generations and two snapshots give $8^3\cdot4^2=8,192$ configurations. We delivered the chosen sender frames to the WebAssembly receiver after putting it in hold. Each pair of samples 81 and 3 produced a start and a difference of $-78$. Changing the receiver offset from zero to 244 changes one byte of its deployed data image. The two profiles therefore require distinct evidence even though their local work bounds agree.
+
 \subsection{Loss of the host and physical visibility}
 
 A reset inside a task cannot act if the task is never invoked. An independent output guard can make a separate decision based on the time since a valid result, or on its age. A register may latch an earlier in-flight write after the sender has stopped. Both cases require a model of what the receiver observes. The guard and latch notes analyze particular versions of these mechanisms~\cite{tasci2026guard,tasci2026latches}. They rely on additional clock, buffering and component assumptions. An application must also establish that the chosen fallback and restart policy are safe for the process.
@@ -2211,6 +2401,10 @@ A reset inside a task cannot act if the task is never invoked. An independent ou
 \subsection{Synchronous languages and stateful composition}
 
 Lustre supplies a synchronous dataflow account of streams and retained values~\cite{lustre}. Multi-periodic synchronous work adds explicit relationships between different rates~\cite{multiperiodic}. Giotto separates timing and communication from platform-specific scheduling~\cite{giotto}. Clockwing adopts a common snapshot and simultaneous update within a task. It permits handoff as soon as the job completes. This gives a bounded interval of physical completion times. A fixed logical output instant would need a separate buffer and publication policy. Logical execution time has its own tradeoffs between latency and determinism~\cite{optlet}.
+
+Bourke, Brun and Pouzet give a mechanized semantics and verified compilation for reset in a synchronous dataflow language~\cite{bourkeReset}. Our conditional restart similarly identifies an instance and includes its descendants. Here an imperative caller still evaluates the arguments and restart expression at each step. The storage proof concerns an outer transaction that either commits the candidate values or resets the whole entry. We establish the meaning of particular compositions with application theorems. We have no general preservation theorem for an optimizing compiler from an independent operational semantics of the entire surface language.
+
+Serial-number arithmetic leaves comparison at half the sequence space undefined~\cite{serial1982}. RTP sequence validation illustrates how jumps can require confirmation of a restart~\cite[Appendix~A.1]{rtp3550}. The AUTOSAR end-to-end protocol specification distinguishes repeated, missing and out-of-sequence data~\cite{autosarE2E}. These distinctions motivate the disruptions in Section~\ref{sec:restart-eval}. Our example uses a private policy with an explicit trusted start. We claim no implementation of these protocols.
 
 SPARK type invariants constrain a private representation at the boundary of its defining scope~\cite{sparkinvariants}. The owner can change related fields in sequence before restoring the invariant. Kind 2 checks invariant properties of synchronous programs with multiple analysis engines and can return a falsifying input trace~\cite{kind2invariants}. Clockwing places the boundary at an instance's simultaneous commit. Requiring both an entry test and a staged test increases execution cost. In exchange, the proof can relate the checks to the executed guest, including its reset behavior. A transition that invalidates induction can prompt a stronger predicate even when no trace reaches that transition.
 
@@ -2378,6 +2572,18 @@ python research/groups.py --kit --check
 \end{verbatim}
 \end{source}
 
+For the interrupted decoder and the two communicating endpoints, the test driver reconstructs the grouped source proofs and checks the application theorems. It also checks the deployed examples with a fixed independent reviewer. The next three commands reproduce the enumerations in Sections~\ref{sec:restart-eval} and~\ref{sec:pair-link}.
+
+\begin{source}
+\begin{verbatim}
+python tools/test_recovery.py --kit --full
+node research/decoder.mjs --kit --check
+node research/recovery.mjs --kit --check
+node research/mailbox-recovery.mjs \
+    --kit --check
+\end{verbatim}
+\end{source}
+
 For the sliding sum, the first test also checks the proof of the behavior on every byte history, negative cases for the correspondence of the two predicates and changes to the host file. The second command replays Table~\ref{tab:inv}.
 
 \begin{source}
@@ -2438,7 +2644,7 @@ The replay study uses the packaged command line and browser compiler. The separa
 
 \section{Conclusion}
 
-A programmer can write and verify a Clockwing function before deciding how it will be released. Checking that a program meets its specification leaves open which other answers the specification permits. A violation in an arbitrary declared state may have no corresponding run. When one exists, a checked sequence can preserve the evidence through diagnosis and repair. An invariant can exclude unreachable contexts once its initialization and preservation have been established. A checked instruction assignment can retain the same first failing obligation even when its register changes. The corresponding guest theorem refers to the published storage after each prefix of host calls. A history clause constrains how far into the past a return may depend on arguments. Translating that count into a sample age requires the release and communication model. Deployment adds a different obligation. Every required response, including a fallback, must reach its stated endpoint on time. For two restricted scheduling disciplines we connect that claim to particular source and guest files under explicit execution and service assumptions. In a mixed queue, known release phases can reduce interference, while dispatch alone can refute a deadline guarantee. The one-nanosecond counterexample shows how a missing fault path can change the conclusion. Justifying these assumptions for an actual host and device path remains the central engineering task in a physical deployment.
+A programmer can write and verify a Clockwing function before deciding how it will be released. Checking that a program meets its specification leaves open which other answers the specification permits. A violation in an arbitrary declared state may have no corresponding run. When one exists, a checked sequence can preserve the evidence through diagnosis and repair. An invariant can exclude unreachable contexts once its initialization and preservation have been established. A checked instruction assignment can retain the same first failing obligation even when its register changes. The corresponding guest theorem refers to the published storage after each prefix of host calls. A history clause constrains how far into the past a return may depend on arguments. Translating that count into a sample age requires the release and communication model. A scoped restart determines which old values survive. Proving recovery also requires a condition on which new inputs arrive. Deployment adds a different obligation. Every required response, including a fallback, must reach its stated endpoint on time. For two restricted scheduling disciplines we connect that claim to particular source and guest files under explicit execution and service assumptions. In a mixed queue, known release phases can reduce interference, while dispatch alone can refute a deadline guarantee. The one-nanosecond counterexample shows how a missing fault path can change the conclusion. Justifying these assumptions for an actual host and device path remains the central engineering task in a physical deployment.
 
 \section*{Availability and disclosure}
 The language guide and workbench are at \url{https://ox24.github.io/clockwing/}. The source and release archives are at \url{https://github.com/Ox24/clockwing}. This independent preprint has not been peer reviewed. OpenAI Codex assisted with research, design, implementation, proofs, experiments, figures and writing. No safety certification is claimed.

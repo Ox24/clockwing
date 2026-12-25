@@ -353,7 +353,7 @@ def trials():
     def signed(x):
         return "$"+sec(x)+"$"
     note = (
-        f'The generated proofs occupied {a["proof_bytes"]:,} bytes without transfer and '
+        f'In Clockwing {record["environment"]["clockwing"]}, the generated proofs occupied {a["proof_bytes"]:,} bytes without transfer and '
         f'{b["proof_bytes"]:,} with it, including a common prelude of {work["prelude_bytes"]:,} bytes. '
         'We ran six pairs of complete checks on one Windows host, alternating which mode ran first. '
         'Each process started afresh. Elapsed times include the solver and Lean startup. '
@@ -400,6 +400,59 @@ def grouped():
     f.box(83,15,12,7,"#A9BFB7")
     f.text(99,15,"Equal but checked afresh")
     f.text(0,2,"Each block represents one matching definition.",color=muted)
+    f.c.save()
+
+
+def recovery():
+    programs = load("recovery")
+    codec = load("decoder")
+    link = load("mailbox-recovery")
+    assert sum(codec["terminal"].values()) == 128+128**2+128**2*256 == 4210816
+    assert codec["calls"]["decode"] == sum(n*v for n,v in enumerate(codec["widths"],1))
+    assert codec["calls"]["encode"] == codec["terminal"]["Done"] == codec["values"] == 2**16
+    assert codec["prefixes"] == 128+128**2
+    assert sum(programs["calls"].values()) == 158985
+    assert sum(programs["serial"].values()) == programs["serial_pairs"] == 256**2
+    counts=[programs["resumed"].get(str(i),0) for i in range(1,5)]
+    assert sum(counts) == programs["channels"] == programs["paths"] == len(programs["events"])**3
+    assert counts == [188,691,0,121]
+    tx,rx=(link["endpoints"][key] for key in ("transmit","receive"))
+    assert tx["sha256"] == programs["guests"]["transmit"]["sha256"]
+    assert link["baseline"]["sha256"] == programs["guests"]["receive"]["sha256"]
+    assert link["baseline"]["sha256"] != rx["sha256"]
+    assert tx["period"] == rx["period"] == 1000
+    assert all(e["response"]==e["work"]+e["jitter"]<=e["deadline"] for e in (tx,rx))
+    assert programs["recovery_us"] == 4*rx["period"]+rx["response"]
+    drift=2*link["clock_error_us"]
+    low=drift+tx["response"]+link["transport_us"][1]
+    high=tx["period"]-drift-rx["jitter"]+link["transport_us"][0]-1
+    assert link["admitted"] == dict(count=high-low+1,min=low,max=high)
+    assert link["early"]["phase"] == low-1 and link["late"]["phase"] == high+1
+    assert link["single_checks"] == sum(link[k] for k in ("previous","current","following"))
+    assert link["guest_calls"] == 3+4*link["pair_checks"]
+    second=rx["phase"]+drift+rx["response"]
+    assert link["max_us"] == dict(first=second+tx["period"],second=second,
+                                  recovery=2*rx["period"]+drift+rx["response"])
+    f.setup("language-recovery",157)
+    f.text(0,146,"After the last disturbed release",bold=True)
+    f.text(252,146,"Histories","end",ink,True)
+    f.line(0,139,252,139)
+    for i,(label,n) in enumerate(zip(("1 period","2 periods","3 periods","4 periods"),counts,strict=True)):
+        y=123-i*17
+        f.text(0,y,label)
+        f.box(54,y-1,151,7,pale)
+        if n>0:
+            f.box(54,y-1,151*n/sum(counts),7,green if i<2 else rust)
+        f.text(252,y,str(n),"end",ink,True)
+    f.line(0,64,252,64)
+    f.text(0,50,"One held receiver",bold=True)
+    f.text(252,50,"Release index","end",muted)
+    labels=("Held","Waiting","Waiting","Start","Change")
+    for j,label in enumerate(labels):
+        x=j*51
+        f.box(x,23,47,18,pale)
+        f.text(x+23.5,28,label,"mid",rust if j<3 else green,True)
+        f.text(x+23.5,9,str(5+j),"mid",muted)
     f.c.save()
 
 
@@ -744,6 +797,8 @@ if __name__=="__main__":
     invariants()
     sharing()
     grouped()
+    recovery()
+    print("Interrupted prefixes, eight-bit serials and delivery assumptions checked")
     trials()
     print("512 source pairs, attempted transfers and 131,072 guest calls checked")
     print("88 paired programs and admission differences checked")
