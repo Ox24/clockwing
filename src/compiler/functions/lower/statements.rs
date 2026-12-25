@@ -159,7 +159,7 @@ impl Builder<'_> {
     ) -> Check<Option<Data>> {
         let line = s.line;
         match &s.action {
-            Action::Step(alias, ty, name, args) => {
+            Action::Step(alias, ty, name, args, restart) => {
                 let parent = self
                     .path
                     .as_deref()
@@ -188,9 +188,23 @@ impl Builder<'_> {
                     }
                     values.push(v);
                 }
-                let value = self
-                    .call(id, values, guard, line, Some(path))
-                    .map_err(|why| format!("stepping '{name}' — {why}"))?;
+                let inherited = self.restart;
+                if let Some(x) = restart {
+                    // Evaluate this clause once, after the arguments and before
+                    // entering the child, even if a parent has already restarted.
+                    let active = self
+                        .expr(x, env, guard)?
+                        .scalar()?
+                        .boolean()
+                        .map_err(|why| x.error(format!("restart condition — {why}")))?;
+                    self.restart = Some(match inherited {
+                        None => active,
+                        Some(parent) => self.bin(Bin::Or, parent, active, x.line)?,
+                    });
+                }
+                let result = self.call(id, values, guard, line, Some(path));
+                self.restart = inherited;
+                let value = result.map_err(|why| format!("stepping '{name}' — {why}"))?;
                 env.bind(alias, value.clone(), false, ty.as_ref())?;
                 self.produced.push((alias.clone(), value));
             }

@@ -109,6 +109,7 @@ struct Run<'src, 'a> {
     log: &'a mut Log,
     layout: Vec<(String, &'src Type)>,
     path: String,
+    restart: bool,
     depth: usize,
 }
 
@@ -218,6 +219,14 @@ impl<'src> Run<'src, '_> {
             env.push(key, v);
         }
         self.invariant(f, &env, true)?;
+        if self.restart {
+            for (key, _, seed, line) in &f.cells {
+                let v = Value::literal(self.module, seed)?;
+                let path = format!("{}{key}", self.path);
+                self.event(*line, "restart", format_args!("{path} = {v}"))?;
+                *env.at(key)? = v;
+            }
+        }
         self.require(&f.requires, &mut env, true)?;
         let mut checks = env.clone();
         let Transfer::Return(answer) = self.block(&f.code, &mut env, &mut checks)? else {
@@ -283,6 +292,7 @@ impl Session {
             log: &mut self.log,
             layout: vec![],
             path: String::new(),
+            restart: false,
             depth: 0,
         };
         match run.compare(name, args, p, m, fault, result) {

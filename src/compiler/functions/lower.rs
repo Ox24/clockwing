@@ -69,6 +69,8 @@ struct Builder<'m> {
     literals: BTreeMap<i32, u8>,
     // None is a pure call. An empty path denotes the outermost instance.
     path: Option<String>,
+    // The active restart condition applies throughout one instance tree.
+    restart: Option<Atom>,
 }
 
 fn located(line: usize, why: String) -> String {
@@ -416,7 +418,19 @@ impl Builder<'_> {
         if self.path.is_some() {
             self.state(f, &mut scope)?
         }
+        // The inductive predicate describes *stored* cells at the boundary.
+        // Preconditions, the body and postconditions all see the chosen start.
         let entering = self.invariant_checks(f, &scope, false)?;
+        if let Some(flag) = self.restart {
+            for (key, _, seed, at) in &f.cells {
+                let binding = scope
+                    .0
+                    .iter_mut()
+                    .find(|b| &b.name == key)
+                    .ok_or("lost a restart binding")?;
+                binding.value = self.choose(flag, seed, &binding.value, *at)?;
+            }
+        }
         for x in &f.requires {
             let claim = self.expr(x, &scope, guard)?.scalar()?.boolean()?;
             self.obligation(
@@ -536,6 +550,7 @@ pub(super) fn expand(module: &Module, entry: &Entry) -> Check<Program> {
         produced: Vec::new(),
         literals: BTreeMap::new(),
         path: None,
+        restart: None,
     };
     b.compile(entry)?;
     Ok(b.p)

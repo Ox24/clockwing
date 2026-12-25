@@ -797,6 +797,13 @@ impl<'a> Reader<'a> {
                     self.want("=")?;
                     let stateful = self.eat("step");
                     let e = self.expr(0, 0)?;
+                    // Contextual after a direct step. No existing identifier is reserved.
+                    let restart = if stateful && self.eat("restart") {
+                        self.want("if")?;
+                        Some(Box::new(self.expr(0, 0)?))
+                    } else {
+                        None
+                    };
                     self.want(";")?;
                     if stateful {
                         if writable || d != 0 {
@@ -808,7 +815,7 @@ impl<'a> Reader<'a> {
                         let Node::Call(callee, args) = e.node else {
                             return Err("step expects one direct call".into());
                         };
-                        Action::Step(n, t, callee, args)
+                        Action::Step(n, t, callee, args, restart)
                     } else {
                         Action::Bind(n, writable, t, e)
                     }

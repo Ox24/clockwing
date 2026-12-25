@@ -295,19 +295,23 @@ def dispatch (go : RunBody) (g : Atom) (subject : Data) (env : Scope)
   return (env.zip chosen).map fun (base,v) =>
     if base.writable then {base with value := v.value} else base
 
-abbrev Step := Nat → Nat → List Data → Emit Data
+abbrev Step := Nat → Nat → List Data → Option Atom → Emit Data
 
 def execute (m : Table) (ev : Evaluation) (step : Option Step) (go : RunBody) (g : Atom)
     (allow : Bool) (env : Scope) (cmd : Command) (tail : Commands) : Emit Result := do
   spend
   let run := ev env g
   match cmd with
-  | .step name ty id xs =>
+  | .step name ty id xs restart =>
     let some activate := step | failure
     guard (g == truth)
     let args ← xs.mapM run
     guard ((← need (args.mapM atoms)).flatten.length ≤ 128)
-    let v ← activate name id args
+    let active ← restart.mapM fun x => do
+      let c ← scalar (← run x)
+      bool c
+      return c
+    let v ← activate name id args active
     return (← insert env name v false ty (some v),none)
   | .bind k w ty x => return (← insert env k (← run x) w ty,none)
   | .assign id path op x => return (← assign m run env id path op x,none)

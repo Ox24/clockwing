@@ -157,7 +157,7 @@ enum Update {
 
 enum Action {
     Jump(bool),
-    Step(String, Option<Type>, String, Vec<Expr>),
+    Step(String, Option<Type>, String, Vec<Expr>, Option<Box<Expr>>),
     Bind(String, bool, Option<Type>, Expr),
     Set(String, Vec<Member>, Option<Update>, Expr),
     Check(Expr),

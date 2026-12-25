@@ -107,7 +107,21 @@ def parameter (t a : Atom) : Emit Atom := do
 
 /-- A pure call has no storage capability. Some [] is the entry.
     A named step extends the parent's lexical path exactly once. -/
-abbrev Apply := Nat → List Data → Atom → Option (List Nat) → Emit Data
+abbrev Apply := Nat → List Data → Atom → Option (List Nat) → Option Atom → Emit Data
+
+/-- A restart applies to the whole instance tree. A child's own predicate
+    can request another restart but cannot cancel one from an ancestor. -/
+def restartAt : Option Atom → Option Atom → Emit (Option Atom)
+  | none, flag | flag, none => pure flag
+  | some p, some q => do return some (← binaryOp .or p q)
+
+/-- Check the invariant on the physical store before projecting this
+    activation. Never overwrite an old register or change a sibling. -/
+def onRestart (f : Function) (frame stored : Scope) : Option Atom → Emit Scope
+  | none => pure stored
+  | some c => f.cells.foldlM (fun acc (k,t,v) => do
+      let old ← need (lookup stored k)
+      insert acc k (← choose c v old) true (some t)) frame
 
 -- Keep this continuation separate. Inlining the remainder of the
 -- function in each of the staging and publication cases multiplies
@@ -183,7 +197,7 @@ def context (before : Graph) (f : Function) (g : Atom) (args : List Data)
   return {log with scopeId := owner, active}
 
 def applyFunction (h : Header) (applyEarlier : Apply) (f : Function)
-    (args : List Data) (g : Atom) (path : Option (List Nat)) : Emit Data := do
+    (args : List Data) (g : Atom) (path : Option (List Nat)) (restart : Option Atom) : Emit Data := do
   let m := f.declared
   let before ← get
   let root := path == some []
@@ -198,11 +212,13 @@ def applyFunction (h : Header) (applyEarlier : Apply) (f : Function)
     guard (conforms ty v)
     insert acc k (← zipData parameter 8 ty v) false (some ty)) fixed
   let scope ← initCells h (path.getD []) f frame
-  let call : Invoke := fun id xs on => applyEarlier id xs on none
-  let step : Option Step := if f.shared then none else path.map fun here => fun name id xs =>
-    applyEarlier id xs truth (some (here ++ [name]))
+  let call : Invoke := fun id xs on => applyEarlier id xs on none none
+  let step : Option Step := if f.shared then none else path.map fun here => fun name id xs flag => do
+    let active ← restartAt restart flag
+    applyEarlier id xs truth (some (here ++ [name])) active
   let ev : Evaluation := fun env => eval m call env 64
   let entering ← invariantChecks f scope false
+  let scope ← onRestart f frame scope restart
   for x in f.pre do
     let c ← scalar (← ev scope g x)
     obligation (if root then .require else .check) g c
@@ -212,17 +228,17 @@ def applyFunction (h : Header) (applyEarlier : Apply) (f : Function)
   publishCall ev f g path entering before vars scope v
 
 def invoke (h : Header) : Nat → List Function → Apply
-  | 0 => fun _ _ _ _ _ => failure
-  | n+1 => fun fs id args g path => do
+  | 0 => fun _ _ _ _ _ _ => failure
+  | n+1 => fun fs id args g path restart => do
     let (f,earlier) ← need (resolve id fs)
-    applyFunction h (invoke h n earlier) f args g path
+    applyFunction h (invoke h n earlier) f args g path restart
 
 def run (doc : Module) (h : Header) (fallback : Data) : Emit Unit := do
   let (f,fs) ← need (resolve h.name doc.functions)
   guard (conforms f.out fallback)
   let args ← f.args.mapM fun (_,ty) => zipData input 8 ty ty
   let _ ← zipData output 8 f.out fallback
-  let _ ← applyFunction h (invoke h 11 fs) f args truth (some [])
+  let _ ← applyFunction h (invoke h 11 fs) f args truth (some []) none
   let state ← get
   guard (state.outIndex == state.outputs.length && state.nextIndex == state.cells.length)
 

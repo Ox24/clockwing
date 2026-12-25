@@ -16,7 +16,7 @@ inductive Update where
 
 inductive Command where
   | jump (stop : Bool)
-  | step (alias : Nat) (ty : Option Data) (callee : Nat) (args : List Term)
+  | step (alias : Nat) (ty : Option Data) (callee : Nat) (args : List Term) (restart : Option Term)
   | bind (n : Nat) (writable : Bool) (ty : Option Data) (x : Term)
   | assign (n : Nat) (path : List Part) (op : Option Update) (x : Term)
   | test (x : Term)
@@ -140,8 +140,13 @@ def command (m : Table) (parse : BlockReader) (t : Tree) (xs : Seq) : Option (Co
     if let tag :: args := ts then
       if same (kw "step") tag then
         guard (same (kw "let") t)
-        let (.invoke id params,ys) ← rhs m args | none
-        return (.step (← localName m k) ty id params,ys)
+        let (.invoke id params,rest) ← expr m args | none
+        let alias ← localName m k
+        if let r::i::tail := rest then
+          if same (kw "restart") r && same (kw "if") i then
+            let (condition,ys) ← rhs m tail
+            return (.step alias ty id params (some condition),ys)
+        return (.step alias ty id params none,← semicolon rest)
     let (e,ys) ← rhs m ts
     return (.bind (← localName m k) (same (kw "var") t) ty e,ys)
   let id ← name t

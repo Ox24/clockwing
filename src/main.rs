@@ -176,6 +176,12 @@ fn run(a: &[String]) -> Check<String> {
     if a[0] == "verify" && a.get(2).is_some_and(|s| s == "--with") {
         return group_cli::run(&a[1..]);
     }
+    if a[0] == "verify"
+        && a.get(2)
+            .is_some_and(|s| matches!(s.as_str(), "--plan" | "--fresh"))
+    {
+        return Err("group verification needs a second document — use 'verify FILE --with FILE' before --plan or --fresh".into());
+    }
     if a[0] == "new" {
         if a.len() != 2 {
             return Err(HELP.into());

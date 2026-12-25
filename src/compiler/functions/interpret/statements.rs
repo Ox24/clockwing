@@ -55,9 +55,16 @@ impl Run<'_, '_> {
                 )?;
                 env.push(n, v);
             }
-            Step(alias, _, callee, args) => {
+            Step(alias, _, callee, args, restart) => {
                 let values = self.arguments(args, env)?;
-                let v = self.call(callee, values, Some(alias))?;
+                let inherited = self.restart;
+                if let Some(x) = restart {
+                    let active = self.expression(x, env)?.truth()?;
+                    self.restart = inherited || active;
+                }
+                let result = self.call(callee, values, Some(alias));
+                self.restart = inherited;
+                let v = result?;
                 self.event(line, "step", format_args!("{alias} = {v}"))?;
                 checks.push(&format!("result.{alias}"), v.clone());
                 env.push(alias, v);
