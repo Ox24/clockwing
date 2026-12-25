@@ -56,6 +56,53 @@ impl Program {
             .rfind(|call| call.slots.contains(&slot))
     }
 
+    /// Every requested register has a retained definition, including
+    /// programs that do not opt into sharing.
+    pub fn slot_map(&self) -> Vec<usize> {
+        if self.occurrences.is_empty() {
+            return (0..self.code.len()).collect();
+        }
+        self.occurrences
+            .iter()
+            .map(|op| usize::from(op.slot))
+            .collect()
+    }
+
+    /// The kernel proof checks the first two columns against the independent
+    /// source expansion. Source positions and call names aid navigation.
+    pub fn slots(&self) -> String {
+        let mut s = String::from("request\tslot\tfirst\tsource\tcall\tfunction\tinstruction\n");
+        let mut first = vec![None; self.code.len()];
+        for (request, slot) in self.slot_map().into_iter().enumerate() {
+            let at = *first[slot].get_or_insert(request);
+            let op = self.occurrences.get(request);
+            let line = op.map_or(self.lines[slot], |o| o.line);
+            let (name, site) = op
+                .and_then(|o| self.functions.get(o.call))
+                .map_or((self.name.as_str(), line), |call| {
+                    (call.name.as_str(), call.line)
+                });
+            let instruction = self.code[slot];
+            writeln!(
+                s,
+                "{request}\t{slot}\t{at}\t{line}\t{site}\t{name}\t{instruction:?}"
+            )
+            .unwrap();
+        }
+        s
+    }
+
+    pub(crate) fn sharing_report(&self) -> Option<String> {
+        (self.reused > 0).then(|| {
+            format!(
+                "shared values · {} requested · {} reused · {} retained operations",
+                self.code.len() + self.reused,
+                self.reused,
+                self.code.len()
+            )
+        })
+    }
+
     /// The intermediate representation with source and storage locations.
     pub fn listing(&self) -> String {
         let mut s = String::new();
@@ -67,6 +114,9 @@ impl Program {
             )
             .unwrap();
             writeln!(s, "Reused literal loads · {}", self.shared_literals).unwrap();
+            if let Some(detail) = self.sharing_report() {
+                writeln!(s, "{detail}").unwrap();
+            }
             for c in &self.functions {
                 let cap = c.budget.map_or(String::new(), |n| format!(" / {n}"));
                 writeln!(

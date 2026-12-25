@@ -216,6 +216,9 @@ pub(crate) fn prelude(s: &mut String, full: bool) {
             include_str!("../../proofs/Library.lean"),
             include_str!("../../proofs/Invariants.lean"),
             include_str!("../../proofs/Clockwing/GuestState.lean"),
+            include_str!("../../proofs/Failures.lean"),
+            include_str!("../../proofs/Sharing.lean"),
+            include_str!("../../proofs/Clockwing/GuestSharing.lean"),
         ] {
             library(s, proof);
         }
@@ -275,10 +278,22 @@ theorem from_source : Delivered source profile Delivery.published ⟨{},{},{}⟩
 theorem invariants : ClockwingState.Guest.Protected source profile Delivery.published :=
   ClockwingState.Guest.protected_file expansion configuration rfl Delivery.verified
     Delivery.artifact (by decide +kernel)
+theorem sharing : ClockwingSharing.Guest.Preserved source profile Delivery.published ⟨{},{},{}⟩ :=
+  ClockwingSharing.Guest.preserved expansion (by decide +kernel) from_source
+theorem slots : (ClockwingSharing.entry source).map Functions.Expansion.numbers =
+    some {:?} := by decide +kernel
+#print axioms slots
+#print axioms sharing
 #print axioms from_source
 #print axioms invariants
 end Origin",
-        b.reachable_begin, b.finish, b.paired
+        b.reachable_begin,
+        b.finish,
+        b.paired,
+        b.reachable_begin,
+        b.finish,
+        b.paired,
+        p.slot_map()
     )
     .unwrap();
     Ok(s)

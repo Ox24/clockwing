@@ -169,7 +169,8 @@ elab "#clockwing_contract" : command => do
 elab "#clockwing_library" : command => do
   let raw ← file "CW_SOURCE" 65536
   let some (doc, _) := ClockwingFront.Functions.document raw | throwError "cannot parse function library"
-  let some images := ClockwingFront.Functions.units raw | throwError "cannot read function library"
+  let some plans := ClockwingFront.Functions.expandedUnits raw | throwError "cannot read function library"
+  let images := plans.map ClockwingFront.Functions.Expansion.program
   unless 1 ≤ images.length && images.length ≤ 128 do throwError "expected 1 to 128 units"
   let [n] ← numbers "CW_ARG_COUNT" [0] | throwError "expected sample count"
   unless 0 ≤ n && n ≤ 128 do throwError "expected at most one sample per definition"
@@ -182,7 +183,8 @@ elab "#clockwing_library" : command => do
     if keys.contains k then throwError "duplicate sample"
     keys := keys ++ [k]
   let mut examples := []
-  for i in images do
+  for p in plans do
+    let i := p.program
     let defaults := i.inputs.map (fun x => min x.high (max x.low 0))
     let k := i.header.name
     let mut args := defaults
@@ -194,9 +196,13 @@ elab "#clockwing_library" : command => do
       | none => ""
       | some depth => s!" history {depth}"
     let inv := if i.invariants.isEmpty then "" else s!" invariants {i.invariants.length}"
-    logInfo m!"Unit {i.header.name} {i.code.length} {i.states.length}{history}{inv}."
+    let count := p.original.length - i.code.length
+    let share := if count = 0 then "" else
+      s!" reused {count} slots {String.intercalate "," (p.numbers.map toString)}"
+    logInfo m!"Unit {i.header.name} {i.code.length} {i.states.length}{history}{inv}{share}."
   literal "source" raw
   literal "images" images
+  literal "assignments" (plans.map ClockwingFront.Functions.Expansion.numbers)
   literal "listings" (images.map ClockwingFront.Image.code)
   literal "examples" examples.reverse
   logInfo m!"Read {raw.length} source bytes and {images.length} units."

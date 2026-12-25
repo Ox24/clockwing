@@ -44,7 +44,7 @@ const HELP: &str = concat!(
   clockwing run TASK HOST TRACE
   clockwing bus TASK HOST CAPTURE.bus
   clockwing domain TASK HOST LAYOUT [--rust | --lean | --verify | --replay LOG | --audit LOG]
-  clockwing ir TASK
+  clockwing ir TASK [--slots]
   clockwing smt TASK > obligations.smt2
   clockwing vc TASK > Scan.lean
   clockwing lean TASK HOST > Instance.lean
@@ -393,6 +393,7 @@ fn run(a: &[String]) -> Check<String> {
             ))
         }
         ("ir", 2) => Ok(p.listing()),
+        ("ir", 3) if a[2] == "--slots" => Ok(p.slots()),
         ("run", 4) => replay(&p, &host()?, &read(&a[3])?),
         ("bus", 4) => clockwing_lang::bus(&p, &host()?, &read(&a[3])?),
         ("audit", 4) => clockwing_lang::audit(&p, &host()?, &read(&a[3])?),

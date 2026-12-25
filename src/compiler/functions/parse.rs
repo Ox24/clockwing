@@ -537,7 +537,11 @@ impl<'a> Reader<'a> {
                 "module" => self.library()?,
                 "import" => self.import_function()?,
                 "export" => return Err("'export fn' is only valid inside a module".into()),
-                "fn" => self.definition(line, None)?,
+                "fn" => self.definition(line, None, false)?,
+                "shared" => {
+                    self.want("fn")?;
+                    self.definition(line, None, true)?;
+                }
                 "entry" => {
                     let base = self.name()?;
                     let name = self.target(base)?;
@@ -611,12 +615,12 @@ impl<'a> Reader<'a> {
         }
         Ok(format!("{base}[{size}]"))
     }
-    fn definition(&mut self, line: usize, owner: Option<&str>) -> Check<()> {
+    fn definition(&mut self, line: usize, owner: Option<&str>, shared: bool) -> Check<()> {
         let local = self.decl()?;
         let base = owner.map_or_else(|| local.clone(), |m| format!("{m}.{local}"));
         if !self.eat("[") {
             self.capacity(1)?;
-            let f = self.function(line, base, None)?;
+            let f = self.function(line, base, None, shared)?;
             self.module.functions.push(f);
             return Ok(());
         }
@@ -645,7 +649,7 @@ impl<'a> Reader<'a> {
                 .insert(key.clone(), Data::int(n as i32));
             let name = format!("{base}[{n}]");
             let f = self
-                .function(line, name, Some((key.clone(), n)))
+                .function(line, name, Some((key.clone(), n)), shared)
                 .map_err(|why| self.locate(format!("{base}[{n}] — {why}")))?;
             self.module.constants.remove(&key);
             if end.is_some_and(|at| at != self.index) {
@@ -668,6 +672,7 @@ impl<'a> Reader<'a> {
         line: usize,
         name: String,
         size: Option<(String, u32)>,
+        shared: bool,
     ) -> Check<Function> {
         self.want("(")?;
         let params = self.typed_names(")")?;
@@ -734,8 +739,12 @@ impl<'a> Reader<'a> {
             invariants.push(self.braced(0)?);
         }
         let code = self.statements(0)?;
+        if shared && !cells.is_empty() {
+            return Err(format!("line {line} — a shared function cannot own state"));
+        }
         Ok(Function {
             name,
+            shared,
             size,
             params,
             output,

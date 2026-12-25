@@ -310,6 +310,9 @@ fn execute(mode: u32, source: &[u8], metrics: &mut Vec<i64>) -> Check<String> {
     if mode == 3 {
         return Ok(vc(&p));
     }
+    if mode == 60 {
+        return Ok(p.slots());
+    }
     if mode == 4 {
         return Ok(p.listing());
     }

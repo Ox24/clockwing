@@ -135,6 +135,8 @@ pub(crate) fn build(p: &Program, embed: bool) -> String {
             }
         }
         "  first
+  | apply ClockwingBounds.automatic <;> decide +kernel
+  | unfold program; clockwing_remaining
   | apply ClockwingBounds.safe
     · decide +kernel
     · first

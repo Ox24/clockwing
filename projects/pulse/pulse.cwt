@@ -1,0 +1,9 @@
+test samples {
+    expect energy([3, 0, 0, 0], [4, 0, 0, 0]) == 25;
+    expect peak([-128; 4], [-128; 4]) == 32768;
+    expect detect([0; 4], [0; 4]) == Pulse { energy: 0, peak: 0, burst: false };
+    expect detect([0; 4], [3, 0, 4, 0]) == Pulse { energy: 25, peak: 16, burst: true };
+    expect detect([-128; 4], [-128; 4]) == Pulse { energy: 131072, peak: 32768, burst: false };
+    expect detect([3, -3, 0, 0], [4, -4, 0, 0]) == Pulse { energy: 50, peak: 25, burst: false };
+    expect detect([127, -128, 0, 0], [0; 4]) == Pulse { energy: 32513, peak: 16384, burst: true };
+}

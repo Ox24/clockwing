@@ -130,7 +130,7 @@ fn constant() -> u8 { return 7; }
     def test_incomplete_or_unexpected_output_is_rejected(self):
         word = 128+ord("a")
         log = f"Unit {word} 3 2.\nRead 43 source bytes and 1 units.\n"
-        for key in ["parsed","nonempty","prepared","listed","safe","verified","retained","invariants"]:
+        for key in ["parsed","nonempty","prepared","listed","safe","verified","retained","invariants","sharing","slots"]:
             log += f"'ReviewLibrary.{key}' depends on axioms: [propext, Quot.sound]\n"
         self.assertEqual(reader.evidence(log,43,False),[dict(name="a",operations=3,cells=2)])
         for size in (0, 1, 16):
@@ -138,7 +138,15 @@ fn constant() -> u8 { return 7; }
             self.assertEqual(reader.evidence(history,43,False)[0]["history"], size)
         both = log.replace("3 2.", "12 2 history 1 invariants 2.")
         self.assertEqual(reader.evidence(both,43,False),[dict(name="a",operations=12,cells=2,history=1,invariants=2)])
-        for bad in (both.replace("invariants 2.", "invariants 0."), both.replace("12 2", "12 0"),
+        slots = ",".join(map(str,range(12))) + ",3"*1012
+        shared = both.replace("invariants 2.", f"invariants 2 reused 1012 slots {slots}.")
+        self.assertEqual(reader.evidence(shared,43,False)[0]["reused"],1012)
+        for bad in (shared.replace("1012 slots", "1013 slots"), shared.replace("1012 slots", "0 slots"),
+                    shared.replace("1012 slots","1011 slots"), shared.replace("0,1,2","0,2,1"),
+                    shared.replace("0,1,2","00,1,2"),shared.replace(",10,11,",",10,10,"),
+                    shared.replace("1,2,3","1,2,256"),shared.split("'ReviewLibrary.slots'")[0],
+                    shared.split("'ReviewLibrary.sharing'")[0],
+                    both.replace("invariants 2.", "invariants 0."), both.replace("12 2", "12 0"),
                     both.replace("12 2", "8 2"), both.split("'ReviewLibrary.invariants'")[0],
                     log.replace("3 2.", "3 2 history 17."), log.replace("3 2.", "3 2 history -1."),
                     log.replace("3 2.", "3 2 history 00."), log+log, log.split("'ReviewLibrary.retained'")[0], log.replace("propext","sorryAx"), log.replace("prepared","verified"),

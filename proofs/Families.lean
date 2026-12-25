@@ -54,7 +54,7 @@ private theorem mapTotal {α β : Type} {f : α → Option β} {xs : List α} {y
       exact ⟨v,List.mem_cons_of_mem _ hv,eq⟩
 
 private theorem named {m : Table} {id : Nat} {xs rest : Seq} {f : Function}
-    (h : function m id xs = some (f,rest)) : f.id = id := by
+    {share : Bool} (h : function m id xs share = some (f,rest)) : f.id = id := by
   simp only [function,bindSome,guardSome] at h
   split at h <;> try contradiction
   simp only [bindSome,guardSome] at h
@@ -69,7 +69,7 @@ private def Complete (doc : Module) : Prop :=
     ∀ n, lo ≤ n → n ≤ hi → ∃ f ∈ doc.functions, f.id = memberKey id n
 
 private theorem added {doc next : Module} {id : Nat} {spec items tail : Seq}
-    (old : Complete doc) (h : expand doc id spec items = some (next,tail)) :
+    {share : Bool} (old : Complete doc) (h : expand doc id spec items share = some (next,tail)) :
     Complete next := by
   simp only [expand,bindSome,guardSome] at h
   split at h <;> try contradiction
@@ -98,7 +98,7 @@ private theorem keep {doc next : Module} {tag : Tree} {id : Nat} {xs ts : Seq}
   obtain ⟨_,_,h⟩ := h
   split at h
   · split at h
-    · apply added (doc := {doc with names := id::doc.names}) (id := id) old
+    · apply added (doc := {doc with names := id::doc.names}) (id := id) (share := same (kw "shared") tag) old
       exact h
     · simp only [bindSome,guardSome] at h
       obtain ⟨_,_,_,_,h⟩ := h
@@ -129,7 +129,7 @@ private theorem defineKeeps {doc next : Module} {owner id : Nat} {xs ts : Seq}
   simp only [Interfaces.define,bindSome,guardSome] at h
   split at h <;> try contradiction
   simp only [bindSome,guardSome] at h
-  obtain ⟨_,_,localId,_,_,_,⟨m,rest⟩,built,e⟩ := h
+  obtain ⟨_,_,⟨localId,_⟩,_,_,_,⟨m,rest⟩,built,e⟩ := h
   cases e
   exact keep (doc := {doc with names := localId::doc.names}) (next := m) old built
 
@@ -188,7 +188,7 @@ private theorem preserved {doc result : Module} {n : Nat} {xs : Seq} {entry : Op
     | [_] => change none = some (result,entry) at h; contradiction
     | t :: k :: ts =>
       rw [declarations,bindSome] at h
-      obtain ⟨id,_,h⟩ := h
+      obtain ⟨⟨id,_⟩,_,h⟩ := h
       simp only [pure_bind] at h
       split at h
       · split at h <;> simp only [bindSome] at h <;>
@@ -210,19 +210,14 @@ theorem declared {src : List Nat} {doc : Module} {entry : Option (Header × Data
 
 private theorem built {doc : Module} {h : Header} {v : Data} {i : Image}
     (ok : elaborate doc h v = some i) : i.header.name = h.name := by
-  rw [elaborate,bindSome] at ok
-  obtain ⟨⟨_,_⟩,_,ok⟩ := ok
-  dsimp only at ok
-  split at ok
-  · cases ok; rfl
-  · contradiction
+  rw [(elaborated ok).1]
 
 private theorem checked {src : List Nat} {doc : Module} {entry : Option (Header × Data)}
     (read : document src = some (doc,entry)) (cert : Checked src)
     {f : Function} (member : f ∈ doc.functions) :
     ∃ i : Image, i.header.name = f.id ∧ Sound i := by
   obtain ⟨images,h,_,good⟩ := cert
-  rw [units,bindSome] at h
+  rw [units,readUnitsWith,bindSome] at h
   obtain ⟨docAndEntry,parsed,h⟩ := h
   rw [read] at parsed
   cases parsed

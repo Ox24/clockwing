@@ -242,10 +242,10 @@ inductive ExportPath (owner target : Nat) : Module → Seq → Prop where
       (mark : same (kw "module") tag = true) (fromName : name k = some owner)
       (inside : DeclaredExport owner target doc items) :
       ExportPath owner target doc (tag :: k :: .body items :: tail)
-  | later {doc tag k id xs nextDoc rest}
+  | later {doc tag k id xs items nextDoc rest}
       (ordinary : ¬same (kw "entry") tag = true)
-      (fromName : name k = some id)
-      (read : item doc tag id xs = some (nextDoc,rest))
+      (fromName : declarationName tag k xs = some (id,items))
+      (read : item doc tag id items = some (nextDoc,rest))
       (following : ExportPath owner target nextDoc rest) :
       ExportPath owner target doc (tag :: k :: xs)
 
@@ -275,13 +275,16 @@ private theorem ordinaryKeeps {doc out : Module} {id : Nat} {tag : Tree} {xs ts 
       | split at read
 
 private theorem fromItem {doc out : Module} {id owner target : Nat} {tag k : Tree}
-    {xs ts : Seq} {members : List Nat} (fromName : name k = some id)
+    {xs ts raw : Seq} {members : List Nat} (fromName : declarationName tag k raw = some (id,xs))
     (read : item doc tag id xs = some (out,ts))
     (lookup : out.interfaces.lookup owner = some members) (mem : target ∈ members) :
-    ExportPath owner target doc (tag::k::xs) ∨ doc.interfaces.lookup owner = some members := by
+    ExportPath owner target doc (tag::k::raw) ∨ doc.interfaces.lookup owner = some members := by
   unfold item at read
   split at read
   next mark =>
+    simp only [declarationName,mark,if_true,bindSome] at fromName
+    obtain ⟨_,fromName,e⟩ := fromName
+    cases e
     by_cases sameName : owner = id
     · subst id
       obtain ⟨items,rfl,inside⟩ := published read lookup mem
@@ -322,7 +325,7 @@ private theorem walk {doc out : Module} {owner target n : Nat} {xs : Seq}
     | [_] => change none = some (out,entry) at read; contradiction
     | t :: k :: ts =>
       rw [declarations,bindSome] at read
-      obtain ⟨id,fromName,read⟩ := read
+      obtain ⟨⟨id,_⟩,fromName,read⟩ := read
       simp only [pure_bind] at read
       split at read
       · split at read <;> simp only [bindSome] at read <;>

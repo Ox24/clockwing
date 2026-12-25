@@ -109,6 +109,8 @@ impl Bundle<'_> {
             for name in [
                 format!("Job{i}.Origin.from_source"),
                 format!("Job{i}.Origin.invariants"),
+                format!("Job{i}.Origin.sharing"),
+                format!("Job{i}.Origin.slots"),
                 format!("Deployment.ready{i}"),
             ] {
                 if !names.contains(name.as_str()) {

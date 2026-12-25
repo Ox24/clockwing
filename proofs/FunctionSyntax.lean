@@ -44,6 +44,7 @@ structure Function where
   /-- Immutable declaration environment. Later declarations cannot change a body. -/
   declared : Table
   dimension : Option (Nat × Nat) := none
+  shared : Bool := false
 
 structure Module where
   table : Table := {}
@@ -177,7 +178,7 @@ def conditions (m : Table) (tag : Token) (rev : List Term) : Seq → Option (Lis
     conditions m tag ((← closed (expr m) xs)::rev) rest
   | ts => some (rev.reverse,ts)
 
-def function (m : Table) (id : Nat) (xs : Seq) : Option (Function × Seq) := do
+def function (m : Table) (id : Nat) (xs : Seq) (share : Bool) : Option (Function × Seq) := do
   let .par args :: arrow :: ys := xs | none
   guard (same (sym "->") arrow)
   let params ← typed m args
@@ -204,19 +205,20 @@ def function (m : Table) (id : Nat) (xs : Seq) : Option (Function × Seq) := do
   let (cells,afterCells) ← stateRows m (items.length+1) [] items
   let (invariants,actions) ← conditions m (kw "invariant") [] afterCells
   guard (invariants.isEmpty || !cells.isEmpty)
-  return (⟨id,params,out,cap,history,pre,post,cells,invariants,← body m 17 actions,m,none⟩,rest)
+  guard (!share || cells.isEmpty)
+  return (⟨id,params,out,cap,history,pre,post,cells,invariants,← body m 17 actions,m,none,share⟩,rest)
 
 namespace Family
 
-def member (m : Table) (id k : Nat) (items : Seq) (n : Nat) : Option (Function × Seq) := do
+def member (m : Table) (id k : Nat) (items : Seq) (share : Bool) (n : Nat) : Option (Function × Seq) := do
   let localTable := {m with consts := (k,.one (lit n))::m.consts}
-  let (f,tail) ← function localTable (memberKey id n) items
+  let (f,tail) ← function localTable (memberKey id n) items share
   return ({f with dimension := some (k,n)},tail)
 
 /-- Parse the signature, contracts, initializers and code at every
     declared size. Preserve declaration order in the resulting module,
     whose lookup list has the most recent function at the front. -/
-def expand (doc : Module) (id : Nat) (spec items : Seq) : Option (Module × Seq) := do
+def expand (doc : Module) (id : Nat) (spec items : Seq) (share : Bool) : Option (Module × Seq) := do
   let param::sep::bounds := spec | none
   let k ← name param
   guard (!doc.names.contains k && same (kw "in") sep)
@@ -227,7 +229,7 @@ def expand (doc : Module) (id : Nat) (spec items : Seq) : Option (Module × Seq)
   guard (1 ≤ lo && lo ≤ hi && hi ≤ 128 && hi - lo < 32)
   let ns := sizes lo hi
   guard (ns.length + doc.functions.length ≤ 128)
-  let rows ← ns.mapM (member m id k items)
+  let rows ← ns.mapM (member m id k items share)
   let (_,tail) :: _ := rows | none
   guard (rows.all fun p => p.2.length == tail.length)
   let table := {m with families := (id,lo,hi) :: m.families}
@@ -257,15 +259,25 @@ def activation (m : Table) (id : Nat) (xs : Seq) : Option (Header × Data) := do
   let [] ← semicolon r | none
   return (⟨id,sep,deadline,age,none,policy⟩,v)
 
+/-- Only a declaration prefix can make 'shared' a modifier. Reading
+    ordinary names still allows a function or parameter named shared. -/
+def declarationName (tag k : Tree) (xs : Seq) : Option (Nat × Seq) := do
+  if same (kw "module") tag then return (← name k,xs)
+  if same (kw "shared") tag then
+    guard (same (kw "fn") k)
+    let id :: rest := xs | none
+    return (← name id,rest)
+  return (← name k,xs)
+
 def moduleItem (doc : Module) (tag : Tree) (id : Nat) (xs : Seq) : Option (Module × Seq) := do
   guard (!doc.names.contains id)
   let next := {doc with names := id::doc.names}
   let m := doc.table
-  if same (kw "fn") tag then
+  if same (kw "fn") tag || same (kw "shared") tag then
     if let .arr spec :: items := xs then
-      return ← Family.expand next id spec items
+      return ← Family.expand next id spec items (same (kw "shared") tag)
     guard (doc.functions.length < 128)
-    let (f,tail) ← function m id xs
+    let (f,tail) ← function m id xs (same (kw "shared") tag)
     return ({next with functions := f :: doc.functions},tail)
   if same (kw "type") tag then
     let eq :: ys := xs | none
@@ -329,8 +341,8 @@ def addImport (doc : Module) (owner : Nat) (xs : Seq) : Option (Module × Seq) :
     the complete declaration. A user cannot define recursive calls. -/
 def define (doc : Module) (owner : Nat) (xs : Seq) : Option (Module × Nat × Seq) := do
   let tag :: k :: items := xs | none
-  guard (same (kw "fn") tag)
-  let localId ← name k
+  guard (same (kw "fn") tag || same (kw "shared") tag)
+  let (localId,items) ← declarationName tag k items
   guard (!doc.names.contains localId)
   let full := qualify owner localId
   let named := {doc with names := localId::doc.names}
@@ -386,7 +398,7 @@ def declarations : Nat → Module → Seq → Option (Module × Option (Header �
   | _, doc, [] => if doc.functions.isEmpty then none else some (doc,none)
   | 0, _, _ => none
   | n+1, doc, t :: k :: xs => do
-    let id ← name k
+    let (id,xs) ← declarationName t k xs
     if same (kw "entry") t then
       let id := doc.table.callee id
       let (target,rest) ← match xs with

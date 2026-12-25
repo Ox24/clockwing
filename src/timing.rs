@@ -185,6 +185,10 @@ impl Report {
     pub fn display(&self, p: &Program, h: &Profile) -> String {
         let mut s=format!("{} · {}\n{} instructions · {} B workspace / {} B\n{} us work + {} us jitter = {} us / {} us deadline\n{} us local slack · {} us freshness limit\n",
             p.name,if self.errors.is_empty(){"ADMITTED under assumptions"}else{"REJECTED"},p.code.len(),WORKSPACE,h.memory,self.cost,h.jitter,self.response,p.deadline,p.deadline as i64-self.response,p.fresh);
+        if let Some(detail) = p.sharing_report() {
+            s.push_str(&detail);
+            s.push('\n');
+        }
         if let Some(limit) = p.clock() {
             s.push_str(&format!(
                 "Snapshot clock · {} us jitter limit · consecutive jobs · {} of 16 state cells\n",

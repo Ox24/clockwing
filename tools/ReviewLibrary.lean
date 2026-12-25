@@ -4,6 +4,7 @@ import ReviewInput
 import LibraryReview
 import Retention
 import Invariants
+import Sharing
 import Intervals
 set_option autoImplicit false
 set_option maxHeartbeats 32000000
@@ -24,6 +25,8 @@ theorem safe : AllSafe listings := by
   all_goals
     intro ports state
     first
+    | apply ClockwingBounds.automatic <;> decide +kernel
+    | clockwing_remaining
     | apply ClockwingBounds.safe
       · decide +kernel
       · first
@@ -46,6 +49,14 @@ theorem retained : ClockwingHorizon.Certified source := ClockwingHorizon.certifi
 theorem invariants : ClockwingState.Certified source :=
   ClockwingState.certified parsed (by decide +kernel) verified
 
+theorem sharing : ClockwingSharing.Certified source :=
+  ClockwingSharing.certified parsed (by decide +kernel) verified
+
+theorem slots : (Functions.expandedUnits source).map (fun ps => ps.map Functions.Expansion.numbers) =
+    some assignments := by decide +kernel
+
+#print axioms slots
+#print axioms sharing
 #print axioms parsed
 #print axioms nonempty
 #print axioms prepared

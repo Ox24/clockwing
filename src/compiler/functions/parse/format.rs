@@ -313,13 +313,17 @@ impl Writer {
             if top && head.is_empty() {
                 if i > 0
                     && !note
-                    && (matches!(w, "fn" | "test" | "entry" | "export" | "module")
+                    && (matches!(w, "fn" | "test" | "entry" | "export" | "shared" | "module")
                         || last_block
                         || (last_import && w != "import"))
                 {
                     self.line(2);
                 }
-                head = if w == "export" { "fn" } else { w };
+                head = if matches!(w, "export" | "shared") {
+                    "fn"
+                } else {
+                    w
+                };
                 contract = false;
             }
             if body && last_block && w != "else" {
@@ -458,7 +462,15 @@ pub fn format_source(source: &str) -> Check<String> {
     }) {
         if !matches!(
             first,
-            "fn" | "type" | "const" | "struct" | "enum" | "entry" | "test" | "module" | "import"
+            "fn" | "shared"
+                | "type"
+                | "const"
+                | "struct"
+                | "enum"
+                | "entry"
+                | "test"
+                | "module"
+                | "import"
         ) {
             return Err("expected a structured .cw unit or a .cwt test file".into());
         }

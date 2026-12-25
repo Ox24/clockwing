@@ -6,13 +6,17 @@ set_option autoImplicit false
 namespace ClockwingFront.Functions
 open ClockwingIR ClockwingContract ClockwingLower.Logic
 
-def units (source : List Nat) : Option (List Image) := do
+def readUnitsWith {α : Type} (make : Module → Header → Data → Option α)
+    (source : List Nat) : Option (List α) := do
   let (doc,entry) ← document source
   if let some (h,_) := entry then guard ((resolve h.name doc.functions).isSome)
   doc.functions.reverse.mapM fun f => do
     if let some (h,v) := entry then
-      if f.id == h.name then return ← elaborate doc h v
-    elaborate doc ⟨f.id,0,0,0,none,.call⟩ (← defaultData 8 f.out)
+      if f.id == h.name then return ← make doc h v
+    make doc ⟨f.id,0,0,0,none,.call⟩ (← defaultData 8 f.out)
+
+def expandedUnits := readUnitsWith expandBoth
+def units := readUnitsWith elaborate
 
 def Sound (i : Image) : Prop :=
   Separate i ∧ validLayout i.inputs i.outputs i.states i.code = true ∧

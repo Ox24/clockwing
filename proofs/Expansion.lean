@@ -99,7 +99,74 @@ deriving DecidableEq
 abbrev TagTest := Nat × Int
 abbrev Payloads := List (Nat × List TagTest)
 
+namespace Reuse
+
+-- Each abstract operand denotes an earlier occurrence. Its physical
+-- location can coincide with that of another occurrence.
+def arguments : Instr → List Nat
+  | .inv j | .require j | .check j | .ensure j | .next _ j _ _ | .write _ j _ _ _ _ => [j]
+  | .binary _ x y => [x,y]
+  | .select c x y => [c,x,y]
+  | _ => []
+
+def rename (r : Nat → Nat) : Instr → Instr
+  | .inv i => .inv (r i)
+  | .binary b i j => .binary b (r i) (r j)
+  | .select c i j => .select (r c) (r i) (r j)
+  | .next k i lo hi => .next k (r i) lo hi
+  | .write k i lo hi t s => .write k (r i) lo hi t s
+  | .require i => .require (r i)
+  | .check i => .check (r i)
+  | .ensure i => .ensure (r i)
+  | op => op
+
+def pureOp : Instr → Bool
+  | .literal _ | .inv _ | .binary .. | .select .. => true
+  | _ => false
+
+/-- Abstract occurrence numbers map into the list of retained slots.
+    The two lists have the most recent definition at the head. -/
+def index (n : Nat) (mapping : List Nat) (i : Nat) : Nat :=
+  mapping.getD (n-1-i) 0
+
+def earlier (n : Nat) (op : Instr) : Bool :=
+  (arguments op).all (· < n)
+
+structure Key where
+  owner : Nat
+  function : Nat
+  -- Guard followed by the flattened argument vector. The flag distinguishes
+  -- registers and literals even when their numeric spellings coincide.
+  values : List (Bool × Int)
+deriving DecidableEq
+
+structure Log where
+  enabled : Bool := false
+  instructions : List Instr := []
+  slots : List Nat := []
+  count : Nat := 0
+  scopeId : Nat := 0
+  active : Option Key := none
+  table : List (Instr × Key × Nat) := []
+
+def lookup (log : Log) (op : Instr) : Option Nat := do
+  let key ← log.active
+  guard (pureOp op)
+  let (_,_,j) ← log.table.find? fun p => p.1 == op && p.2.1 == key
+  return j
+
+def record (log : Log) (op lowered : Instr) (j : Nat) (fresh : Bool) : Log :=
+  let cache := match log.active with
+    | some k => if fresh && pureOp op then (lowered,k,j) :: log.table else log.table
+    | none => log.table
+  {log with
+    instructions := op :: log.instructions, slots := j :: log.slots
+    count := log.count+1, table := cache}
+
+end Reuse
+
 structure Graph where
+  reuse : Reuse.Log := {}
   payloads : Payloads := []
   ops : List Instr := []
   size : Nat := 0
@@ -124,9 +191,21 @@ def need {α : Type} : Option α → Emit α
 
 def push (op : Instr) : Emit Nat := do
   let g ← get
-  guard (g.size < 256)
-  set { g with ops := op::g.ops, size := g.size+1 }
-  return g.size
+  let log := g.reuse
+  if !log.enabled then
+    guard (g.size < 256)
+    set { g with ops := op::g.ops, size := g.size+1 }
+    return g.size
+  guard (log.count < 1024 && Reuse.earlier log.count op)
+  let lowered := Reuse.rename (Reuse.index log.count log.slots) op
+  if let some j := Reuse.lookup log lowered then
+    set {g with reuse := Reuse.record log op lowered j false}
+  else
+    guard (g.size < 256)
+    set {g with
+      reuse := Reuse.record log op lowered g.size true
+      ops := lowered::g.ops, size := g.size+1}
+  return log.count
 
 def cell (h : Header) (owner : Owner) (ty : Ty) (seed : Int) : Emit Nat := do
   let g ← get

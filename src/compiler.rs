@@ -14,6 +14,14 @@ pub use instances::Instance;
 use instances::{Definitions, Destination, Interface};
 pub(crate) use temporal::{Block, Kind};
 
+/// Metadata for the static expansion. Kept in the compiler only.
+#[derive(Debug)]
+pub(crate) struct Occurrence {
+    pub slot: u8,
+    pub line: usize,
+    pub call: usize,
+}
+
 #[derive(Debug)]
 pub struct Program {
     pub name: String,
@@ -24,6 +32,9 @@ pub struct Program {
     pub(crate) invariants: Vec<(usize, usize)>,
     /// Repeated literal uses that share an immutable register. Diagnostic only.
     pub shared_literals: usize,
+    /// Number of redundant pure operations in the full expansion.
+    pub reused: usize,
+    pub(crate) occurrences: Vec<Occurrence>,
     /// Each payload is visible when every enclosing tag equals its required case.
     pub(crate) payloads: BTreeMap<usize, Vec<(usize, i32)>>,
     pub deadline: u32,
@@ -582,6 +593,8 @@ fn empty<'s>() -> Parser<'s> {
             functions: vec![],
             invariants: vec![],
             shared_literals: 0,
+            reused: 0,
+            occurrences: vec![],
             payloads: BTreeMap::new(),
             deadline: 0,
             fresh: 0,

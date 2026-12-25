@@ -127,6 +127,7 @@ struct Entry {
 
 struct Function {
     name: String,
+    shared: bool,
     size: Option<(String, u32)>,
     params: Vec<(String, Type)>,
     output: Type,
@@ -323,6 +324,9 @@ pub fn check_definitions(src: &str) -> Check<String> {
             p.states.len()
         )
         .unwrap();
+        if let Some(detail) = p.sharing_report() {
+            writeln!(report, "  {detail}").unwrap();
+        }
         if !p.invariants.is_empty() {
             writeln!(
                 report,

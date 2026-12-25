@@ -4,6 +4,7 @@ import ReviewInput
 import Intervals
 import FirstScan
 import Clockwing.GuestState
+import Clockwing.GuestSharing
 set_option autoImplicit false
 set_option maxHeartbeats 32000000
 set_option maxRecDepth 50000
@@ -21,6 +22,8 @@ theorem listed : image.code = listing := by decide +kernel
 noncomputable def plan := build image host
 theorem safe (ports state : Nat → Int) : Safe listing ports state := by
   first
+  | apply ClockwingBounds.automatic <;> decide +kernel
+  | unfold listing; clockwing_remaining
   | apply ClockwingBounds.safe
     · decide +kernel
     · first
@@ -73,6 +76,10 @@ theorem result : Delivered source profile binary limits ∧ FirstScan.Possible s
 theorem invariants : ClockwingState.Guest.Protected source profile binary :=
   ClockwingState.Guest.protected_file code config rfl verified artifact (by decide +kernel)
 
+theorem sharing : ClockwingSharing.Guest.Preserved source profile binary limits :=
+  ClockwingSharing.Guest.preserved code (by decide +kernel) result.1
+
+#print axioms sharing
 #print axioms invariants
 #print axioms code
 #print axioms config

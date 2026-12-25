@@ -21,7 +21,7 @@ NAME = rf"(?:{IDENT}\.)?{IDENT}(?:\[[1-9][0-9]{{0,2}}\])?"
 
 
 def prepare():
-    run = subprocess.run(["lake", "build", "ReviewInput", "LibraryReview", "Retention", "Invariants", "Intervals"],
+    run = subprocess.run(["lake", "build", "ReviewInput", "LibraryReview", "Retention", "Invariants", "Sharing", "Intervals"],
                          cwd=ROOT, capture_output=True, timeout=900)
     if run.returncode:
         raise review.Rejected((run.stdout + run.stderr).decode("utf-8", "replace")[-2000:])
@@ -53,7 +53,7 @@ def initial_values(samples):
 
 
 def evidence(log, size, project):
-    required = {"parsed", "nonempty", "prepared", "listed", "safe", "verified", "retained", "invariants"}
+    required = {"parsed", "nonempty", "prepared", "listed", "safe", "verified", "retained", "invariants", "sharing", "slots"}
     if project:
         required.update(("linked", "project"))
     expected = None
@@ -61,7 +61,7 @@ def evidence(log, size, project):
     for line in log.splitlines():
         if not line.strip():
             continue
-        row = re.fullmatch(r"Unit ([0-9]{1,220}) ([0-9]{1,3}) ([0-9]{1,3})(?: history ([0-9]|1[0-6]))?(?: invariants ([1-9][0-9]{0,2}))?\.", line)
+        row = re.fullmatch(r"Unit ([0-9]{1,220}) ([0-9]{1,3}) ([0-9]{1,3})(?: history ([0-9]|1[0-6]))?(?: invariants ([1-9][0-9]{0,2}))?(?: reused ([1-9][0-9]{0,3}) slots ([0-9,]{1,4095}))?\.", line)
         if row and expected is None:
             name = units_name(int(row[1]))
             ops, cells = int(row[2]), int(row[3])
@@ -75,6 +75,17 @@ def evidence(log, size, project):
                 if not cells or 2 * count + 2 * cells + 1 > ops:
                     raise review.Rejected("invalid state invariant count")
                 unit["invariants"] = count
+            if row[6] is not None:
+                count = int(row[6])
+                if ops + count > 1024:
+                    raise review.Rejected("logical operation limit exceeded")
+                numbers = row[7].split(",")
+                if len(numbers) != ops + count or any(not re.fullmatch("0|[1-9][0-9]{0,2}", s) for s in numbers):
+                    raise review.Rejected("invalid register list")
+                slots = [int(s) for s in numbers]
+                if list(dict.fromkeys(slots)) != list(range(ops)):
+                    raise review.Rejected("invalid register order")
+                unit.update(reused=count, slots=slots)
             units.append(unit)
             continue
         total = re.fullmatch(rf"Read {size} source bytes and ([1-9][0-9]{{0,2}}) units\.", line)
@@ -121,6 +132,7 @@ def check(path, samples=()):
         raise review.Rejected("an initial input names an unknown function")
     result = dict(sha256=sha256(raw).hexdigest(), bytes=len(raw), definitions=units,
                   initial=given, default="nearest in-range value to zero for each argument field",
+                  sharing_theorem="ReviewLibrary.sharing",
                   theorem="ReviewLibrary.project" if extra else "ReviewLibrary.verified")
     if extra:
         result["files"] = {name: sha256(value).hexdigest() for name, value in extra.items()}
@@ -150,6 +162,8 @@ def main():
             clause = f' · history {entry["history"]} (ReviewLibrary.retained)' if "history" in entry else ""
             if "invariants" in entry:
                 clause += f' · state invariants {entry["invariants"]} (ReviewLibrary.invariants)'
+            if "reused" in entry:
+                clause += f' · {entry["operations"] + entry["reused"]} requested · {entry["reused"]} reused (ReviewLibrary.sharing)'
             print(entry["name"], "·", entry["operations"], "operations ·", entry["cells"], "private", cell+clause)
         print("All definitions satisfy their contracts. Each has an admissible initial call.")
         print("This result covers functions only. It gives no timing or binary guarantee.")

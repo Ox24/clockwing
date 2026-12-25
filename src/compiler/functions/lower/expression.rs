@@ -74,7 +74,7 @@ impl Builder<'_> {
         x.boolean()?;
         match x.source {
             Source::Const(v) => Ok(Atom::literal(1 - v, true)),
-            Source::Reg(i) => self.emit(Op::Not(i), BOOL, line),
+            Source::Reg(i, _) => self.emit(Op::Not(i), BOOL, line),
         }
     }
     pub(super) fn conditions(

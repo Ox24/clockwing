@@ -68,7 +68,12 @@ def guards : Nat → Data → List TagTest → Option Payloads
 
 def recordWriters (v : Data) : Emit Unit := do
   let fields ← need (guards 8 v [])
-  modify fun r => {r with payloads := r.payloads ++ fields}
+  let log := (← get).reuse
+  let mapped := if log.enabled then
+      let locate := Reuse.index log.count log.slots
+      fields.map fun (i,tags) => (locate i,tags.map fun (j,k) => (locate j,k))
+    else fields
+  modify fun r => {r with payloads := r.payloads ++ mapped}
 
 def initCells (h : Header) (path : List Nat) (f : Function) (scope : Scope) : Emit Scope :=
   f.cells.foldlM (fun env (k,t,v) => do
@@ -129,7 +134,8 @@ def completeCall (ev : Evaluation) (f : Function) (g : Atom) (path : Option (Lis
       before.cells.length,current.cells.length,[],[]⟩
     set {current with calls := node::current.calls}
   let last ← get
-  set {last with literals := before.literals}
+  let reuse := {last.reuse with active := before.reuse.active, scopeId := before.reuse.scopeId}
+  set {last with literals := before.literals, reuse}
   return res
 
 /-- Rebuild the predicate environment at each boundary. Only local cells,
@@ -159,13 +165,31 @@ def publishCall (ev : Evaluation) (f : Function) (g : Atom) (path : Option (List
   if root then recordWriters res
   completeCall ev f g path before vars old res
 
+def operandKey (a : Atom) : Option (Bool × Int) :=
+  match a.ref with
+  | .lit v => some (false,v)
+  | .reg i => some (true,Int.ofNat i)
+  | .blank => none
+
+def context (before : Graph) (f : Function) (g : Atom) (args : List Data)
+    (instanceCall : Bool) : Option Reuse.Log := do
+  let log := before.reuse
+  let owner := if instanceCall then before.invoked else log.scopeId
+  let active ← if f.shared then do
+      let terms ← args.mapM atoms
+      let values ← (g :: terms.flatten).mapM operandKey
+      pure (some (⟨owner,f.id,values⟩ : Reuse.Key))
+    else pure none
+  return {log with scopeId := owner, active}
+
 def applyFunction (h : Header) (applyEarlier : Apply) (f : Function)
     (args : List Data) (g : Atom) (path : Option (List Nat)) : Emit Data := do
   let m := f.declared
   let before ← get
   let root := path == some []
   guard (before.invoked < 128 && (path.isSome || f.cells.isEmpty))
-  set {before with invoked := before.invoked + 1, literals := []}
+  let reuse ← need (context before f g args path.isSome)
+  set {before with invoked := before.invoked + 1, literals := [], reuse}
   guard (args.length == f.args.length)
   let fixed ← match f.dimension with
     | none => pure []
@@ -175,7 +199,7 @@ def applyFunction (h : Header) (applyEarlier : Apply) (f : Function)
     insert acc k (← zipData parameter 8 ty v) false (some ty)) fixed
   let scope ← initCells h (path.getD []) f frame
   let call : Invoke := fun id xs on => applyEarlier id xs on none
-  let step : Option Step := path.map fun here => fun name id xs =>
+  let step : Option Step := if f.shared then none else path.map fun here => fun name id xs =>
     applyEarlier id xs truth (some (here ++ [name]))
   let ev : Evaluation := fun env => eval m call env 64
   let entering ← invariantChecks f scope false
@@ -210,12 +234,46 @@ def respects (bound : Option Nat) (code : List Instr) : Bool :=
   | none => true
   | some n => ClockwingHorizon.accepts n code
 
-def elaborate (doc : Module) (h : Header) (fallback : Data) : Option Image := do
-  let (_,g) ← (run doc h fallback).run {}
-  if respects (historyOf doc h) g.ops.reverse then
-    some ⟨h,g.ops.reverse,g.inputs.reverse,g.outputs.reverse,g.cells.reverse,
+/-- A source expansion before and after the assignment of physical slots.
+    The unrestricted list is a proof object, never guest memory. -/
+structure Expansion where
+  program : Image
+  original : List Instr
+  numbers : List Nat
+  enabled : Bool
+
+def plain (i : Image) : Expansion := ⟨i,i.code,List.range i.code.length,false⟩
+
+def expandBoth (doc : Module) (h : Header) (fallback : Data) : Option Expansion := do
+  let enabled := doc.functions.any (·.shared)
+  let (_,g) ← (run doc h fallback).run {reuse := {enabled}}
+  guard (respects (historyOf doc h) g.ops.reverse)
+  let i : Image := ⟨h,g.ops.reverse,g.inputs.reverse,g.outputs.reverse,g.cells.reverse,
           g.owners.reverse,g.calls.reverse,[],g.payloads,g.invariants.reverse⟩
-  else none
+  if enabled then
+    return ⟨i,g.reuse.instructions.reverse,g.reuse.slots.reverse,true⟩
+  return plain i
+
+def elaborate (doc : Module) (h : Header) (fallback : Data) : Option Image :=
+  (expandBoth doc h fallback).map Expansion.program
+
+theorem elaborated {doc : Module} {h : Header} {fallback : Data} {i : Image}
+    (ok : elaborate doc h fallback = some i) :
+    i.header = h ∧ respects (historyOf doc h) i.code = true := by
+  unfold elaborate expandBoth at ok
+  cases runEq : (run doc h fallback).run {reuse := {enabled := doc.functions.any (·.shared)}} with
+  | none => simp [runEq] at ok
+  | some pair =>
+    rcases pair with ⟨_,g⟩
+    simp only [runEq,Option.bind_eq_bind,Option.bind_some] at ok
+    cases decision : respects (historyOf doc h) g.ops.reverse <;>
+      cases enabled : doc.functions.any (·.shared) <;>
+      simp [decision,enabled,plain,guard,failure,Alternative.failure] at ok <;>
+      subst i <;> exact ⟨rfl,decision⟩
+
+def selected (source : List Nat) : Option Expansion := do
+  let (doc,h,fallback) ← parse source
+  expandBoth doc h fallback
 
 def read (source : List Nat) : Option Image := do
   let (doc,h,fallback) ← parse source

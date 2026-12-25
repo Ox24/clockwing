@@ -84,6 +84,8 @@ fn check_origin(log: &str, full: bool) -> Check<()> {
     }
     if full != checked.contains("Origin.from_source")
         || full != checked.contains("Origin.invariants")
+        || full != checked.contains("Origin.sharing")
+        || full != checked.contains("Origin.slots")
     {
         return Err("wrong source proof scope".into());
     }
@@ -311,6 +313,8 @@ pub(super) fn functions(source: &Unit, options: &[String]) -> Check<String> {
         "LibraryProof.verified",
         "LibraryProof.retained",
         "LibraryProof.invariants",
+        "LibraryProof.sharing",
+        "LibraryProof.slots",
     ] {
         if !checked.contains(item) {
             return Err(format!("missing checked theorem {item}"));

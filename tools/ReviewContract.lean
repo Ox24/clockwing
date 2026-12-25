@@ -19,6 +19,8 @@ theorem tags : image.payloads = payloads := by decide +kernel
 
 theorem safe (ports state : Values) : Safe listing ports state := by
   first
+  | apply ClockwingBounds.automatic <;> decide +kernel
+  | unfold listing; clockwing_remaining
   | apply ClockwingBounds.safe
     · decide +kernel
     · first

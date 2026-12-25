@@ -78,7 +78,9 @@ pub(super) enum Type {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Source {
     Const(i32),
-    Reg(u8),
+    // Retained register and logical occurrence. Keep distinct source
+    // occurrences distinct for all simplifications before value numbering.
+    Reg(u8, usize),
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Atom {
@@ -433,7 +435,7 @@ impl Data {
     // on a byte offset. A nested presence flag is itself a payload.
     pub fn record_writers(&self, p: &mut Program, tags: &mut Vec<(usize, i32)>) -> Check<()> {
         let reg = |a: &Atom| match a.source {
-            Source::Reg(i) => Ok(usize::from(i)),
+            Source::Reg(i, _) => Ok(usize::from(i)),
             Source::Const(_) => Err("expected a stored value"),
         };
         match self {

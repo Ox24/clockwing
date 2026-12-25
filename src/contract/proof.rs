@@ -160,6 +160,8 @@ pub fn library(
         include_str!("../../proofs/Library.lean"),
         include_str!("../../proofs/Retention.lean"),
         include_str!("../../proofs/Invariants.lean"),
+        include_str!("../../proofs/Failures.lean"),
+        include_str!("../../proofs/Sharing.lean"),
     ] {
         origin::library(&mut s, text);
     }
@@ -213,6 +215,15 @@ end Definition{i}"
             p.states.len()
         )
         .unwrap();
+        if p.reused > 0 {
+            writeln!(
+                summary,
+                "  shared values · {} requested · {} reused (LibraryProof.sharing)",
+                p.code.len() + p.reused,
+                p.reused
+            )
+            .unwrap();
+        }
         if !p.invariants.is_empty() {
             writeln!(summary,"  state invariants {} · initialized, preserved on commit and restored on reset (LibraryProof.invariants)", p.invariants.len()).unwrap();
         }
@@ -246,12 +257,18 @@ theorem verified : Functions.Checked source := by
 theorem retained : ClockwingHorizon.Certified source := ClockwingHorizon.certified verified
 theorem invariants : ClockwingState.Certified source :=
   ClockwingState.certified expanded (by decide +kernel) verified
+theorem sharing : ClockwingSharing.Certified source :=
+  ClockwingSharing.certified expanded (by decide +kernel) verified
+theorem slots : (Functions.expandedUnits source).map (fun ps => ps.map Functions.Expansion.numbers) =
+    some {:?} := by decide +kernel
+#print axioms slots
+#print axioms sharing
 #print axioms expanded
 #print axioms verified
 #print axioms retained
 #print axioms invariants
 end LibraryProof",
-        programs.len() - 1
+        programs.len() - 1, programs.iter().map(Program::slot_map).collect::<Vec<_>>()
     )
     .unwrap();
     Ok((s, summary))
@@ -269,6 +286,7 @@ pub fn refutation(source: &str, suite: &str) -> Check<(String, crate::FailingTes
         include_str!("../../proofs/Contract.lean"),
         include_str!("../../proofs/Library.lean"),
         include_str!("../../proofs/LibraryReview.lean"),
+        include_str!("../../proofs/Failures.lean"),
         include_str!("../../proofs/Counterexample.lean"),
     ] {
         origin::library(&mut s, text);

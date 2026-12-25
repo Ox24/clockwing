@@ -167,19 +167,9 @@ theorem declared {doc : ClockwingFront.Functions.Module} {h : ClockwingFront.Hea
     {v : Data} {i : ClockwingFront.Image} {n : Nat}
     (read : elaborate doc h v = some i) (clause : historyOf doc h = some n) :
     Forgets i.code n := by
-  unfold elaborate at read
-  have bindSome : ∀ {α β} {x : Option α} {f : α → Option β} {y : β},
-      (x >>= f) = some y → ∃ t, x = some t ∧ f t = some y := by
-    intro α β x f y
-    cases x <;> simp
-  obtain ⟨⟨_,_⟩,_,result⟩ := bindSome read
-  dsimp only at result
-  rw [clause] at result
-  split at result
-  · rename_i ok
-    cases result
-    exact forgets _ n ok
-  · contradiction
+  have ok := (elaborated read).2
+  rw [clause] at ok
+  exact forgets _ n ok
 
 open ClockwingFront
 
@@ -211,13 +201,7 @@ def Respects (doc : Functions.Module) (i : Image) : Prop :=
 
 private theorem result {doc : Functions.Module} {h : Header} {v : Data} {i : Image}
     (built : Functions.elaborate doc h v = some i) : Respects doc i := by
-  have name : i.header = h := by
-    rw [Functions.elaborate,bindSome] at built
-    obtain ⟨⟨_,_⟩,_,built⟩ := built
-    dsimp only at built
-    split at built
-    · cases built; rfl
-    · contradiction
+  have name := (Functions.elaborated built).1
   intro n clause
   rw [name] at clause
   exact declared built clause
@@ -232,7 +216,7 @@ def Certified (source : List Nat) : Prop :=
 theorem certified {source : List Nat} (valid : Checked source) : Certified source := by
   obtain ⟨images,h,ne,all⟩ := valid
   have linked := h
-  rw [units,bindSome] at linked
+  rw [units,readUnitsWith,bindSome] at linked
   obtain ⟨⟨doc,entry⟩,parsed,linked⟩ := linked
   refine ⟨doc,entry,images,parsed,h,ne,fun i mem => ⟨all i mem,?_⟩⟩
   cases entry with

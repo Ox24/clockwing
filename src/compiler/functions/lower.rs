@@ -6,6 +6,7 @@ use super::*;
 mod expression;
 mod path;
 mod remainder;
+mod sharing;
 mod statements;
 
 #[derive(Clone)]
@@ -53,10 +54,12 @@ impl Env {
 
 struct Builder<'m> {
     module: &'m Module,
+    numbering: sharing::Numbering,
     p: Program,
     index: usize,
     steps: usize,
     stack: usize,
+    current: usize,
     level: usize,
     blocks: usize,
     // Return values made available to the direct caller's postconditions.
@@ -98,6 +101,26 @@ impl Builder<'_> {
         }
     }
     fn emit(&mut self, op: Op, ty: Ty, line: usize) -> Check<Atom> {
+        let pc = self.p.code.len();
+        let occurrence = pc + self.p.reused;
+        if occurrence >= 1024 {
+            return Err(format!(
+                "line {line} — expansion exceeds 1,024 operations before sharing"
+            ));
+        }
+        if let Some(id) = self.numbering.lookup(op, pc) {
+            self.p.reused += 1;
+            self.p.occurrences.push(crate::compiler::Occurrence {
+                slot: id,
+                line,
+                call: self.current,
+            });
+            return Ok(Atom {
+                ty,
+                source: Source::Reg(id, occurrence),
+                tag: None,
+            });
+        }
         let id = self
             .p
             .code
@@ -106,22 +129,28 @@ impl Builder<'_> {
             .map_err(|_| format!("line {line} — expanded program exceeds 256 instructions"))?;
         self.p.code.push(op);
         self.p.lines.push(line);
+        self.p.occurrences.push(crate::compiler::Occurrence {
+            slot: id,
+            line,
+            call: self.current,
+        });
         Ok(Atom {
             ty,
-            source: Source::Reg(id),
+            source: Source::Reg(id, occurrence),
             tag: None,
         })
     }
     fn slot(&mut self, a: Atom, line: usize) -> Check<u8> {
         match a.source {
-            Source::Reg(i) => Ok(i),
+            Source::Reg(i, _) => Ok(i),
             Source::Const(k) => {
                 if let Some(&i) = self.literals.get(&k) {
                     self.p.shared_literals += 1;
                     return Ok(i);
                 }
-                let i = self.p.code.len() as u8;
-                self.emit(Op::Const(k), a.ty, line)?;
+                let Source::Reg(i, _) = self.emit(Op::Const(k), a.ty, line)?.source else {
+                    return Err("emitted literal has no register".into());
+                };
                 self.literals.insert(k, i);
                 Ok(i)
             }
@@ -183,7 +212,7 @@ impl Builder<'_> {
             }
             match x.source {
                 Source::Const(v) => self.emit(Op::Const(v), ty, line),
-                Source::Reg(_) => Ok(Atom { ty, ..x }),
+                Source::Reg(..) => Ok(Atom { ty, ..x }),
             }
         })
     }
@@ -354,9 +383,12 @@ impl Builder<'_> {
             });
             self.p.instances.len() - 1
         });
-        let caller = std::mem::replace(&mut self.path, path);
+        let owner = path.is_some().then_some(self.p.functions.len());
+        let prior = self.numbering.enter(owner, index, f.shared, guard, &args);
+        let caller = std::mem::replace(&mut self.path, if f.shared { None } else { path });
         let pool = std::mem::take(&mut self.literals);
         let record = self.p.functions.len();
+        let parent = std::mem::replace(&mut self.current, record);
         self.p.functions.push(FunctionCost {
             name: f.name.clone(),
             line,
@@ -461,7 +493,9 @@ impl Builder<'_> {
         }
         self.literals = pool;
         self.path = caller;
+        self.numbering.context = prior;
         self.stack -= 1;
+        self.current = parent;
         self.index = previous;
         Ok(result)
     }
@@ -491,10 +525,12 @@ impl Builder<'_> {
 pub(super) fn expand(module: &Module, entry: &Entry) -> Check<Program> {
     let mut b = Builder {
         module,
+        numbering: sharing::Numbering::default(),
         p: empty().p,
         index: 0,
         steps: 0,
         stack: 0,
+        current: 0,
         level: 0,
         blocks: 0,
         produced: Vec::new(),

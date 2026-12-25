@@ -132,11 +132,63 @@ theorem arithmetic_ok (op : Binary) {a b : Box} {x y : Int}
 
 abbrev Ranges := Nat → Box
 
+/-- Only equal register numbers witness an aliased operand. Equal
+    interval endpoints say nothing about equality of the runtime values. -/
+def tighter (op : Binary) (i j : Nat) (r : Ranges) : Box :=
+  let a := r i
+  let b := r j
+  let usual := arithmetic op a b
+  match op with
+  | .mul => if i = j then ⟨max 0 usual.lo,usual.hi⟩ else usual
+  | .sub => if i = j then point 0 else usual
+  | .eq => if i = j then point 1 else if a.hi < b.lo ∨ b.hi < a.lo then point 0 else usual
+  | .ne => if i = j then point 0 else if a.hi < b.lo ∨ b.hi < a.lo then point 1 else usual
+  | .le => if a.hi ≤ b.lo then point 1 else if b.hi < a.lo then point 0 else usual
+  | .lt => if a.hi < b.lo then point 1 else if b.hi ≤ a.lo then point 0 else usual
+  | .ge => if b.hi ≤ a.lo then point 1 else if a.hi < b.lo then point 0 else usual
+  | .gt => if b.hi < a.lo then point 1 else if a.hi ≤ b.lo then point 0 else usual
+  | _ => usual
+
+theorem tighter_ok (op : Binary) (i j : Nat) (r : Ranges) (v : Values)
+    (cov : ∀ k, Has (r k) (v k)) (ok : allowed op (r j)) :
+    Has (tighter op i j r) (calculate op (v i) (v j)) := by
+  have usual := arithmetic_ok op (cov i) (cov j) ok
+  have x := cov i
+  have y := cov j
+  cases op
+  case mul =>
+    by_cases same : i = j
+    · subst j
+      have square : 0 ≤ v i * v i := by
+        by_cases pos : 0 ≤ v i
+        · exact Int.mul_nonneg pos pos
+        exact Int.mul_nonneg_of_nonpos_of_nonpos (by omega) (by omega)
+      simp only [Has,tighter,if_pos rfl,calculate] at usual ⊢
+      change max 0 (arithmetic .mul (r i) (r i)).lo ≤ v i * v i ∧
+        v i * v i ≤ (arithmetic .mul (r i) (r i)).hi
+      omega
+    · simpa only [tighter, if_neg same] using usual
+  case sub =>
+    by_cases same : i = j
+    · subst j; simp [tighter,point,calculate,Has]
+    · simpa only [tighter, if_neg same] using usual
+  case eq | ne =>
+    by_cases same : i = j
+    · subst j; simp [tighter,point,calculate,Has]
+    · simp only [Has,tighter,if_neg same,point,calculate,arithmetic] at x y ⊢
+      repeat' split
+      all_goals first | decide | omega
+  case lt | le | gt | ge =>
+    simp only [Has,tighter,point,calculate,arithmetic] at x y ⊢
+    repeat' split
+    all_goals first | decide | omega
+  all_goals exact usual
+
 def boxOf (r : Ranges) : Instr → Box
   | .input _ a b _ | .old _ a b _ => ⟨a,b⟩
   | .clock j => ⟨0,j⟩
   | .literal v => point v
-  | .binary op i j => arithmetic op (r i) (r j)
+  | .binary op i j => tighter op i j r
   | .inv i => ⟨1-(r i).hi,1-(r i).lo⟩
   | .select _ i j => span (r i) (r j)
   | .next _ i _ _ | .write _ i _ _ _ _ => r i
@@ -172,7 +224,8 @@ theorem step (image state vals : Values) (r : Ranges) (op : Instr)
     have allow : allowed k (r j) := by
       cases k <;> simp [allowed,ok] at good ⊢
       exact good.1
-    have result := arithmetic_ok k (cov i) (cov j) allow
+    have result : Has (boxOf r (.binary k i j)) (calculate k (vals i) (vals j)) :=
+      tighter_ok k i j r vals cov allow
     refine ⟨result,?_⟩
     cases k
     case div =>
@@ -254,6 +307,89 @@ theorem safe (code : List Instr) (image state : Values)
   exact ⟨True.intro,sound _ _ _ _ _ _ (fun _ => ⟨Int.le_refl _, Int.le_refl _⟩)
     bounds h.2 (check h.2)⟩
 
+/-- Can the boxes also prove every explicit check? This test has no
+    bearing on the generated code. All checks still run in the guest. -/
+def forced (r : Ranges) : Instr → Bool
+  | .check i | .ensure i => inside (r i) 1 1
+  | _ => true
+
+def Always (n : Nat) (bs : List Box) : List Instr → Bool
+  | [] => true
+  | op :: os =>
+    let r := fun j => bs.getD (n-1-j) (point 0)
+    forced r op && Always (n+1) (boxOf r op :: bs) os
+
+theorem forced_ok (r : Ranges) (v : Values) (op : Instr)
+    (cov : ∀ i, Has (r i) (v i)) (h : forced r op = true) : explicit v op := by
+  cases op with
+  | check i | ensure i =>
+    have insideOne := included (cov i) h
+    change v i = 1
+    omega
+  | _ => exact True.intro
+
+theorem by_bounds (image state : Values) (code : List Instr)
+    (n : Nat) (bs : List Box) (rs : List Int) (cov : Covers bs rs)
+    (bounds : Valid n bs code = true) (cert : Always n bs code = true)
+    (pre : domain image state n rs code) : Checks image state n rs code := by
+  induction code generalizing n bs rs with
+  | nil => exact True.intro
+  | cons op os ih =>
+    rw [Valid, Bool.and_eq_true] at bounds
+    rw [Always, Bool.and_eq_true] at cert
+    rw [domain] at pre
+    let r := fun j => bs.getD (n-1-j) (point 0)
+    have h := forced_ok r (readReg n rs) op (fun i => cov (n-1-i)) cert.1
+    have result := step image state (readReg n rs) r op (fun i => cov (n-1-i)) bounds.1 pre.1 h
+    exact ⟨h,ih _ _ _ (extend cov result.1) bounds.2 cert.2 pre.2⟩
+
+theorem automatic (code : List Instr) (image state : Values)
+    (bounds : Valid 0 [] code = true) (cert : Always 0 [] code = true) :
+    Safe code image state :=
+  safe code image state bounds (by_bounds image state code 0 [] []
+    (fun _ => ⟨Int.le_refl _, Int.le_refl _⟩) bounds cert)
+
+#print axioms tighter_ok
+#print axioms automatic
+
+/-- Keep only the proof obligations for which a box alone is inconclusive.
+    This list is a logical formula. It never replaces runtime checks. -/
+def Residual (image state : Values) (n : Nat) (bs : List Box) (rs : List Int) :
+    List Instr → Prop
+  | [] => True
+  | op :: os =>
+    let r := fun j => bs.getD (n-1-j) (point 0)
+    let v := readReg n rs
+    (forced r op = false → explicit v op) ∧
+      Residual image state (n+1) (boxOf r op :: bs) (value image state v op :: rs) os
+
+theorem residual (image state : Values) (code : List Instr)
+    (n : Nat) (bs : List Box) (rs : List Int) (cov : Covers bs rs)
+    (bounds : Valid n bs code = true)
+    (pre : domain image state n rs code) (cert : Residual image state n bs rs code) :
+    Checks image state n rs code := by
+  induction code generalizing n bs rs with
+  | nil => exact True.intro
+  | cons op os ih =>
+    rw [Valid, Bool.and_eq_true] at bounds
+    rw [Residual] at cert
+    rw [domain] at pre
+    let r := fun j => bs.getD (n-1-j) (point 0)
+    have h : explicit (readReg n rs) op := by
+      cases eq : forced r op with
+      | false => exact cert.1 eq
+      | true => exact forced_ok r (readReg n rs) op (fun i => cov (n-1-i)) eq
+    have result := step image state (readReg n rs) r op (fun i => cov (n-1-i)) bounds.1 pre.1 h
+    exact ⟨h,ih _ _ _ (extend cov result.1) bounds.2 pre.2 cert.2⟩
+
+theorem remaining (code : List Instr) (image state : Values)
+    (bounds : Valid 0 [] code = true)
+    (proof : domain image state 0 [] code → Residual image state 0 [] [] code) :
+    Safe code image state :=
+  safe code image state bounds (fun legal => residual image state code 0 [] []
+    (fun _ => ⟨Int.le_refl _, Int.le_refl _⟩) bounds legal (proof legal))
+
+#print axioms remaining
 #print axioms safe
 end ClockwingBounds
 
@@ -568,3 +704,15 @@ macro "clockwing_scalar" : tactic => `(tactic|
   (intro _
    clockwing_single_read
    omega))
+
+/- The domain and the remaining statements still use the actual values.
+   Reduce closed interval decisions before doing symbolic reasoning. -/
+macro "clockwing_remaining" : tactic => `(tactic|
+  (apply ClockwingBounds.remaining
+   · decide +kernel
+   · dsimp only [ClockwingBounds.Residual,ClockwingBounds.explicit,ClockwingLower.Logic.domain,
+       ClockwingLower.Logic.value,ClockwingLower.Logic.readReg,ClockwingLower.Logic.asks,
+       ClockwingIR.calculate,List.getD,List.getElem?_cons_zero,List.getElem?_cons_succ,
+       Option.getD,Nat.reduceAdd,Nat.sub_zero,Nat.reduceSub]
+     try simp (config := {decide := true}) only [true_and,and_true,implies_true, false_implies, true_implies]
+     all_goals first | clockwing_comparisons | clockwing_scalar | clockwing_predicates))

@@ -70,11 +70,12 @@ impl Reader<'_> {
             }
             let line = self.line();
             let public = self.eat("export");
+            let shared = self.eat("shared");
             if !self.eat("fn") {
                 return Err("expected an import, fn, export fn or '}' in a module".into());
             }
             let local = self.peek().to_owned();
-            self.definition(line, Some(&owner))?;
+            self.definition(line, Some(&owner), shared)?;
             let full = format!("{owner}.{local}");
             self.module.scope.bindings.insert(local, full.clone());
             if public {

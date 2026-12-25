@@ -70,6 +70,9 @@ pub(crate) fn inspect_source(source: &str, rows: bool, files: SourceMap) -> Chec
             .collect::<Vec<_>>()
             .join(", ");
         let mut signature = format!("{name}({args}) -> {}", f.output.spelling());
+        if f.shared {
+            signature.insert_str(0, "shared ");
+        }
         if let Some(cap) = f.budget {
             write!(signature, " budget {cap} ops").unwrap();
         }
@@ -109,6 +112,9 @@ pub(crate) fn inspect_source(source: &str, rows: bool, files: SourceMap) -> Chec
                         writeln!(result, "  Imported as {alias}{}", &name[base.len()..]).unwrap();
                     }
                 }
+            }
+            if let Some(detail) = p.sharing_report() {
+                writeln!(result, "  {detail}").unwrap();
             }
             if !p.invariants.is_empty() {
                 writeln!(
