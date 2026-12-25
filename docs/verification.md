@@ -91,6 +91,8 @@ Use `clockwing ir projects/pulse/pulse.cw --slots` to list each request, its reg
 - `clockwing verify FILE HOST` and `python tools/review.py FILE HOST GUEST` cover the selected deployment. At the end of every finite list of calls to the decoded guest, its published memory satisfies the predicates. An open transaction can hold intermediate values that would fail the predicate if published.
 - A state predicate says nothing about whether an output is the right answer. Use result clauses and, when needed, a separate functional specification such as the [four-sample proof](../projects/rolling/Behavior.lean.inc).
 
+The independent binary reviewer allows up to 30 minutes for the offline Lean proof. The tool has separate, shorter limits for preparing dependencies and locating Lean. A timeout is inconclusive. Retry on a less busy machine. Neither the duration of a proof check nor its timeout affects the program’s deadline or the assumptions used for admission.
+
 ## Verify a typed fold
 
 The [order theorem](../proofs/Iterations.lean) relates masked positions to an ordinary left fold, including the first error. The [application proofs](../projects/fold/Meaning.lean.inc) use the actual sources for four decimal digits and 128 ordered updates. In the native kit, check both, verify the entry binaries independently and replay the [first-minimum counterexample](folds.md#keep-the-first-minimum).

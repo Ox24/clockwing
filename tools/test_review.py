@@ -8,6 +8,7 @@ import os
 import subprocess
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import review
 
@@ -54,6 +55,19 @@ class Check(unittest.TestCase):
 
     def check(self,example="0,1"):
         return review.review(self.unit,self.profile,self.file,example)
+
+    def test_timeout_is_inconclusive(self):
+        self.write()
+        expired = subprocess.TimeoutExpired("lean", review.REVIEW_TIMEOUT)
+        with patch.object(review, "run_lean", side_effect=expired) as call:
+            # A timeout must not count as a rejection in negative tests.
+            with self.assertRaises(subprocess.TimeoutExpired):
+                self.check()
+            self.assertEqual(call.call_args.kwargs["timeout"], review.REVIEW_TIMEOUT)
+            with patch.object(review, "prepare"), patch("sys.argv", [
+                    "review.py", str(self.unit), str(self.profile), str(self.file), "--json"]):
+                with self.assertRaisesRegex(SystemExit, "NOT VERIFIED\\nOffline proof check"):
+                    review.main()
 
     def test_external_witness_and_source_identity(self):
         data = self.write()

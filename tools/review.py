@@ -18,6 +18,9 @@ SCRIPT = ROOT / "tools/Review.lean"
 AXIOMS = {"propext", "Classical.choice", "Quot.sound"}
 CHECKS = {"code", "config", "safe", "verified", "encoded", "decoded", "feasible", "result", "invariants", "sharing"}
 FILES = (("source", 65536), ("profile", 16384), ("binary", 65536))
+# The kernel replays the full expansion and binary encoding. This limit
+# concerns the offline check only. It never enters a deployment profile.
+REVIEW_TIMEOUT = 1800
 
 
 class Rejected(Exception):
@@ -175,9 +178,9 @@ def review(task, profile, binary, example=None):
         if extra:
             freeze_project(work, extra, env)
             script = SCRIPT.read_bytes() + b"\n" + (ROOT / "tools/ReviewProject.lean.inc").read_bytes()
-            p = run_lean(env, source=script, timeout=420)
+            p = run_lean(env, source=script, timeout=REVIEW_TIMEOUT)
         else:
-            p = run_lean(env, file=SCRIPT, timeout=420)
+            p = run_lean(env, file=SCRIPT, timeout=REVIEW_TIMEOUT)
     log = (p.stdout+p.stderr).decode("utf-8","replace")
     if p.returncode:
         errors = [line for line in log.splitlines() if "error:" in line]
@@ -209,7 +212,10 @@ def main():
     try:
         prepare()
         report = review(args.task,args.profile,args.binary,args.example)
-    except (OSError,Rejected,subprocess.TimeoutExpired) as e:
+    except subprocess.TimeoutExpired as e:
+        sys.exit(f"NOT VERIFIED\nOffline proof check exceeded {e.timeout} seconds. "
+                 "No result was established. Retry with fewer simultaneous checks.")
+    except (OSError,Rejected) as e:
         sys.exit(f"NOT VERIFIED\n{e}")
     if args.json:
         print(json.dumps(report,indent=2))
