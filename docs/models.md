@@ -25,6 +25,14 @@ An application may transform a buffer, search a set of ready jobs, decode an eve
 | [Giant-step assertion checking](https://doi.org/10.4204/EPTCS.338.10), [Why3 counterexamples](https://why3.gitlabpages.inria.fr/why3/manpages.html) and [Kani concrete playback](https://model-checking.github.io/kani/reference/experimental/concrete-playback.html) | A solver model, an executable failure and a weak specification need different evidence. | Search for a prefix from declared initial state. Replay the printed calls and [check the violation in Lean](verification.md#check-a-counterexample). Keep tests of the intended result separate. |
 | [JACK callback rules](https://jackaudio.org/api/group__ClientCallbacks.html), [CMSIS-DSP filters](https://arm-software.github.io/CMSIS-DSP/v1.17.1/group__FIR.html) and [fixed-capacity collections](https://docs.rs/heapless/latest/heapless/) | Buffer boundaries, state size and operations that may block matter in applications well beyond machine control. | Make fixed arrays, iteration and private history direct language concepts. Ordinary blocking I/O stays in the host. |
 
+## Module design
+
+[Néron, Tolmach, Visser and Wachsmuth](https://doi.org/10.1007/978-3-662-46669-8_9) separate the structure of scopes from the lookup of a declaration. Clockwing uses an ordered list of completed interfaces and one local binding map. A reference can only target a declaration already in scope. This is enough for the present nonrecursive functions. It does not require the full machinery of a general scope graph.
+
+[Rust visibility](https://doc.rust-lang.org/reference/visibility-and-privacy.html) and [OCaml modules](https://ocaml.org/manual/5.3/moduleexamples.html) both provide ways to keep implementation details local. Clockwing uses a private default inside named modules. A public interface contains explicit function exports. A local alias imports one function or a complete size family. A project can still use a shared top level. We have no abstract exported types, wildcard imports or independent compilation.
+
+A function import controls which implementation an ordinary call can use. Rattle also has [imports for proof terms](https://github.com/anthropics/rattle/blob/main/rattle/docs/REFERENCE.md). These are separate design questions. The Clockwing [interface proof](../proofs/Interfaces.lean) connects a visible name to a source declaration. Functional correctness and timing still require separate evidence about what the selected code does.
+
 ## Comparing implementation strategies
 
 | Design | Expressing an algorithm | Establishing a bound | Cost of review |

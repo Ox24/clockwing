@@ -53,7 +53,7 @@ const ClockwingProject=(()=>{
       all.push([path,contents]);
     }
     const header=[
-      "Clockwing 0.8.2    Deployment review",
+      "Clockwing 0.8.3    Deployment review",
       "",
       "Research preview. Use simulated I/O only. Keep off live machinery.",
       "Review code before executing it. You run it at your own risk.",
@@ -67,7 +67,7 @@ const ClockwingProject=(()=>{
       "the program, the direct WebAssembly files and the deployment obligations.",
       "",
       "Review the manifest and the input files before use. From the extracted",
-      "directory with Clockwing 0.8.2, Lean 4.19.0 and Z3 4.15.3 on PATH",
+      "directory with Clockwing 0.8.3, Lean 4.19.0 and Z3 4.15.3 on PATH",
       "",
       "clockwing system systems/deployment.cws --check generated",
       "",

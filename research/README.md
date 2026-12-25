@@ -1,6 +1,6 @@
 # Reproducing the Clockwing experiments
 
-## Functions, deployment and independent review in version 0.8.2
+## Functions, deployment and independent review in version 0.8.3
 
 [Paper](../output/pdf/clockwing-language.pdf) · [Language guide](../docs/functions.md) · [Proof scope](../docs/verification.md) · [Arrival model](../docs/events.md)
 
@@ -8,11 +8,12 @@ The studies separate four questions. Do the two source readers agree on selected
 
 | Study | Unit and method | Recorded result | Limit |
 |---|---|---|---|
-| [Source readers](results/frontends.json) | Hand-labelled source variants, passed independently as bytes to Rust and Lean | Both accept 229 and reject 282 | Agreement on finite examples cannot establish language equivalence |
+| [Source readers](results/frontends.json) | Hand-labelled source variants, passed independently as bytes to Rust and Lean | Both accept 245 and reject 322 | Agreement on finite examples cannot establish language equivalence |
 | [Cases with data](results/variants.json) | 6 layouts × 6 match orders × 2 contracts | 663,552 rows agree with a separate decoder. Every one of 82,944 malformed calls returns an input fault and fallback. | Finite inputs for one type. Two invalid codes per scalar. |
 | [Control flow](results/control.json) | 384 generated programs × 256 data arrays × 4 prior states, each with a setup call | All 786,432 calls agree, including 148,224 assertion failures | Checks a finite family of nested loops and transfers |
 | [Size specialization](results/families.json) | Five algorithms at eight lengths, each compared with a fixed-size definition | All 40 module pairs are byte-identical, with matching costs and replies across 20,480 calls | Equivalence of the tested compilations only |
 | [Array construction](results/maps.json) | Eight computations at four lengths, with `map` and indexed loops | All 32 module pairs match byte for byte. All 8,192 ordinary and 32,768 timed cases agree. | Four lengths and the stated data and fault distributions |
+| [Module interfaces](results/modules.json) | All 16 × 16 pairs of two-input Boolean rules, with and without named scopes | All 256 pairs have identical guests. Exchanging imports changes 240 pairs. | Complete rule family with specific three-step histories and fault placements |
 | [Counterexample replay](results/replay.json) | All 729 three-state, two-input tables × 6 single-edge errors | 3,618 matching executable tests and 756 unreachable failures without a file | Complete finite family. The Lean batch evaluates test cases. Selected violations have separate kernel proofs. |
 | [Executables](results/programs.json) | 19 entry programs × 10,000 calls × 5 execution paths | All 950,000 statuses and 128-byte result images match the Python oracle | The paths share source and compiler logic. Calls include histories and deliberate faults. They are not independent statistical samples. |
 | [Specification changes](results/contracts.json) | 16 sets of clauses, each observed at two scopes | Two determine the output, one also determines state | This mutation study uses one transition system |
@@ -31,6 +32,8 @@ node research/control.mjs --check
 node research/families.mjs --check
 node research/maps.mjs --check
 node research/replay.mjs --check
+node research/modules.mjs --check
+python tools/test_modules.py
 python tools/test_case_review.py
 node research/values.mjs --check
 node research/variants.mjs --check
@@ -41,6 +44,20 @@ python tools/test_events_review.py
 The first twelve commands also support `--kit` in a native archive. Retain the Rust compiler for the native comparison. For the source-reader study, [the driver](frontends.py) labels acceptance of the checked source structure. A false user assertion can be well formed. Functional validity is a separate check. [The execution driver](programs.py) builds inputs and reference responses independently with integer formulas, state transitions and fixed byte packing. It calls generated Rust natively and runs direct and Rust-compiled WebAssembly on both V8 and Wasmtime. The cases include malformed values, invalid input, sequence errors, time reversal, late and stale responses, an exact deadline and recovery after a fault. The 190,000 expected responses include 176,213 successes and 13,787 faults. Digests bind the stimuli, expected output, source and direct guest.
 
 For [FIFO arrivals](events.mjs), compare admission with independent arithmetic and replay 65,536 arrivals with both tie orders. A start at the 35,000 ns limit is admitted. Raising entry cost by 1 ns in that case makes the worst start too late. [The fixed review](results/events-review.json) checks the source, profiles, manifest, initialization and two actual modules. Its theorem quantifies over permitted arrival sequences. The test trace supplies regression evidence only.
+
+## Public names and private state
+
+[Experiment](modules.mjs) · [Results and digests](results/modules.json) · [Independent encoding](../tools/ReadModules.lean) · [Source and proof tests](../tools/test_modules.py)
+
+Each component takes a Boolean input, saves it and returns a function of its previous and current bit. Four input combinations give 16 possible truth tables. Pairing two components produces 256 ordered choices. They intentionally share the same private helper name and exported function name. For each pair the script builds one source with ordinary top-level functions and a second with two modules, aliases and independent `step` instances. Both have the same entry. A third version exchanges the imports.
+
+The first two versions each make 192 functional calls, concatenating all 64 length-three sequences over a pair of input bits. State carries across groups. The timed experiment makes four calls per group. It supplies the three valid pairs with an exact-deadline commit on the third call, then an invalid input or a late publication attempt. A fault must return the fallback and reset both histories before the next group. A separate table lookup predicts each bit without interpreting Clockwing expressions. The driver checks the CLI and browser compiler against that prediction, then compares the status and both 128-byte images to the executed guest.
+
+The 512 sources produced 98,304 functional calls and 131,072 timed calls. These include 32,768 completions at the deadline, 16,384 invalid input faults and 16,384 late outputs. All 256 pairs matched byte for byte. The independent Lean reader compiled and encoded all 512 programs from their original bytes and produced the same guests. This batch runs Lean as an evaluator. The [source theorem](../proofs/Interfaces.lean) and client proofs run separately in the kernel.
+
+Each unequal pair of tables differs on some previous and current bit. A two-step prefix can supply that combination on the left input. Exchanging the imports therefore changes a reply for exactly 16 × 15 = 240 pairs. The other 16 are indistinguishable by this observation. The mutant check compares browser evaluation against the independently exchanged tables. It adds no rows to the totals above. The study covers all such tables, with a specific family of tests and fault placements. It establishes no general theorem about equivalence of arbitrary refactorings.
+
+The [signed-byte client](../projects/features/) has a distinct specification for each public result. Its range checks pass even in an implementation that loses a later change after two equal initial samples. A tenth test, a universal proof of the correct client and a proof of failure of the mutant address that gap.
 
 ## From a counterexample to a test
 

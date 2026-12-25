@@ -7,7 +7,7 @@
 \DisableLigatures{encoding=T1,family=pcr}
 \usepackage[hidelinks]{hyperref}
 \hypersetup{pdftitle={Clockwing. A Programming Language for Real-Time Systems with Machine-Checked Deadline Contracts},
- pdfauthor={Timur Tasci},pdfsubject={Independent research preprint, Clockwing 0.8.2},
+ pdfauthor={Timur Tasci},pdfsubject={Independent research preprint, Clockwing 0.8.3},
  pdfkeywords={programming languages, hard real time, contracts, embedded systems, Lean, WebAssembly, temporal isolation}}
 \urlstyle{same}
 \makeatletter
@@ -35,7 +35,7 @@
 with Machine-Checked Deadline Contracts}
 \author{\IEEEauthorblockN{Timur Tasci}
 \IEEEauthorblockA{Independent Researcher\\
-Research preprint \enspace$\cdot$\enspace Version 0.8.2 \enspace$\cdot$\enspace 25 December 2026}}
+Research preprint \enspace$\cdot$\enspace Version 0.8.3 \enspace$\cdot$\enspace 25 December 2026}}
 \begin{document}
 \maketitle
 
@@ -444,9 +444,41 @@ Within the body, assignments take effect in source order. In a postcondition an 
 
 Starting from zero, the points $(5,-3)$ and $(4,3)$ yield $(5,-3)$ and $(-1,6)$. A shared history would already give a wrong answer at the first point. A \code{.cwt} test groups calls that share history. Each group starts fresh. An \code{expect} compares a returned value structurally. A \code{refuse} requires a failed precondition. A parse error or arithmetic error cannot pass as an expected refusal.
 
-\subsection{Modules, budgets and release disciplines}
+\subsection{Public names and private helpers}
+\label{sec:modules}
 
-A module orders declarations by dependency. A project can list up to sixteen named source units. Linking reads the files in order, appends one line feed after each unit and applies the same module rules. A project proof checks the manifest, original names and bytes as well as the linked text. The same library can be linked with different final units for different release policies.
+A project lists up to sixteen source units. Linking reads the files in order and appends a line feed after each unit. A project proof checks the manifest, original names and bytes as well as the linked text. The same library can be linked with different final units for different release policies. Files determine the order and identity of source bytes. A programmer introduces a scope explicitly with \code{module}.
+
+Consider a library for signed sample blocks. \code{Peak} defines a private \code{normalize} that returns the absolute value. \code{Travel} uses the same local name for a shift by 128. Both modules declare \code{export fn measure}. The client in \code{projects/features} chooses a distinct local name for each export.
+
+\begin{source}
+\begin{verbatim}
+import Peak.measure as peak;
+import Travel.measure as travel;
+
+struct Features { peak: u8, travel: u16 }
+
+fn summarize[N in 2..=4](xs: [i8; N])
+    -> Features
+    ensures { result.peak <= 128 }
+    ensures { result.travel <= (N - 1) * 255 }
+{
+    return Features {
+        peak: peak[N](xs),
+        travel: travel[N](xs)
+    };
+}
+
+entry summarize[3] every 2ms deadline 200us
+    fallback Features { peak: 0, travel: 0 };
+\end{verbatim}
+\end{source}
+
+The input $[3,-2,4]$ has largest magnitude 4 and total variation $5+6=11$. The client promises bounds on both answers. Those bounds alone permit a variation of zero. Section~\ref{sec:module-results} tests a client that makes precisely this kind of error.
+
+A module can use types and constants declared earlier, import functions of completed modules and define private or exported functions. A definition enters scope after its body. Each import names one explicit export and introduces a fresh local name. Imports cannot be re-exported implicitly. There is no wildcard lookup or search of the file system. This order excludes cycles, including calls between sizes of the same family. Importing the same definition twice does not allocate two states. A pair of distinct \code{step} bindings does.
+
+\subsection{Budgets and release disciplines}
 
 The optional \code{budget} on a function limits the number of expanded register operations, including checks. A time budget requires additional information about the target. An entry without an arrival clause bounds one call. The clause \code{every 1ms} specifies periodic releases. The clause \code{sporadic 1ms} requires adjacent releases of that handler to be at least one millisecond apart, with no upper bound on the gap. A \code{fresh} clause optionally restricts the age of the sampled arguments at handoff. Its default is the relative deadline. For periodic and sporadic entries the deadline cannot exceed the given interval.
 
@@ -617,6 +649,22 @@ For a literal, the evaluator checks the interval directly. At a binary node, suc
 
 For example, $2{,}147{,}483{,}647+1-1$ fails at the addition. A bare decimal count has a separate unsigned 32-bit rule, so a long duration needs no signed intermediate. A count computed by an expression must also be nonnegative. Size and duration restrictions apply after evaluation.
 
+\subsection{Resolution of a public call}
+\label{sec:scopeproof}
+
+Let $E(M)$ be the set of exported declaration keys for a completed module $M$ and $B$ the current map from local spellings to keys. A key $M.f$ uses a separator excluded from the identifier alphabet. Let $L$ contain the names already declared in the local scope. An import with local spelling $a$ is admissible under
+\[
+  \frac{M.f\in E(M)\qquad a\notin L}
+       {(L,B)\longrightarrow
+        (L\cup\{a\}, B[a\mapsto M.f])}.
+\]
+An unaliased import uses $a=f$. An ordinary call first resolves its local name, then selects a size if required. Variables, field selections and type names have separate lookup rules. Closing the module discards the short names. Only explicit exports enter $E$. Canonical keys, including private definitions, remain in the table used to elaborate calls already resolved. There is no runtime lookup.
+
+\paragraph{Export provenance}
+For any successful reading of a document, if $k$ belongs to the resulting interface $E(M)$, there is a path from the start of the token sequence through preceding declarations into the body of $M$ that ends with an explicit export of $k$. The Lean theorem \code{source\_export} in \code{Interfaces.lean} reconstructs such a path. Induction over the inner reader shows that only a marked function can introduce a new element of the export list. An import extends local lookup without adding to that list. A second induction over the outer reader handles the introduction of a new interface and preservation of earlier ones. The path follows parser transitions on the original trees. An arbitrary list of public names supplied by a compiler would be insufficient.
+
+The key proof uses base 128 with a leading marker. For component spellings of at most 48 bytes, excluding the separators, equality of $M.f$ and $P.g$ implies $M=P$ and $f=g$ as packed names. The proof removes one low digit at a time until the dot marker. Such a key cannot equal an ordinary identifier or a specialized name ending in a closing bracket. The size proof then distinguishes specializations. These lemmas establish facts about the independent reader. They do not prove the Rust implementation correct or imply information hiding in a trace.
+
 \subsection{Coverage of a function family}
 
 The reader elaborates a declaration with parameter $N$ and range $[l,u]$ once for each integer $n$ in that range. The binder denotes a constant in the signature, initializers, contracts and body. A callee must already be declared. The reader retains the original tokens while changing the binding. A local may not hide the constant. This prevents a use such as \code{f[K](K)} from taking its size and its argument from different scopes. A range contains at most 32 sizes between 1 and 128. A module admits at most 128 concrete functions.
@@ -760,7 +808,7 @@ The lemma permits dataflow across scopes through bindings. It gives no confident
 
 The native kernel uses a bounded machine workspace. A bank of 256 four-byte registers costs 1,024 bytes. Sixteen four-byte cells in each of two state banks cost 128 bytes. A staged output image costs 128 bytes. This gives a 1,280-byte workspace requirement. The input image, immutable program, host buffers, interrupt context and stack are separate. A clocked task reserves two of its sixteen cells for the common clock check.
 
-The structured reader accepts up to 64 KiB of linked text, 128 declarations, 128 scalar components per value and eight levels of type structure. One loop or reduction expands at most 128 positions. A definition admits at most 128 expanded calls with nesting depth at most twelve. A program that meets these syntactic limits can still exhaust registers or the 128-byte argument or result layout. Even library evaluation currently uses that layout. These are implementation limits of the research version.
+The structured reader accepts up to 64 KiB of linked text, 128 top-level declarations, 16 named modules with up to 128 declarations each, 128 expanded functions in total, 128 scalar components per value and eight levels of type structure. One loop or reduction expands at most 128 positions. A definition admits at most 128 expanded calls with nesting depth at most twelve. A program that meets these syntactic limits can still exhaust registers or the 128-byte argument or result layout. Even library evaluation currently uses that layout. These are implementation limits of the research version.
 
 The direct guest has a different layout. It uses one fixed 65,536-byte WebAssembly page per instance, with no memory growth. A deployment of three guests therefore requires 196,608 bytes of linear memory. The system manifest checks this total. Engine stacks, compiled code, runtime metadata, communication buffers and page residency need their own platform analysis. Counting a native machine as one guest, or using the 1,280-byte kernel number to size a WebAssembly runtime, would be incorrect.
 
@@ -1414,7 +1462,7 @@ The harness uses Rust 1.90.0, Lean 4.19.0, Z3 4.15.3 and WebAssembly execution i
 
 \subsection{Structured programs and their cost}
 
-Table~\ref{tab:programs} reports all nineteen deployed function examples. Each uses the same local profile. We also check a library of point operations with no entry and a multi-file bounded mailbox in alternative deployments. The latter exercises persistent array updates, compaction, empty and full behavior, and recovery after a rejected invocation. The test compares queue behavior against a separate deque for all $4^7=16{,}384$ sequences of seven actions.
+Table~\ref{tab:programs} reports the nineteen entries in the single-file execution corpus. Each uses the same local profile. We also check a library of point operations with no entry and a multi-file bounded mailbox in alternative deployments. The latter exercises persistent array updates, compaction, empty and full behavior, and recovery after a rejected invocation. The test compares queue behavior against a separate deque for all $4^7=16{,}384$ sequences of seven actions.
 
 \begin{table}[t]
 \centering\footnotesize
@@ -1435,7 +1483,7 @@ A separate test compares two formulations of a four-term filter. With $J=18$\us{
 
 \subsection{Independent reading and execution}
 
-The Rust and Lean front ends agree on 511 labeled cases, including 229 accepted and 282 required rejections. Accepted cases must also agree on the operation counts of the definitions. Rejections include variable-length maps, invalid indexing, expansion beyond the work limit, incomplete pattern matches, forward references and out-of-range intermediates. Both implementations originally resolved some names against declarations appearing later in the file. The labeled cases now enforce definition-site scope. Equal counts cannot establish equal semantics. For a particular shipped guest the independent source and file proof supplies the stronger check in Section~\ref{sec:checks}.
+The Rust and Lean front ends agree on 567 labeled cases, including 245 accepted and 322 required rejections. Accepted cases must also agree on the operation counts of the definitions. Rejections include variable-length maps, invalid indexing, expansion beyond the work limit, incomplete pattern matches, private access, collisions, forward references and out-of-range intermediates. Both implementations originally resolved some names against declarations appearing later in the file. The labeled cases now enforce definition-site scope. Equal counts cannot establish equal semantics. For a particular shipped guest the independent source and file proof supplies the stronger check in Section~\ref{sec:checks}.
 
 For edit distance the oracle enumerates the $\sum_{k=0}^3 \binom{3}{k}^2=20$ ways to select equally many paired positions on both sides. Order fixes the pairing. Each unpaired symbol costs one regardless of how gaps interleave. The least such cost supplies a reference independent of the program's recurrence. The initial calls include one representative for each of the 203 equality patterns of six symbols. The distance is invariant under renaming symbols. This finite test does not assume that the implementation shares that invariance.
 
@@ -1457,6 +1505,27 @@ All 40 pairs produced identical direct WebAssembly modules within each pair. The
 We paired a \code{map} expression with an explicit loop that initializes an array and assigns each element. The eight computations were scaling, sign tests, pair construction, coordinate exchange, checked division, tagged results, reversal over a signed range, and changes since the last call. We used one through four elements in each computation. These tests use concrete sizes to isolate the change of expression.
 
 For each of 64 programs we ran 128 ordinary calls and 512 timed calls. The ordinary calls compare source execution and the lowered program against a separate JavaScript function. The timed calls compare the complete input and output images and status with the oracle and exercise the direct guest. They include 2,048 faults from invalid or late frames. All 8,192 ordinary and 32,768 timed cases agreed. Within each of the 32 pairs the binaries were identical. The change detector at length four has four persistent cells, 20 operations and a 70\us{} bound. The pairs test these expansions only. \code{map} does not imply a vector instruction or concurrency.
+
+\subsection{Can a client distinguish two imports?}
+\label{sec:module-results}
+
+A component receives one Boolean input $x$, returns $f(p,x)$ and stores $x$ for the next invocation. Here $p$ starts false. Four argument combinations give $2^4=16$ rules. A program combines two components on separate input bits and returns both results in order. The modules use identical helper and export spellings. For each of the $16^2=256$ ordered pairs we also generate a flat version with distinct names. Both have two independent state instances.
+
+The experiment compares the CLI and the browser compiler with an independent truth-table lookup. For each source, all $4^3=64$ words of length three over the input pairs give 192 ordinary calls, with state carried between words. The timed experiment adds one fault after each word. The third valid call completes exactly at its deadline. The fourth call alternates between invalid input and a late publication attempt. It must return the fallback and restore both histories before the next word. The test compares status, the 128-byte input and output images, and the behavior of the executed guest.
+
+The 512 sources give 98,304 ordinary calls and 131,072 timed calls. The latter include 32,768 completions at the deadline, 16,384 invalid inputs and 16,384 late publication attempts. All observations agreed. All 256 pairs yielded identical WebAssembly bytes within each pair. The independent Lean reader and encoder reproduced the files for all 512 sources. This last comparison uses evaluation. It is not a kernel proof for each generated program.
+
+A third version exchanges the imports without changing either type. If $f\ne g$, the two functions differ on some pair $(p,x)$. A two-call prefix delivering $p$ then $x$ on the first input distinguishes the programs. The test set contains every such prefix. Accordingly, the swapped browser program differs from the original in exactly $16\cdot15=240$ cases. It agrees with the exchanged oracle in all 256. The remaining 16 combine equal functions. The swapped executions are excluded from the two totals above. Equal types and a correct timing proof cannot detect a programmer choosing the wrong component.
+
+\paragraph{A stronger client requirement}
+For the client of Section~\ref{sec:modules}, the application requirement for a block $x$ of length $n$ is
+\[
+ P(x)=\max_{0\le i<n}|x_i|,\qquad
+ V(x)=\sum_{i=1}^{n-1}|x_i-x_{i-1}|.
+\]
+The supplemental proof first shows $V(x+b)=V(x)$ for a uniform shift $b$ by induction over length. It then connects the original project to the complete return and state write lists for every signed-byte input at $n=2,3,4$. The domain is exact, the two return offsets are 0 and 4, and there is no state write. This proof distinguishes the specified values from the two upper bounds in the source.
+
+We changed the client to report zero variation whenever the first two samples agree. The new implementation satisfies the written contracts and passes nine original checks. A separate theorem shows that it fails the application requirement at $[1,1,2]$, where the variation is one. This is now a tenth test. The changed entry also fails independently on time. At length three it requires 87 instructions and a response bound of 204\us{} against 200\us{}. The original lengths two, three and four give 55, 83 and 111 instructions, hence 140, 196 and 252\us{} under the same profile. Length four is functionally correct but fails that deadline.
 
 \subsection{Transfers, faults and retained state}
 
@@ -1648,6 +1717,10 @@ Kind~2 separates properties of a concrete component from realizability of a cont
 
 The concrete playback option in Kani~\cite{kaniplayback} generates Rust tests from verification results. Becker, Belo Louren\c{c}o and March\'e~\cite{giantsteps} compare ordinary and giant-step assertion checking to separate program errors from incomplete annotations. Clockwing's replay problem adds an explicit initial state. The independent reader must reconstruct the earlier calls and establish exactly which obligation the last admissible call violates. The dual-rail example illustrates why a solver model alone does not supply this evidence.
 
+\subsection{Module boundaries}
+
+N\'eron et al.~\cite{namescopes} describe scope graphs that represent declarations and references independently of a specific lookup algorithm. Rust provides a hierarchy with visibility rules~\cite{rustprivacy}. OCaml allows explicit signatures to hide parts of a module and supports local opening of scopes~\cite{ocamlmodules}. Clockwing restricts the problem to completed, ordered function interfaces and explicit single-name imports. The two readers can therefore resolve a call without recursive search. The price is the absence of nested modules, abstract exported types and independent compilation. A source interface governs which calls can be written. It is not a security boundary or a means of reusing proofs for another executable.
+
 \subsection{Verified compilation and Rattle}
 
 V\'elus proves semantic preservation through a compiler for Lustre~\cite{velus}. Translation validation instead checks results of particular translations~\cite{translation}. Clockwing uses generic proofs for the integer guest lowering, execution and scheduling arguments, together with per-file checks of source elaboration, layout, byte identity and timing inputs. Acceptance of a triple says nothing about an unrelated program just because the same compiler produced it.
@@ -1776,6 +1849,8 @@ node research/families.mjs --kit --check
 node research/maps.mjs --kit --check
 node research/replay.mjs --kit --check
 python tools/test_case_review.py --kit
+node research/modules.mjs --kit --check
+python tools/test_modules.py --kit
 node research/events.mjs --kit --check
 node research/local.mjs --kit --check
 python research/language.py --kit --check
@@ -1785,7 +1860,7 @@ node research/system.mjs --kit --check
 python paper/language_figures.py
 \end{verbatim}
 \end{source}
-The replay study uses the packaged command line and browser compiler. The separate case tests check the source proofs for the detector, its modified version and the dual rails. The program and block comparisons need Rust for native drivers. The function experiment uses the Python Wasmtime package. The figure builder uses ReportLab. The repository records results under \code{research/results}. The build instructions in \code{paper/README.md} describe the \LaTeX{} and BibTeX passes.
+The replay study uses the packaged command line and browser compiler. The separate case tests check the source proofs for the detector, its modified version and the dual rails. The module tests include an independent encoding comparison and both client specifications. The program and block comparisons need Rust for native drivers. The function experiment uses the Python Wasmtime package. The figure builder uses ReportLab. The repository records results under \code{research/results}. The build instructions in \code{paper/README.md} describe the \LaTeX{} and BibTeX passes.
 
 \section{Conclusion}
 
@@ -1794,7 +1869,7 @@ A programmer can write and verify a Clockwing function before deciding how it wi
 \section*{Availability and disclosure}
 The language guide and workbench are at \url{https://ox24.github.io/clockwing/}. The source and release archives are at \url{https://github.com/Ox24/clockwing}. This independent preprint has not been peer reviewed. OpenAI Codex assisted with research, design, implementation, proofs, experiments, figures and writing. No safety certification is claimed.
 
-\IEEEtriggeratref{28}
+\IEEEtriggeratref{34}
 \bibliographystyle{IEEEtran}
 \bibliography{references,refinement,language,citation,route-citation,timer-citation,refinement-citation,guard-citation,latch-citation}
 \end{document}

@@ -400,6 +400,42 @@ async function check(browser,base,width,offline) {
   assert.match(await verdict(),/^Excluded at line 5/);
   await input("candidate","2");await click("compare");
   assert.equal(await verdict(),"Matches the implementation");
+  await page.goto(url+"?example=features&panel=functions");
+  await page.waitForSelector("#example:enabled");
+  assert.equal(await verdict(),"9 signatures checked");
+  assert.equal(await page.inputValue("#function"),"summarize[3]");
+  assert.doesNotMatch(await text("function"),/normalize/);
+  const main=read("projects/features/main.cw");
+  assert.equal(await source(),main);
+  await page.selectOption("#function","Peak.measure[3]");
+  assert.match(await text("goDefinition"),/peak\.cw · line 6/);
+  await click("goDefinition");
+  assert.match(await selection("code"),/export fn measure/);
+  await page.selectOption("#function","Travel.measure[3]");
+  await click("goDefinition");
+  assert.equal(await page.inputValue("#file"),"travel.cw");
+  assert.match(await source(),/return x \+ 128;/);
+  await fit();
+  await shot("modules");
+  await page.selectOption("#file","main.cw");
+  await mode("tests");await click("test");
+  assert.match(await output(),/10 checks/);
+  await mode("calls");await click("guest");
+  assert.match(await output(),/2 · Ok · Features \{ peak: 128, travel: 510 \}/);
+  await mode("timing");await click("time");
+  assert.equal(await verdict(),"196 µs ≤ 200 µs");
+  await download("proof","features");
+  await input("code",main.replace("entry summarize[3]","entry summarize[4]"));
+  await click("time");assert.match(await output(),/252 us \/ 200 us/);
+  await input("code",main.replace("Travel.measure","Travel.normalize"));
+  await click("check");
+  assert.match(await output(),/main\.cw:2.*private helper/);
+  await click("locate");assert.equal(await selection("code"),"normalize");
+  await input("code",main);
+  await mode("calls");await input("calls","Peak.normalize(-3)");await click("run");
+  assert.match(await output(),/private/);
+  await input("calls","peak[2]([1,-3])\nPeak.measure[2]([1,-3])");
+  await click("run");assert.equal(await output(),"3\n3");
   await page.goto(url+"?example=center&panel=functions");
   await page.waitForSelector("#example:enabled");
   assert.equal(await verdict(),"8 signatures checked");
@@ -457,7 +493,7 @@ async function main(){
     const url=process.argv[2]||"http://127.0.0.1:"+server.address().port+"/";
     for (const width of [1440,820,390,320]) await check(browser,url,width,false);
     await check(browser,pathToFileURL(path.resolve("dist/offline")).href+"/",1180,true);
-    for(const name of ["source","checked","unfinished","project"]){
+    for(const name of ["source","checked","unfinished","project","features"]){
       const first=fs.readFileSync(out+"/"+name+"-1440");
       for(const size of [820,390,320,"offline"]) {
         assert(first.equals(fs.readFileSync(out+"/"+name+"-"+size)),name+" "+size);

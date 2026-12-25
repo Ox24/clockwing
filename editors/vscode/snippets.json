@@ -1,4 +1,20 @@
 {
+  "Publish a function": {
+    "prefix": "module",
+    "body": [
+      "module ${1:Bits} {",
+      "\texport fn ${2:invert}(x: bool) -> bool {",
+      "\t\treturn ${3:!x};",
+      "\t}",
+      "}"
+    ],
+    "description": "Create a module with one public function"
+  },
+  "Import a function under a local name": {
+    "prefix": "import",
+    "body": "import ${1:Bits}.${2:invert} as ${3:flip};",
+    "description": "Call an earlier module's export under an explicit alias"
+  },
   "Define a function": {
     "prefix": "fn",
     "body": [

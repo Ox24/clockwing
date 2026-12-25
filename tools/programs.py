@@ -54,6 +54,16 @@ def asset():
         "tests": (start / "main.cwt").read_bytes().decode(),
         "calls": (start / "calls.cwr").read_bytes().decode(),
     }
+    units = ROOT / "projects/features"
+    features = {
+        "name": "Module interfaces",
+        "about": "Two modules export measure and each keeps its own normalize function private. Inspect their signatures, run the tests or trace a call across files.",
+        "files": {p.name: p.read_bytes().decode() for p in sorted(units.glob("*.cw"))},
+        "manifests": {"app": (units / "app.cwp").read_bytes().decode()},
+        "tests": ((units / "features.cwt").read_text(encoding="utf-8") + "\n" +
+                  (units / "plateau.cwt").read_text(encoding="utf-8")),
+        "calls": (units / "calls.cwr").read_text(encoding="utf-8").strip(),
+    }
     # A deliberately incorrect program for the counterexample exercise.
     # It is kept separate from the verified deployment catalog.
     window = {"name": "Repair a failing function",
@@ -63,7 +73,7 @@ def asset():
               "resultsSuite": (ROOT / "projects/window/results.cwt").read_text(encoding="utf-8"),
               "tests": "", "calls": ["push(true)", "push(true)", "push(false)"],
               "about": "Find three consecutive set bits. Save the failing test, include the current bit in hit, then run the test and explore again."}
-    bundle = {"window":window, "programs": programs, "mailbox": mailbox, "events":events, "starter": starter,
+    bundle = {"features": features, "window":window, "programs": programs, "mailbox": mailbox, "events":events, "starter": starter,
               "host": (ROOT / HOST).read_text(encoding="utf-8")}
     return ("window.ClockwingPrograms=" + json.dumps(bundle) + ";\n").encode()
 

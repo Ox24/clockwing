@@ -138,6 +138,7 @@ The search returns `some(1)` and `none`. [Step through the first call](https://o
 
 | Example | What to look for |
 |---|---|
+| [Two independent libraries](projects/features/) | Import two functions named `measure`. [Navigate both modules](https://ox24.github.io/clockwing/editor.html?example=features&panel=functions) and [check a stronger specification](projects/features/Specification.lean.inc). |
 | [Matrix transpose](programs/transpose.cw) | Build rows with nested `map` expressions. [Trace one column](https://ox24.github.io/clockwing/editor.html?example=transpose&panel=trace) and [check the signed range and shape rules](docs/functions.md#build-an-array-with-map). |
 | [Edit distance](programs/edit.cw) | Update a dynamic programming row in place. [Try an answer allowed by the contract](https://ox24.github.io/clockwing/editor.html?example=edit&panel=contract) and [prove the minimum](programs/Edit.lean.inc). |
 | [Buffer centering](programs/center.cw) | `fn center[N in 1..=4]` works at four lengths. [Inspect the signatures](https://ox24.github.io/clockwing/editor.html?example=center&panel=functions), call `center[3]([2,-7,0])` or [check the entire family](docs/functions.md#reuse-a-function-across-buffer-sizes). |
@@ -180,14 +181,14 @@ Read the [design rationale](docs/models.md), [implementation limits](docs/functi
 
 ## Development roadmap
 
-**[Clockwing 0.8.2](https://github.com/Ox24/clockwing/releases/tag/v0.8.2)** adds replayable counterexamples, `accept` tests and independent proofs of violations. In the [three-state study](research/results/replay.json), the CLI and browser exported identical tests for 3,618 reachable failures. They withheld a test for 756 failures that require an unreachable prior state.
+**[Clockwing 0.8.3](https://github.com/Ox24/clockwing/releases/tag/v0.8.3)** adds [named modules](docs/functions.md#publish-a-module), explicit imports and private functions. A [Lean theorem](proofs/Interfaces.lean) traces every public name to an export in the source. The [module study](research/results/modules.json) compares 256 stateful programs with their flat equivalents. Every pair produced identical WebAssembly. Swapping the two imports changed the answers in all 240 pairs where the functions differed.
 
 Clockwing supports typed functions, multi-file projects, contracts and deadline checks. The current backend expands bounded calls and loops. A structured program can use at most 256 instructions and 16 persistent scalar cells. Host memory, scheduling and I/O still need target-specific evidence.
 
 | Stage | Work |
 |---|---|
-| Next · 0.8.3 | Give multi-file projects explicit public interfaces and private helpers. Bind proofs to the imported definitions. |
-| Planned | Study mixed release policies, track the age of retained samples across nodes and prove state invariants from initialization. |
+| Next · 0.8.4 | Bound interference and queue depth when periodic jobs and sporadic handlers share a processor. Reproduce both a successful deployment and a deadline miss. |
+| Planned | Track the age of retained samples across nodes, prove state invariants from initialization and study proof reuse across calls. |
 | Open research | Justify execution costs on a specific machine, compose timing across devices and verify larger programs without expanding every call. |
 
 Small compatible changes ship as patches when the implementation, proof checks, examples, paper and tools agree. Each release records the tested revision, downloads and checksums. See the [support matrix and release cycle](https://ox24.github.io/clockwing/roadmap.html), [acceptance checklist and upgrade notes](docs/roadmap.md) and [release history](https://github.com/Ox24/clockwing/releases).
@@ -209,6 +210,8 @@ node research/control.mjs --check
 node research/families.mjs --check
 node research/maps.mjs --check
 node research/replay.mjs --check
+node research/modules.mjs --check
+python tools/test_modules.py
 python tools/test_case_review.py
 python tools/test_library_review.py
 python research/contracts.py --check --verify

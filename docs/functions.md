@@ -726,7 +726,7 @@ source mailbox.cw
 source arrival.cw
 ```
 
-The project lists one to sixteen distinct files in dependency order. Use local lowercase filenames beginning with a letter. Digits and underscores are allowed after the first character. Device names, paths, links to external directories and duplicate files are refused. A `#` introduces a manifest comment. A single line feed follows the exact bytes of each input in the combined text, including the last. The helper definitions share one namespace. There are no build scripts or implicit imports.
+The project lists one to sixteen distinct files in dependency order. Use local lowercase filenames beginning with a letter. Digits and underscores are allowed after the first character. Device names, paths, links to external directories and duplicate files are refused. A `#` introduces a manifest comment. A single line feed follows the exact bytes of each input in the combined text, including the last. Ordinary top-level declarations share one namespace across these files. Named modules introduce local function scopes. There are no build scripts or implicit imports.
 
 ```sh
 clockwing test projects/mailbox/library.cwp projects/mailbox/cases.cwt
@@ -740,11 +740,56 @@ clockwing link projects/mailbox/arrival.cwp queue.cw
 
 A verified project binds the manifest, original files in order and linked bytes. Changing a comment can preserve the guest bytes while invalidating a prior source identity certificate. Exported projects retain the original sources under `units/`. The `link` command writes a new standalone file for tools that consume only `.cw`, including system manifests. A proof about that standalone file alone does not establish its provenance.
 
+## Publish a module
+
+Use a module when callers need a stable name for a function and its helpers should stay local. Save this file as `digits.cw`. Each input contributes seven low bits. The two digits form one unsigned integer.
+
+```clockwing
+module Encoding {
+    fn low(x: u8) -> u8 { return x % 128; }
+
+    export fn decode(b: u8) -> u8
+        ensures { result < 128 }
+    {
+        return low(b);
+    }
+}
+
+import Encoding.decode as digit;
+
+fn pair(high: u8, low: u8) -> u16
+    ensures { result < 16384 }
+{
+    return digit(high) * 128 + digit(low);
+}
+```
+
+```sh
+clockwing eval digits.cw 'pair(129, 2)'
+clockwing eval digits.cw 'Encoding.decode(129)' 'digit(129)'
+clockwing inspect digits.cw
+clockwing verify digits.cw
+```
+
+The first expression returns 130. The next two calls each return 1. Calling `Encoding.low(129)` directly is an error. The name `low` in `pair` is an ordinary parameter. Resolving imports changes only the target of a function call.
+
+### What crosses the boundary
+
+- Inside a named module, `fn` is private and `export fn` is public. Declare the module before a top-level function or import. Types and constants declared earlier in the enclosing source are shared. A named module can contain imports and functions. Publish at least one of its own functions.
+- Write `import Encoding.decode;` or give it an alias. An import names one export of a completed, earlier module. It never republishes that export. A second binding of a local name is an error. Calls in a function body, including `step` and size applications, use the local spelling. The same applies to `entry`.
+- Each module opens a new function scope and closes it at `}`. Two modules can share both helper and export spellings. Files and modules are independent. The manifest orders original source bytes. Adding a file alone does not make a new module.
+- In the CLI and test files, call `Encoding.decode(...)` by its public name or use a top-level import. Qualified and imported calls share one state history per definition and size. Distinct `step` bindings each have private state. A new test group starts from initialization.
+- `inspect` lists public exports and top-level functions. `check FILE` and `verify FILE` include private functions, unused definitions and all declared sizes. Traces can display private calls. Visibility controls name resolution, not confidentiality. There is no runtime module lookup.
+- An exported regression must call a public function. When a private helper violates a contract, explore an exported caller that reaches it. An inaccessible or unreachable case may fail verification without yielding a replay.
+
+[Inspect the two measurement libraries](https://ox24.github.io/clockwing/editor.html?example=features&panel=functions). Each defines its own `normalize` and exports `measure`. The [client](../projects/features/main.cw) imports them as `peak` and `travel`. For a three-sample call the model gives 196 µs against a 200 µs deadline. Four samples require 252 µs. Follow the [independent proof and regression exercise](../projects/features/) to check the computation even if the public contract only specifies ranges.
+
 ## Limits of this implementation
 
 | Resource | Current bound |
 | --- | --- |
-| Source or linked module | 64 KiB, 16,384 tokens, 128 declarations, 48 characters per identifier |
+| Source or linked module | 64 KiB, 16,384 tokens, 128 top-level declarations including the entry, 48 characters per identifier |
+| Modules | Up to 16 named modules, at most 128 functions and imports per module. The global 128-function limit includes private functions and every size. |
 | Size parameters | One per function, 1 to 32 consecutive sizes between 1 and 128, at most 128 functions after expansion |
 | Types | 128 scalar components, eight levels, 32 cases per enum |
 | Expansion | 12 nested calls and 128 expanded calls per definition, 1 to 128 possible positions per loop or reduction, 8,192 expansion steps and at most 32 guarded continuations in one statement list |

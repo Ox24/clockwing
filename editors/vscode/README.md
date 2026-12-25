@@ -8,6 +8,8 @@ Use the [language guide](https://ox24.github.io/clockwing/) to run, test and ver
 
 The `fnsized` snippet declares one function for several buffer lengths. Run `clockwing inspect FILE` for the concrete signatures, source locations, storage, operation counts and sample calls. Run `clockwing verify FILE` to check every definition, including sizes outside the deployment.
 
+Use `module` to define a public function and `import` to give it a local name. Helpers inside a module stay private unless declared with `export fn`. The [module example](https://ox24.github.io/clockwing/editor.html?example=features&panel=functions) calls two functions named `measure`. Run the check and proof tasks on their `.cwp` project.
+
 The `accept` snippet creates a test call that must succeed. It does not specify a return value. Use `expect` for an exact value. [Save a counterexample](https://github.com/Ox24/clockwing/tree/main/projects/window) with `clockwing explore FILE --save-case NEW.cwt` and replay it with `clockwing test FILE NEW.cwt`.
 
 ## Compiler diagnostics

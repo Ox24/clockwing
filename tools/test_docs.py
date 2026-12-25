@@ -200,7 +200,7 @@ class Examples(unittest.TestCase):
             s = re.sub(r"//[^\n]*", "", s)
             return re.findall(r"\w+|\.\.=|==|<=|>=|!=|->|=>|\|\||&&|\.\.|\S", s)
         sources = [p for p in parts if re.search(r"^fn ", p, re.M)]
-        self.assertEqual(len(sources), 11)
+        self.assertEqual(len(sources), 12)
         signatures = next(p for p in sources if p.startswith("fn offsets[")).split("\n\n")
         master_spans = (ROOT/"programs/segments.cw").read_text(encoding="utf-8")
         original = [line for line in master_spans.splitlines() if line.startswith("fn ")]
@@ -309,6 +309,50 @@ class Examples(unittest.TestCase):
                 self.assertIn(f"{value:,}",record)
         for i, count in enumerate(replay["calls"], 1):
             self.assertIn(f"{i} & {count:,} & {count:,} & {count:,}",text)
+
+    def test_module_client_matches_paper_and_site(self):
+        def read(name):
+            return (ROOT / name).read_text(encoding="utf-8")
+        def run(*cmd):
+            return subprocess.run([CLI, *cmd], cwd=ROOT, timeout=60, check=True, capture_output=True).stdout
+        def tokens(s):
+            return re.findall(r"\w+|\.\.=|==|<=|>=|!=|->|=>|\|\||&&|\.\.|\S", s)
+        text = read("paper/language.tex")
+        examples = re.findall(r"\\begin\{verbatim\}\n(.*?)\n\\end\{verbatim\}", text, re.S)
+        printed = next(p for p in examples if p.startswith("import Peak.measure"))
+        page = re.search(r'<pre [^>]*id="module-source"[^>]*>(.*?)</pre>', read("site/index.html"), re.S)
+        self.assertIsNotNone(page)
+        model = read("projects/features/main.cw")
+        actual = run("wasm", "projects/features/app.cwp", WORK)
+        with TemporaryDirectory() as work:
+            folder = Path(work)
+            for name in ("app.cwp", "peak.cw", "travel.cw"):
+                (folder/name).write_bytes((ROOT/"projects/features"/name).read_bytes())
+            p = folder/"app.cwp"
+            for client in (printed, unescape(page[1])):
+                self.assertEqual(tokens(model),tokens(client))
+                (folder/"main.cw").write_bytes((client+"\n").encode())
+                self.assertEqual(actual,run("wasm",p,WORK))
+                for suite in ("features","plateau"):
+                    run("test",p,"projects/features/"+suite+".cwt")
+                self.assertIn(b"196 us / 200 us",run("check",p,WORK))
+            demo = next(s for s in re.findall(r"^\x60{3}clockwing\n([^\x60]+?)\n\x60{3}",
+                        read("docs/functions.md"),re.M) if s.startswith("module Encoding"))
+            path = folder / "digits.cw"
+            path.write_bytes(demo.encode())
+            self.assertEqual(run("eval",path,"pair(129,2)","Encoding.decode(129)","digit(129)").splitlines(),
+                             [b"130",b"1",b"1"])
+        records = json.loads(read("research/results/modules.json"))
+        for key in ("ordinary_calls","timed_calls","late_outputs","at_deadline","swaps_detected"):
+            for name in ("paper/language.tex","research/README.md"):
+                self.assertIn(f"{records[key]:,}",read(name))
+        self.assertEqual(records["pairs"],records["identical_guests"])
+        self.assertEqual(records["pairs"],len(records["rows"]))
+        for row in records["rows"]:
+            self.assertEqual(row["a"] == row["b"],row["first_swapped_difference"] is None)
+        for file in ("site/roadmap.html","docs/roadmap.md","README.md"):
+            for key in ("pairs","swaps_detected"):
+                self.assertIn(str(records[key]),read(file))
 
     def test_home_programs(self):
         page=(ROOT/"site/index.html").read_text(encoding="utf-8")

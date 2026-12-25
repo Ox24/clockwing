@@ -143,6 +143,8 @@ async function check(browser,base,width,offline) {
   assert.match(await plain.innerText("#caution"),/simulated I\/O/);
   assert(await plain.locator("noscript").count());
   assert.equal(await plain.textContent("#case-source"),sourceCase);
+  assert.equal((await plain.textContent("#module-source")).replace(/\s/g,""),read("projects/features/main.cw").replace(/\s/g,""));
+  assert.equal(await plain.locator('#modules a[href="editor.html?example=features&panel=functions"]').count(),1);
   const roadmap=plain.locator("nav a[href='roadmap.html']");
   assert(await roadmap.isVisible());
   await roadmap.click();
@@ -152,7 +154,8 @@ async function check(browser,base,width,offline) {
   assert.equal(await plain.locator("#cycle li").count(),4);
   assert.match(await plain.innerText("#support"),/simulated I\/O/);
   assert.match(await plain.innerText("#next"),/What has to pass/);
-  assert.match(await plain.innerText("#next"),/private helpers/);
+  assert.match(await plain.innerText("#next"),/Periodic jobs and sporadic events/);
+  assert.match(await plain.innerText("#support"),/240 pairs/);
   assert.match(await plain.innerText("#support"),/3,618/);
   assert.match(await plain.innerText("#support"),/map/);
   assert.equal(await plain.locator("#planned li").count(),3);

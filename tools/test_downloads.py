@@ -23,6 +23,8 @@ def check(key, full):
     starter = key in ("starter","starter-proof")
     src = "units/program.cwp" if project else "program.cw"
     expected = FILES | (UNITS if project else {src})
+    if key == "features":
+        expected = FILES | {src, "units/main.cw","units/peak.cw","units/travel.cw"}
     if starter:
         expected = FILES | {src, "units/main.cw","units/entry.cw"}
     if not backup:
@@ -68,7 +70,12 @@ def check(key, full):
             print("Unfinished project saved including both inactive manifests.", flush=True)
             return
         if project:
-            if not starter:
+            if key == "features":
+                for name in ("main.cw", "peak.cw", "travel.cw"):
+                    assert z.read("units/" + name) == (ROOT / "projects/features" / name).read_bytes()
+                assert b"196 us / 200 us" in z.read("report.txt")
+                assert b"10 checks" in run(CLI,"test",src,"cases.cwt")
+            elif not starter:
                 assert b"sporadic 900us" in z.read("units/arrival.cw")
             run(CLI, "link", src, "independent.cw")
             assert (folder / "independent.cw").read_bytes() == z.read("linked.cw")
@@ -84,7 +91,7 @@ def check(key, full):
         assert run(CLI, "wasm", src, "profile.host") == z.read("program.wasm")
         assert b"functional calls only" in run(CLI, "test", src, "cases.cwt")
         replay = run(CLI, "simulate", src, "profile.host", "run.cwr")
-        assert (b"65535" if starter else b"some(95)" if project else b"Ok \xc2\xb7 -2") in replay
+        assert (b"travel: 510" if key=="features" else b"65535" if starter else b"some(95)" if project else b"Ok \xc2\xb7 -2") in replay
         attest = (CLI, "attest", src, "profile.host", "program.wasm")
         script = run(*attest, "--lean").replace(b"\r\n", b"\n")
         assert z.read("Origin.lean") == script
@@ -116,5 +123,5 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--full", action="store_true")
     args = parser.parse_args()
-    for kind in ("starter", "starter-proof", "unfinished", "checked", "project"):
+    for kind in ("starter", "starter-proof", "unfinished", "checked", "project", "features"):
         check(kind, args.full)

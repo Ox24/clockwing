@@ -1,16 +1,16 @@
 # Clockwing development roadmap
 
-[Public roadmap](https://ox24.github.io/clockwing/roadmap.html) · [Current release](https://github.com/Ox24/clockwing/releases/tag/v0.8.2) · [Release history](https://github.com/Ox24/clockwing/releases) · [Builds](https://github.com/Ox24/clockwing/actions)
+[Public roadmap](https://ox24.github.io/clockwing/roadmap.html) · [Current release](https://github.com/Ox24/clockwing/releases/tag/v0.8.3) · [Release history](https://github.com/Ox24/clockwing/releases) · [Builds](https://github.com/Ox24/clockwing/actions)
 
-Clockwing 0.8.2 is a research preview. Use simulated I/O in an isolated environment. The [execution notice](https://ox24.github.io/clockwing/#caution) applies to the tools, examples and generated programs.
+Clockwing 0.8.3 is a research preview. Use simulated I/O in an isolated environment. The [execution notice](https://ox24.github.io/clockwing/#caution) applies to the tools, examples and generated programs.
 
 This file tracks decisions and acceptance tests. The release tag records what shipped. Targets may move when a design changes or a proof fails.
 
-## Released in 0.8.2
+## Released in 0.8.3
 
 | Area | What you can do | Evidence and limits |
 |---|---|---|
-| Programs | Write and call typed functions, construct arrays with `map` and use local variables, records, optional values and enums with data. Split a program across files. | [Programming guide](functions.md) and [multi-file examples](../projects). Functions expand before execution. There is no recursive call stack or dynamic dispatch. |
+| Programs | Write and call typed functions, construct arrays with `map` and use local variables, records, optional values and enums with data. Split a program into [modules](functions.md#publish-a-module) with explicit exports. | [Programming guide](functions.md) and [multi-file examples](../projects). Functions expand before execution. There is no recursive call stack or dynamic dispatch. |
 | Control flow | Use early returns, pattern matching, bounded loops, size parameters and integer expressions in types. | [Grammar](syntax.md) and [bounded encoder](../programs/varint.cw). A loop limit requires proof that the loop exits within the stated iteration count. |
 | Memory and errors | Keep private state per instance. Handle expected errors as values. Commit changes on success or reset on a detected fault and request the fallback. | [Structured limits](functions.md#limits-of-this-implementation) and [typed replies](../programs/credit.cw). A fixed guest page does not include host memory, queues or the engine stack. |
 | Contracts | Prove every definition, including unused helpers. Check whether a contract uniquely determines outputs and optionally new state. Review the delivered guest separately. | [Verification](verification.md) and [contract checks](contracts.md). A unique answer can still encode a wrong requirement. A failed proof attempt can be inconclusive. |
@@ -20,6 +20,16 @@ This file tracks decisions and acceptance tests. The release tag records what sh
 | Developer tools | Create a project, inspect signatures, format, test, trace and simulate programs. Use the [editor](https://ox24.github.io/clockwing/editor.html) or [VS Code](../editors/README.md). | The browser executes the compiler and guest locally. Run the independent Lean checks separately. |
 
 The full [design rationale](models.md) explains why ordinary functions and activation policies are separate. See [0.7.0](https://github.com/Ox24/clockwing/releases/tag/v0.7.0) for the earlier task, block and periodic system model. These sources remain supported.
+
+### Public interfaces and private helpers
+
+- [x] Add [named modules](functions.md#publish-a-module), local imports, aliases and private functions. Resolve names in dependency order without changing the existing project file format.
+- [x] Check [two libraries](../projects/features/) that share public and private names. Reject unauthorized access, duplicate bindings and dependency cycles. [Prove](../proofs/Interfaces.lean) every listed export has an explicit declaration in the original token stream.
+- [x] Preserve source locations in the editor and reject an outdated source proof even when a private rename leaves executable bytes unchanged. Check all eleven definitions separately from the deployed entry.
+- [x] [Compare](../research/results/modules.json) 256 pairs of stateful programs across the CLI, browser, independent reader and guest. All 256 pairs have identical bytes. Exchanging the imports changes results in exactly 240 cases.
+- [x] Check the [client’s exact behavior](../projects/features/Specification.lean.inc) for every size and [prove a defect](../projects/features/Mutant.lean.inc) that passed its range contracts and nine initial tests. Include the distinguishing input in the editor.
+
+**Upgrade from 0.8.2.** Existing files keep their ordered top-level declarations. Introduce `module` explicitly when names should stay local. Keep `.cwp` order stable and regenerate proof packages after moving or renaming code. There is no separate binary linker or reuse of compiled proof results.
 
 ### Reproducible counterexamples
 
@@ -34,30 +44,30 @@ The full [design rationale](models.md) explains why ordinary functions and activ
 ### Fixed-size array transformations in [0.8.1](https://github.com/Ox24/clockwing/releases/tag/v0.8.1)
 
 - [x] Specify [scope, evaluation order, shape and failures](syntax.md#expressions). The [compiler](../src/compiler/functions/lower/expression.rs) charges the body at each position. The [reference reader](../proofs/FunctionCode.lean) traverses the same source independently.
-- [x] Check [511 labelled sources](../research/results/frontends.json) in both readers. The negative cases cover variable output lengths, bad indices, invalid element types and resource limits.
+- [x] Check [511 labelled sources in 0.8.1](https://github.com/Ox24/clockwing/blob/v0.8.1/research/results/frontends.json) in both readers. The negative cases cover variable output lengths, bad indices, invalid element types and resource limits.
 - [x] Compare ordinary and timed execution for [32 pairs of programs](../research/results/maps.json). The direct WebAssembly modules within each pair are identical.
 - [x] Prove [ordered construction](../proofs/Maps.lean), an exact [transpose](../programs/Transpose.lean.inc) and [minimum edit distance](../programs/Edit.lean.inc). Check [two new wrong programs](specifications.md#two-ways-to-pass-a-weak-check) against the original specifications.
 - [x] Include the [guide](functions.md#build-an-array-with-map), [editor examples](https://ox24.github.io/clockwing/editor.html?example=transpose&panel=trace), [VS Code support](../editors) and [paper](../paper) in the same version.
 
 **Upgrade from 0.8.0.** Existing explicit loops and calls named `map(...)` remain valid. A binder only starts before `name in`. There is no change to the guest interface or the local host model. Regenerate proof text from the reviewed source with the new toolchain. Check old proof files with their original release. Recheck every deadline and delivered file after recompilation. The release checker also compares archived sources and generated files against the reference build.
 
-## Next milestone · 0.8.3
+## Next milestone · 0.8.4
 
-**Reusable libraries.** Split a program into components without exposing their internal names. Multiple files already work in one ordered namespace. The next milestone must let independent libraries use the same local helper name safely.
+**Periodic jobs and sporadic events on one processor.** The current proofs cover separate deployment models. A combined workload needs one service guarantee and a bound on all competing arrivals. Until that is established, passing both individual checks cannot authorize a shared processor.
 
-- [ ] Specify public names, private definitions and explicit imports. Document how existing `source` projects retain their meaning.
-- [ ] Run a program that calls two libraries with identically named private helpers. Reject missing exports, access to private helpers, ambiguous imports and dependency cycles.
-- [ ] Resolve the same files independently in Lean. Include file identity and dependency choices in the proof. Detect a changed dependency even if a stale generated file is supplied.
-- [ ] Preserve source locations in tests, diagnostics and the editor. Verify a library, test a client and check an entry against its deadline and exact guest.
-- [ ] Update the grammar, guides, editor, evidence, paper, project page and research homepage with the release.
+- [ ] Specify the release rule, admission assumptions, dispatch order and the treatment of simultaneous events, late work and faults.
+- [ ] Bound interference, queue depth, completion and memory for every legal arrival pattern under an explicit processor contract.
+- [ ] Check the original manifest and exact guest files independently. Include a passing workload and a deadline miss with a reproducible trace. Label a failed sufficient condition separately from a demonstrated miss.
+- [ ] Cross-check the calculation against a separate simulator. Include simultaneous arrivals, long idle periods, minimum separation and reset behavior.
+- [ ] Update the CLI, paper, examples, browser workbench and roadmap with the result and remaining limitations.
 
 ## Planned work
 
 These priorities are ordered. They have no assigned release date.
 
-1. **Mixed release policies.** Study scheduled work and sporadic arrivals on the same processor. Require an interference bound covering every legal arrival, a queue bound, a fault path and a reproducible deadline miss before offering this as an admission check.
-2. **Retained samples across nodes.** Track the age of a value kept in private state when a later output uses it. Include a counterexample where the newest packet meets the freshness bound and the older value changes the answer.
-3. **State invariants.** Let a programmer state a property of stored values. Check that the initial values establish it, every admitted call preserves it and the fault reset restores it. Keep this claim separate from safety for arbitrary old states.
+1. **Retained samples across nodes.** Track the age of a value kept in private state when a later output uses it. Include a counterexample where the newest packet meets the freshness bound and the older value changes the answer.
+2. **State invariants.** Let a programmer state a property of stored values. Check that the initial values establish it, every admitted call preserves it and the fault reset restores it. Keep this claim separate from safety for arbitrary old states.
+3. **Larger programs.** Study proof reuse across calls. Keep the connection to the deployed binary, stack requirements and a time bound for each call path.
 
 ## Open research
 

@@ -8,6 +8,7 @@ const ClockwingSyntax = (() => {
   function color(word, tail) {
     if (word[0] === "/" || word[0] === "#") return "note-code";
     if (/^\d/.test(word) || word === "true" || word === "false") return "num";
+    if (/^(?:module|export|import|as)$/.test(word) && /^\s+[A-Za-z]/.test(tail)) return "kw";
     if (kw.has(word) || (word === "map" && /^\s+[A-Za-z][A-Za-z0-9_]*\s+in\b/.test(tail))) return "kw";
     const callable=/^\s*(?:\[[^\]\n]*\]\s*)?\(/.test(tail);
     if (spec.has(word) && !(/^(?:sum|all|any)$/.test(word) && callable)) return "spec";

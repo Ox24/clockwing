@@ -7,12 +7,14 @@ Names and punctuation are case sensitive. Terminals appear in double quotes belo
 ## Declarations
 
 ```ebnf
-module      = { declaration } [ entry ] EOF
+program     = { declaration } [ entry ] EOF
 declaration = "type" name "=" type ";"
             | "const" name [ ":" type ] "=" initial ";"
             | "enum" name "{" items(variant) "}"
             | "struct" name "{" items(field) "}"
-            | function
+            | function | library | import
+library     = "module" name "{" { import | [ "export" ] function } "}"
+import      = "import" name "." name [ "as" name ] ";"
 variant     = name [ "(" type ")" ]
 field       = name ":" type
 function    = "fn" name [ dimension ] "(" list(field) ")" "->" type
@@ -50,6 +52,10 @@ items(X)    = X { "," X } [ "," ]
 ```
 
 At least one function is required. Constants, types and callees must be declared before use. A function sees declarations preceding its definition. The entry must name a declared function. There are no mutual or recursive calls. A duration permits whitespace before the unit.
+
+A [named module](functions.md#publish-a-module) appears before the first top-level function or import. Earlier type and constant names are shared. Module names have their own namespace. Inside a module only imports and functions are permitted. At least one local function must have `export`. The tokens `module`, `import`, `as` and `export` are contextual and remain valid identifiers elsewhere.
+
+An import binds one earlier explicit export in the current scope. An alias replaces the local spelling. An import cannot shadow a declaration, publish another module’s function, access the current module or depend on a later one. Functions enter scope only after their bodies. At a closing module brace all its short names leave scope. Source calls and the entry use an unqualified local name. Resolution precedes size selection. There are no wildcard imports or implicit file-based scopes.
 
 A [size parameter](functions.md#reuse-a-function-across-buffer-sizes) denotes a different constant in each member of the declared family. Its name must be fresh. It is in scope from the parameter list to the end of the function. Its range must be nonempty and contain at most 32 consecutive members in 1 through 128. The module may contain at most 128 concrete functions after expansion. A family needs an explicit size at every call and entry. A size is a `count`, including the enclosing size parameter when in scope. It cannot depend on a runtime argument. Decimal spellings with leading zeros name the same member.
 
@@ -140,8 +146,10 @@ test        = "test" name "{" check { check } "}"
 check       = "expect" invocation "==" literal ";"
             | "accept" invocation ";"
             | "refuse" invocation ";"
-invocation  = target "(" list(literal) ")"
+invocation  = [ name "." ] target "(" list(literal) ")"
 ```
+
+An external invocation names a top-level function, a top-level import or a qualified public export. A qualified and an imported call to the same definition and size use the same instance. Module-local helpers cannot be called externally.
 
 A test name must be unique within its `.cwt` file. A group begins with fresh instances. `expect` requires success and equality to a typed value. `accept` requires success, commits the call and ignores the result. `refuse` requires a failed precondition. None of these commands can inject state or suppress an assertion. The [counterexample reviewer](verification.md#check-a-counterexample) reads a single group of `accept` calls to the same instance.
 

@@ -28,7 +28,7 @@
 <main id="main">
 <section class="opening wrap">
   <div>
-    <p class="eyebrow"><span class="dot"></span> <span class="version-brand">Clockwing &nbsp; / &nbsp; </span>Research preview 0.8.2</p>
+    <p class="eyebrow"><span class="dot"></span> <span class="version-brand">Clockwing &nbsp; / &nbsp; </span>Research preview 0.8.3</p>
     <h1>A programming language for hard <span>real-time</span> systems</h1>
     <p class="intro">Write a function. Specify which results it may return and when they must arrive. Clockwing compiles your program to WebAssembly and generates proofs for Lean to check.</p>
     <div class="actions">
@@ -143,6 +143,34 @@ entry find deadline 250us fallback none(Index);</pre>
 
 entry transpose[4] every 1ms deadline 158us
     fallback [[0; 4]; 4];</pre>
+    </div>
+  </div>
+  <div class="pair examples construction" id="modules">
+    <div>
+      <h3>Compose independent libraries</h3>
+      <p>Two libraries export <code>measure</code>. One computes the largest magnitude. The other adds up the changes between neighboring samples. Import each function under a local name. Each library keeps its own <code>normalize</code> helper private.</p>
+      <p>For <code>[3, -2, 4]</code>, the peak is 4 and the total change is 11. The two range checks below would also permit a total of 0. A separate Lean proof checks the exact answer for every input at all three lengths.</p>
+      <div class="more"><a href="editor.html?example=features&amp;panel=functions">Inspect both libraries →</a><a href="editor.html?example=features&amp;panel=tests">Run ten checks →</a><a href="https://github.com/Ox24/clockwing/tree/main/projects/features">Read the proof and counterexample ↗</a></div>
+    </div>
+    <div class="source">
+      <div class="filebar"><span>main.cw</span><a href="editor.html?example=features">Open project ↗</a></div>
+      <pre class="tokens" id="module-source" tabindex="0">import Peak.measure as peak;
+import Travel.measure as travel;
+
+struct Features { peak: u8, travel: u16 }
+
+fn summarize[N in 2..=4](xs: [i8; N]) -&gt; Features
+    ensures { result.peak &lt;= 128 }
+    ensures { result.travel &lt;= (N - 1) * 255 }
+{
+    return Features {
+        peak: peak[N](xs),
+        travel: travel[N](xs)
+    };
+}
+
+entry summarize[3] every 2ms deadline 200us
+    fallback Features { peak: 0, travel: 0 };</pre>
     </div>
   </div>
   <div class="more"><a href="https://github.com/Ox24/clockwing/blob/main/docs/functions.md">Programming guide ↗</a><a href="https://github.com/Ox24/clockwing/blob/main/docs/syntax.md">Grammar ↗</a><a href="editor.html?example=center&amp;panel=functions">Inspect functions by size →</a><a href="editor.html?example=mailbox">Multi-file project →</a><a href="https://github.com/Ox24/clockwing/tree/main/editors/vscode">VS Code extension ↗</a></div>
@@ -267,7 +295,7 @@ recent = bit;</pre>
   <h2>Clockwing language paper</h2>
   <div class="publication">
     <div><h3><a href="clockwing-language.pdf">A Programming Language for Real-Time Systems with Machine-Checked Deadline Contracts</a></h3>
-      <p class="small">Timur Tasci · Independent research preprint · Version 0.8.2</p>
+      <p class="small">Timur Tasci · Independent research preprint · Version 0.8.3</p>
       <p>The paper presents the language, its execution semantics and the evidence required for a hard deadline. It covers functional correctness, replayable counterexamples, incomplete contracts, verification of the delivered WebAssembly and scheduling for periodic and sporadic work.</p></div>
     <div><a class="button" href="clockwing-language.pdf">Read paper ↗</a>
       <a href="language-citation.bib">BibTeX ↓</a>
@@ -287,5 +315,5 @@ recent = bit;</pre>
   <aside class="notice"><strong>Research software.</strong> The examples run without a real-time kernel. Hardware timing, live EtherCAT operation and machine safety have not been validated.</aside>
 </section>
 </main>
-<footer><div class="wrap row"><a href="https://ox24.github.io/">← Timur Tasci · Independent research</a><span>Clockwing 0.8.2</span></div></footer>
+<footer><div class="wrap row"><a href="https://ox24.github.io/">← Timur Tasci · Independent research</a><span>Clockwing 0.8.3</span></div></footer>
 </body></html>

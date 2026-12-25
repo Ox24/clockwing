@@ -151,7 +151,7 @@
         <p><strong>Explore inputs</strong> checks up to 500,000 argument and prior-state combinations. For a failed check it can search up to 32,768 transitions for a history from initialization. If the printed calls reproduce the same failure, choose <strong>Add to tests</strong> or download a separate <code>.cwt</code> file. A passing test covers one history. Verify the repaired function separately.</p>
         <p><strong>Trace calls</strong> follows ordinary function calls one step at a time. Use the slider or arrow keys to inspect branches, assignments, checked conditions and state updates. An assertion failure opens at the failed step. The compiled guest pays for every expanded branch even when only one appears in the source trace.</p>
         <p>To inject a fault, open Motion estimation and choose <strong>Try a late call</strong>. A stamped call starts with the expected sequence, received sequence, validity (0 or 1), input age, start and completion check followed by <code>|</code>. Start and completion are offsets from the release. Age and both offsets use microseconds.</p>
-        <p><strong>Check code</strong> checks every definition and every declared size. Select a function to see its signature, find its declaration or append an editable call. A call template can still fail a precondition. <strong>Explore inputs</strong> tries the declared input and state ranges up to 500,000 combinations, including unreachable states. <strong>View IR</strong> shows the instructions for the timed entry. The compiler runs locally. No proof checker runs in this page.</p>
+        <p><strong>Check code</strong> checks every definition and every declared size. The function list shows top-level functions and explicit exports. Try <a href="editor.html?example=features&amp;panel=functions">two modules with the same function names</a>. Select a function to see its signature, find its declaration or append an editable call. A call template can still fail a precondition. <strong>Explore inputs</strong> tries the declared input and state ranges up to 500,000 combinations, including unreachable states. <strong>View IR</strong> shows the instructions for the timed entry. The compiler runs locally. No proof checker runs in this page.</p>
       </div>
     </details>
   </div>
@@ -168,5 +168,5 @@ clockwing verify program.cw
 clockwing attest program.cw profile.host program.wasm --check Origin.lean</pre></div>
   </section>
 </main>
-<footer><div class="wrap row"><a href="index.html">← Language guide</a><a href="project.html">System workbench →</a><span>Clockwing 0.8.2</span></div></footer>
+<footer><div class="wrap row"><a href="index.html">← Language guide</a><a href="project.html">System workbench →</a><span>Clockwing 0.8.3</span></div></footer>
 </body></html>

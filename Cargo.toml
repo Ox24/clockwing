@@ -1,6 +1,6 @@
 [package]
 name = "clockwing"
-version = "0.8.2"
+version = "0.8.3"
 edition = "2021"
 rust-version = "1.90"
 description = "A programming language for hard real-time systems with checked contracts and deadlines"

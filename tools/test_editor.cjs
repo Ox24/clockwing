@@ -33,9 +33,15 @@ async function main() {
   };
   assert.equal(defaults("enum"),"enum Message { Data(u16), Empty }");
   assert.equal(defaults("matchenum"),"match message {\n\tMessage.Data(value) => value,\n\tMessage.Empty => 0,\n}");
+  assert.equal(defaults("module"),"module Bits {\n\texport fn invert(x: bool) -> bool {\n\t\treturn !x;\n\t}\n}");
+  assert.equal(defaults("import"),"import Bits.invert as flip;");
   assert.equal(defaults("map"),"map x in xs { x + 1 }");
   assert.equal(defaults("accept"),"accept identity(3);");
   const entries = [
+    [grammar,"module Bits {",["module","keyword.other.module"],["Bits","entity.name.type"]],
+    [grammar,"import Bits.invert as flip;",["import","keyword.other.module"],["as","keyword.other.module"]],
+    [grammar,"export fn invert(x: bool) -> bool {",["export","keyword.other.module"],["invert","entity.name.function"]],
+    [grammar,"return module(x);",["module","entity.name.function"]],
     [grammar,"accept encode(16384);",["accept","keyword.other.contract"],["encode","entity.name.function"]],
     [grammar,"return map x in xs { x + 1 };",["map","keyword.control.fold"],["in","keyword.control"]],
     [grammar,"return map(x);",["map","entity.name.function"]],

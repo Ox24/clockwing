@@ -136,6 +136,7 @@
   async function init() {
     if (ui("sample").textContent!==original.trimEnd()) throw Error("Example and compiled program differ.");
     ClockwingSyntax.draw(ui("sample"),original.trimEnd());
+    ClockwingSyntax.draw(ui("module-source"),ui("module-source").textContent);
     ClockwingSyntax.draw(ui("array-source"),ui("array-source").textContent);
     engine=await loadEngine();
     ui("runner").onsubmit=run;

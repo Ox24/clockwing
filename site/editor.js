@@ -302,7 +302,7 @@
     ui("callHint").textContent=draft.calls.split("\n").some(s=>s.split("//")[0].includes("|"))
       ?"Use Run WebAssembly for stamps. The last three fields are age, start and completion check in µs."
       :draft.library || draft.binding==="library"
-      ?"This library has no entry. Call any function by name. Add an entry to run WebAssembly."
+      ?"This library has no entry. Call a public function by name. Add an entry to run WebAssembly."
       :"Each run starts with fresh state. WebAssembly runs the timed entry only.";
   }
   function switchTo(key,first=false) {
@@ -384,7 +384,7 @@
       return {line:+row,name,signature,ops,cells,input,output,pre,post,binding,call};
     });
     status(rows.length===1?"One signature checked":rows.length+" signatures checked","","ok",
-      "Types and resource limits checked for all definitions. Run clockwing verify FILE to check their contracts. Timing applies only to the selected entry.");
+      "Only callable functions appear here. All definitions passed type and resource checks. Run clockwing verify FILE to check their contracts. Timing applies only to the entry.");
     members=rows;
     const field=ui("function");
     field.replaceChildren();
@@ -725,6 +725,8 @@
     ui("example").replaceChildren();
     for (const [key,program] of Object.entries(data.programs)) add(key,single(key,program));
     add("start",{...data.starter,path:"main.cw",binding:"app",case:"distance(-5, 3)",candidate:"9"});
+    add("features",{...data.features,path:"main.cw",binding:"app",host:data.host,
+      case:"summarize[3]([3, -2, 4])",candidate:"Features { peak: 4, travel: 11 }"});
     add("window",single("broken",data.window));
     const box=data.mailbox;
     add("mailbox",{...box,path:"mailbox.cw",binding:"periodic",host:data.host,calls:box.calls.join("\n"),
