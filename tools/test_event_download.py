@@ -65,9 +65,9 @@ def check(full):
         if full:
             assert b"Deployment.deadlines" in run(*args,"--check","generated")
             print("Lean checked the regenerated FIFO certificate.", flush=True)
-            review = run(sys.executable, ROOT/"tools/review_system.py","--events",MANIFEST,
+            receipt = run(sys.executable, ROOT/"tools/review_system.py","--events",MANIFEST,
                          "generated","--example","0=0,0,1,0,0,0,0,0")
-            assert b"Lean checked every guest" in review
+            assert b"Lean checked every guest" in receipt
             print("The independent reviewer checked every handler and the shared deadline theorem.", flush=True)
 
 
