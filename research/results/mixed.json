@@ -1,0 +1,24 @@
+{
+  "service": [
+    24672,
+    23744,
+    23012
+  ],
+  "admitted": 894,
+  "first": 54,
+  "last": 947,
+  "refused": 106,
+  "partial": 12,
+  "comparisons": 7169,
+  "calls": 67404,
+  "ties": 3576,
+  "boundary": 1776,
+  "zero": 280,
+  "maxPending": 2,
+  "maxResponses": [
+    53684,
+    52756,
+    53684
+  ],
+  "sha256": "386cd013a4996625d0a59ce37883f412805252a2cc961989f1c376785e783fed"
+}

@@ -1,0 +1,8 @@
+mixed 3000
+# Two periodic functions and one event handler. Target times are nanoseconds.
+supply 5000 loss 1000
+opcode 4 entry 6000 exit 1500
+memory 196608
+run ../programs/center.cw events.host
+run ../programs/frames.cw offset.host
+run ../programs/stream.cw sporadic.host

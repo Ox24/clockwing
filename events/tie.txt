@@ -1,0 +1,3 @@
+# Both releases are legal. The periodic job is second.
+0 1
+0 0

@@ -28,12 +28,18 @@ fn project(mode: u32, text: &str) -> Check<String> {
     use std::{collections::BTreeMap, fmt::Write};
     let mut parts = text.split('\0');
     let raw = parts.next().unwrap_or("").into();
-    let manifest = if mode >= 33 {
+    let manifest = if mode >= 51 {
+        Manifest::mixed(raw)?
+    } else if mode >= 33 {
         Manifest::events(raw)?
     } else {
         Manifest::parse(raw)?
     };
-    let arrivals = if mode == 35 { parts.next() } else { None };
+    let arrivals = if matches!(mode, 35 | 53..=55) {
+        parts.next()
+    } else {
+        None
+    };
     let mut files = BTreeMap::new();
     while let Some(name) = parts.next() {
         let data = parts.next().ok_or("missing project file contents")?;
@@ -41,7 +47,7 @@ fn project(mode: u32, text: &str) -> Check<String> {
             return Err(format!("duplicate project file {name}"));
         }
     }
-    let instance = System::build(manifest, |name| {
+    let read = |name: &str| -> Check<String> {
         let data = files
             .get(name)
             .ok_or_else(|| format!("{name} is not in this project"))?;
@@ -50,17 +56,48 @@ fn project(mode: u32, text: &str) -> Check<String> {
             return Err(format!("{name} exceeds {limit} bytes"));
         }
         Ok((*data).to_owned())
-    })?;
+    };
+    if matches!(mode, 54 | 55) {
+        let labels = manifest.tasks.clone();
+        let miss = System::witness(manifest, read, arrivals.ok_or("missing release trace")?)?;
+        if mode == 55 {
+            return miss.certificate();
+        }
+        let mut output = miss.report().to_owned();
+        for (job, (src, host)) in miss.jobs().iter().zip(labels) {
+            write!(
+                output,
+                "\0{}\t{src}\t{host}\t{}\t",
+                job.program.name, job.limits.deadline_ns
+            )
+            .unwrap();
+            for byte in &job.guest {
+                write!(output, "{byte:02x}").unwrap();
+            }
+        }
+        return Ok(output);
+    }
+    let instance = System::build(manifest, read)?;
     if let Some(trace) = arrivals {
         return instance.simulate(trace);
     }
-    if matches!(mode, 27 | 34) {
+    if matches!(mode, 27 | 34 | 52) {
         return instance.certificate();
     }
     // Describe the exact proposed jobs, in manifest order. The validated
     // identifiers and path labels contain neither tabs nor zero bytes.
     let mut output = instance.report();
-    for (job, (src, host)) in instance.jobs.iter().zip(&instance.manifest.tasks) {
+    let mixed = if mode == 51 {
+        Some(instance.fifo()?)
+    } else {
+        None
+    };
+    for (i, (job, (src, host))) in instance
+        .jobs
+        .iter()
+        .zip(&instance.manifest.tasks)
+        .enumerate()
+    {
         let a = &job.limits;
         write!(
             output,
@@ -68,6 +105,14 @@ fn project(mode: u32, text: &str) -> Check<String> {
             job.program.name, a.slot.phase, a.slot.period, a.wake_ns, a.slot.length, a.deadline_ns
         )
         .unwrap();
+        if let Some(q) = &mixed {
+            let rule = if job.program.release == Release::Every {
+                "every"
+            } else {
+                "sporadic"
+            };
+            write!(output, "{rule}\t{}\t", q.bound(i).ok_or("missing charge")?).unwrap();
+        }
         for byte in &job.guest {
             write!(output, "{byte:02x}").unwrap();
         }
@@ -131,7 +176,7 @@ fn execute(mode: u32, source: &[u8], metrics: &mut Vec<i64>) -> Check<String> {
     if matches!(mode, 37 | 38 | 49) {
         return sources(mode, s);
     }
-    if matches!(mode, 26 | 27 | 33..=35) {
+    if matches!(mode, 26 | 27 | 33..=35 | 51..=55) {
         return project(mode, s);
     }
     let mut parts = s.splitn(4, '\0');

@@ -1,12 +1,21 @@
 //! Nonpreemptive FIFO with sporadic inputs. A flow has at most one
 //! outstanding job, including the job running on the processor.
-use super::{number, Check, Job, Manifest, System};
+use super::{mixed::Releases, number, Check, Job, Manifest, System};
 use std::fmt::Write;
 
 impl Manifest {
     /// An events manifest starts on line one with the worst-case elapsed
     /// dispatch overhead, followed by the same target data as a system.
     pub fn events(raw: String) -> Check<Self> {
+        Self::queue(raw, false)
+    }
+    pub fn mixed(raw: String) -> Check<Self> {
+        Self::queue(raw, true)
+    }
+    pub fn is_mixed(&self) -> bool {
+        self.mixed
+    }
+    fn queue(raw: String, mixed: bool) -> Check<Self> {
         if raw.len() > 16384 {
             return Err("system manifest exceeds 16384 bytes".into());
         }
@@ -17,13 +26,18 @@ impl Manifest {
             .unwrap()
             .split_ascii_whitespace()
             .collect::<Vec<_>>();
-        let ["fifo", ns] = header.as_slice() else {
-            return Err("expected fifo SETUP on the first line (nanoseconds per job)".into());
-        };
+        let label = if mixed { "mixed" } else { "fifo" };
+        if header.len() != 2 || header[0] != label {
+            return Err(format!(
+                "expected {label} SETUP on the first line (nanoseconds per job)"
+            ));
+        }
+        let ns = header[1];
         let setup = number(ns)?;
         let mut manifest = Self::parse(body.into())?;
         manifest.raw = raw;
         manifest.setup = Some(setup);
+        manifest.mixed = mixed;
         Ok(manifest)
     }
     pub fn setup(&self) -> Option<u32> {
@@ -59,15 +73,23 @@ pub struct Fifo<'a> {
     jobs: &'a [Job],
     setup: u64,
     burst: u64,
-    last: [Option<u64>; 8],
+    bounds: [u64; 8],
+    arrivals: Releases,
     done: [u64; 8],
-    release: u64,
     finish: u64,
 }
 
 impl Fifo<'_> {
     pub fn burst(&self) -> u64 {
         self.burst
+    }
+    /// Per-job response bound in nanoseconds.
+    pub fn bound(&self, index: usize) -> Option<u64> {
+        self.jobs.get(index).map(|_| self.bounds[index])
+    }
+    /// Confirm the replay includes the last group of simultaneous releases.
+    pub fn complete(&self) -> Check<()> {
+        self.arrivals.complete(self.jobs)
     }
     /// Run one arrival. Trace errors leave the model unchanged. This
     /// computes a schedule only, without executing arbitrary input code.
@@ -89,18 +111,7 @@ impl Fifo<'_> {
                 self.setup, a.service_ns
             ));
         }
-        if release < self.release {
-            return Err("arrivals must be in nondecreasing order".into());
-        }
-        if let Some(t) = self.last[i] {
-            if release - t < a.slot.period {
-                return Err(format!(
-                    "handler {i} arrived {} ns too early for its {} ns minimum gap",
-                    a.slot.period - (release - t),
-                    a.slot.period
-                ));
-            }
-        }
+        self.arrivals.check(self.jobs, arrival)?;
         let pending = self.done.iter().filter(|&&t| t > release).count() + 1;
         let start = release
             .max(self.finish)
@@ -113,14 +124,13 @@ impl Fifo<'_> {
         if pending > self.jobs.len()
             || self.done[i] > release
             || start - release > a.wake_ns
-            || response > self.burst
+            || response > self.bounds[i]
             || response > a.deadline_ns
         {
             return Err("trace violates the admission invariant".into());
         }
         self.done[i] = finish;
-        self.last[i] = Some(release);
-        self.release = release;
+        self.arrivals.accept(arrival);
         self.finish = finish;
         Ok(Dispatch {
             pending,
@@ -146,8 +156,16 @@ impl System {
         {
             return Err("expected 1 to 8 FIFO handlers".into());
         }
-        let burst = self.burst(setup);
+        let mixed = self.manifest.mixed;
+        let mut bounds = [self.burst(setup); 8];
+        if mixed {
+            bounds = [0; 8];
+            for (i, bound) in bounds.iter_mut().enumerate().take(self.jobs.len()) {
+                *bound = self.interference(i, setup)?.iter().sum();
+            }
+        }
         for (i, j) in self.jobs.iter().enumerate() {
+            let burst = bounds[i];
             let a = &j.limits;
             for (bound, limit, required) in [
                 ("deadline", a.deadline_ns, burst),
@@ -155,6 +173,11 @@ impl System {
                 ("start jitter", a.wake_ns, burst - a.service_ns),
             ] {
                 if required > limit {
+                    if mixed {
+                        return Err(format!(
+                            "job {i} ({}): mixed FIFO bound {required} ns for {bound}, limit {limit} ns (deficit {} ns). Admission inconclusive. Use --witness with a legal release trace to test for a miss.",
+                            j.program.name, required-limit));
+                    }
                     return Err(format!(
                         "handler {i} ({}): FIFO needs {required} ns for {bound}, limit {limit} ns (deficit {} ns). Simultaneous arrivals with this handler last.",
                         j.program.name, required-limit));
@@ -164,10 +187,10 @@ impl System {
         Ok(Fifo {
             jobs: &self.jobs,
             setup,
-            burst,
-            last: [None; 8],
+            burst: *bounds.iter().max().unwrap(),
+            bounds,
+            arrivals: Releases::new(mixed),
             done: [0; 8],
-            release: 0,
             finish: 0,
         })
     }
@@ -237,11 +260,35 @@ impl System {
         let mut result =
             String::from("release_ns handler pending start_ns finish_ns response_ns margin_ns\n");
         let mut count = 0;
-        for (n, line) in text.lines().enumerate() {
-            let mut fields = line.split('#').next().unwrap().split_ascii_whitespace();
-            let Some(release) = fields.next() else {
-                continue;
-            };
+        for row in trace_rows(text) {
+            let (line, arrival) = row?;
+            let Arrival {
+                release, handler, ..
+            } = arrival;
+            let d = fifo
+                .push(arrival)
+                .map_err(|why| format!("line {line}: {why}"))?;
+            writeln!(
+                result,
+                "{release} {handler} {} {} {} {} {}",
+                d.pending, d.start, d.finish, d.response, d.margin
+            )
+            .unwrap();
+            count += 1;
+        }
+        if count == 0 {
+            return Err("empty event trace".into());
+        }
+        fifo.complete()?;
+        Ok(result)
+    }
+}
+
+pub(super) fn trace_rows(text: &str) -> impl Iterator<Item = Check<(usize, Arrival)>> + '_ {
+    text.lines().enumerate().filter_map(|(n, line)| {
+        let mut fields = line.split('#').next().unwrap().split_ascii_whitespace();
+        let release = fields.next()?;
+        Some((|| {
             let error = || {
                 format!(
                     "line {}: expected RELEASE HANDLER [SETUP SERVICE] in nanoseconds",
@@ -265,24 +312,14 @@ impl System {
             } else {
                 None
             };
-            let d = fifo
-                .push(Arrival {
+            Ok((
+                n + 1,
+                Arrival {
                     release,
                     handler,
                     actual,
-                })
-                .map_err(|why| format!("line {}: {why}", n + 1))?;
-            writeln!(
-                result,
-                "{release} {handler} {} {} {} {} {}",
-                d.pending, d.start, d.finish, d.response, d.margin
-            )
-            .unwrap();
-            count += 1;
-        }
-        if count == 0 {
-            return Err("empty event trace".into());
-        }
-        Ok(result)
-    }
+                },
+            ))
+        })())
+    })
 }

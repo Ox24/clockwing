@@ -2,6 +2,7 @@
    proposes literal values, and the proof module rechecks each proposal by
    kernel reduction. No compiler function or external text is evaluated. -/
 import Clockwing.Events
+import Clockwing.Miss
 import Project
 import Library
 import Counterexample
@@ -117,6 +118,19 @@ elab "#clockwing_events" : command => do
   literal "manifest" raw
   literal "setup" cost
   literal "settings" cfg
+
+elab "#clockwing_mixed" : command => do
+  let raw ← file "CW_SYSTEM" 16384
+  let some (cost,cfg) := ClockwingMixed.load raw | throwError "cannot read mixed manifest"
+  unless cfg.target.loss < cfg.target.width && cfg.target.opcode > 0 do
+    throwError "invalid processor supply or price"
+  literal "manifest" raw
+  literal "setup" cost
+  literal "settings" cfg
+
+elab "#clockwing_miss" : command => do
+  let raw ← file "CW_MISS" 16384
+  literal "traceBytes" raw
 
 /- A source-only review consumes no generated proof, host or executable.
    The three optional lists are values, never syntax. A fixed proof checks

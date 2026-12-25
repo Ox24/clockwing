@@ -91,28 +91,46 @@ def generate(cli, out, verify=False, compare=False):
                     path.write_bytes(data)
     run([cli,"system","systems/late.cws"],bad="publication needs 8001 ns")
     print("Rejected the extra nanosecond on the publication path",flush=True)
-    fifo(cli,ROOT/"events/generated/streams" if compare else out/"events/streams",verify,compare)
+    for name in ("streams","mixed","overload"):
+        dest=(ROOT/"events/generated" if compare else out/"events")/name
+        queued(cli,name,dest,verify,compare)
 
 
-def fifo(cli,dest,verify=False,compare=False):
-    args=[cli, "events", "events/streams.cws"]
+def queued(cli,name,dest,verify=False,compare=False):
+    mode="events" if name=="streams" else "mixed"
+    args=[cli, mode, f"events/{name}.cws"]
+    miss=name=="overload"
+    inputs={"streams":"arrivals.txt","mixed":"mixed.txt","overload":"tie.txt"}
+    trace="events/"+inputs[name]
+    if miss:
+        run(args,bad="Admission inconclusive")
+        args += ["--witness",trace]
+    proof,report=("Miss.lean","miss.txt") if miss else ("System.lean","schedule.txt")
     with TemporaryDirectory() as work:
-        folder=Path(work)/"streams"
+        folder=Path(work)/name
         run([*args,"--emit",folder])
-        report=run([*args,"--simulate","events/arrivals.txt"])
-        (folder/"timeline.txt").write_bytes(report.replace("\r\n","\n").encode())
+        files=[proof,report,"task-0.wasm","task-1.wasm"]
+        if name=="mixed":
+            files.append("task-2.wasm")
+        if not miss:
+            timeline=run([*args,"--simulate",trace])
+            (folder/"timeline.txt").write_bytes(timeline.replace("\r\n","\n").encode())
+            files.append("timeline.txt")
         if not compare:
             dest.mkdir(parents=True,exist_ok=True)
-        for file in ("System.lean","schedule.txt","task-0.wasm","task-1.wasm","timeline.txt"):
+        for file in files:
             if not compare:
                 shutil.copyfile(folder/file,dest/file)
             if (folder/file).read_bytes()!=(dest/file).read_bytes():
                 raise RuntimeError(f"stale FIFO artifact: {dest/file}")
         if verify:
-            run([*args,"--check",folder])
-            print("streams: sporadic FIFO capacity and deadlines checked",flush=True)
-            for file,reason in [("System.lean","certificate differs"),("schedule.txt","schedule.txt differs"),
-                                ("task-0.wasm","differs from the direct build")]:
+            result=run([*args,"--check",folder])
+            theorem="Deployment.refuted" if miss else "Deployment.deadlines"
+            if theorem not in result:
+                raise RuntimeError("missing theorem "+theorem)
+            print(name, theorem, flush=True)
+            for file in [proof,report]+[x for x in files if x.endswith(".wasm")]:
+                reason="certificate differs" if file==proof else report+" differs" if file==report else "differs from the direct build"
                 path=folder/file
                 data=path.read_bytes()
                 path.write_bytes(data+b"\n")

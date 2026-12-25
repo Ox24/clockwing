@@ -1,0 +1,45 @@
+{
+  "manifest_sha256": "39aa159c44f79a8eb6ed27923d3252880da9645cbbd31414147883590670af2e",
+  "tasks": [
+    {
+      "opcodes": {
+        "begin": 680,
+        "finish": 59,
+        "joint": 739
+      },
+      "profile": "slow.host",
+      "sha256": {
+        "binary": "351bda21f4079ee53c87df3f87cb6ea62f8f908b05f09fd18562e5f351b7dfb1",
+        "profile": "58cbaf262f56a8d33fec78998bb5f207218c9c5b290be120de4b96faee796420",
+        "source": "de3639cf70338fbe427f53db98f42444c3d63fb28e4590dc8bc7dcec973e14f3"
+      },
+      "sizes": [
+        580,
+        197,
+        3786
+      ],
+      "source": "../programs/center.cw"
+    },
+    {
+      "opcodes": {
+        "begin": 269,
+        "finish": 55,
+        "joint": 324
+      },
+      "profile": "slow.host",
+      "sha256": {
+        "binary": "2e8973401ae4f98bc9bc696e1b36ac4be08b07d0ea3f46f8c40535c1d395567e",
+        "profile": "58cbaf262f56a8d33fec78998bb5f207218c9c5b290be120de4b96faee796420",
+        "source": "ac85b01f1eaee163a2e4bc6f8d925422e23dea1aadcc4030a93a88395b6f295a"
+      },
+      "sizes": [
+        975,
+        197,
+        2406
+      ],
+      "source": "../programs/stream.cw"
+    }
+  ],
+  "theorem": "ReviewMixed.refuted",
+  "trace_sha256": "e94183aec95327ad40ded324d92a6c905defad2a78b6fad6a72ebc011bc07228"
+}

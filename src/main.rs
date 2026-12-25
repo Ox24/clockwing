@@ -30,6 +30,8 @@ const HELP: &str = concat!(
   clockwing verify FILE HOST [--emit NEW_DIR | --save-case NEW.cwt]   (requires lean and z3 on PATH)
   clockwing audit TASK HOST OBSERVATIONS.csv
   clockwing schedule TASK HOST [TASK HOST ...]
+  clockwing mixed FILE.cws [--simulate TRACE | --verify | --lean | --emit NEW_DIR | --check DIR]
+  clockwing mixed FILE.cws --witness TRACE [--verify | --lean | --emit NEW_DIR | --check DIR]
   clockwing events FILE.cws [--simulate TRACE | --verify | --lean | --emit NEW_DIR | --check DIR]
   clockwing system FILE.cws [--verify | --lean | --emit NEW_DIR | --check DIR]
   clockwing route ROUTE [--verify | --lean | --sweep | --replay TRACE]
@@ -250,8 +252,8 @@ fn run(a: &[String]) -> Check<String> {
         let src = units::read(&a[1])?;
         return clockwing_lang::evaluate(&src, &a[2..]).map_err(|why| src.locate(why));
     }
-    if a[0] == "system" || a[0] == "events" {
-        return deployment::run(&a[1..], a[0] == "events");
+    if matches!(a[0].as_str(), "system" | "events" | "mixed") {
+        return deployment::run(&a[1..], &a[0]);
     }
     if a[0] == "route" {
         return route::run(&a[1..]);

@@ -1,4 +1,4 @@
-//! Admission of periodic reservations or a sporadic FIFO on one processor.
+//! Admission of periodic reservations, sporadic or mixed FIFO on one processor.
 //! Service is constrained in every sliding window, including windows
 //! spanning nominal releases. All deployment durations are in nanoseconds.
 use crate::{
@@ -8,7 +8,9 @@ use crate::{
 };
 use std::fmt::Write;
 mod fifo;
+mod mixed;
 pub use fifo::{Arrival, Dispatch, Fifo, Run};
+pub use mixed::Witness;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Supply {
@@ -52,6 +54,7 @@ pub struct Manifest {
     pub target: Target,
     pub tasks: Vec<(String, String)>,
     setup: Option<u32>,
+    mixed: bool,
 }
 
 fn number(n: &str) -> Check<u32> {
@@ -138,6 +141,7 @@ impl Manifest {
             target,
             tasks,
             setup: None,
+            mixed: false,
         })
     }
 }
@@ -150,8 +154,11 @@ pub struct Slot {
 }
 
 impl Slot {
-    /// Signed minimum separation in ns across all pairs of releases.
-    pub fn gap(self, other: Self) -> Check<i128> {
+    /// Earliest possible lag from a release of self to one of other.
+    pub fn lag(self, other: Self) -> Check<u64> {
+        Ok(self.residues(other)?.1 as u64)
+    }
+    fn residues(self, other: Self) -> Check<(i128, i128)> {
         let (mut a, mut b) = (self.period, other.period);
         if a == 0
             || b == 0
@@ -169,6 +176,11 @@ impl Slot {
         }
         let g = i128::from(a);
         let offset = (i128::from(other.phase) - i128::from(self.phase)).rem_euclid(g);
+        Ok((g, offset))
+    }
+    /// Signed minimum separation in ns across all pairs of releases.
+    pub fn gap(self, other: Self) -> Check<i128> {
+        let (g, offset) = self.residues(other)?;
         Ok((offset - i128::from(self.length)).min(g - offset - i128::from(other.length)))
     }
 }
@@ -265,13 +277,27 @@ pub struct System {
 }
 
 impl System {
-    pub fn build(manifest: Manifest, mut read: impl FnMut(&str) -> Check<String>) -> Check<Self> {
+    pub fn build(manifest: Manifest, read: impl FnMut(&str) -> Check<String>) -> Check<Self> {
+        let system = Self::load_jobs(manifest, read)?;
+        if system.manifest.setup.is_some() {
+            system.fifo()?;
+        }
+        Ok(system)
+    }
+
+    fn load_jobs(manifest: Manifest, mut read: impl FnMut(&str) -> Check<String>) -> Check<Self> {
         let mut jobs: Vec<Job> = Vec::new();
         for (src, config) in &manifest.tasks {
             let source = read(src)?;
             let profile = read(config)?;
             let program = compile(&source).map_err(|e| format!("{src}: {e}"))?;
-            if manifest.setup.is_some() {
+            if manifest.mixed {
+                if program.release == crate::Release::Call {
+                    return Err(format!(
+                        "{src}: mixed requires every or sporadic, found an isolated call"
+                    ));
+                }
+            } else if manifest.setup.is_some() {
                 if program.release != crate::Release::Sporadic {
                     return Err(format!("{src}: events requires a sporadic entry"));
                 }
@@ -302,15 +328,24 @@ impl System {
                 guest,
             });
         }
-        let system = Self { manifest, jobs };
-        if system.manifest.setup.is_some() {
-            system.fifo()?;
+        if manifest.mixed
+            && (!jobs
+                .iter()
+                .any(|j| j.program.release == crate::Release::Every)
+                || !jobs
+                    .iter()
+                    .any(|j| j.program.release == crate::Release::Sporadic))
+        {
+            return Err("mixed requires at least one periodic and one sporadic entry".into());
         }
-        Ok(system)
+        Ok(Self { manifest, jobs })
     }
 
     pub fn report(&self) -> String {
         if let Some(setup) = self.manifest.setup {
+            if self.manifest.mixed {
+                return self.mixed_report(u64::from(setup));
+            }
             return self.events_report(u64::from(setup));
         }
         let mut s = String::new();
@@ -388,6 +423,9 @@ impl System {
     /// Compose the existing exact-file checks with the CPU and lane proofs.
     /// No source expression, comment or file name is spliced into Lean code.
     pub fn certificate(&self) -> Check<String> {
+        self.script(None)
+    }
+    fn script(&self, witness: Option<&str>) -> Check<String> {
         use refine::origin::{bytes, library};
         const SPLIT: &str = "/- Clockwing instance follows. -/";
         let mut body = String::new();
@@ -412,8 +450,17 @@ impl System {
             let slot = j.limits.slot;
             let cap = Bounds::new(&j.program, &j.host)?;
             if self.manifest.setup.is_some() {
+                let phase = if self.manifest.mixed {
+                    if j.program.release == crate::Release::Every {
+                        format!(",some {}", slot.phase)
+                    } else {
+                        ",none".to_owned()
+                    }
+                } else {
+                    String::new()
+                };
                 records.push(format!("def entry{i} : Handler := ⟨{paths}, Job{i}.Origin.source, Job{i}.Origin.profile,
-    Job{i}.Delivery.published, ⟨{i},{},{},{},{}⟩, ⟨{},{},{}⟩⟩
+    Job{i}.Delivery.published, ⟨{i},{},{},{},{}⟩, ⟨{},{},{}⟩{phase}⟩
 theorem ready{i} : Ready settings.target entry{i} :=
   ready _ _ Job{i}.Origin.expected Job{i}.Origin.host Job{i}.Origin.from_source
     Job{i}.Origin.expansion Job{i}.Origin.configuration rfl rfl rfl rfl (by decide +kernel) (by decide +kernel)
@@ -438,17 +485,30 @@ theorem ready{i} : Ready settings.target entry{i} :=
         ] {
             library(&mut shared, module)
         }
-        let sporadic = self.manifest.setup.is_some();
-        if sporadic {
+        let queued = self.manifest.setup.is_some();
+        if queued {
             library(&mut shared, include_str!("../proofs/Fifo.lean"));
-            library(&mut shared, include_str!("../proofs/Clockwing/Events.lean"));
+            if self.manifest.mixed {
+                library(&mut shared, include_str!("../proofs/Mixed.lean"));
+                library(&mut shared, include_str!("../proofs/Clockwing/Mixed.lean"));
+                if witness.is_some() {
+                    library(&mut shared, include_str!("../proofs/Clockwing/Miss.lean"));
+                }
+            } else {
+                library(&mut shared, include_str!("../proofs/Clockwing/Events.lean"));
+            }
         }
         let mut out = shared;
         out.push_str("\n/- Clockwing system follows. -/\nset_option Elab.async false\n");
         out.push_str(&body);
         out.push_str("\nnamespace Deployment\n");
         if let Some(ns) = self.manifest.setup {
-            writeln!(out, "open ClockwingEvents\ndef setup : Nat := {ns}").unwrap();
+            let scope = if self.manifest.mixed {
+                "ClockwingMixed"
+            } else {
+                "ClockwingEvents"
+            };
+            writeln!(out, "open {scope}\ndef setup : Nat := {ns}").unwrap();
         } else {
             out.push_str("open ClockwingSystem ClockwingLane\n");
         }
@@ -458,7 +518,7 @@ theorem ready{i} : Ready settings.target entry{i} :=
         writeln!(
             out,
             "def settings : {}Config := ⟨⟨{},{},{},{},{}⟩,{},[{}]⟩",
-            if sporadic { "ClockwingSystem." } else { "" },
+            if queued { "ClockwingSystem." } else { "" },
             target.cpu.width,
             target.cpu.loss,
             target.opcode,
@@ -473,7 +533,7 @@ theorem ready{i} : Ready settings.target entry{i} :=
             .map(|i| format!("entry{i}"))
             .collect::<Vec<_>>()
             .join(",");
-        let (entry, settings) = if sporadic {
+        let (entry, settings) = if queued {
             ("Handler", "(setup,settings)")
         } else {
             ("Entry", "settings")
@@ -495,19 +555,42 @@ theorem every : ∀ task ∈ entries, Ready settings.target task := by
             .unwrap()
         }
         writeln!(out, "  subst task\n  exact ready{}", self.jobs.len() - 1).unwrap();
-        if sporadic {
+        if let Some(trace) = witness {
+            bytes(&mut out, "traceBytes", trace.as_bytes());
             out.push_str(
+                "
+theorem indexed : Indexed entries := by decide +kernel
+theorem refuted : Miss.Refuted manifest traceBytes entries :=
+  Miss.refuted _ _ _ _ _ parsed rfl (by decide +kernel) every indexed (by decide +kernel)
+
+#print axioms parsed
+#print axioms indexed
+#print axioms refuted
+end Deployment
+",
+            );
+            return Ok(out);
+        }
+        if queued {
+            let rule = if self.manifest.mixed {
+                "mixed"
+            } else {
+                "events"
+            };
+            write!(
+                out,
                 "
 theorem fifo : Layout setup entries := by decide +kernel
 theorem deadlines : Verified manifest entries :=
-  events _ _ _ _ parsed rfl (by decide +kernel) every fifo
+  {rule} _ _ _ _ parsed rfl (by decide +kernel) every fifo
 
 #print axioms parsed
 #print axioms fifo
 #print axioms deadlines
 end Deployment
-",
-            );
+"
+            )
+            .unwrap();
             return Ok(out);
         }
         out.push_str(

@@ -1,0 +1,7 @@
+mixed 100001
+# Allowed setup alone can put job zero past its deadline in tie.txt.
+supply 5000 loss 1000
+opcode 4 entry 6000 exit 1500
+memory 131072
+run ../programs/center.cw slow.host
+run ../programs/stream.cw slow.host

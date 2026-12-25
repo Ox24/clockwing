@@ -1,0 +1,63 @@
+{
+  "manifest_sha256": "83e80b95bcd661f366efb98752935c307543e1fad4b95764e9273034dbfd4a28",
+  "tasks": [
+    {
+      "opcodes": {
+        "begin": 680,
+        "finish": 59,
+        "joint": 739
+      },
+      "profile": "events.host",
+      "sha256": {
+        "binary": "351bda21f4079ee53c87df3f87cb6ea62f8f908b05f09fd18562e5f351b7dfb1",
+        "profile": "7d3ae579e1eeb5546f4433de6675b8adda2962c39b477871cc0095f5dc18ab3e",
+        "source": "de3639cf70338fbe427f53db98f42444c3d63fb28e4590dc8bc7dcec973e14f3"
+      },
+      "sizes": [
+        580,
+        129,
+        3786
+      ],
+      "source": "../programs/center.cw"
+    },
+    {
+      "opcodes": {
+        "begin": 452,
+        "finish": 55,
+        "joint": 507
+      },
+      "profile": "offset.host",
+      "sha256": {
+        "binary": "dee428c7e86d9fc68874560b93385471742ce2e7dd3d33dfc243412f0878bb25",
+        "profile": "7596acbc1a3155c923e813b4945c8a166082ea5de2f775cec3bbfaa0c6143ef5",
+        "source": "b639822fc1f7c3c59167d6cbcc25d695d16591c7d74a5c6ca59388ac827166da"
+      },
+      "sizes": [
+        829,
+        198,
+        3112
+      ],
+      "source": "../programs/frames.cw"
+    },
+    {
+      "opcodes": {
+        "begin": 269,
+        "finish": 55,
+        "joint": 324
+      },
+      "profile": "sporadic.host",
+      "sha256": {
+        "binary": "2e8973401ae4f98bc9bc696e1b36ac4be08b07d0ea3f46f8c40535c1d395567e",
+        "profile": "79f8ab32b3354d389fa120324ceb77913ae684a326c6485685be4eb43743564f",
+        "source": "ac85b01f1eaee163a2e4bc6f8d925422e23dea1aadcc4030a93a88395b6f295a"
+      },
+      "sizes": [
+        975,
+        196,
+        2406
+      ],
+      "source": "../programs/stream.cw"
+    }
+  ],
+  "theorem": "ReviewMixed.deadlines"
+}
