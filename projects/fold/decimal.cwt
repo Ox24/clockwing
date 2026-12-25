@@ -1,0 +1,7 @@
+test order {
+    expect decimal([0; 4]) == 0;
+    expect decimal([1, 0, 9, 3]) == 1093;
+    expect decimal([3, 9, 0, 1]) == 3901;
+    expect decimal([0, 0, 0, 9]) == 9;
+    expect decimal([9; 4]) == 9999;
+}

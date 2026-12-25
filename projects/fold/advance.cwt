@@ -1,0 +1,7 @@
+test endpoints {
+    expect advance(0) == 128;
+    expect advance(1) == 129;
+    expect advance(127) == 255;
+    expect advance(128) == 256;
+    expect advance(255) == 383;
+}

@@ -1,6 +1,6 @@
 # Reproducing the Clockwing experiments
 
-## Functions, deployment and independent review in version 0.8.9
+## Functions, deployment and independent review in version 0.8.10
 
 [Paper](../output/pdf/clockwing-language.pdf) · [Language guide](../docs/functions.md) · [Proof scope](../docs/verification.md) · [Arrival model](../docs/events.md)
 
@@ -47,6 +47,29 @@ python tools/test_events_review.py
 The first fourteen commands also support `--kit` in a native archive. Retain the Rust compiler for the native comparison. For the source-reader study, [the driver](frontends.py) labels acceptance of the checked source structure. A false user assertion can be well formed. Functional validity is a separate check. [The execution driver](programs.py) builds inputs and reference responses independently with integer formulas, state transitions and fixed byte packing. It calls generated Rust natively and runs direct and Rust-compiled WebAssembly on both V8 and Wasmtime. The cases include malformed values, invalid input, sequence errors, time reversal, late and stale responses, an exact deadline and recovery after a fault. The 190,000 expected responses include 176,213 successes and 13,787 faults. Digests bind the stimuli, expected output, source and direct guest.
 
 For [FIFO arrivals](events.mjs), compare admission with independent arithmetic and replay 65,536 arrivals with both tie orders. A start at the 35,000 ns limit is admitted. Raising entry cost by 1 ns in that case makes the worst start too late. [The fixed review](results/events-review.json) checks the source, profiles, manifest, initialization and two actual modules. Its theorem quantifies over permitted arrival sequences. The test trace supplies regression evidence only.
+
+## Ordered folds
+
+[Five programs and explicit loops](folds.mjs) compare a typed accumulator with assignment to a mutable local of the same type. Each pair uses the same inputs, updates, contracts, entry and profile. [Recorded results](results/folds.json) include digests of the guest bytes and complete observations. From an extracted native kit, run both commands from the kit root.
+
+```sh
+python tools/test_folds.py --kit --full
+node research/folds.mjs --kit --check
+```
+
+| Operation | Input set per form | Cases | Instructions | Response bound | Guest bytes |
+|---|---|---:|---:|---:|---:|
+| Decimal conversion | Four digits in 0 through 9 | 10,000 | 24 | 78 µs | 2,168 |
+| First minimum | Four values from {−128, −1, 0, 1, 127} and prefix lengths 0 to 4 | 3,125 | 123 | 276 µs | 4,076 |
+| Increment 128 times | Every unsigned byte | 256 | 135 | 300 µs | 9,831 |
+| Signed endpoints | All pairs from −2 through 2, including reversed intervals | 25 | 32 | 94 µs | 2,009 |
+| Guarded call | Four values from {−1, 0, 1} and prefix lengths 0 to 4 | 405 | 46 | 122 µs | 2,375 |
+
+Each form receives 13,811 cases. Of the 405 guarded inputs, 194 select at least one negative element. Including both forms, this gives 27,234 valid calls and 388 expected assertion failures. Two extra calls per program exercise publication exactly at the declared deadline and one microsecond late. The 27,642 timed calls include these ten boundary successes and ten late completions. We compare fault codes, inputs and all 128 output bytes. Untimed checks compare the valid values against a separate oracle. The minimum uses a search for the first occurrence of the smallest selected cost. Decimal conversion uses an independent numeric input rendered as four characters.
+
+In all five pairs, the compiler emitted identical WebAssembly. Both forms use a 1,280-byte workspace and one fixed 64 KiB memory page. Neither observation establishes equivalence of arbitrary rewrites. The native and browser compilers and [Lean evaluator](../tools/ReadFolds.lean) check the exact response deadline and the one-microsecond reduction on ten programs, and refuse 13 malformed or unsafe variants. The response bounds depend on [local.host](../profiles/local.host).
+
+The independent Lean evaluator uses fresh parses and binary encodings. For the three [packaged applications](../projects/fold), the [proof driver](../tools/test_folds.py) also checks the actual binaries with the kernel. A separate [application proof](../projects/fold/Meaning.lean.inc) recovers all input digits and proves the 128-step increment. Changing the comparison in the first minimum from strict to non-strict makes the second occurrence of −1 replace the first. The saved call fails its postcondition at instruction 122. The reviewer rejects that counterexample on the unmodified source.
 
 ## Scoped restart, recovery and delivery
 

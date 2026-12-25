@@ -1,0 +1,9 @@
+test prefixes {
+    expect cheapest([0; 4], 0) == none(Pick);
+    expect cheapest([127, -128, -128, -128], 1) == some(Pick { at: 0, cost: 127 });
+    expect cheapest([2, -1, -2, -3], 2) == some(Pick { at: 1, cost: -1 });
+    expect cheapest([7, -1, -1, -4], 3) == some(Pick { at: 1, cost: -1 });
+    expect cheapest([7, -1, -1, -4], 4) == some(Pick { at: 3, cost: -4 });
+    expect cheapest([-128; 4], 4) == some(Pick { at: 0, cost: -128 });
+    expect cheapest([127, 127, -128, -128], 4) == some(Pick { at: 2, cost: -128 });
+}
