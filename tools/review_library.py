@@ -99,8 +99,7 @@ def check(path, samples=()):
         source.write_bytes(raw)
         env["CW_SOURCE"] = str(source.resolve())
         review.freeze_project(work, extra, env)
-        run = subprocess.run(["lake", "env", "lean", "--tstack=65536", "-j1", "--stdin"],
-                             cwd=ROOT, env=env, input=script, capture_output=True, timeout=1200)
+        run = review.run_lean(env, source=script, timeout=1200)
     log = (run.stdout + run.stderr).decode("utf-8", "replace")
     if run.returncode:
         reason = next((line for line in log.splitlines() if "error:" in line), log[:440])

@@ -58,3 +58,15 @@ Releases follow completed work. Small compatible changes can ship as patch relea
 2. **Implement and challenge** the compiler, reference execution and checker. Run positive and negative tests, including any affected resource or deadline boundary. Keep proofs, simulations and measurements distinct.
 3. **Review a candidate** against the [reproduction guide](../README.md#build-and-reproduce). Check example code and numbers in the paper, README, tutorials and editor. Match the tool versions, citation and roadmap to the candidate.
 4. **Publish and verify** the exact revision with release notes, packages and checksums. Inspect the downloaded tools, online and offline documentation, paper, project page, [research homepage](https://ox24.github.io/#clockwing) and [GitHub profile](https://github.com/Ox24). Move completed items to the release record and name the next milestone.
+
+## Check a complete release
+
+Run the [reproduction steps](../README.md#build-and-reproduce) in a trusted checkout at the release tag. Keep the two reference executables and the original [editor package](../editors/README.md) outside the directory of downloads. From the project root, substitute their locations in this command.
+
+```sh
+python tools/check_release.py downloads --windows builds/clockwing.exe --linux builds/clockwing --editor builds/clockwing-editor.vsix
+```
+
+The directory must contain exactly the published files. The check compares `SHA256SUMS`, the seven papers, the editor extension, the entries and permissions of all three kits, their inner checksum files and the revision in `SOURCE.txt`. It compares every shared file with the checkout or a generated build output. It does not execute programs from the downloads or extract them. Run `python -O tools/test_release.py` for the negative tests, including a changed file with a freshly computed manifest.
+
+Matching a binary with a supplied reference establishes identity with that reference. It does not independently justify the compiler, prove the target costs or establish who built the file. Different build environments can change the bytes. Record the toolchain and platform, and investigate a mismatch before relying on the result.

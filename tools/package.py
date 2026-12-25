@@ -153,14 +153,8 @@ def editor(path, sources):
     return dest
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--windows", type=Path)
-    parser.add_argument("--linux", type=Path)
-    parser.add_argument("--editor", type=Path)
-    args = parser.parse_args()
-    DEST.mkdir(parents=True, exist_ok=True)
-    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+def contents(revision):
+    """Source files, generated evidence and offline pages shared by every kit."""
     common = sources(revision)
     common["SOURCE.txt"] = f"https://github.com/Ox24/clockwing/tree/{revision}\n".encode()
     for task in sorted(Path(p) for p in common if p.startswith("examples/") and p.endswith(".cw")):
@@ -213,6 +207,18 @@ def main():
                   "clockwing-refinement.pdf", "refinement-citation.bib"):
         common["workbench/" + asset] = (site / asset).read_bytes()
     embedded((ROOT/"site/compiler.wasm").read_bytes(), common["workbench/engine.js"])
+    return common
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--windows", type=Path)
+    parser.add_argument("--linux", type=Path)
+    parser.add_argument("--editor", type=Path)
+    args = parser.parse_args()
+    DEST.mkdir(parents=True, exist_ok=True)
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    common = contents(revision)
     packages = [editor(args.editor,common)] if args.editor else []
     for name in ("clockwing-language.pdf", "clockwing.pdf", "clockwing-routes.pdf", "clockwing-guard.pdf", "clockwing-timer.pdf", "clockwing-refinement.pdf", "clockwing-latches.pdf"):
         paper = DEST / name

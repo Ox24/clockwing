@@ -189,6 +189,8 @@ cargo test --workspace --locked --offline
 cargo build --release --locked --offline --bin clockwing
 ```
 
+In a native kit, `python tools/test_docs.py` checks the runnable documentation against the packaged compiler and evidence. In the offline kit run it after the release build above. Python 3.11 or later is required.
+
 See [README.md](README.md) for the full build, which also needs the Rust Wasm target, Python, Node, Z3 and Lean. The included `site/` folder is build input. Use `workbench/` for the ready-to-run pages. Release packaging itself needs a Git checkout. Run checksum verification before rebuilding because some scripts regenerate the included tables.
 
 ## Optional data check

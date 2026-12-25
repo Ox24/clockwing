@@ -33,6 +33,27 @@ def prepare():
         raise Rejected((p.stdout+p.stderr).decode("utf-8", "replace")[-2000:])
 
 
+def run_lean(env, *, source=None, file=None, timeout):
+    """Run the checker as the timed child. Lake would otherwise launch another
+    process that could keep the output pipes open after the timeout on Windows.
+    Use the project's toolchain, local modules and the standard library only.
+    """
+    if (source is None) == (file is None):
+        raise ValueError("provide either a script or a file")
+    query = subprocess.run(["lake", "env", "lean", "--print-prefix"], cwd=ROOT,
+                           capture_output=True, timeout=60)
+    if query.returncode:
+        raise Rejected((query.stdout + query.stderr).decode("utf-8", "replace")[-2000:])
+    prefix = Path(os.fsdecode(query.stdout).strip())
+    lean = prefix / "bin" / ("lean.exe" if os.name == "nt" else "lean")
+    if not prefix.is_absolute() or not lean.is_file():
+        raise Rejected("could not locate the project's Lean executable")
+    paths = [ROOT / ".lake/build/lib/lean", prefix / "lib/lean"]
+    local = dict(env, LEAN_SYSROOT=str(prefix), LEAN_PATH=os.pathsep.join(map(str, paths)))
+    return subprocess.run([lean, "--tstack=65536", "-j1", "--stdin" if file is None else str(file)],
+                          input=source, cwd=ROOT, env=local, capture_output=True, timeout=timeout)
+
+
 def load_file(path, limit):
     if not path.is_file():
         raise Rejected(f"expected a regular file at {path}")
@@ -139,15 +160,12 @@ def review(task, profile, binary, example=None):
             dest = Path(work)/key
             dest.write_bytes(raw)
             env["CW_"+key.upper()] = str(dest.resolve())
-        command = ["lake","env","lean","--tstack=65536","-j1"]
-        script = None
         if extra:
             freeze_project(work, extra, env)
-            command.append("--stdin")
             script = SCRIPT.read_bytes() + b"\n" + (ROOT / "tools/ReviewProject.lean.inc").read_bytes()
+            p = run_lean(env, source=script, timeout=420)
         else:
-            command.append(str(SCRIPT))
-        p = subprocess.run(command, input=script, cwd=ROOT, env=env, capture_output=True, timeout=420)
+            p = run_lean(env, file=SCRIPT, timeout=420)
     log = (p.stdout+p.stderr).decode("utf-8","replace")
     if p.returncode:
         errors = [line for line in log.splitlines() if "error:" in line]

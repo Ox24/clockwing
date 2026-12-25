@@ -1,12 +1,35 @@
 """Independent, fixed Lean checks of libraries, projects and negative controls."""
 from hashlib import sha256
 from pathlib import Path
+import os
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
 
 import review
 import review_library as reader
+
+
+class DirectReview(unittest.TestCase):
+    def test_timeout_targets_lean(self):
+        # A wrapper that exits without its child can leave output pipes open.
+        # Check which process received the timeout, independently of load.
+        with self.assertRaises(subprocess.TimeoutExpired) as caught:
+            review.run_lean(os.environ, source=b"import Std\n#eval IO.sleep 3000\n", timeout=0.25)
+        command = caught.exception.cmd
+        self.assertIn(Path(command[0]).name, ("lean", "lean.exe"))
+        self.assertIn("--stdin", command)
+        good = review.run_lean(os.environ, source=b"example : 2 < 7 := by decide\n", timeout=60)
+        self.assertEqual(good.returncode, 0)
+        bad = review.run_lean(os.environ, source=b"example : False := by decide\n", timeout=60)
+        self.assertNotEqual(bad.returncode, 0)
+
+    def test_script_source_is_unambiguous(self):
+        with self.assertRaises(ValueError):
+            review.run_lean(os.environ, timeout=1)
+        with self.assertRaises(ValueError):
+            review.run_lean(os.environ, source=b"", file=review.SCRIPT, timeout=1)
 
 
 class SourceReview(unittest.TestCase):

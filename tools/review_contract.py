@@ -68,9 +68,7 @@ def check(source, state=False, initial=None, case=None, alternative=None, packed
         snapshot = Path(work) / "subject"
         snapshot.write_bytes(raw)
         env["CW_SOURCE"] = str(snapshot.resolve())
-        result = subprocess.run(["lake", "env", "lean", "--tstack=65536", "-j1", "--stdin"],
-                                cwd=review.ROOT, env=env, input=proof(state, witness, packed),
-                                capture_output=True, timeout=420)
+        result = review.run_lean(env, source=proof(state, witness, packed), timeout=420)
     log = (result.stdout + result.stderr).decode("utf-8", "replace")
     if result.returncode:
         raise review.Rejected(log[:2400])

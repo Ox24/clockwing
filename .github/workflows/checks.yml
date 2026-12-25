@@ -80,6 +80,7 @@ jobs:
           python3 tools/test_bundle.py
           python3 tools/test_project.py
           python3 tools/test_docs.py
+          python3 -O tools/test_release.py
           python3 tools/test_review.py
           python3 tools/test_system_review.py
           python3 research/origins.py --check
@@ -159,6 +160,7 @@ jobs:
           python3 tools/systems.py --kit
           python3 tools/programs.py --kit
           python3 tools/test_projects.py --kit
+          python3 tools/test_docs.py
           node tools/test_language.cjs --kit
           python3 research/frontends.py --kit --check
           "$RUNNER_TEMP/solver/bin/python" research/programs.py --kit --check

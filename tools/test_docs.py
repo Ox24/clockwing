@@ -14,7 +14,11 @@ else:
     from package import check_links, local_links
 
 ROOT=Path(__file__).resolve().parents[1]
-CLI=ROOT/"target/release"/("clockwing.exe" if os.name=="nt" else "clockwing")
+# A release kit contains the same evidence under systems/generated/.
+# Prefer regenerated output during a full build, even inside a kit.
+KIT = (ROOT / "SOURCE.txt").is_file() and not (ROOT / "dist").exists()
+EXE = "clockwing.exe" if os.name == "nt" else "clockwing"
+CLI = ROOT / EXE if KIT and (ROOT / EXE).is_file() else ROOT / "target/release" / EXE
 DOCS=[ROOT/"README.md",*sorted((ROOT/"docs").glob("*.md")),
       *[ROOT/name/"README.md" for name in ("research","paper","validation")]]
 WORK=ROOT/"profiles/local.host"
@@ -162,7 +166,8 @@ class Examples(unittest.TestCase):
             sample=next(p for p in parts if p.startswith(label))
             expected="\n".join(listing((ROOT/file).read_text(encoding="utf-8")))
             self.assertIn(sample,expected)
-        guest=ROOT/"dist/systems/complete/task-0.wasm"
+        base = ROOT / ("systems/generated" if KIT else "dist/systems")
+        guest = base / "complete/task-0.wasm"
         self.assertIn(f"{guest.stat().st_size:,} bytes and joint cap 187",text)
         counts=(ROOT/"paper/language_counts.tex").read_text().splitlines()
         self.assertEqual(len(counts),14)

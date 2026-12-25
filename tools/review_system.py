@@ -173,8 +173,8 @@ def check(manifest, directory, examples=None, events=False):
                 record["sha256"][name]=sha256(b).hexdigest()
                 save(name.upper()+"_"+str(i),b)
             records.append(record)
-        process=subprocess.run(["lake","env","lean","--tstack=65536","-j1","--stdin"],
-            input=template(len(pairs),events).encode("utf-8"),cwd=review.ROOT,env=env,capture_output=True,timeout=1800)
+        process = review.run_lean(env, source=template(len(pairs), events).encode("utf-8"),
+                                  timeout=1800)
     log=(process.stdout+process.stderr).decode("utf-8","replace")
     if process.returncode:
         messages=[s[:400] for s in log.splitlines() if "error:" in s]

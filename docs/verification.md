@@ -67,6 +67,8 @@ The last example has a precondition on the message length. The default witness p
 
 The report lists each name, operation count and number of private state cells. `--json` includes a digest of the linked source and each original project file. A missing obligation, invalid witness, tactic failure or timeout leaves the claim unestablished. A library result alone says nothing about a particular guest, a deadline or uniqueness. Check these separately with [independent delivery review](origin.md) and [contract review](contracts.md#review-a-claim-without-the-compiler).
 
+The independent reviewers use Lake to build local proof modules and locate the project's Lean toolchain. Each review then runs Lean directly with those modules and the standard library. The time limit applies to that proof process. A timeout is inconclusive, and never establishes a counterexample or a successful proof. Checking time on the development machine is separate from application timing.
+
 ## Functional contracts
 
 The compiler resolves identifiers to earlier slots, checks the interval of each expression and rejects any possible signed overflow, zero divisor, overlapping port or incomplete assignment. The declared state ranges are inductive candidates. They contain the initial state and each next value must fit its declared interval. This analysis can be conservative. `x - x` can receive a wide range even though its mathematical value is zero.
