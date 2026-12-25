@@ -24,6 +24,18 @@ class Rejected(Exception):
     """The independent reader could not establish the requested statement."""
 
 
+def cli_env():
+    """Give child CLI processes the same Lean selection outside the kit.
+
+    A test project or browser download has no lean-toolchain file and an
+    Elan installation need not have a global default. Preserve explicit
+    overrides. Never read a toolchain choice from the submitted project.
+    """
+    env = os.environ.copy()
+    env.setdefault("ELAN_TOOLCHAIN", (ROOT / "lean-toolchain").read_text(encoding="utf-8").strip())
+    return env
+
+
 def prepare():
     # Build only the local Lean modules. There is no invocation of Cargo,
     # Clockwing, an SMT solver or a WebAssembly runtime.

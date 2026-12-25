@@ -119,7 +119,8 @@ class Commands(unittest.TestCase):
         cls.cli = BASE / ("" if KIT else "target/release") / name
 
     def cli_run(self, *args, fail=False):
-        result = subprocess.run([self.cli, *args], cwd=self.work, capture_output=True, timeout=1200)
+        result = subprocess.run([self.cli, *args], cwd=self.work, env=review.cli_env(),
+                                capture_output=True, timeout=1200)
         self.assertEqual(result.returncode, int(fail), (args, result.stderr[:800]))
         if fail:
             self.assertEqual(result.stdout, b"")

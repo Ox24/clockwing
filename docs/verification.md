@@ -74,6 +74,8 @@ The independent reviewers use Lake to build local proof modules and locate the p
 
 ## Check a counterexample
 
+Run proof commands from the kit or checkout root so Elan sees the pinned `lean-toolchain` file. To work elsewhere with no default toolchain, first set `ELAN_TOOLCHAIN=leanprover/lean4:v4.19.0` in that shell and check `lean --version` from the working directory. Install the pinned toolchain with `elan toolchain install leanprover/lean4:v4.19.0` if needed.
+
 A counterexample to a contract can start in a state that the program never enters. A regression test must start with the actual initial values. The [worked example](../projects/window) illustrates the difference.
 
 ### Find and save
