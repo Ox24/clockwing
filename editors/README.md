@@ -1,6 +1,6 @@
 # Editing Clockwing
 
-[Download the VSIX](https://github.com/Ox24/clockwing/releases/download/v0.8.7/clockwing-0.8.7-vscode.vsix) or copy the [extension directory](vscode) into a development editor profile. It is declarative. It adds syntax highlighting, comment and bracket rules, snippets and a [compiler problem matcher](vscode/README.md#compiler-diagnostics). Use the same CLI for building and checking code in any editor.
+[Download the VSIX](https://github.com/Ox24/clockwing/releases/download/v0.8.8/clockwing-0.8.8-vscode.vsix) or copy the [extension directory](vscode) into a development editor profile. It is declarative. It adds syntax highlighting, comment and bracket rules, snippets and a [compiler problem matcher](vscode/README.md#compiler-diagnostics). Use the same CLI for building and checking code in any editor.
 
 Use the `module` and `import` snippets to publish a function or call one by a local name. [Open a project](https://ox24.github.io/clockwing/editor.html?example=features&panel=functions) with matching public and private names in two source files. The browser lists the exports by module and jumps to each declaration. For multi-file programs, check the project manifest as a unit.
 

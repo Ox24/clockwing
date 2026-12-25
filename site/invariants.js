@@ -99,7 +99,7 @@
     if(saved)commands.push("clockwing refute trial/page.cw trial/failure.cwt",
       "python tools/review_case.py trial/page.cw trial/failure.cwt --expect select_page 17");
     else if(key!=="start")commands.push("clockwing verify trial/page.cw","python tools/review_library.py trial/page.cw");
-    const readme=["Clockwing 0.8.7 · State invariants",
+    const readme=["Clockwing 0.8.8 · State invariants",
       "Research preview. Use simulated I/O only. Run code at your own risk.",
       "Extract into a new trial directory inside a trusted native kit.",
       "Run these commands separately from the kit root.",

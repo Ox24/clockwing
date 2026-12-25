@@ -28,7 +28,7 @@
 <main id="main">
 <section class="opening wrap">
   <div>
-    <p class="eyebrow"><span class="dot"></span> <span class="version-brand">Clockwing &nbsp; / &nbsp; </span>Research preview 0.8.7</p>
+    <p class="eyebrow"><span class="dot"></span> <span class="version-brand">Clockwing &nbsp; / &nbsp; </span>Research preview 0.8.8</p>
     <h1>A programming language for hard <span>real-time</span> systems</h1>
     <p class="intro">Write a function. Specify which results it may return and when they must arrive. Clockwing compiles your program to WebAssembly and generates proofs for Lean to check.</p>
     <div class="actions">
@@ -270,6 +270,26 @@ recent = bit;</pre>
     </div>
   </div>
   <p class="explain">Each <code>accept</code> requires a successful call. It leaves the returned value unspecified. Choose <strong>Lost state</strong> to see a change that passes this test and its output clause but fails an <code>expect</code> check. <a href="https://github.com/Ox24/clockwing/tree/main/projects/window">Check the failure and the repair with Lean ↗</a></p>
+  <div class="pair examples construction" id="proof-groups">
+    <div>
+      <h3>One library in two projects</h3>
+      <p>A display encoder and a counter reader use the same byte decoder. Verify both together. Lean can use the proof of the decoder and its three sizes twice. Each application still needs its own functional proof, deadline check and review of the final binary.</p>
+      <div class="more"><a href="proofs.html">Compare proof assignments →</a><a href="editor.html?example=pixel">Edit the encoder →</a><a href="clockwing-language.pdf#page=20">Theorem 5, p. 20 ↗</a></div>
+    </div>
+    <div class="source">
+      <div class="filebar"><span>elapsed.cw</span><a href="editor.html?example=elapsed">Open counter reader ↗</a></div>
+      <pre class="tokens" id="elapsed-source" tabindex="0">import Wire.words;
+
+fn elapsed(frame: [u8; 4]) -&gt; u16 {
+    let ticks = words[2](frame);
+    let delta = ticks[1] - ticks[0];
+    if delta &lt; 0 { return 65536 + delta; }
+    return delta;
+}
+
+entry elapsed sporadic 2ms deadline 120us fallback 0;</pre>
+    </div>
+  </div>
   <p class="small">The browser runs the compiler and can export proof inputs. The local verification commands run the theorem prover. An inconclusive solver response or a failed proof leaves the claim unverified.</p>
   <div class="more"><a href="https://github.com/Ox24/clockwing/blob/main/docs/contracts.md">Contract semantics ↗</a><a href="https://github.com/Ox24/clockwing/blob/main/docs/verification.md">Proof obligations ↗</a><a href="https://github.com/Ox24/clockwing/blob/main/docs/models.md">Design references ↗</a></div>
 </section>
@@ -324,7 +344,7 @@ recent = bit;</pre>
   <h2>Clockwing language paper</h2>
   <div class="publication">
     <div><h3><a href="clockwing-language.pdf">A Programming Language for Real-Time Systems with Machine-Checked Deadline Contracts</a></h3>
-      <p class="small">Timur Tasci · Independent research preprint · Version 0.8.7</p>
+      <p class="small">Timur Tasci · Independent research preprint · Version 0.8.8</p>
       <p>The paper presents the language, its execution semantics and the evidence required for a hard deadline. It covers functional correctness, checked register reuse, state invariants, replayable counterexamples, data dependencies, verification of the delivered WebAssembly and scheduling for periodic and sporadic work.</p></div>
     <div><a class="button" href="clockwing-language.pdf">Read paper ↗</a>
       <a href="language-citation.bib">BibTeX ↓</a>
@@ -344,5 +364,5 @@ recent = bit;</pre>
   <aside class="notice"><strong>Research software.</strong> The examples run without a real-time kernel. Hardware timing, live EtherCAT operation and machine safety have not been validated.</aside>
 </section>
 </main>
-<footer><div class="wrap row"><a href="https://ox24.github.io/">← Timur Tasci · Independent research</a><span>Clockwing 0.8.7</span></div></footer>
+<footer><div class="wrap row"><a href="https://ox24.github.io/">← Timur Tasci · Independent research</a><span>Clockwing 0.8.8</span></div></footer>
 </body></html>

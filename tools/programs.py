@@ -114,7 +114,9 @@ def asset():
     windows = pulse_asset("windows", "Sliding windows",
         "Eight overlapping windows use fifteen complex samples. See which products are shared and which assertions execute for each window.",
         ["windows([1; 15], [2; 15])","windows([-128; 15], [-128; 15])"],"[40; 8]")
-    bundle = {"pulse": pulse, "windows": windows, "rolling": rolling, "page": page, "restart": restart, "delay": delay, "trend": trend, "features": features, "window":window, "programs": programs, "mailbox": mailbox, "events":events, "starter": starter,
+    wire = {p.name:p.read_bytes().decode("utf-8") for p in sorted((ROOT/"projects/wire").glob("*.cw*"))
+            if p.suffix in (".cw",".cwp",".cwt",".cwr")}
+    bundle = {"wire": wire, "pulse": pulse, "windows": windows, "rolling": rolling, "page": page, "restart": restart, "delay": delay, "trend": trend, "features": features, "window":window, "programs": programs, "mailbox": mailbox, "events":events, "starter": starter,
               "host": (ROOT / HOST).read_text(encoding="utf-8")}
     return ("window.ClockwingPrograms=" + json.dumps(bundle) + ";\n").encode()
 

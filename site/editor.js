@@ -804,6 +804,17 @@
     add("delay",single("delay",data.delay));
     add("restart",single("restart",data.restart));
     add("rolling",single("rolling",data.rolling));
+    for(const [key,name,about,calls,answer] of [
+      ["pixel","RGB565 pixel","Pack three little-endian 16-bit components into a single display word.",
+       ["pixel([255, 255, 0, 0, 0, 0])","pixel([0, 8, 0, 4, 0, 8])"],"63488"],
+      ["elapsed","Counter difference","Read two counter values and compute their difference modulo 65,536.",
+       ["elapsed([254, 255, 2, 0])","elapsed([1, 0, 0, 0])"],"4"]
+    ]){
+      add(key,{name,about,calls:calls.join("\n"),case:calls[0],candidate:answer,
+        files:{"wire.cw":data.wire["wire.cw"],[key+".cw"]:data.wire[key+".cw"]},
+        path:key+".cw",binding:key,manifests:{[key]:data.wire[key+".cwp"]},
+        tests:data.wire[key+".cwt"],script:data.wire[key+".cwr"].trim(),host:data.host});
+    }
     add("pulse",single("pulse",data.pulse));
     add("windows",single("windows",data.windows));
     add("page",single("page",{
@@ -836,6 +847,9 @@
           : "Variation with a tighter deadline. Check the bound from the example host profile.";
       }
     }
+    const requested=demos.get(params.get("example"));
+    const path=params.get("file");
+    if(path&&requested?.manifests&&Object.hasOwn(requested.files,path))requested.path=path;
     switchTo(demos.has(params.get("example"))?params.get("example"):"maximum",true);
     ui("open").disabled=ui("example").disabled=false;
     ui("work").inert=false;

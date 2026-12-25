@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fbf8ef">
+  <meta name="description" content="Write and verify Clockwing state proofs. Replay a real counterexample, strengthen a predicate and check recovery after a missed deadline.">
+  <link rel="canonical" href="https://ox24.github.io/clockwing/proofs.html">
+  <link rel="icon" href="brand/icon.svg">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="home.css">
+  <link rel="stylesheet" href="events.css">
+  <link rel="stylesheet" href="proofs.css">
+  <title>Proof reuse across projects · Clockwing</title>
+  <script defer src="engine.js"></script>
+  <script defer src="program-data.js"></script>
+  <script defer src="syntax.js"></script>
+  <script defer src="evidence.js"></script>
+  <script defer src="run.js"></script>
+  <script defer src="proofs.js"></script>
+</head>
+<body class="welcome arrivals proof-page">
+<a class="skip" href="#main">Skip to proof reuse</a>
+<header><nav class="wrap" aria-label="Main">
+  <a href="index.html" class="brand"><img src="brand/clockwing.svg" alt="Clockwing" width="181" height="36"></a>
+  <div><a href="index.html#language">Language</a><a href="editor.html">Editor</a><a href="#plan">Assignments</a><a href="#proof">Verification</a><a href="clockwing-language.pdf">Paper ↗</a><a href="https://github.com/Ox24/clockwing">GitHub ↗</a></div>
+</nav></header>
+<main id="main">
+<section class="wrap events-top">
+  <p class="eyebrow"><span class="dot"></span> Clockwing &nbsp; / &nbsp; Verification</p>
+  <div class="pair proof-intro">
+    <div>
+      <h1>Proof reuse across projects</h1>
+      <p class="standfirst">A display encoder and a counter reader both decode pairs of bytes. Verify them together and the second project can use the proof of the same decoder.</p>
+      <p>The compiler proposes which definitions to reuse. Lean reads both projects, compares the definitions and checks that every function has a proof. Each entry point needs a separate check.</p>
+      <div class="actions"><a class="button" href="#plan">Compare projects ↓</a><a class="under" href="#proof">Verify locally ↓</a></div>
+    </div>
+    <div class="source">
+      <div class="filebar"><span id="filename">wire.cw · shared library</span><a id="open" href="editor.html?example=pixel">Open editor ↗</a></div>
+      <pre class="tokens" id="listing" tabindex="0">module Wire {
+    fn word(lo: u8, hi: u8) -&gt; u16
+        ensures { result == hi * 256 + lo }
+    {
+        return lo + 256 * hi;
+    }
+
+    export fn words[N in 1..=3](frame: [u8; 2 * N]) -&gt; [u16; N]
+        ensures { all i in 0..N { result[i] == 256 * frame[2 * i + 1] + frame[2 * i] } }
+    {
+        return map i in 0..N { word(frame[2 * i], frame[2 * i + 1]) };
+    }
+}</pre>
+      <div class="files" role="group" aria-label="Original source files">
+        <button data-file="wire" aria-pressed="true" disabled>wire.cw</button>
+        <button data-file="pixel" aria-pressed="false" disabled>pixel.cw</button>
+        <button data-file="elapsed" aria-pressed="false" disabled>elapsed.cw</button>
+      </div>
+    </div>
+  </div>
+  <aside class="preview-strip"><strong>Research preview.</strong> Hypothetical costs and simulated I/O only. Run code at your own risk. <a href="index.html#caution">Warranty and liability</a></aside>
+  <noscript><p>JavaScript enables edits, compilation and downloads. The original assignment and local verification commands appear below.</p></noscript>
+</section>
+<section class="wrap chapter" id="plan">
+  <p class="eyebrow">01 &nbsp; / &nbsp; Compiler</p>
+  <h2>Which definitions need a new proof?</h2>
+  <p class="standfirst">The first project packs three 16-bit channels into an RGB565 pixel. The second computes the difference of two counter values modulo 65,536. Change the second project to see what the verifier must establish again.</p>
+  <div class="switch" aria-label="Change the counter project" role="group">
+    <button data-change="source" disabled aria-pressed="true">Original</button>
+    <button data-change="comment" disabled aria-pressed="false">Add a comment</button>
+    <button data-change="contract" disabled aria-pressed="false">Check the low byte</button>
+    <button data-change="invalid" disabled aria-pressed="false">False contract</button>
+    <button data-change="deadline" disabled aria-pressed="false">Tighter deadline</button>
+  </div>
+  <div class="pair workspace">
+    <div>
+      <h3 id="edit-name">Unchanged decoder</h3>
+      <p id="change">Both projects start with the same module. It defines a private helper and a public function for three frame sizes.</p>
+      <div class="editor-box">
+        <label for="library">Second project · wire.cw</label>
+        <textarea id="library" rows="15" spellcheck="false" wrap="soft" disabled aria-describedby="hint">module Wire {
+    fn word(lo: u8, hi: u8) -&gt; u16
+        ensures { result == hi * 256 + lo }
+    {
+        return lo + 256 * hi;
+    }
+
+    export fn words[N in 1..=3](frame: [u8; 2 * N]) -&gt; [u16; N]
+        ensures { all i in 0..N { result[i] == 256 * frame[2 * i + 1] + frame[2 * i] } }
+    {
+        return map i in 0..N { word(frame[2 * i], frame[2 * i + 1]) };
+    }
+}</textarea>
+        <details id="client"><summary>Edit elapsed.cw</summary>
+          <label for="entry">Second project · elapsed.cw</label>
+          <textarea id="entry" rows="10" spellcheck="false" wrap="soft" disabled aria-describedby="hint">import Wire.words;
+
+fn elapsed(frame: [u8; 4]) -&gt; u16 {
+    let ticks = words[2](frame);
+    let delta = ticks[1] - ticks[0];
+    if delta &lt; 0 { return 65536 + delta; }
+    return delta;
+}
+
+entry elapsed sporadic 2ms deadline 120us fallback 0;</textarea>
+        </details>
+        <p id="hint" class="small">Edits stay in this tab. Choosing another example replaces both files. Use Ctrl+Enter or the button below to update the assignment.</p>
+        <div class="actions">
+          <button id="compile" class="button" type="button" disabled>Update plan</button>
+          <label for="fresh" class="fresh"><input type="checkbox" id="fresh" disabled> Check all definitions afresh</label>
+        </div>
+      </div>
+    </div>
+    <div id="report">
+      <p class="eyebrow">Proposed proof assignments</p>
+      <output id="summary" aria-live="polite">6 fresh · 4 reused</output>
+      <p id="reason">The first 126 tokens form the complete Wire module. Both entries require fresh proofs.</p>
+      <output id="failure" aria-live="assertive"></output>
+      <div id="data">
+        <div class="timing-table" tabindex="0">
+          <table>
+            <caption>Second project · elapsed.cwp</caption>
+            <thead><tr><th scope="col">Definition</th><th scope="col">Ops</th><th scope="col">Check</th></tr></thead>
+            <tbody id="members">
+              <tr><th scope="row">Wire.word</th><td>10</td><td>Reuse</td></tr>
+              <tr><th scope="row">Wire.words[1]</th><td>15</td><td>Reuse</td></tr>
+              <tr><th scope="row">Wire.words[2]</th><td>29</td><td>Reuse</td></tr>
+              <tr><th scope="row">Wire.words[3]</th><td>43</td><td>Reuse</td></tr>
+              <tr><th scope="row">elapsed</th><td>38</td><td>Fresh entry</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="small">The first project always checks all five definitions. An operation is one retained instruction in a function compiled on its own.</p>
+        <dl id="checks">
+          <div><dt>Counter tests</dt><dd id="tests">8 checks passed</dd></div>
+          <div><dt>Modeled response</dt><dd id="timing">106 µs / 120 µs</dd></div>
+        </dl>
+        <p id="conclusion">The example profile admits this entry. Verify both programs and their compiled guests separately.</p>
+        <details><summary>Full assignment and compiler output</summary><pre class="shell" id="raw" tabindex="0"></pre></details>
+        <div class="actions"><button id="save" class="button" disabled>Download both projects ↓</button></div>
+        <output id="saved" aria-live="polite"></output>
+      </div>
+    </div>
+  </div>
+  <p class="small">The browser runs the compiler and functional tests. It does not run Lean. The assignment is a proposal, even when every test passes. The host model uses illustrative execution costs.</p>
+</section>
+<section class="wrap chapter" id="proof">
+  <p class="eyebrow">02 &nbsp; / &nbsp; Independent review</p>
+  <h2>Verify both source projects</h2>
+  <p class="standfirst">Run the first command in the <a href="https://github.com/Ox24/clockwing/releases/latest">native kit</a> with Lean and Z3. It proves all ten definitions in a single session. The next command disables reuse for comparison.</p>
+  <pre class="shell" id="commands" tabindex="0"><code>clockwing verify projects/wire/pixel.cwp --with projects/wire/elapsed.cwp
+clockwing verify projects/wire/pixel.cwp --with projects/wire/elapsed.cwp --fresh</code></pre>
+  <p>For independent review, extract the download into a new <code>trial</code> directory in the kit. The fixed checker reads the assignment and original files as data. It requires Lean. It does not invoke Clockwing or Z3.</p>
+  <pre class="shell" id="reader" tabindex="0"><code>python tools/review_group.py trial/plan.tsv trial/display/pixel.cwp trial/counter/elapsed.cwp</code></pre>
+  <h3>Check each deployment</h3>
+  <p>The decoder proof establishes a property of the function. Each deployed program has its own instructions, host assumptions and deadline. Verify the exact WebAssembly bytes for each entry, including the fallback path.</p>
+  <pre class="shell" id="deploy" tabindex="0"><code>clockwing verify projects/wire/pixel.cwp profiles/local.host --emit display
+python tools/review.py projects/wire/pixel.cwp profiles/local.host display/program.wasm
+clockwing verify projects/wire/elapsed.cwp profiles/local.host --emit counter
+python tools/review.py projects/wire/elapsed.cwp profiles/local.host counter/program.wasm</code></pre>
+  <p>In the original projects the modeled response bounds are 134 µs and 106 µs. A 105 µs counter deadline fails even when all four library definitions can reuse earlier proofs. The counter reports a modular difference. It cannot count unobserved wraps.</p>
+  <div class="actions">
+    <a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/reuse.md">Proof rules ↗</a>
+    <a class="under" href="https://github.com/Ox24/clockwing/tree/main/projects/wire">Code and theorems ↗</a>
+    <a class="under" href="clockwing-language.pdf#page=20">Theorem 5, p. 20 ↗</a>
+    <a class="under" href="invariants.html">State invariants →</a>
+  </div>
+</section>
+</main>
+<footer><div class="wrap row"><a href="index.html">← Clockwing</a><a href="index.html#caution">Research preview · Execution risks and liability</a></div></footer>
+</body></html>

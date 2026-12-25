@@ -52,7 +52,10 @@ async function loadEngine(local=window.clockwingOffline){
     return edit.manifest===undefined?evaluate(48,edit.source,name):
       evaluateParts(49,[edit.manifest,name,...Object.entries(edit.files).flat()]);
   }
-  return {examples,evaluate,project,events,mixed,witness,route,units,explore};
+  function plan(sources,fresh=false){
+    return evaluateParts(fresh?62:61,sources);
+  }
+  return {examples,evaluate,project,events,mixed,witness,route,units,explore,plan};
 }
 function retime(profile,values){
   for(const key of ["phase","skew","step"]){

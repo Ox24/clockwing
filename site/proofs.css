@@ -1,0 +1,55 @@
+.proof-page .proof-intro {margin-top:0;gap:34px 5%;align-items:center}
+.proof-page .proof-intro h1 {font-size:clamp(39px,4vw,60px);max-width:16ch}
+.proof-page .standfirst {margin:16px 0}
+.proof-page .proof-intro .tokens {font-size:clamp(13px,.9vw,14px);line-height:1.55;min-height:23.4em;white-space:pre-wrap;overflow-wrap:anywhere}
+.proof-page .files {display:flex;flex-wrap:wrap;gap:0 6px;padding:0 14px;border-top:1px solid #39605e}
+.proof-page .files button {background:transparent;color:#bfd6cc;border:0;border-bottom:3px solid transparent;padding:12px 10px 10px;font:14px/1.5 var(--mono)}
+.proof-page .files button[aria-pressed=true] {border-bottom-color:#72e8d0;color:white}
+.proof-page .files button:hover {color:#81e7d0}
+.proof-page .files button:focus-visible {outline:2px solid #ffdc95;outline-offset:-3px}
+.proof-page .switch {display:flex;flex-wrap:wrap;gap:7px;margin:26px 0}
+.proof-page .workspace {align-items:start;gap:38px 5%}
+.proof-page .workspace>div {min-width:0}
+.proof-page .editor-box {margin-top:20px}
+.proof-page #change {margin:8px 0;min-height:5em}
+.proof-page .editor-box textarea {line-height:1.55;font-size:14px;resize:vertical;min-height:130px;tab-size:4;display:block}
+.proof-page .editor-box details {border:none;background:none;padding:0}
+.proof-page .editor-box .actions {align-items:center;gap:12px 22px}
+.proof-page label.fresh {display:flex;align-items:center;gap:10px;cursor:pointer;min-height:44px}
+.proof-page #fresh {width:19px;height:19px;accent-color:#086559;margin:0;padding:0}
+.proof-page #report {padding:23px 26px;background:#eff3ea;border-top:3px solid #126c60}
+.proof-page #report output,.proof-page #conclusion {display:block;overflow-wrap:anywhere}
+.proof-page #report p:not(.eyebrow,.small) {font-size:16px;margin:8px 0}
+.proof-page #report .eyebrow {color:#145a50;margin:0 0 8px}
+.proof-page #summary {font-size:clamp(24px,2.4vw,34px);line-height:1.25;font-weight:600;letter-spacing:-.03em}
+.proof-page .timing-table {margin:13px 0}
+.proof-page table caption {font-weight:600;color:#254942}
+.proof-page th,.proof-page td {padding:8px 4px;line-height:1.4}
+.proof-page tbody th {font:14px/1.5 var(--mono)}
+.proof-page .reuse {font-weight:600;color:#006051}
+.proof-page #checks {border-top:1px solid #b9cbbd;margin:19px 0 14px;padding-top:10px}
+.proof-page #checks>div {display:flex;flex-wrap:wrap;align-items:baseline;gap:0 16px;justify-content:space-between;margin:6px 0;font-size:16px}
+.proof-page #checks dd {font:600 15px/1.5 var(--mono);margin:0;color:#03594e}
+.proof-page #checks .failed,.proof-page .failed,.proof-page #failure {color:#8e310f}
+.proof-page #report .shell {font-size:13px;white-space:pre}
+.proof-page #saved:not(:empty),.proof-page #failure:not(:empty) {margin:16px 0;font-size:15px;line-height:1.55}
+.proof-page #proof .shell {margin:20px 0}
+.proof-page #proof h3 {margin-top:36px}
+.proof-page [hidden] {display:none!important}
+@media(min-width:901px){
+  .proof-page .proof-intro {grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr)}
+}
+@media(max-width:900px){
+  .proof-page .proof-intro,.proof-page .workspace {grid-template-columns:minmax(0,1fr)}
+  .proof-page #change {min-height:0}
+  .proof-page .proof-intro h1 {max-width:19ch}
+}
+@media(max-width:560px){
+  .proof-page #report {padding:18px 12px}
+  .proof-page .files {gap:0;padding:0 6px;justify-content:space-between}
+  .proof-page .files button {font-size:13px;padding:12px 5px}
+  .proof-page .editor-box textarea {font-size:16px}
+  .proof-page #checks>div {font-size:15px}
+  .proof-page td,.proof-page th,.proof-page tbody th {font-size:13px;padding:8px 2px}
+  .proof-page .proof-intro .tokens {padding:16px 14px}
+}
