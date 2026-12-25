@@ -61,6 +61,7 @@ jobs:
           python3 tools/test_case_review.py
           python3 tools/test_modules.py
           python3 tools/test_retention.py
+          python3 tools/test_invariants.py
           python3 projects/trend/check.py --cli target/release/clockwing --proof
           python3 tools/review_system.py projects/trend/shared.cws dist/trend --compare research/results/trend-review.json
           lake env lean tools/TestComparisons.lean
@@ -79,6 +80,7 @@ jobs:
           node research/modules.mjs --check
           node research/retention.mjs --check
           node research/lineage.mjs --check
+          node research/invariants.mjs --check
           python3 tools/test_events_review.py
           python3 tools/test_mixed_review.py
           python3 tools/review_system.py --events events/streams.cws dist/events/streams --example 0=0,0,1,0,0,0,0,0 --compare research/results/events-review.json
@@ -189,6 +191,7 @@ jobs:
           node research/modules.mjs --kit --check
           node research/retention.mjs --kit --check
           node research/lineage.mjs --kit --check
+          node research/invariants.mjs --kit --check
           python3 tools/trend.py --kit
           python3 projects/trend/check.py --cli ./clockwing
           ./clockwing test projects/delay/delay.cw projects/delay/delay.cwt

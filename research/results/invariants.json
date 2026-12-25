@@ -1,0 +1,43 @@
+{
+  "tables": 729,
+  "programs": 2916,
+  "inductive": 1098,
+  "unreachable": 90,
+  "refuted": 1728,
+  "first_call": 1458,
+  "second_call": 270,
+  "native": 2916,
+  "lean": 2916,
+  "guest_ok": 23004,
+  "guest_postcondition": 13986,
+  "invalid": 17496,
+  "late": 3834,
+  "byte_comparisons": 2916,
+  "per_set": [
+    {
+      "predicate": "pos == 0",
+      "inductive": 81,
+      "unreachable": 0,
+      "refuted": 648
+    },
+    {
+      "predicate": "pos != 2",
+      "inductive": 144,
+      "unreachable": 45,
+      "refuted": 540
+    },
+    {
+      "predicate": "pos != 1",
+      "inductive": 144,
+      "unreachable": 45,
+      "refuted": 540
+    },
+    {
+      "predicate": "pos <= 2",
+      "inductive": 729,
+      "unreachable": 0,
+      "refuted": 0
+    }
+  ],
+  "sha256": "f247cf65776d48f654ad2d089e016ab9e93af42bfee640ed1266bbddf8a5af76"
+}
