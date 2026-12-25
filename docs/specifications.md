@@ -18,16 +18,28 @@ cargo build --release --locked
 python tools/programs.py --proof
 ```
 
-The driver generates a fresh proof from each source file, appends the reviewed Lean supplement and checks the combined file with Lean. For the two negative cases it edits a temporary copy and reuses the original specification verbatim. Each check must produce its named theorem with only the allowed standard axioms. A rejected proof script, timeout or solver failure is a **failed test**, even on a negative case.
+The driver generates a fresh proof from each source file, appends the reviewed Lean supplement and checks the combined file with Lean. For the four negative cases it edits a temporary copy and reuses the original specification verbatim. Each check must produce its named theorem with only the allowed standard axioms. A rejected proof script, timeout or solver failure is a **failed test**, even on a negative case.
 
 | Program | Independent claim | Evidence |
 | --- | --- | --- |
+| [Matrix transpose](../programs/transpose.cw) | Every row-major output slot reads the original transposed position. | [Transpose.exact_source](../programs/Transpose.lean.inc) checks all four declared sizes. |
+| [Edit distance](../programs/edit.cw) | Every output is the least possible alignment cost. | [Edit.exact_source](../programs/Edit.lean.inc) connects the register result to the alignment proof. |
 | [Center a buffer](../programs/center.cw) | At every declared size, subtract the mean truncated toward zero from each sample. | [Center.determined](../programs/Center.lean.inc) derives the unique mathematical result from the two equations for any positive length. `Center.exact_source` binds the supplied code to that formula for each of the four sizes, with every output offset and no state writes. |
 | [Channel](../programs/channel.cw) | The division payload agrees with mathematical truncation toward zero. Signed overflow, zero division and an absent channel return no value. | [Channel.exact_source](../programs/Channel.lean.inc) checks both functions, their complete argument ranges and every write. |
 | [First match](../programs/search.cw) | Return the first matching index according to Lean’s `List.idxOf?`, including a duplicate key and a miss. | [Search.first_index](../programs/Search.lean.inc) proves an induction over arbitrary lists. `Search.implementation` checks the four-element specialization against the actual instructions. `Search.exact_source` binds it to the supplied source and domain. |
 | [Two independent histories](../programs/motion.cw) | From zero state, the sum of all returned differences is the last input, or zero for an empty history. | [Motion.reconstruction](../programs/Motion.lean.inc) proves existence of a successful mathematical execution for every finite sequence of valid inputs. The result follows by induction over that execution. |
 | Search with an extra `requires { key != 7 }` | The new precondition excludes a valid input. | [Search.excluded_key](../programs/Search.reject.lean.inc) proves the negation of the original specification with an all-zero array and key 7. |
 | Motion with both children reading `p.y` | The result contradicts the intended coordinate mapping. | [Motion.wrong_axis](../programs/Motion.reject.lean.inc) proves the negation with the point above and the initial state. |
+
+## Two ways to pass a weak check
+
+**A round trip can hide the wrong permutation.** For a square of side `n` the element at linear result index `k` must come from `k / n + n * (k % n)`, using integer division. [Transpose.lean.inc](../programs/Transpose.lean.inc) proves that the index stays in range, that applying this rule twice restores the index, and that different positions have different sources. The implementation proof covers the four declared sizes. The modified program returns its input and drops the position clause. Applying it twice also restores the input. [Transpose.wrong_permutation](../programs/Transpose.reject.lean.inc) refutes it with a two-by-two matrix.
+
+**A bound can admit a nonminimal answer.** For [edit distance](functions.md#compare-an-algorithm-with-a-stronger-specification), the input `[1,2,3]` and `[2,3,1]` allows results 1, 2 and 3 according to the source clauses. The separate relation quantifies over complete alignments. It requires an alignment of the reported cost and excludes every cheaper alignment. [Edit.optimal](../programs/Edit.lean.inc) establishes this characterization for arbitrary finite lists. `Edit.exact_source` proves that the three-byte implementation returns that price. The implementation proof has no claim for other lengths.
+
+To test why the distinction matters, the driver replaces the body with `return if a == b { 0 } else { 1 };` without changing either postcondition. The modified program passes its source proof. [Edit.wrong_distance](../programs/Edit.reject.lean.inc) proves that the result 1 on `[1,1,1]` and `[2,2,2]` violates the independent specification. Every symbol must be changed. The true answer is 3.
+
+The algorithm follows the unit-cost instance of [Wagner and Fischer’s string correction problem](https://doi.org/10.1145/321796.321811). The [separate test oracle](../research/programs.py) enumerates all 20 ways of pairing ordered positions across two length-three words. It uses no dynamic programming row.
 
 ## State your own claim
 

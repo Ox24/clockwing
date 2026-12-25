@@ -11,6 +11,7 @@
     "batch": {
       "deadline_us": 400,
       "direct_sha256": "fca70119271d06ccd22ef5d9247c588892e995077b2415479a39d8916f1d16c2",
+      "entry": "pending",
       "guest_bytes": 4967,
       "input_sha256": "17bec00076be23992a72ae9f907929d155078a5c2a47a215a50b22e805a1519a",
       "output_sha256": "9104e1071d91eb2e9ce1371b87f0be84c838b4c71a5012767e8dc544648f5045",
@@ -32,6 +33,7 @@
     "blend": {
       "deadline_us": 300,
       "direct_sha256": "f4266d9c4c3f0ed237c3a8ff09385fd3b4304e634e88c46f1e93eb7b5bfef761",
+      "entry": "blend",
       "guest_bytes": 3476,
       "input_sha256": "fcf9bf3d71eb47fadb6e79a3f4c075860fbde77401c5747dacd366298a99a767",
       "output_sha256": "27cb3d35dab1c75ecb4e30ba13059ba06cfb218aef2de53f47c49baf6a5cd0aa",
@@ -53,6 +55,7 @@
     "center": {
       "deadline_us": 200,
       "direct_sha256": "351bda21f4079ee53c87df3f87cb6ea62f8f908b05f09fd18562e5f351b7dfb1",
+      "entry": "center[4]",
       "guest_bytes": 3786,
       "input_sha256": "885955e5b022ba7abc3cf3b7ca7a4fc8c3045d8bcbc77eed7450c1b4d655e0c8",
       "output_sha256": "b9f54e4809bae8322584be344cfdacc8e0e9cec83f093bf7af08d8ffdab484a6",
@@ -74,6 +77,7 @@
     "channel": {
       "deadline_us": 300,
       "direct_sha256": "e2b50937c83fce55d52dfd91c562ab932a1672d6db9f993a0c5e2366e9ee18e3",
+      "entry": "channel",
       "guest_bytes": 3212,
       "input_sha256": "0b0f1318a3195b9f4809ceeafdc6f4ef55f769f623823bde3d60f94ac152a436",
       "output_sha256": "8d685422dc4e5bee71f3fd0a15cf8a94a14c6090138de6d0b99213e828f732a8",
@@ -95,6 +99,7 @@
     "credit": {
       "deadline_us": 500,
       "direct_sha256": "31acd276ed2b586ec1e06dc315399fd0f24912fb2f27e3b9eb084c0a70f616d3",
+      "entry": "transfer",
       "guest_bytes": 3515,
       "input_sha256": "99bdeed8a2a8a65471fd8cf7de6929539a2ec141ea8434c32eadf6a0b2896dbe",
       "output_sha256": "181384d4937b6e533b059a9d74892a2cc160ca13fdba58ab5dd9c49e2aea4cca",
@@ -116,6 +121,7 @@
     "dispatch": {
       "deadline_us": 250,
       "direct_sha256": "52a2f4f3f295705a55a3c34a5f91c7ba74f3b28472958cae8f4e9d66645b4a63",
+      "entry": "choose",
       "guest_bytes": 3326,
       "input_sha256": "2c4d2bb3a82ce96238e24d8d866f1e95e71e7ad1588a2919e57f1e787641def8",
       "output_sha256": "d52d6539e717427c56f5e533b3f7c67c8f9cdc12a3e110e23db0f718845484d4",
@@ -137,6 +143,7 @@
     "edit": {
       "deadline_us": 250,
       "direct_sha256": "9675954ae5497cc1d9da06e51ccedf8a14eb2ecaee591c520bd5dffe55df52b7",
+      "entry": "edit",
       "guest_bytes": 4144,
       "input_sha256": "177fca50b2aa21e967b047496c7b0610500d0aea3d54a2dfbb7e340da16801bf",
       "output_sha256": "c907809d53249bca5b7ef213b41f4c65da307cd8df0db1c372771a6b905853d3",
@@ -158,6 +165,7 @@
     "filter": {
       "deadline_us": 125,
       "direct_sha256": "3a33ec8efd71daf54ab79f5e9f85012871b2f5f87e20d3b2b6b3a6c0e83fe09b",
+      "entry": "filter",
       "guest_bytes": 2736,
       "input_sha256": "043f07556253ff4534047957698481f26de1dd910cfcae69a509ac62db4dd2e5",
       "output_sha256": "420c4c17123ede9a90cf4d917dfcf4b7ca0bcca783755c2b364f48a87af06315",
@@ -179,6 +187,7 @@
     "frames": {
       "deadline_us": 200,
       "direct_sha256": "45b0f4f402dc9ea5c695ee22018440e3f93cf967d75f1d489d1c97289c79ae7c",
+      "entry": "summarize",
       "guest_bytes": 3112,
       "input_sha256": "ae7f3f7214516aa777802e6957c6e313ad1044d706547c0fe3f308714638a8bc",
       "output_sha256": "337a37a9077fb5045db75765ad88370393386e97b57a1732ef82bdd9fa0ac236",
@@ -200,6 +209,7 @@
     "maximum": {
       "deadline_us": 120,
       "direct_sha256": "1bcceaeb4edadec50477344ac9c13b7b36a1675e81d715349ab8fd27d68cdd72",
+      "entry": "maximum",
       "guest_bytes": 1866,
       "input_sha256": "3cff6d45ced0ae4d61fb0b0271418f552b67f9b805105eb5cc65150598f371c2",
       "output_sha256": "24fe5dc79cd3efc44159c27f813764643106caec229f06c1e0d5022f9e4b688e",
@@ -221,6 +231,7 @@
     "motion": {
       "deadline_us": 150,
       "direct_sha256": "a35df281b720711d6033a1f25c53f5e711fd00fe5fa9cd903e94b1aee00bae8f",
+      "entry": "motion",
       "guest_bytes": 1897,
       "input_sha256": "da2544a036bd0e9a879005f65e743ef8d0cdc095bc64d59502640b408b56890d",
       "output_sha256": "b2624395b915984a53c9452220dd11a81075cd958ad726e756b00a2d5943b6ee",
@@ -242,6 +253,7 @@
     "packets": {
       "deadline_us": 160,
       "direct_sha256": "ad782b659d6e04e0ff40c3b41bb98f3ba7b759b406c0a1d8fdb01424a1ed65ee",
+      "entry": "route",
       "guest_bytes": 2267,
       "input_sha256": "14f9a795535b6938858d99ca3152685e25c5b15d2e0d8104a5590c91bc6566b4",
       "output_sha256": "9373c4137450e43d34b8face9f3fbff74e37dfb9a0931e375c3d324ab7990ec8",
@@ -264,6 +276,7 @@
     "prefix": {
       "deadline_us": 200,
       "direct_sha256": "136992cd98f07bb661ba781778e2df72f54d89961ec6bd8f3eab535c4076ca35",
+      "entry": "prefix",
       "guest_bytes": 3205,
       "input_sha256": "e7187b911a2bf942bcfcb670b580e3658cae38d9eadace000db81dfdf1992bd4",
       "output_sha256": "f180948d79d17a0fa2b8390e430bcc91e608bf516ae6fd7d3636aeb758e8e18c",
@@ -285,6 +298,7 @@
     "search": {
       "deadline_us": 250,
       "direct_sha256": "5d46b5ef57e0e6ab34b09917c846ba6a07d90477720d4ccd7d2514e4637d6508",
+      "entry": "find",
       "guest_bytes": 3455,
       "input_sha256": "5d5b109d0248fbd7d9be9ab0570da0c66640f2cfd50b922482bbad71f71d6406",
       "output_sha256": "c34fcbd0623a141f6155ad9d95b831c8e625d2bc149d6d8967d7ec5bff14d768",
@@ -306,6 +320,7 @@
     "segments": {
       "deadline_us": 300,
       "direct_sha256": "aacc330da6270a895a74ab23adb509fcef901815239f9a249f5be184b46549fb",
+      "entry": "segment[4]",
       "guest_bytes": 4462,
       "input_sha256": "902cd0002109e7a072b69ba6bca8d89957a660ef1f3d93d785da03250f101fec",
       "output_sha256": "1a7177c330376b7223ded5da46697f8b512f13d9bc8b3a98355e06ae4cddcef8",
@@ -327,6 +342,7 @@
     "slots": {
       "deadline_us": 500,
       "direct_sha256": "289fe50aecbfe01148114553f92779cdeb278b91f1f61afa2e5ad5b99df96729",
+      "entry": "access",
       "guest_bytes": 5112,
       "input_sha256": "d14d6a23add5ad2df5fdcc5d8c766e1fc3c48816064ca9c2e7392005cf7f023b",
       "output_sha256": "75597d1e7c9cbdd52e4286ca9124de9573256e4589ab1c45800c6df10eda88ce",
@@ -348,6 +364,7 @@
     "stream": {
       "deadline_us": 210,
       "direct_sha256": "2e8973401ae4f98bc9bc696e1b36ac4be08b07d0ea3f46f8c40535c1d395567e",
+      "entry": "receive",
       "guest_bytes": 2406,
       "input_sha256": "cb8e9b89199a21a0acb7659ebe4fc8766bb404261a875a03e52653366878a6a3",
       "output_sha256": "8144f9f1aa271267b4ef931483acbe0c2ac7e35e63862e657fe48853ab1bac13",
@@ -369,6 +386,7 @@
     "transpose": {
       "deadline_us": 158,
       "direct_sha256": "c4a67206fc265e5368aa1baac4bbdeed3414a883ecc0810dcbf4b44d9756702b",
+      "entry": "transpose[4]",
       "guest_bytes": 3345,
       "input_sha256": "353957eab4ba9992dd8ffee48d56a2ed08f07ee6f0f1910b7e4752bd24f6a411",
       "output_sha256": "acc29b3052dd8949eebb3e695e65cdbad689d09ab8c96027a472bdd5a742343f",
@@ -390,6 +408,7 @@
     "varint": {
       "deadline_us": 300,
       "direct_sha256": "ff41563626ff4e4314d660863d05115b9d5d3d677f58056990d448fec15b7776",
+      "entry": "encode",
       "guest_bytes": 3781,
       "input_sha256": "6f8c550e8a9ced5d39b2b1a845a78ea0aad86376546426f1d586bce54a8a1969",
       "output_sha256": "7f96e1b1d73d5375c7a8463194b6afbc5b45027fd3054b36e274edfb2c8b2a16",

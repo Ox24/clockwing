@@ -1,4 +1,4 @@
-# Clockwing 0.8.0
+# Clockwing 0.8.1
 
 ## Caution · Research preview
 
@@ -23,6 +23,9 @@ Extract the archive. Open [Clockwing](workbench/index.html) for a first example 
 In a Windows kit replace `./clockwing` with `.\clockwing.exe` in PowerShell. Use these commands at the root of an extracted native kit.
 
 ```sh
+./clockwing eval programs/transpose.cw 'transpose[2]([[1, 2], [3, 4]])'
+./clockwing check programs/transpose.cw profiles/local.host
+./clockwing contract programs/edit.cw --case '1,2,3,2,3,1'
 ./clockwing inspect programs/center.cw
 ./clockwing eval programs/center.cw 'center[3]([2,-7,0])'
 ./clockwing fmt programs/maximum.cw --check
@@ -55,7 +58,7 @@ python tools/review.py programs/maximum.cw profiles/local.host checked-maximum/p
 
 These checks establish different facts. The first covers all functions, the second checks whether the written contract fixes the result, and the third binds one timed entry to a particular binary. The final command runs the independent reviewer on data files. Use the fixed reviewer from a trusted source. Never execute Lean files received from an untrusted build. For a shared processor use the [event](docs/events.md) or [periodic](docs/systems.md) verification procedure.
 
-The [external specification examples](docs/specifications.md) include a first-index search, signed division and an identity over entire histories of successful calls. Run `python tools/programs.py --kit --proof` to check their Lean theorems and two counterexamples to edited functions.
+The [external specification examples](docs/specifications.md) include matrix transposition, minimum edit distance, a first-index search, signed division and an identity over entire histories of successful calls. Run `python tools/programs.py --kit --proof` to check their Lean theorems and four counterexamples to edited functions.
 
 ## Periodic I/O and supporting tools
 

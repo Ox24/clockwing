@@ -4,83 +4,173 @@
   "cases": [
     {
       "case": "batch",
-      "result": "accept 149"
+      "result": "accept 149",
+      "definitions": [
+        "pending"
+      ]
     },
     {
       "case": "blend",
-      "result": "accept 13 49"
+      "result": "accept 13 49",
+      "definitions": [
+        "mix",
+        "blend"
+      ]
     },
     {
       "case": "center",
-      "result": "accept 9 12 15 18 17 35 46 57"
+      "result": "accept 9 12 15 18 17 35 46 57",
+      "definitions": [
+        "mean[1]",
+        "mean[2]",
+        "mean[3]",
+        "mean[4]",
+        "center[1]",
+        "center[2]",
+        "center[3]",
+        "center[4]"
+      ]
     },
     {
       "case": "channel",
-      "result": "accept 40 78"
+      "result": "accept 40 78",
+      "definitions": [
+        "quotient",
+        "channel"
+      ]
     },
     {
       "case": "credit",
-      "result": "accept 13 31 90"
+      "result": "accept 13 31 90",
+      "definitions": [
+        "change",
+        "accounts",
+        "transfer"
+      ]
     },
     {
       "case": "dispatch",
-      "result": "accept 6 48 92"
+      "result": "accept 6 48 92",
+      "definitions": [
+        "earlier",
+        "first",
+        "choose"
+      ]
     },
     {
       "case": "edit",
-      "result": "accept 93"
+      "result": "accept 93",
+      "definitions": [
+        "edit"
+      ]
     },
     {
       "case": "filter",
-      "result": "accept 18 42"
+      "result": "accept 18 42",
+      "definitions": [
+        "smooth",
+        "filter"
+      ]
     },
     {
       "case": "frames",
-      "result": "accept 64"
+      "result": "accept 64",
+      "definitions": [
+        "summarize"
+      ]
     },
     {
       "case": "library",
-      "result": "accept 17 36"
+      "result": "accept 17 36",
+      "definitions": [
+        "taxi",
+        "nearest"
+      ]
     },
     {
       "case": "maximum",
-      "result": "accept 32"
+      "result": "accept 32",
+      "definitions": [
+        "maximum"
+      ]
     },
     {
       "case": "motion",
-      "result": "accept 10 24"
+      "result": "accept 10 24",
+      "definitions": [
+        "difference",
+        "motion"
+      ]
     },
     {
       "case": "packets",
-      "result": "accept 43"
+      "result": "accept 43",
+      "definitions": [
+        "route"
+      ]
     },
     {
       "case": "prefix",
-      "result": "accept 67"
+      "result": "accept 67",
+      "definitions": [
+        "prefix"
+      ]
     },
     {
       "case": "search",
-      "result": "accept 97"
+      "result": "accept 97",
+      "definitions": [
+        "find"
+      ]
     },
     {
       "case": "segments",
-      "result": "accept 10 16 22 28 42 62 84 106"
+      "result": "accept 10 16 22 28 42 62 84 106",
+      "definitions": [
+        "offsets[1]",
+        "offsets[2]",
+        "offsets[3]",
+        "offsets[4]",
+        "segment[1]",
+        "segment[2]",
+        "segment[3]",
+        "segment[4]"
+      ]
     },
     {
       "case": "slots",
-      "result": "accept 161"
+      "result": "accept 161",
+      "definitions": [
+        "access"
+      ]
     },
     {
       "case": "stream",
-      "result": "accept 52"
+      "result": "accept 52",
+      "definitions": [
+        "receive"
+      ]
     },
     {
       "case": "transpose",
-      "result": "accept 4 16 36 64 8 32 72 128"
+      "result": "accept 4 16 36 64 8 32 72 128",
+      "definitions": [
+        "transpose[1]",
+        "transpose[2]",
+        "transpose[3]",
+        "transpose[4]",
+        "twice[1]",
+        "twice[2]",
+        "twice[3]",
+        "twice[4]"
+      ]
     },
     {
       "case": "varint",
-      "result": "accept 80"
+      "result": "accept 80",
+      "definitions": [
+        "encode"
+      ]
     },
     {
       "case": "map captured offset",

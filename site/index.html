@@ -28,7 +28,7 @@
 <main id="main">
 <section class="opening wrap">
   <div>
-    <p class="eyebrow"><span class="dot"></span> <span class="version-brand">Clockwing &nbsp; / &nbsp; </span>Research preview 0.8.0</p>
+    <p class="eyebrow"><span class="dot"></span> <span class="version-brand">Clockwing &nbsp; / &nbsp; </span>Research preview 0.8.1</p>
     <h1>A programming language for hard <span>real-time</span> systems</h1>
     <p class="intro">Write a function. Specify which results it may return and when they must arrive. Clockwing compiles your program to WebAssembly and generates proofs for Lean to check.</p>
     <div class="actions">
@@ -119,6 +119,32 @@ entry find deadline 250us fallback none(Index);</pre>
       <p>Each <code>step</code> owns a separate history. A successful call commits its result and state together. A fault returns the fallback and resets the instance.</p>
       <a href="editor.html?example=motion">Track two independent axes →</a></div>
   </div>
+  <div class="pair examples construction">
+    <div>
+      <h3>Build arrays with <code>map</code></h3>
+      <p>Each input position contributes one value. A matrix transpose builds a new row for each column. The inner expression takes one element from every original row.</p>
+      <p>For a four-by-four matrix, the function and its checks take 64 operations. The example host gives a bound of 158 µs. That meets the deadline exactly. Change the deadline to 157 µs to see why the deployment is refused.</p>
+      <div class="more"><a href="editor.html?example=transpose&amp;panel=trace">Trace a column →</a><a href="editor.html?example=transpose&amp;panel=timing">Check the deadline →</a></div>
+    </div>
+    <div class="source">
+      <div class="filebar"><span>transpose.cw</span><span>Four sizes</span></div>
+      <pre class="tokens" id="array-source" tabindex="0">fn transpose[N in 1..=4](rows: [[i8; N]; N])
+    -&gt; [[i8; N]; N] budget 4 * N * N ops
+    ensures {
+        all i in 0..N {
+            all j in 0..N { result[j][i] == rows[i][j] }
+        }
+    }
+{
+    return map column in 0..N {
+        map row in rows { row[column] }
+    };
+}
+
+entry transpose[4] every 1ms deadline 158us
+    fallback [[0; 4]; 4];</pre>
+    </div>
+  </div>
   <div class="more"><a href="https://github.com/Ox24/clockwing/blob/main/docs/functions.md">Programming guide ↗</a><a href="https://github.com/Ox24/clockwing/blob/main/docs/syntax.md">Grammar ↗</a><a href="editor.html?example=center&amp;panel=functions">Inspect functions by size →</a><a href="editor.html?example=mailbox">Multi-file project →</a><a href="https://github.com/Ox24/clockwing/tree/main/editors/vscode">VS Code extension ↗</a></div>
 </section>
 <section class="chapter wrap" id="proof">
@@ -155,6 +181,7 @@ python tools/review.py programs/maximum.cw profiles/local.host maximum-build/pro
     <li><h3>Review the specification</h3><p>A correct implementation can satisfy an incomplete contract. Check for alternative results. Add <code>--state</code> if the next state must also be determined.</p></li>
     <li><h3>Verify delivery</h3><p>The final command reads the source, host assumptions and exact guest bytes in a separate Lean checker. It does not execute the supplied module or rely on its generated proof script.</p></li>
   </ol>
+  <p class="explain"><a href="editor.html?example=edit&amp;panel=contract">Try the edit-distance example.</a> Rotating three distinct bytes takes two edits. The program returns 2, yet its two clauses also permit 1 and 3. A <a href="https://github.com/Ox24/clockwing/blob/main/docs/specifications.md#two-ways-to-pass-a-weak-check">separate Lean proof</a> establishes the minimum for all pairs of three-byte words.</p>
   <p class="small">The browser runs the compiler and can export proof inputs. The local verification commands run the theorem prover. An inconclusive solver response or a failed proof leaves the claim unverified.</p>
   <div class="more"><a href="https://github.com/Ox24/clockwing/blob/main/docs/contracts.md">Contract semantics ↗</a><a href="https://github.com/Ox24/clockwing/blob/main/docs/verification.md">Proof obligations ↗</a><a href="https://github.com/Ox24/clockwing/blob/main/docs/models.md">Design references ↗</a></div>
 </section>
@@ -209,7 +236,7 @@ python tools/review.py programs/maximum.cw profiles/local.host maximum-build/pro
   <h2>Clockwing language paper</h2>
   <div class="publication">
     <div><h3><a href="clockwing-language.pdf">A Programming Language for Real-Time Systems with Machine-Checked Deadline Contracts</a></h3>
-      <p class="small">Timur Tasci · Independent research preprint · Version 0.8.0</p>
+      <p class="small">Timur Tasci · Independent research preprint · Version 0.8.1</p>
       <p>The paper presents the language, its execution semantics and the evidence required for a hard deadline. It covers functional correctness, incomplete contracts, verification of the delivered WebAssembly, and scheduling for periodic and sporadic work.</p></div>
     <div><a class="button" href="clockwing-language.pdf">Read paper ↗</a>
       <a href="language-citation.bib">BibTeX ↓</a>
@@ -229,5 +256,5 @@ python tools/review.py programs/maximum.cw profiles/local.host maximum-build/pro
   <aside class="notice"><strong>Research software.</strong> The examples run without a real-time kernel. Hardware timing, live EtherCAT operation and machine safety have not been validated.</aside>
 </section>
 </main>
-<footer><div class="wrap row"><a href="https://ox24.github.io/">← Timur Tasci · Independent research</a><span>Clockwing 0.8.0</span></div></footer>
+<footer><div class="wrap row"><a href="https://ox24.github.io/">← Timur Tasci · Independent research</a><span>Clockwing 0.8.1</span></div></footer>
 </body></html>

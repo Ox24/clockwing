@@ -7,7 +7,7 @@
 \DisableLigatures{encoding=T1,family=pcr}
 \usepackage[hidelinks]{hyperref}
 \hypersetup{pdftitle={Clockwing. A Programming Language for Real-Time Systems with Machine-Checked Deadline Contracts},
- pdfauthor={Timur Tasci},pdfsubject={Independent research preprint, Clockwing 0.8.0},
+ pdfauthor={Timur Tasci},pdfsubject={Independent research preprint, Clockwing 0.8.1},
  pdfkeywords={programming languages, hard real time, contracts, embedded systems, Lean, WebAssembly, temporal isolation}}
 \urlstyle{same}
 \makeatletter
@@ -35,12 +35,12 @@
 with Machine-Checked Deadline Contracts}
 \author{\IEEEauthorblockN{Timur Tasci}
 \IEEEauthorblockA{Independent Researcher\\
-Research preprint \enspace$\cdot$\enspace Version 0.8.0 \enspace$\cdot$\enspace 25 December 2026}}
+Research preprint \enspace$\cdot$\enspace Version 0.8.1 \enspace$\cdot$\enspace 25 December 2026}}
 \begin{document}
 \maketitle
 
 \begin{abstract}
-We present Clockwing, a small programming language for computations with hard deadlines. Programmers write functions over bounded values, combine stateful instances and specify results independently of release policy. We investigate three questions. Does the implementation satisfy its contract? Does that contract determine the result a caller observes? Can every invocation hand its result or fallback to the host by the deadline? A Rust compiler emits a fixed-memory WebAssembly module. A separate Lean reader reconstructs the program from source bytes. We check functional obligations, characterize the freedom left by the specification and validate the particular module against the reconstructed program. For periodic reservations and sporadic handlers on one processor, proofs compose the file guarantees with bounds on processor service, dispatch and publication. A fault-path example gives a machine-checked deadline violation after a one-nanosecond increase in a single cost. In a separate study of 28 contracts with optional data, 24 determine the returned value but only three determine every stored result field. Across seventeen programs, 850,000 executions agree with independent functional oracles. These experiments test the implementation. A hard deadline on physical equipment additionally requires justified bounds for its host, processor and communication path.
+We present Clockwing, a small programming language for computations with hard deadlines. Programmers write functions over bounded values, combine stateful instances and specify results independently of release policy. We investigate three questions. Does the implementation satisfy its contract? Does that contract determine the result a caller observes? Can every invocation hand its result or fallback to the host by the deadline? A Rust compiler emits a fixed-memory WebAssembly module. A separate Lean reader reconstructs the program from source bytes. We check functional obligations, characterize the freedom left by the specification and validate the particular module against the reconstructed program. For periodic reservations and sporadic handlers on one processor, proofs compose the file guarantees with bounds on processor service, dispatch and publication. A fault-path example gives a machine-checked deadline violation after a one-nanosecond increase in a single cost. In a separate study of 28 contracts with optional data, 24 determine the returned value but only three determine every stored result field. For edit distance we prove minimality and exhibit an implementation that satisfies the local clauses yet returns the wrong distance. Across nineteen programs, 950,000 executions agree with independent functional oracles. These experiments test the implementation. A hard deadline on physical equipment additionally requires justified bounds for its host, processor and communication path.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -257,11 +257,7 @@ fn center[N in 1..=4](xs: [i16; N])
     }
 {
     let bias = mean[N](xs);
-    var out = [0; N];
-    for i in 0..N {
-        out[i] = xs[i] - bias;
-    }
-    return out;
+    return map x in xs { x - bias };
 }
 
 entry center[4] every 1ms deadline 200us
@@ -272,6 +268,46 @@ entry center[4] every 1ms deadline 200us
 The call \code{center[3]([2,-7,0])} returns $[3,-6,1]$. The sum $-5$ divided by three gives a mean of $-1$ after truncation toward zero. Subtracting the same bias preserves all differences with the first sample. The returned samples sum to $-2$, the signed remainder. A contract requiring a zero sum would reject this answer. Each output can exceed the range of a single input, so the result type covers the difference of two signed 16-bit integers.
 
 The size is fixed before execution. The \code{inspect} command lists the four signatures of each function, their source locations and resource counts. Instantiations of \code{center} use 17, 35, 46 and 57 operations in order of increasing size. Only the last has a release policy. An ordinary call with a different size neither changes the entry nor inherits its time guarantee.
+
+\subsection{Building a result array}
+\label{sec:transpose}
+
+The expression \code{map x in xs \{ x - bias \}} creates an array with one result for every input element. The programmer binds a value and writes an expression for a single position. There is no mutable destination to initialize. A second form binds an integer over a fixed half-open range. Both forms can appear in contracts and as arguments to other functions.
+
+A matrix transpose uses both forms. The outer expression enumerates the columns to read. The inner expression takes one element from each row. Here the size also sets an operation budget.
+
+\begin{source}
+\begin{verbatim}
+fn transpose[N in 1..=4](
+    rows: [[i8; N]; N]
+) -> [[i8; N]; N] budget 4 * N * N ops
+    ensures {
+        all i in 0..N {
+            all j in 0..N {
+                result[j][i] == rows[i][j]
+            }
+        }
+    }
+{
+    return map column in 0..N {
+        map row in rows { row[column] }
+    };
+}
+
+fn twice[N in 1..=4](
+    rows: [[i8; N]; N]
+) -> [[i8; N]; N]
+    ensures { result == rows }
+{
+    return transpose[N](transpose[N](rows));
+}
+
+entry transpose[4] every 1ms deadline 158us
+    fallback [[0; 4]; 4];
+\end{verbatim}
+\end{source}
+
+The two functions make different promises. The first specifies every position. The second specifies what happens after two applications. A function that returns its argument satisfies the second promise. It fails the first on any asymmetric matrix. For the selected size the entry expands to 64 operations. An invocation of \code{twice[4]} takes 128 operations under the same counting rule. The deadline only applies to the selected entry.
 
 \subsection{Sizes, indexing and missing data}
 
@@ -637,6 +673,26 @@ The first comparison in each disjunction is known at expansion time. If true it 
 
 For a reduction with operator $\circ$ and a right identity $e$, the inactive term can instead be replaced by $e$ since $x\circ e=x$. No commutativity or associativity premise is needed. A partial sum can overflow even when the final sum fits, so preserving order matters. Lean checks the plan length, arithmetic mask, ordered selection and both fold laws in \code{Iterations.lean}. The plan is the one used by the source reader. The lemma assumes the stated step function and does not prove correct translation of an arbitrary loop body.
 
+\subsection{Ordered array construction}
+\label{sec:map-rule}
+
+A reduction has a neutral element for inactive positions. Array construction instead requires every position to be present. Each input record is a pair $(v_i,m_i)$ of a typed value tree and a selection flag. The independent reader accepts only the literal true flag. For an array it evaluates the source once and supplies that flag for every element. For literal endpoints $a<b$ with $b-a\le128$, \code{from\_range} in \code{Maps.lean} proves that the reader supplies precisely the integers of $I(a,b)$ with literal true flags. Inferring a constant length from correlated variable bounds such as $a$ and $a+4$ lies outside this check.
+
+\begin{lemma}[Position preservation]
+Suppose the reader successfully expands a map over $n$ positions in environment $\rho$, with binder $x$, body expansion $B$ and initial instruction graph $G_0$. Its result has exactly $n$ values $w_0,\ldots,w_{n-1}$ in order. There are intermediate graphs such that, for each $0\le i<n$,
+\[
+ B(\rho[x\mapsto v_i],\operatorname{step}(G_i)) =
+   (w_i,G_{i+1}).
+\]
+Here $\operatorname{step}$ charges one expansion step and $x$ is fresh and read-only. Every mask is literal true. If a body observation $O(w_i)=f(V(v_i))$ holds for any successful single step, the observed result list equals the pointwise image under $f$ of the input observations $V(v_i)$.
+\end{lemma}
+
+\begin{IEEEproof}
+Expand the monadic list traversal on the empty list and on a head and tail. A successful head establishes the flag test, the expansion limit and fresh insertion. It identifies exactly the graph on which the tail must start. The induction hypothesis uses this graph and the original environment. The final array check preserves the list and restricts it to a nonempty result of at most 128 scalar fields. Induction on the resulting sequence of body steps proves the observation equality.
+\end{IEEEproof}
+
+Lean checks the equivalence between the traversal and this step relation, the shape, the observation rule and refusal of a nonliteral flag in \code{Maps.lean}. The element premise needs its own justification. The 8,192-step expansion limit controls compiler work. The runtime budget counts the resulting instructions, including calls expanded within each position.
+
 \subsection{Source execution and diagnostics}
 
 A second implementation of function execution in Rust works directly on the parsed statements. It evaluates selected branches, returns from calls, iterates through actual ranges and handles transfers without the control values of the expanded program. It represents an absent value without a payload. State is private to each call instance and staged changes survive only a successful outer call.
@@ -774,6 +830,8 @@ Z3~\cite{z3} is useful for two purposes. The first query asks for a permitted in
 
 Lean~\cite{lean} checks the functional obligation separately. Generic interval lemmas justify range reasoning. Integer tactics and finite case splits discharge individual predicates. The tactics can fail on a true formula, especially with nonlinear arithmetic. The solver's response is never installed as an axiom. An incomplete search or a failed tactic leaves the obligation open.
 
+For formulas whose remaining data dependence consists of at most nine comparisons, the checker can generalize each distinct comparison to a Boolean. A proof for all assignments covers the ones induced by actual inputs. The converse fails. For example, treating $x<0$ and $0\le x$ as independent discards their complementarity. Failure of the stronger test causes a return to the original goal. A separate path tries integer arithmetic on correlated thresholds of one scalar. These are proof search strategies. The kernel checks the resulting terms against the original obligation.
+
 A library proof checks a feasible initial case and the universal functional claims for each definition, including helpers unused by the selected entry. It makes no claim about scheduling. A timed entry proof follows the chosen expansion. The two checks can be used together.
 
 \subsection{An independent application specification}
@@ -802,6 +860,68 @@ Stateful functions also admit specifications over histories. The relation \code{
    = \sum_{j=1}^n(p_j-p_{j-1})=p_n .
 \]
 This covers the empty list as well. If both children receive the second coordinate, all local difference contracts and the parent's wiring of child results still hold. At the single point $(1,0)$ the sum is $(0,0)$. A second negative theorem proves the discrepancy. Both negative checks require a proved counterexample alongside source conformance. Failure to complete a proof would be inconclusive. A reset begins a new history for this claim.
+
+\subsection{Proving a permutation and a minimum}
+\label{sec:minimum}
+
+For transposition the external specification uses flat row-major positions. For $0\le k<n^2$ put
+\[
+  p_n(k)=\lfloor k/n\rfloor+n(k\bmod n).
+\]
+The output at byte offset $4k$ must equal the input at $4p_n(k)$. An $i8$ occupies a signed 32-bit slot with a restricted domain. Division with remainder proves $p_n(k)<n^2$ and $p_n(p_n(k))=k$ for every positive $n$. Applying $p_n$ again proves injectivity. \code{Transpose.exact\_source} connects these writes to each of the four declared sizes. A negative check removes the position clause and returns the input unchanged. The double application still passes. Lean proves failure of the original external relation at size two using a single nonzero off-diagonal entry.
+
+A stronger distinction appears in minimum edit distance~\cite{wagnerfischer}. The following complete function compares two three-byte words. Its output range, equality test and bound by the number of differing positions are useful local checks.
+
+\begin{source}
+\begin{verbatim}
+type Word = [u8; 3];
+
+fn edit(a: Word, b: Word) -> int[0..=3]
+    ensures { (result == 0) == (a == b) }
+    ensures {
+        result <= sum k in 0..3 {
+            if a[k] == b[k] { 0 } else { 1 }
+        }
+    }
+{
+    var distance = map k in 0..4 { k };
+    for i in 0..3 {
+        var northwest = distance[0];
+        distance[0] = i + 1;
+        for j in 0..3 {
+            let cost = if a[i] == b[j] {
+                0
+            } else { 1 };
+            let north = distance[j + 1];
+            let west = distance[j];
+            distance[j + 1] = min(
+                northwest + cost,
+                1 + min(north, west)
+            );
+            northwest = north;
+        }
+    }
+    return distance[3];
+}
+
+entry edit deadline 250us fallback 3;
+\end{verbatim}
+\end{source}
+
+Transforming $[1,2,3]$ into $[2,3,1]$ costs two edits. Delete the first symbol and append it at the end. No single substitution can correct all three positions. Yet the clauses allow 1, 2 and 3. Returning one on every unequal pair even satisfies both clauses for \emph{all} inputs.
+
+An alignment consumes the two words in order. A column consumes one symbol from either word at cost one or consumes one from each at cost $[x\ne y]$. Let $A(u,v,c)$ mean that some complete alignment of $u$ and $v$ costs $c$. The stronger specification for an answer $d$ is
+\[
+  A(u,v,d) \land (\forall c,\ A(u,v,c)\Rightarrow d\le c).
+\]
+Write $D_{ij}$ for the cost on prefixes of length $i$ and $j$. With $D_{i0}=i$ and $D_{0j}=j$, the last column gives
+\[
+\begin{aligned}
+ D_{ij}=\min\{ &D_{i-1,j-1}+[u_i\ne v_j],\\
+               &1+D_{i-1,j},\ 1+D_{i,j-1}\}.
+\end{aligned}
+\]
+Induction over alignments proves that this value is a lower bound. Induction over the two prefixes builds an alignment attaining the minimum by extending a minimizing predecessor. \code{Edit.optimal} proves both properties for arbitrary finite lists. \code{Edit.exact\_source} proves the implementation claim for the two three-byte arguments only. It unfolds the final write of the 93-operation expansion against the recurrence. The single mutable row stores both old and new values. The saved northwest value prevents an update from destroying the next diagonal predecessor. A further theorem proves that the constant answer on unequal inputs fails the stronger relation on $[1,1,1]$ and $[2,2,2]$.
 
 \subsection{A file-specific proof}
 
@@ -1214,7 +1334,7 @@ The harness uses Rust 1.90.0, Lean 4.19.0, Z3 4.15.3 and WebAssembly execution i
 
 \subsection{Structured programs and their cost}
 
-Table~\ref{tab:programs} reports all seventeen deployed function examples. Each uses the same local profile. We also check a library of point operations with no entry and a multi-file bounded mailbox in alternative deployments. The latter exercises persistent array updates, compaction, empty and full behavior, and recovery after a rejected invocation. The test compares queue behavior against a separate deque for all $4^7=16{,}384$ sequences of seven actions.
+Table~\ref{tab:programs} reports all nineteen deployed function examples. Each uses the same local profile. We also check a library of point operations with no entry and a multi-file bounded mailbox in alternative deployments. The latter exercises persistent array updates, compaction, empty and full behavior, and recovery after a rejected invocation. The test compares queue behavior against a separate deque for all $4^7=16{,}384$ sequences of seven actions.
 
 \begin{table}[t]
 \centering\footnotesize
@@ -1235,19 +1355,28 @@ A separate test compares two formulations of a four-term filter. With $J=18$\us{
 
 \subsection{Independent reading and execution}
 
-The Rust and Lean front ends agree on 467 labeled cases, including 208 accepted and 259 required rejections. Accepted cases must also agree on the operation counts of the definitions. Rejections include partial matches, missing or surplus pattern bindings, invalid transfers, forward references and out-of-range intermediates. Both implementations originally resolved some names against declarations appearing later in the file. The labeled cases now enforce definition-site scope. Equal counts cannot establish equal semantics. For a particular shipped guest the independent source and file proof supplies the stronger check in Section~\ref{sec:checks}.
+The Rust and Lean front ends agree on 511 labeled cases, including 229 accepted and 282 required rejections. Accepted cases must also agree on the operation counts of the definitions. Rejections include variable-length maps, invalid indexing, expansion beyond the work limit, incomplete pattern matches, forward references and out-of-range intermediates. Both implementations originally resolved some names against declarations appearing later in the file. The labeled cases now enforce definition-site scope. Equal counts cannot establish equal semantics. For a particular shipped guest the independent source and file proof supplies the stronger check in Section~\ref{sec:checks}.
 
-For each of the seventeen entries we generated 10,000 calls using deterministic boundary cases and a pseudorandom sequence reset to seed 12,032,026 per program. Starting after the first 97 calls, a repeating 97-call pattern inserts malformed data, sequence mismatches, bad timing, expired samples, equality cases at the deadline and freshness boundary, and a precondition failure where applicable. An independent Python function computes the expected response, including the state reset on faults. A row contains six 32-bit metadata fields and a 128-byte input. The answer consists of a status and 128 bytes, including padding.
+For edit distance the oracle enumerates the $\sum_{k=0}^3 \binom{3}{k}^2=20$ ways to select equally many paired positions on both sides. Order fixes the pairing. Each unpaired symbol costs one regardless of how gaps interleave. The least such cost supplies a reference independent of the program's recurrence. The initial calls include one representative for each of the 203 equality patterns of six symbols. The distance is invariant under renaming symbols. This finite test does not assume that the implementation shares that invariance.
 
-We compared each answer against five execution paths. These were native compiled code, a direct guest and a Rust-generated guest in V8, and both guests in Wasmtime. Of 170,000 row positions, 157,641 produced a normal status and 12,359 a fault. All 850,000 evaluations agreed byte for byte. They share inputs and portions of the implementation, so the five paths are correlated checks. This experiment supplies neither a statistical failure rate nor a timing bound.
+For each of the nineteen entries we generated 10,000 calls using deterministic boundary cases and a pseudorandom sequence reset to seed 12,032,026 per program. After a prefix of 97 calls (203 for edit distance), a repeating 97-call pattern inserts malformed data, sequence mismatches, bad timing, expired samples, equality cases at the deadline and freshness boundary, and a precondition failure where applicable. An independent Python function computes the expected response, including the state reset on faults. A row contains six 32-bit metadata fields and a 128-byte input. The answer consists of a status and 128 bytes, including padding.
 
-We varied deadline, data age and workspace independently at one unit below, at and one above each threshold. The 17 programs, three release policies and six price sets give 306 groups of 27 cases. Exactly eight combinations per group satisfy all three inequalities. The browser compiler accepted 2,448 and refused 5,814 as predicted. All 204 native comparisons at the joint boundary and each isolated violation agreed for the example prices. This tests the admission decision given the instruction listing. It cannot validate the prices.
+We compared each answer against five execution paths. These were native compiled code, a direct guest and a Rust-generated guest in V8, and both guests in Wasmtime. Of 190,000 row positions, 176,213 produced a normal status and 13,787 a fault. All 950,000 evaluations agreed byte for byte. They share inputs and portions of the implementation, so the five paths are correlated checks. This experiment supplies neither a statistical failure rate nor a timing bound.
+
+We varied deadline, data age and workspace independently at one unit below, at and one above each threshold. The 19 programs, three release policies and six price sets give 342 groups of 27 cases. Exactly eight combinations per group satisfy all three inequalities. The browser compiler accepted 2,736 and refused 6,498 as predicted. All 228 native comparisons at the joint boundary and each isolated violation agreed for the example prices. This tests the admission decision given the instruction listing. It cannot validate the prices.
 
 \subsection{Does specialization add runtime work?}
 
 We generated two versions of five algorithms for each length from one to eight. One version declares a family, the other uses concrete sizes throughout. The algorithms compute a dot product, center a buffer using a helper, find a first match, sum a variable prefix and compare changes across two private histories. The variants in this comparison use signed 8-bit samples. They are separate from the examples in Table~\ref{tab:programs}. Each program receives 256 calls, including four invalid frames and four late gates followed by recovery. A separate JavaScript implementation provides the expected input, status and complete output bytes.
 
 All 40 pairs produced identical direct WebAssembly modules within each pair. The two forms agreed on register counts, storage, response bounds and all 20,480 simulated calls, including 640 injected faults. The stateful algorithm uses two cells at length one and sixteen at length eight. Its modeled response grows from 50 to 190\us{}. At each size both spellings are admitted at the computed bound and refused one microsecond below it. Byte identity excludes extra guest instructions for size selection in these pairs. The experiment neither bounds compilation cost nor proves an optimization for arbitrary programs.
+
+\subsection{Does array construction change the guest?}
+\label{sec:map-results}
+
+We paired a \code{map} expression with an explicit loop that initializes an array and assigns each element. The eight computations were scaling, sign tests, pair construction, coordinate exchange, checked division, tagged results, reversal over a signed range, and changes since the last call. We used one through four elements in each computation. These tests use concrete sizes to isolate the change of expression.
+
+For each of 64 programs we ran 128 ordinary calls and 512 timed calls. The ordinary calls compare source execution and the lowered program against a separate JavaScript function. The timed calls compare the complete input and output images and status with the oracle and exercise the direct guest. They include 2,048 faults from invalid or late frames. All 8,192 ordinary and 32,768 timed cases agreed. Within each of the 32 pairs the binaries were identical. The change detector at length four has four persistent cells, 20 operations and a 70\us{} bound. The pairs test these expansions only. \code{map} does not imply a vector instruction or concurrency.
 
 \subsection{Transfers, faults and retained state}
 
@@ -1398,6 +1527,8 @@ Lustre supplies a synchronous dataflow account of streams and retained values~\c
 
 Persistent instances and named pins are familiar to programmers of industrial function blocks~\cite{fb}. Clockwing's restrictions on aliasing, invocation count and conditional execution simplify ownership and cost arguments. A reusable block may not start a communication transaction, wait for a resource or decide at runtime how many instances to create. Timed C~\cite{timedc} provides explicit timing primitives in a C extension and retargets the source to execution platforms. We instead choose a restricted language in which bounded control flow and storage permit complete expansion for a small guest. The principal cost of this choice is code size.
 
+Morel studied array iterators in Lustre and how their structure can support compilation and validation~\cite{morel}. Henriksen and Elsman use size-dependent types with existential sizes for arrays whose sizes become known at runtime~\cite{sizetypes}. Here the number of array positions is fixed at expansion. The compiler rejects a variable-length transformation, but permits a reduction over a selected prefix because its result has a fixed representation.
+
 Size parameters draw on generic instantiation and compile-time constants. In SPARK, legality can depend on the instance~\cite{sparkunits}. Rust supports constant parameters in generic items~\cite{rustparams}. We restrict the size domain at the declaration site and make the finite list of instantiations part of the library claim. This choice limits reusable algorithms to a bounded range while allowing the checker to report costs and counterexamples for a specific member.
 
 \subsection{Specification quality}
@@ -1502,7 +1633,7 @@ python tools/review_system.py --events \
 \end{verbatim}
 \end{source}
 
-The following scripts reproduce the finite experiments. To replay the 33 associated proofs, add \code{--verify} to the contracts script. The first command checks the four application specifications and both negative theorems. Replace \code{--proof} with \code{--full} to include all function examples and the proofs about their emitted files.
+The following scripts reproduce the finite experiments. To replay the 33 associated proofs, add \code{--verify} to the contracts script. The first command checks six application specifications and four negative theorems. Replace \code{--proof} with \code{--full} to include all function examples and the proofs about their emitted files.
 \begin{source}
 \begin{verbatim}
 python tools/programs.py --kit --proof
@@ -1513,6 +1644,7 @@ node research/values.mjs --kit --check
 node research/variants.mjs --kit --check
 node research/control.mjs --kit --check
 node research/families.mjs --kit --check
+node research/maps.mjs --kit --check
 node research/events.mjs --kit --check
 node research/local.mjs --kit --check
 python research/language.py --kit --check
@@ -1531,7 +1663,7 @@ A programmer can write and verify a Clockwing function before deciding how it wi
 \section*{Availability and disclosure}
 The language guide and workbench are at \url{https://ox24.github.io/clockwing/}. The source and release archives are at \url{https://github.com/Ox24/clockwing}. This independent preprint has not been peer reviewed. OpenAI Codex assisted with research, design, implementation, proofs, experiments, figures and writing. No safety certification is claimed.
 
-\IEEEtriggeratref{17}
+\IEEEtriggeratref{26}
 \bibliographystyle{IEEEtran}
 \bibliography{references,refinement,language,citation,route-citation,timer-citation,refinement-citation,guard-citation,latch-citation}
 \end{document}

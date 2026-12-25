@@ -1,6 +1,7 @@
 """Catch drift in executable language examples and the reference links."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from html import unescape
 import json
 import os
 import re
@@ -69,6 +70,22 @@ class Examples(unittest.TestCase):
                             demo.write_bytes(source.replace("xs[0]","0").encode())
                             run("check",demo)
                             self.assertIn("Postcondition",run("test",demo,"programs/maximum.cwt",success=False))
+                        elif "fn transpose[" in source:
+                            self.assertEqual(demo.read_bytes(),(ROOT/"programs/transpose.cw").read_bytes())
+                            self.assertEqual(run("eval",demo,"transpose[2]([[1,2],[3,4]])").strip(),"[[1, 3], [2, 4]]")
+                            self.assertIn("8 checks",run("test",demo,"programs/transpose.cwt"))
+                            for d in [158,157]:
+                                demo.write_bytes(source.replace("158us",f"{d}us").encode())
+                                self.assertIn(f"158 us / {d} us",run("check",demo,WORK,success=d>=158))
+                        elif "fn ratios(" in source:
+                            self.assertEqual(run("eval",demo,"ratios([-2147483648,1,0],-1)").strip(),
+                                             "[none, some(-1), some(0)]")
+                        elif "fn edit(" in source:
+                            self.assertEqual(demo.read_bytes(),(ROOT/"programs/edit.cw").read_bytes())
+                            self.assertIn("8 checks",run("test",demo,"programs/edit.cwt"))
+                            self.assertIn("216 us / 250 us",run("check",demo,WORK))
+                            row=run("contract",demo,"--case","1,2,3,2,3,1")
+                            self.assertEqual(row.splitlines()[-3:],["permitted\t1","program\t2","permitted\t3"])
                         elif "fn center[" in source:
                             self.assertEqual(demo.read_bytes(),(ROOT/"programs/center.cw").read_bytes())
                             self.assertEqual(run("eval",demo,"center[3]([2,-7,0])").strip(),"[3, -6, 1]")
@@ -183,7 +200,7 @@ class Examples(unittest.TestCase):
             s = re.sub(r"//[^\n]*", "", s)
             return re.findall(r"\w+|\.\.=|==|<=|>=|!=|->|=>|\|\||&&|\.\.|\S", s)
         sources = [p for p in parts if re.search(r"^fn ", p, re.M)]
-        self.assertEqual(len(sources), 8)
+        self.assertEqual(len(sources), 10)
         signatures = next(p for p in sources if p.startswith("fn offsets[")).split("\n\n")
         master_spans = (ROOT/"programs/segments.cw").read_text(encoding="utf-8")
         original = [line for line in master_spans.splitlines() if line.startswith("fn ")]
@@ -199,7 +216,8 @@ class Examples(unittest.TestCase):
                 [CLI,"test",spans,"programs/segments.cwt"], cwd=ROOT, timeout=60, check=True,
                 capture_output=True).stdout)
             for name, cue in (("maximum","fn maximum("), ("motion","fn motion("), ("search","fn find("),
-                              ("prefix","fn prefix("), ("center","fn center["), ("credit","fn transfer(")):
+                              ("prefix","fn prefix("), ("center","fn center["), ("credit","fn transfer("),
+                              ("transpose","fn transpose["), ("edit","fn edit(")):
                 with self.subTest(program=name):
                     sample = next(p for p in sources if cue in p)
                     if name == "credit":
@@ -216,6 +234,12 @@ class Examples(unittest.TestCase):
                     self.assertEqual(path.with_suffix(".wasm").read_bytes(),
                                      (Path(work)/(name+"-master.wasm")).read_bytes())
                     execute("test", path, master.with_suffix(".cwt"))
+                    if name == "transpose":
+                        self.assertIn(b"158 us / 158 us deadline", execute("check",path,WORK))
+                    if name == "edit":
+                        call = "edit([1, 2, 3], [2, 3, 1])"
+                        self.assertEqual(execute("eval",path,call).strip(), b"2")
+                        self.assertIn(b"Alternative permitted",execute("contract",path,"--call",call,"--candidate","1"))
                     if name == "maximum":
                         suite = Path(work)/"signed.cwt"
                         suite.write_bytes(next(p for p in parts if p.startswith("test signed")).encode())
@@ -231,13 +255,45 @@ class Examples(unittest.TestCase):
             owners = (ROOT/"programs/slots.cw").read_text(encoding="utf-8")
             self.assertIn(arm, "\n".join(line[12:] for line in owners.splitlines()))
             table = (ROOT/"paper/language_programs.tex").read_text(encoding="utf-8").splitlines()
-            self.assertEqual(len(table), 17)
+            self.assertEqual(len(table), 19)
+            self.assertTrue(any("transpose & Transpose & 64 & 0 & 3,345 & 158 & 158" in x for x in table))
+            self.assertTrue(any("edit & Edit distance & 93 & 39 & 4,144 & 216 & 250" in x for x in table))
             self.assertTrue(any("credit & Typed requests & 90 & 29 & 3,515 & 210 & 500" in x for x in table))
             self.assertTrue(any("segments & Buffer spans & 106 & 26 & 4,462 & 242 & 300" in x for x in table))
             self.assertTrue(any("center & Buffer centering & 57 & 2 & 3,786 & 144 & 200" in x for x in table))
             self.assertTrue(any("slots & Slot ownership & 161 & 40 & 5,112 & 352 & 500" in x for x in table))
             self.assertTrue(any("prefix & Running totals & 67 & 26 & 3,205 & 164 & 200" in x for x in table))
             self.assertTrue(any("search & First match & 97 & 35 & 3,455 & 224 & 250" in x for x in table))
+
+    def test_home_programs(self):
+        page=(ROOT/"site/index.html").read_text(encoding="utf-8")
+        with TemporaryDirectory() as work:
+            for element, example in (("array-source","transpose"), ("sample","maximum")):
+                block = re.search(r'<pre [^>]*id="'+element+r'"[^>]*>(.*?)</pre>',page,re.S)
+                self.assertIsNotNone(block,element)
+                shown = Path(work)/"shown.cw"
+                shown.write_bytes((unescape(block[1]).strip()+"\n").encode())
+                original = ROOT/"programs"/(example+".cw")
+                for path, stem in [(shown,"visible"),(original,"actual")]:
+                    subprocess.run([CLI,"wasm",path,WORK,Path(work)/(example+stem+".wasm")],
+                                   cwd=ROOT,check=True,timeout=60,capture_output=True)
+                self.assertEqual((Path(work)/(example+"visible.wasm")).read_bytes(),
+                                 (Path(work)/(example+"actual.wasm")).read_bytes(),example)
+
+    def test_program_totals(self):
+        paper=(ROOT/"paper/language.tex").read_text(encoding="utf-8")
+        data=json.loads((ROOT/"research/results/programs.json").read_bytes())
+        accepted=sum(x["status"]["0"] for x in data["programs"].values())
+        self.assertIn(f'{data["executions"]:,} evaluations',paper)
+        self.assertIn(f'{accepted:,} produced a normal status and {data["rows"]-accepted:,} a fault',paper)
+        entries=json.loads((ROOT/"research/results/frontends.json").read_bytes())
+        self.assertIn(f'{len(entries["cases"])} labeled cases',paper)
+        self.assertIn(f'{entries["accepted"]} accepted and {entries["rejected"]} required rejections',paper)
+        for record in entries["cases"]:
+            if (name:=record["case"]) in data["programs"]:
+                costs = dict(zip(record["definitions"],map(int,record["result"].split()[1:]),strict=True))
+                entry = data["programs"][name]
+                self.assertEqual(costs[entry["entry"]],entry["slots"],name)
 
     def test_local_limits(self):
         record = json.loads((ROOT / "research/results/local.json").read_bytes())

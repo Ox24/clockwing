@@ -521,6 +521,7 @@ def main():
     args = parser.parse_args()
     os.chdir(ROOT)
     executable = ROOT / ("" if args.kit else "target/release") / ("clockwing.exe" if os.name == "nt" else "clockwing")
+    shipped = {path.stem for path in SUITE.glob("*.cw")}
     reports = []
     subprocess.run(["lake", "build", "Library"], check=True, stdout=subprocess.PIPE, timeout=600)
     with tempfile.TemporaryDirectory() as work:
@@ -534,7 +535,14 @@ def main():
             counts = re.findall(r"· operations (\d+) ",native.stdout.decode("utf-8"))
             assert not expected or counts, (label, native.stdout[:250])
             result = "accept "+" ".join(counts) if expected else "reject"
-            reports.append(dict(case=label, result=result))
+            report = dict(case=label, result=result)
+            if label in shipped:
+                # The entry may precede other definitions. Retain the names
+                # corresponding to the checked sequence of operation counts.
+                names = re.findall(r"^([^ ]+) · operations ", native.stdout.decode("utf-8"), re.M)
+                assert len(names) == len(set(names)) == len(counts), label
+                report["definitions"] = names
+            reports.append(report)
         # Leave space for long temporary-directory prefixes on Windows.
         decisions = []
         for i in range(0,len(paths),96):

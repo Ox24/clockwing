@@ -52,6 +52,11 @@ async function check(browser,base,width,offline) {
   assert.match(await page.textContent("#reason"),/26 µs/);
   assert.equal(await page.locator("#sample .kw").count()>4,true);
   assert.equal(await page.locator("#sample .spec").count()>4,true);
+  assert.equal(await page.locator("#array-source .kw").filter({hasText:/^map$/}).count(),2);
+  const arraySource=await page.textContent("#array-source");
+  const compact=x=>x.replace(/\s+/g,"");
+  const deployed=read("programs/transpose.cw").replace(/^\/\/.*\n/,"").replace(/fn twice\[[\s\S]*?\n\}/,"");
+  assert.equal(compact(arraySource),compact(deployed));
   assert.equal(await page.locator("#example option").count(),Object.keys(manifest).length);
   assert(await page.evaluate(()=>[...document.images].every(x=>x.complete&&x.naturalWidth>0)));
   if(!offline){
@@ -126,6 +131,9 @@ async function check(browser,base,width,offline) {
   assert.equal(await plain.locator("#cycle li").count(),4);
   assert.match(await plain.innerText("#support"),/simulated I\/O/);
   assert.match(await plain.innerText("#next"),/What has to pass/);
+  assert.match(await plain.innerText("#next"),/regression test/);
+  assert.match(await plain.innerText("#support"),/map/);
+  assert.equal(await plain.locator("#planned li").count(),3);
   assert(await plain.locator("nav a[aria-current=page]").isVisible());
   for(const id of ["support","next","planned","research","cycle"]) {
     assert(await plain.locator("#"+id).isVisible());

@@ -79,15 +79,15 @@ def functions():
     labels = {
         "batch": "Count bytes", "blend": "Image blend", "center": "Buffer centering",
         "channel": "Checked ratio", "credit": "Typed requests",
-        "dispatch": "Job selection", "filter": "FIR filter", "frames": "Buffer statistics",
+        "dispatch": "Job selection", "edit": "Edit distance", "filter": "FIR filter", "frames": "Buffer statistics",
         "maximum": "Maximum", "motion": "Two histories", "packets": "Route packet",
         "prefix": "Running totals", "search": "First match", "segments": "Buffer spans",
         "slots": "Slot ownership",
-        "stream": "Sequence check", "varint": "Encode integer",
+        "stream": "Sequence check", "transpose": "Transpose", "varint": "Encode integer",
     }
     programs = runs["programs"]
     assert set(programs) == set(labels)
-    assert (readers["accepted"], readers["rejected"]) == (208, 259)
+    assert (readers["accepted"], readers["rejected"]) == (229, 282)
     variants = load("variants")
     orders = {",".join(p) for p in permutations(("Flag","Pair","Blank"))}
     samples = variants["samples"]
@@ -104,6 +104,18 @@ def functions():
     assert variants["packed"] == sum(p["packed"] for p in samples) == 0
     assert all(p["determined"] == (p["contract"] == "value") and
                p["allowed"] == (2720 if p["determined"] else 3072) for p in samples)
+    maps = load("maps")
+    assert maps["pairs"] == maps["identical_guests"] == len(maps["rows"]) == 32
+    assert maps["programs"] == 2*maps["pairs"] == 64
+    assert maps["functional_calls"] == 128*maps["programs"] == 8_192
+    assert maps["timed_calls"] == 512*maps["programs"] == 32_768
+    assert maps["faults"] == 32*maps["programs"] == 2_048
+    kinds = ("scale","flags","pairs","points","partial","tagged","reverse","changes")
+    assert {(p["key"],p["n"]) for p in maps["rows"]} == {
+        (k,n) for k in kinds for n in range(1,5)}
+    for row in maps["rows"]:
+        assert row["map_sha256"] == row["loop_sha256"] and row["map"] == row["loop"]
+        assert row["map"]["response_us"] == 30 + 2*row["map"]["cost"]
     sizes = load("families")
     assert sizes["pairs"] == len(sizes["rows"]) == 40
     assert sizes["programs"] == 2*sizes["pairs"] == 80
@@ -127,19 +139,20 @@ def functions():
     assert control["contexts"] == control["programs"] * 256 * 4 == 393_216
     assert control["calls"] == 2 * control["contexts"] == 786_432
     assert sum(g["faults"] for g in groups) == control["faults"] == 148_224
-    counts = {r["case"]: r["result"] for r in readers["cases"]}
+    counts = {r["case"]: dict(zip(r["definitions"], map(int,r["result"].split()[1:]), strict=True))
+              for r in readers["cases"] if "definitions" in r}
     lines = []
     for name, description in labels.items():
         p = programs[name]
         assert p["source_sha256"] == sha(ROOT/"programs"/(name+".cw"))
         assert p["rows"] == sum(p["status"].values()) == 10_000
-        assert p["slots"] == int(counts[name].split()[-1])
+        assert p["slots"] == counts[name][p["entry"]]
         assert 30 + 2*p["slots"] == p["response_us"] <= p["deadline_us"]
         lines.append(f"{name} & {description} & {p['slots']} & {p['reused']} & "
                      f"{p['guest_bytes']:,} & {p['response_us']} & {p['deadline_us']} " + r"\\")
-    assert sum(x["rows"] for x in programs.values()) == runs["rows"] == 170_000
-    assert sum(x["status"]["0"] for x in programs.values()) == 157_641
-    assert runs["rows"] * len(runs["paths"]) == runs["executions"] == 850_000
+    assert sum(x["rows"] for x in programs.values()) == runs["rows"] == 190_000
+    assert sum(x["status"]["0"] for x in programs.values()) == 176_213
+    assert runs["rows"] * len(runs["paths"]) == runs["executions"] == 950_000
     (f.HERE/"language_programs.tex").write_bytes(("\n".join(lines)+"\n").encode())
     assert len(relations["variants"]) == 16 and relations["assignment_rows"] == 21_248
     assert [relations["variants"][i]["contexts_with_output_choice"] for i in [3,7,15]] == [18,0,0]
@@ -357,5 +370,5 @@ if __name__=="__main__":
     trace()
     slots(data)
     edge(data)
-    print("17 structured entries, 850,000 executions, 40 specialization pairs and 242,500 contract assignments checked")
+    print("19 structured entries, 950,000 executions, 32 map pairs, 40 specialization pairs and 242,500 contract assignments checked")
     print("14 task guests, 100,504 block cases and 125,000 service replays checked")

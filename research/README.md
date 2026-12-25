@@ -1,6 +1,6 @@
 # Reproducing the Clockwing experiments
 
-## Functions, deployment and independent review in version 0.8.0
+## Functions, deployment and independent review in version 0.8.1
 
 [Paper](../output/pdf/clockwing-language.pdf) · [Language guide](../docs/functions.md) · [Proof scope](../docs/verification.md) · [Arrival model](../docs/events.md)
 
@@ -8,13 +8,14 @@ The studies separate four questions. Do the two source readers agree on selected
 
 | Study | Unit and method | Recorded result | Limit |
 |---|---|---|---|
-| [Source readers](results/frontends.json) | Hand-labelled source variants, passed independently as bytes to Rust and Lean | Both accept 208 and reject 259 | Agreement on finite examples cannot establish language equivalence |
+| [Source readers](results/frontends.json) | Hand-labelled source variants, passed independently as bytes to Rust and Lean | Both accept 229 and reject 282 | Agreement on finite examples cannot establish language equivalence |
 | [Cases with data](results/variants.json) | 6 layouts × 6 match orders × 2 contracts | 663,552 rows agree with a separate decoder. Every one of 82,944 malformed calls returns an input fault and fallback. | Finite inputs for one type. Two invalid codes per scalar. |
 | [Control flow](results/control.json) | 384 generated programs × 256 data arrays × 4 prior states, each with a setup call | All 786,432 calls agree, including 148,224 assertion failures | Checks a finite family of nested loops and transfers |
 | [Size specialization](results/families.json) | Five algorithms at eight lengths, each compared with a fixed-size definition | All 40 module pairs are byte-identical, with matching costs and replies across 20,480 calls | Equivalence of the tested compilations only |
-| [Executables](results/programs.json) | 17 entry programs × 10,000 calls × 5 execution paths | All 850,000 statuses and 128-byte result images match the Python oracle | The paths share source and compiler logic. Calls include histories and deliberate faults. They are not independent statistical samples. |
+| [Array construction](results/maps.json) | Eight computations at four lengths, with `map` and indexed loops | All 32 module pairs match byte for byte. All 8,192 ordinary and 32,768 timed cases agree. | Four lengths and the stated data and fault distributions |
+| [Executables](results/programs.json) | 19 entry programs × 10,000 calls × 5 execution paths | All 950,000 statuses and 128-byte result images match the Python oracle | The paths share source and compiler logic. Calls include histories and deliberate faults. They are not independent statistical samples. |
 | [Specification changes](results/contracts.json) | 16 sets of clauses, each observed at two scopes | Two determine the output, one also determines state | This mutation study uses one transition system |
-| [Local timing and workspace](results/local.json) | 17 programs × 3 policies × 6 price sets × 27 combinations of limits | 2,448 accepted, 5,814 refused. All 204 native comparisons agreed. | Hypothetical costs and known instruction counts |
+| [Local timing and workspace](results/local.json) | 19 programs × 3 policies × 6 price sets × 27 combinations of limits | 2,736 accepted, 6,498 refused. All 228 native comparisons agreed. | Hypothetical costs and known instruction counts |
 | [Event admission](results/events.json) | 7 service losses × 24 start budgets × 33 dispatch prices | 5,544 individually admissible cases, 1,778 accepted together | Grid coverage is neither an acceptance probability nor a measured timing distribution |
 
 Use the [build instructions](../README.md#build-and-reproduce) and [validation environment](../validation/README.md) to prepare a release build, Wasmtime and the browser compiler. Run from the repository root.
@@ -27,23 +28,30 @@ python research/contracts.py --check --verify
 node research/events.mjs --check
 node research/control.mjs --check
 node research/families.mjs --check
+node research/maps.mjs --check
 node research/values.mjs --check
 node research/variants.mjs --check
 python tools/test_projects.py --full
 python tools/test_events_review.py
 ```
 
-The first nine commands also support `--kit` in a native archive. Retain the Rust compiler for the native comparison. For the source-reader study, [the driver](frontends.py) labels acceptance of the checked source structure. A false user assertion can be well formed. Functional validity is a separate check. [The execution driver](programs.py) builds inputs and reference responses independently with integer formulas, state transitions and fixed byte packing. It calls generated Rust natively and runs direct and Rust-compiled WebAssembly on both V8 and Wasmtime. The cases include malformed values, invalid input, sequence errors, time reversal, late and stale responses, an exact deadline and recovery after a fault. The 170,000 expected responses include 157,641 successes and 12,359 faults. Digests bind the stimuli, expected output, source and direct guest.
+The first ten commands also support `--kit` in a native archive. Retain the Rust compiler for the native comparison. For the source-reader study, [the driver](frontends.py) labels acceptance of the checked source structure. A false user assertion can be well formed. Functional validity is a separate check. [The execution driver](programs.py) builds inputs and reference responses independently with integer formulas, state transitions and fixed byte packing. It calls generated Rust natively and runs direct and Rust-compiled WebAssembly on both V8 and Wasmtime. The cases include malformed values, invalid input, sequence errors, time reversal, late and stale responses, an exact deadline and recovery after a fault. The 190,000 expected responses include 176,213 successes and 13,787 faults. Digests bind the stimuli, expected output, source and direct guest.
 
 For [FIFO arrivals](events.mjs), compare admission with independent arithmetic and replay 65,536 arrivals with both tie orders. A start at the 35,000 ns limit is admitted. Raising entry cost by 1 ns in that case makes the worst start too late. [The fixed review](results/events-review.json) checks the source, profiles, manifest, initialization and two actual modules. Its theorem quantifies over permitted arrival sequences. The test trace supplies regression evidence only.
 
+## Arrays and edit distance
+
+[The array experiment](maps.mjs) generates paired functions for scaling, Boolean flags, nested pairs, record fields, optional quotients, enum payloads, reversed indices and changes since the previous call. Each concrete size from one to four gets a `map` and a loop implementation. Per program, 128 ordinary calls compare a JavaScript oracle with the source interpreter and the lowered program through both the browser and the CLI. Another 512 calls exercise the direct guest against expected input bytes, status and all 128 output bytes. Each 32-call group includes an invalid frame, a handoff exactly at the deadline and a late attempt. This gives 2,048 deliberately faulted calls. The [record](results/maps.json) includes the instruction count, argument and result sizes, state, response and guest digest for both members of every pair. Compare exact equality at the calculated deadline with refusal one microsecond below it. Byte identity is an observation about these pairs. The [ordered traversal proof](../proofs/Maps.lean) addresses a different question about every accepted expansion.
+
+The edit-distance reference in [programs.py](programs.py) enumerates pairs of equally sized subsets of positions in two words. With `k` paired positions the gaps cost `6 - 2*k`. Add the number of differing pairs and minimize over all 20 choices. This computes a cost independently of the program’s recurrence. The first 203 calls use one representative per equality pattern of six bytes. They exercise every pattern of equalities without requiring every concrete assignment of 48 bits. The [Lean proof](../programs/Edit.lean.inc) separately covers all byte assignments, including ones outside the tests.
+
 ## Local timing and workspace
 
-Run `node research/local.mjs --check` after the build or add `--kit` in a native archive. The [driver](local.mjs) counts the instructions in the original listing for each of the 17 deployed programs. It keeps the function body and fallback unchanged. It substitutes three entry policies and six hypothetical price sets, including zero delay and a delay larger than the processing cost.
+Run `node research/local.mjs --check` after the build or add `--kit` in a native archive. The [driver](local.mjs) counts the instructions in the original listing for each of the 19 deployed programs. It keeps the function body and fallback unchanged. It substitutes three entry policies and six hypothetical price sets, including zero delay and a delay larger than the processing cost.
 
-For each of those 306 groups, let C include preparation, all charged instructions and final handoff. J is the delay before work starts. Set the deadline to `J + C`. For a periodic local snapshot set the age limit to C. For a call or sporadic handler set it to `J + C`. Set the workspace to 1,280 bytes. Vary each of these three limits independently by −1, 0 or +1 in its unit. The period or minimum separation, when present, equals the chosen deadline.
+For each of those 342 groups, let C include preparation, all charged instructions and final handoff. J is the delay before work starts. Set the deadline to `J + C`. For a periodic local snapshot set the age limit to C. For a call or sporadic handler set it to `J + C`. Set the workspace to 1,280 bytes. Vary each of these three limits independently by −1, 0 or +1 in its unit. The period or minimum separation, when present, equals the chosen deadline.
 
-Exactly eight of the 27 combinations in each group should pass. The WebAssembly compiler agreed in all 8,262 cases. The native CLI produced the same reports at equality and at each isolated one-unit violation for the standard profile, 204 comparisons. Separate controls reject 204 intervals shorter than the deadline and 68 valid profiles with one very large charge that makes the response too long. The [record](results/local.json) binds the source and main grid decisions. The arithmetic comparison uses a compiler-produced listing, so it cannot independently establish the instruction count or validate hardware prices. The [Lean proof](../proofs/LocalBounds.lean) covers the host predicate for any admitted image under the stated local setup.
+Exactly eight of the 27 combinations in each group should pass. The WebAssembly compiler agreed in all 9,234 cases. The native CLI produced the same reports at equality and at each isolated one-unit violation for the standard profile, 228 comparisons. Separate controls reject 228 intervals shorter than the deadline and 76 valid profiles with one very large charge that makes the response too long. The [record](results/local.json) binds the source and main grid decisions. The arithmetic comparison uses a compiler-produced listing, so it cannot independently establish the instruction count or validate hardware prices. The [Lean proof](../proofs/LocalBounds.lean) covers the host predicate for any admitted image under the stated local setup.
 
 ## Constant evaluation
 

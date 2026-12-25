@@ -122,6 +122,8 @@ The search returns `some(1)` and `none`. [Step through the first call](https://o
 
 | Example | What to look for |
 |---|---|
+| [Matrix transpose](programs/transpose.cw) | Build rows with nested `map` expressions. [Trace one column](https://ox24.github.io/clockwing/editor.html?example=transpose&panel=trace) and [check the signed range and shape rules](docs/functions.md#build-an-array-with-map). |
+| [Edit distance](programs/edit.cw) | Update a dynamic programming row in place. [Try an answer allowed by the contract](https://ox24.github.io/clockwing/editor.html?example=edit&panel=contract) and [prove the minimum](programs/Edit.lean.inc). |
 | [Buffer centering](programs/center.cw) | `fn center[N in 1..=4]` works at four lengths. [Inspect the signatures](https://ox24.github.io/clockwing/editor.html?example=center&panel=functions), call `center[3]([2,-7,0])` or [check the entire family](docs/functions.md#reuse-a-function-across-buffer-sizes). |
 | [Buffer parsing](programs/segments.cw) | Compute `N + 1` boundaries, require an index in `0..=N - 1` and distinguish an empty item from a truncated message. [Check a budget that depends on the buffer size](docs/functions.md#calculate-types-and-budgets). |
 | [Running totals](programs/prefix.cw) | Input-dependent loop bounds, indexed writes, a nested sum and a [proof of the iteration rule](proofs/Iterations.lean) |
@@ -134,7 +136,7 @@ The search returns `some(1)` and `none`. [Step through the first call](https://o
 | [Motion](programs/motion.cw) and [mailbox project](projects/mailbox/) | Independent instances with `step` and reusable multi-file libraries |
 | [Priority selection](programs/dispatch.cw) and [batch processing](programs/batch.cw) | Tie-breaking, `break` and `continue` with assertions over the result |
 
-For a stronger claim, compare the code against an independent definition. The [Lean examples](docs/specifications.md) prove a centering formula at all four declared sizes, establish equivalence to a standard first-index search and show that the differences returned by `motion` reconstruct the last point over an arbitrary finite history. Two deliberately edited programs still satisfy their own contracts. Lean proves concrete counterexamples to their external specifications.
+For a stronger claim, compare the code against an independent definition. The [Lean examples](docs/specifications.md) prove a centering formula at all four declared sizes, establish equivalence to a standard first-index search and show that the differences returned by `motion` reconstruct the last point over an arbitrary finite history. Four deliberately edited programs still satisfy their own contracts. Lean proves concrete counterexamples to their external specifications.
 
 ## Choose how the program runs
 
@@ -162,15 +164,17 @@ Read the [design rationale](docs/models.md), [implementation limits](docs/functi
 
 ## Development roadmap
 
-**[Clockwing 0.8.0](https://github.com/Ox24/clockwing/releases/tag/v0.8.0)** supports typed functions, multi-file projects, contracts and deadline checks. The current backend expands bounded calls and loops. A structured program can use at most 256 instructions and 16 persistent scalar cells. Host memory, scheduling and I/O still need target-specific evidence.
+**[Clockwing 0.8.1](https://github.com/Ox24/clockwing/releases/tag/v0.8.1)** adds `map` for fixed-size arrays. Use `return map x in xs { x - bias };` to build an array of differences. The [ordered traversal proof](proofs/Maps.lean) covers the independent reader. The [comparison with explicit loops](research/results/maps.json) produced 32 pairs of identical WebAssembly files.
+
+Clockwing supports typed functions, multi-file projects, contracts and deadline checks. The current backend expands bounded calls and loops. A structured program can use at most 256 instructions and 16 persistent scalar cells. Host memory, scheduling and I/O still need target-specific evidence.
 
 | Stage | Work |
 |---|---|
-| Next · 0.8.1 | Transform fixed-size arrays with `map`. Check each output position and compare with explicit loops. |
-| Planned | Export counterexamples as regression tests, give libraries private helpers and analyze mixed periodic and sporadic work. |
+| Next · 0.8.2 | Save reproducible counterexamples as regression tests. Distinguish failures from initialization from those requiring an arbitrary state. |
+| Planned | Give libraries private helpers, study mixed release policies and check the age of retained samples across distributed nodes. |
 | Open research | Justify execution costs on a specific machine, compose timing across devices and verify larger programs without expanding every call. |
 
-Small compatible changes ship as patches when the implementation, proof checks, examples, paper and tools agree. Each release records the tested revision, downloads and checksums. See the [support matrix and release cycle](https://ox24.github.io/clockwing/roadmap.html), [acceptance checklist](docs/roadmap.md) and [release history](https://github.com/Ox24/clockwing/releases).
+Small compatible changes ship as patches when the implementation, proof checks, examples, paper and tools agree. Each release records the tested revision, downloads and checksums. See the [support matrix and release cycle](https://ox24.github.io/clockwing/roadmap.html), [acceptance checklist and upgrade notes](docs/roadmap.md) and [release history](https://github.com/Ox24/clockwing/releases).
 
 ## Build and reproduce
 
@@ -187,6 +191,7 @@ node research/values.mjs --check
 node research/variants.mjs --check
 node research/control.mjs --check
 node research/families.mjs --check
+node research/maps.mjs --check
 python tools/test_library_review.py
 python research/contracts.py --check --verify
 python tools/test_docs.py

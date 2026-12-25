@@ -76,11 +76,7 @@ fn center[N in 1..=4](xs: [i16; N]) -> [Residual; N]
     ensures { sum x in result { x } == (sum x in xs { x }) % N }
 {
     let bias = mean[N](xs);
-    var out = [0; N];
-    for i in 0..N {
-        out[i] = xs[i] - bias;
-    }
-    return out;
+    return map x in xs { x - bias };
 }
 
 entry center[4] every 1ms deadline 200us fallback [0; 4];
@@ -107,6 +103,99 @@ clockwing verify programs/center.cw profiles/local.host
 **Choose the size before execution.** Use a positive integer or a static expression involving earlier constants or the enclosing size parameter. Each function can declare one inclusive range of up to 32 sizes between 1 and 128. Parameters may appear in types, constant positions, contracts and the body. An earlier family can be called at a fixed size or the enclosing size. Forward calls, recursion, omitted sizes and runtime size arguments are rejected. A size adds no argument to the executable. The ordinary storage and expansion bounds still apply to every member checked.
 
 During functional evaluation, `previous[1]` and `previous[2]` own separate histories. `previous[02]` and `previous[2]` refer to the same member. A [child step](#state-and-composition) owns a history per instance, even when two steps call the same size.
+
+## Build an array with `map`
+
+[Trace a matrix transpose](https://ox24.github.io/clockwing/editor.html?example=transpose&panel=trace) in the editor. The first call visits four columns. Within a column it reads four rows in order. Each `map` returns one value per input position, so nesting the two expressions builds another square matrix.
+
+```clockwing
+// Row-major input and output. The column index becomes a row index.
+fn transpose[N in 1..=4](rows: [[i8; N]; N]) -> [[i8; N]; N] budget 4 * N * N ops
+    ensures { all i in 0..N { all j in 0..N { result[j][i] == rows[i][j] } } }
+{
+    return map column in 0..N { map row in rows { row[column] } };
+}
+
+fn twice[N in 1..=4](rows: [[i8; N]; N]) -> [[i8; N]; N]
+    ensures { result == rows }
+{
+    return transpose[N](transpose[N](rows));
+}
+
+entry transpose[4] every 1ms deadline 158us fallback [[0; 4]; 4];
+```
+
+```sh
+clockwing eval programs/transpose.cw 'transpose[2]([[1, 2], [3, 4]])'
+clockwing trace programs/transpose.cw 'transpose[2]([[1, 2], [3, 4]])'
+clockwing test programs/transpose.cw programs/transpose.cwt
+clockwing verify programs/transpose.cw
+clockwing verify programs/transpose.cw profiles/local.host
+```
+
+The first call returns `[[1, 3], [2, 4]]`. In the trace, `[0] = 1` and `[1] = 3` are the first two element results. The outer expression then records `[0] = [1, 3]`. Use an ordinary function call to try any declared size. Timed replay uses the declared entry, `transpose[4]`.
+
+At size four the entry uses 64 operations. With the example host, 10 µs jitter, 10 µs fixed work, 64 × 2 µs and 10 µs handoff give **158 µs**. A 158 µs deadline is admitted at equality. Change the deadline to 157 µs and the timing check must refuse it. The separate function `twice[4]` expands to 128 operations. It has no deadline until a deployment selects it. These figures assume the example prices.
+
+### When to use a loop
+
+Use `map` when the result has one element for each position. The expression can read outer bindings and call pure helpers. Its binder is local and immutable. Each result can be a record, a nested array or an error value. A call to an ordinary function named `map` still parses as a call.
+
+```clockwing
+fn ratios(xs: [i32; 3], scale: i32) -> [i32?; 3] {
+    return map x in xs { checked_div(x, scale) };
+}
+```
+
+The call `ratios([-2147483648, 1, 0], -1)` returns `[none, some(-1), some(0)]`. The invalid division is an ordinary absent value. An unhandled assertion failure in a selected element faults the whole invocation. No partial array is committed.
+
+Use `for` for a changing prefix, a recurrence or an early exit. If `n: int[0..=4]` then `map i in 0..n { i }` is rejected because the number of results could change. A fixed-capacity array, a count and `for i in 0..n` express that case. See [running totals](../programs/prefix.cw). For a single answer, use `sum`, `any` or `all` where applicable.
+
+## Compare an algorithm with a stronger specification
+
+[Inspect edit distance](https://ox24.github.io/clockwing/editor.html?example=edit&panel=contract). This function finds the fewest insertions, deletions and substitutions needed to transform one three-byte word into another. Match costs zero. Every edit costs one.
+
+```clockwing
+// Compare two sequences of three symbols using a single dynamic programming row.
+type Word = [u8; 3];
+
+fn edit(a: Word, b: Word) -> int[0..=3]
+    ensures { (result == 0) == (a == b) }
+    ensures { result <= sum k in 0..3 { if a[k] == b[k] { 0 } else { 1 } } }
+{
+    var distance = map k in 0..4 { k };
+    for i in 0..3 {
+        var northwest = distance[0];
+        distance[0] = i + 1;
+        for j in 0..3 {
+            let cost = if a[i] == b[j] { 0 } else { 1 };
+            let north = distance[j + 1];
+            let west = distance[j];
+            distance[j + 1] = min(northwest + cost, 1 + min(north, west));
+            northwest = north;
+        }
+    }
+    return distance[3];
+}
+
+entry edit deadline 250us fallback 3;
+```
+
+The map initializes the costs of matching the empty word with prefixes of the second word. The nested loops update that row in place. `northwest` saves a value the inner loop would otherwise overwrite.
+
+```sh
+clockwing eval programs/edit.cw 'edit([1, 2, 3], [2, 3, 1])'
+clockwing contract programs/edit.cw --case '1,2,3,2,3,1'
+clockwing test programs/edit.cw programs/edit.cwt
+clockwing verify programs/edit.cw
+clockwing check programs/edit.cw profiles/local.host
+```
+
+The actual answer is **2**. Remove the first byte and append it at the end. A single substitution cannot correct three positions, and an insertion or deletion alone changes the length.
+
+The first clause excludes zero. The second permits any positive answer up to three. So `1` and `3` remain permitted even when `verify` succeeds. The [external specification](specifications.md) states that an alignment with the reported price exists and that every possible alignment costs at least that much. Run `python tools/programs.py --proof` in a built checkout or add `--kit` in a trusted native archive to check the proof and its deliberately wrong counterpart.
+
+The deployed function declares one call with a 250 µs deadline. Its 93 operations give a 216 µs bound on the same hypothetical host. A correct answer and a timely handoff require separate evidence.
 
 ## Calculate types and budgets
 
@@ -290,6 +379,7 @@ The built-ins are `min`, `max`, `abs`, `clamp(x, lo, hi)`, `len`, `get`, `checke
 - `for x in xs` visits the elements of the original array value in order. `for i in from..to` evaluates both endpoints once, then visits increasing integers from `from` up to but excluding `to`. Both endpoints may depend on the input. If `to <= from` the loop does nothing.
 - `while condition limit N` lets data determine which iterations are active. If control reaches the next test after N iterations, the condition must be false. A true condition violates an assertion. A `break` or `return` leaves the loop without another test.
 - `continue;` skips to the next iteration. `break;` leaves the innermost loop. Code after an unconditional transfer in the same block is rejected. Include a return for the case where the loop finishes normally.
+- [`map x in xs { expression }`](#build-an-array-with-map) constructs an array in order. A fixed signed integer range can replace `xs`. Every element must be present.
 - `all x in xs { predicate }` and `any x in xs { predicate }` are finite conjunction and disjunction. `sum i in 0..N { expression }` adds integers in order. All three forms work over arrays or bounded ranges. The bound name is local. On an empty range the results are `true`, `false` and `0` respectively. All selected elements are checked, including the last one. Every partial sum must fit.
 - `&&` and `||` guard the right operand's call obligations. The compiler builds total expressions on both paths and charges both. A test like `i >= 0 && i < len(xs)` can refine the range of a named integer. Use `get` if the checker cannot establish a direct index. A predicate such as `y != 0` can leave two disjoint signed intervals, so `checked_div` is useful.
 

@@ -1,5 +1,5 @@
 name = "clockwing"
-version = "0.8.0"
+version = "0.8.1"
 defaultTargets = ["Clockwing"]
 
 [[lean_lib]]

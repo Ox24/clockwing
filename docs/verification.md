@@ -81,6 +81,14 @@ The [Lean IR model](../proofs/IR.lean) interprets the concrete list over decoded
 
 Also run a domain check to exclude vacuity. The generated proof tactic handles the examples, but arbitrary nonlinear arithmetic or complicated conditions can defeat automation. A failed tactic does not establish a bug. Inspect the emitted statement before supplying another proof. `#print axioms` makes dependencies visible. The checked examples use Lean's standard foundations and no proof holes. Run `python tools/adversarial.py` after the release build to try false postconditions, changed instructions and invalid numeric certificates.
 
+### How the independent checker handles comparisons
+
+Some algorithms depend on the input only through a few yes or no decisions. In the [edit-distance example](../programs/edit.cw) the nine symbol comparisons control the recurrence. After checking range information, Lean can replace up to nine distinct comparisons by independent Booleans and check the stronger statement by kernel reduction. Repeated occurrences of the same expression share one Boolean. Every real input induces such an assignment.
+
+The reverse implication fails. For instance, `x < 128` and `128 <= x` cannot both hold. If the abstraction loses information needed by the proof, the checker returns to the original goal. It can try integer arithmetic on correlated thresholds of one input or the general predicate tactics. None of these strategies adds a solver result as an axiom. Exhausting them leaves the claim open.
+
+The [tests](../tools/TestComparisons.lean) exercise repeated decisions, dependent tests, multiple inputs and the size limit. Run `lake build` followed by `lake env lean tools/TestComparisons.lean`. The [external minimum-distance proof](specifications.md#two-ways-to-pass-a-weak-check) supplies an independent requirement that the local clauses omit.
+
 ## Contract determinacy
 
 Run `clockwing contract TASK --verify` after conformance to search for other permitted results. The Z3 query compares the implementation with another assignment to every writer. Lean checks the original source bytes. A positive proof covers all pairs. A negative proof contains a particular program result and a permitted alternative. Neither result decides whether the specification expresses the intended behavior. The [detailed reference](contracts.md) describes the two scopes, non-vacuity, solver checks, proof replay and the separate strict mode for automation.

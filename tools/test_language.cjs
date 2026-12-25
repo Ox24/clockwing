@@ -101,6 +101,14 @@ async function main(){
                      segments.replace("N + 1","N + 1 / 0"),
                      segments.replace("deadline 300us","deadline 2147483647 + 1us")])
     fail(evaluate(47,bad));
+  const trans=read("programs/transpose.cw"), edit=read("programs/edit.cw");
+  assert.match(success(evaluate(45,trans,"transpose[2]([[1,2],[3,4]])")),/\tmap\t\[0\] = \[1, 3\]/);
+  assert.equal(success(evaluate(31,trans,"twice[2]([[1,2],[3,4]])")),"[[1, 2], [3, 4]]");
+  assert.match(success(evaluate(0,trans,read(host))),/158 us \/ 158 us deadline/);
+  fail(evaluate(0,trans.replace("158us","157us"),read(host)));
+  fail(evaluate(32,"fn f(n:int[0..=4])->[u8;4]{return map i in 0..n{i};}"));
+  assert.match(success(evaluate(42,edit,examples.edit.calls[0],"1")),/Alternative permitted/);
+  assert.match(success(evaluate(42,edit,examples.edit.calls[0],"0")),/Excluded at line 5/);
   const center=read("programs/center.cw");
   const listing=success(evaluate(47,center)).split("\n");
   assert.equal(listing.length,8);

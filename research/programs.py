@@ -329,13 +329,14 @@ def experiment(name, engine, driver, folder, kit):
                         "kit" if kit else "source"], check=True, timeout=120)
     source = Path("programs") / f"{name}.cw"
     listing = (folder/"listing.txt").read_text(encoding="utf-8")
-    fields = re.search(r"Reused literal loads · (\d+)\nfn \w+(?:\[\d+\])?  line \d+  slots 0\.\.(\d+) ",listing)
+    fields = re.search(r"Reused literal loads · (\d+)\nfn (\w+(?:\[\d+\])?)  line \d+  slots 0\.\.(\d+) ",listing)
     assert fields, (name, listing.splitlines()[:3])
-    reused, cost = map(int, fields.groups())
+    reused, entry, cost = fields.groups()
+    reused, cost = int(reused), int(cost)
     report = (folder/"report.txt").read_text(encoding="utf-8")
     response, deadline = map(int, re.search(r"jitter = (\d+) us / (\d+) us deadline", report).groups())
     assert response == 30 + 2*cost and response <= deadline == SPEC[name][2]
-    return dict(rows=ROWS, status=stats, slots=cost, reused=reused, response_us=response,
+    return dict(entry=entry, rows=ROWS, status=stats, slots=cost, reused=reused, response_us=response,
                 deadline_us=deadline, guest_bytes=(folder/"direct.wasm").stat().st_size,
                 input_sha256=digest(rows), output_sha256=digest(expected),
                 source_sha256=digest(source.read_bytes()), direct_sha256=digest((folder/"direct.wasm").read_bytes()))
