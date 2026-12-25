@@ -32,7 +32,8 @@ class Modules(unittest.TestCase):
         self.work = Path(tmp.name)
 
     def cli(self, *args, fail=False):
-        result = subprocess.run([CLI, *args], cwd=self.work, capture_output=True, timeout=1200)
+        result = subprocess.run([CLI, *args], cwd=self.work, env=review.cli_env(),
+                                capture_output=True, timeout=1200)
         out = (result.stdout + result.stderr).decode("utf-8").replace("\r\n", "\n")
         self.assertEqual(result.returncode, int(fail), (args, out[:600], out[-300:]))
         return out
