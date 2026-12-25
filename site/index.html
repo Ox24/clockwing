@@ -28,7 +28,7 @@
 <main id="main">
 <section class="opening wrap">
   <div>
-    <p class="eyebrow"><span class="dot"></span> <span class="version-brand">Clockwing &nbsp; / &nbsp; </span>Research preview 0.8.4</p>
+    <p class="eyebrow"><span class="dot"></span> <span class="version-brand">Clockwing &nbsp; / &nbsp; </span>Research preview 0.8.5</p>
     <h1>A programming language for hard <span>real-time</span> systems</h1>
     <p class="intro">Write a function. Specify which results it may return and when they must arrive. Clockwing compiles your program to WebAssembly and generates proofs for Lean to check.</p>
     <div class="actions">
@@ -286,17 +286,17 @@ recent = bit;</pre>
   <div class="trio">
     <div><h3>Mixed workloads</h3><p>Share one processor between periodic jobs and event handlers. Prove a response bound or verify a missed deadline.</p><a href="mixed.html">Check a mixed workload →</a></div>
     <div><h3>Periodic programs</h3><p>Reserve execution time for several tasks. Check that the normal path and error handling both meet the deadline.</p><a href="project.html">Inspect the schedule →</a></div>
-    <div><h3>Distributed I/O</h3><p>Trace samples through three programs. Check how network delays and clock uncertainty affect the age of an output.</p><a href="route.html">Trace a message →</a></div>
+    <div><h3>History contracts</h3><p>Bound the earlier calls that can affect a result. Trace the contributing samples across two communication links.</p><a href="history.html">Inspect the code and proof →</a></div>
   </div>
-  <div class="more"><a href="events.html">Sporadic handlers →</a><a href="core.html">Periodic task tutorial →</a><a href="lab.html">I/O workbench →</a><a href="domain.html">Device registers →</a><a href="studies.html">All studies →</a></div>
+  <div class="more"><a href="route.html">Distributed I/O →</a><a href="events.html">Sporadic handlers →</a><a href="core.html">Periodic task tutorial →</a><a href="lab.html">I/O workbench →</a><a href="domain.html">Device registers →</a><a href="studies.html">All studies →</a></div>
 </section>
 <section class="chapter wrap paper" id="paper">
   <p class="eyebrow">05 &nbsp; / &nbsp; Research</p>
   <h2>Clockwing language paper</h2>
   <div class="publication">
     <div><h3><a href="clockwing-language.pdf">A Programming Language for Real-Time Systems with Machine-Checked Deadline Contracts</a></h3>
-      <p class="small">Timur Tasci · Independent research preprint · Version 0.8.4</p>
-      <p>The paper presents the language, its execution semantics and the evidence required for a hard deadline. It covers functional correctness, replayable counterexamples, incomplete contracts, verification of the delivered WebAssembly and scheduling for periodic and sporadic work.</p></div>
+      <p class="small">Timur Tasci · Independent research preprint · Version 0.8.5</p>
+      <p>The paper presents the language, its execution semantics and the evidence required for a hard deadline. It covers functional correctness, replayable counterexamples, stateful data dependencies, verification of the delivered WebAssembly and scheduling for periodic and sporadic work.</p></div>
     <div><a class="button" href="clockwing-language.pdf">Read paper ↗</a>
       <a href="language-citation.bib">BibTeX ↓</a>
       <a href="https://github.com/Ox24/clockwing/tree/main/paper">Reproduce the results ↗</a></div>
@@ -315,5 +315,5 @@ recent = bit;</pre>
   <aside class="notice"><strong>Research software.</strong> The examples run without a real-time kernel. Hardware timing, live EtherCAT operation and machine safety have not been validated.</aside>
 </section>
 </main>
-<footer><div class="wrap row"><a href="https://ox24.github.io/">← Timur Tasci · Independent research</a><span>Clockwing 0.8.4</span></div></footer>
+<footer><div class="wrap row"><a href="https://ox24.github.io/">← Timur Tasci · Independent research</a><span>Clockwing 0.8.5</span></div></footer>
 </body></html>

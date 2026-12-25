@@ -154,7 +154,9 @@ async function check(browser,base,width,offline) {
   assert.equal(await plain.locator("#cycle li").count(),4);
   assert.match(await plain.innerText("#support"),/simulated I\/O/);
   assert.match(await plain.innerText("#next"),/What has to pass/);
-  assert.match(await plain.innerText("#next"),/Retained samples across nodes/);
+  assert.match(await plain.innerText("#next"),/State invariants/);
+  assert.match(await plain.innerText("#support"),/73,450 jobs across 522 traces/);
+  assert.equal(await plain.locator('#support a[href="history.html"]').count(),2);
   assert.match(await plain.innerText("#support"),/67,404 releases across 7,169 traces/);
   assert.equal(await plain.locator('#support a[href="mixed.html?case=miss"]').count(),1);
   assert.match(await plain.innerText("#support"),/240 pairs/);

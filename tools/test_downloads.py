@@ -21,7 +21,7 @@ UNITS = {"units/" + n for n in ("program.cwp", "types.cw", "storage.cw", "mailbo
 
 
 def check(key, full):
-    project, backup = key != "checked", key in ("unfinished","starter")
+    project, backup = key not in ("checked", "restart", "delay"), key in ("unfinished","starter")
     starter = key in ("starter","starter-proof")
     src = "units/program.cwp" if project else "program.cw"
     expected = FILES | (UNITS if project else {src})
@@ -81,6 +81,12 @@ def check(key, full):
                 assert b"sporadic 900us" in z.read("units/arrival.cw")
             run(CLI, "link", src, "independent.cw")
             assert (folder / "independent.cw").read_bytes() == z.read("linked.cw")
+        elif key in ("delay","restart"):
+            example = ROOT / "projects" / key
+            assert z.read(src) == (example/(key+".cw")).read_bytes()
+            assert z.read("cases.cwt").rstrip() == (example/(key+".cwt")).read_bytes().rstrip()
+            expected = b"76 us / 150 us" if key=="delay" else b"222 us / 250 us"
+            assert expected in z.read("report.txt")
         else:
             assert b"deadline 94us" in z.read(src)
             assert b"jitter 9" in z.read("profile.host")
@@ -93,7 +99,9 @@ def check(key, full):
         assert run(CLI, "wasm", src, "profile.host") == z.read("program.wasm")
         assert b"functional calls only" in run(CLI, "test", src, "cases.cwt")
         replay = run(CLI, "simulate", src, "profile.host", "run.cwr")
-        assert (b"travel: 510" if key=="features" else b"65535" if starter else b"some(95)" if project else b"Ok \xc2\xb7 -2") in replay
+        needle = {"delay": b"Ok \xc2\xb7 27", "restart": b"Late (fallback, state reset)",
+                  "features": b"travel: 510"}.get(key)
+        assert (needle or (b"65535" if starter else b"some(95)" if project else b"Ok \xc2\xb7 -2")) in replay
         attest = (CLI, "attest", src, "profile.host", "program.wasm")
         script = run(*attest, "--lean").replace(b"\r\n", b"\n")
         assert z.read("Origin.lean") == script
@@ -125,5 +133,5 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--full", action="store_true")
     args = parser.parse_args()
-    for kind in ("starter", "starter-proof", "unfinished", "checked", "project", "features"):
+    for kind in ("starter", "starter-proof", "unfinished", "checked", "project", "features", "delay", "restart"):
         check(kind, args.full)

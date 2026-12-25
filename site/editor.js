@@ -728,6 +728,13 @@
     add("features",{...data.features,path:"main.cw",binding:"app",host:data.host,
       case:"summarize[3]([3, -2, 4])",candidate:"Features { peak: 4, travel: 11 }"});
     add("window",single("broken",data.window));
+    add("delay",single("delay",data.delay));
+    add("restart",single("restart",data.restart));
+    add("difference",{...single("difference",{
+      name:"Sample difference",source:data.trend["difference.cw"],tests:data.trend["difference.cwt"],
+      calls:["difference(15)","difference(255)","difference(128)"],results:["15","240","-127"],
+      about:"Save a sample and return the change. The history clause bounds how many earlier calls can affect that result."
+    }),host:data.trend["difference.host"]});
     const box=data.mailbox;
     add("mailbox",{...box,path:"mailbox.cw",binding:"periodic",host:data.host,calls:box.calls.join("\n"),
       case:box.calls[0],candidate:box.results[0].replace("data: none","data: none(u8)")});

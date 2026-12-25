@@ -75,7 +75,24 @@ def asset():
               "resultsSuite": (ROOT / "projects/window/results.cwt").read_text(encoding="utf-8"),
               "tests": "", "calls": ["push(true)", "push(true)", "push(false)"],
               "about": "Find three consecutive set bits. Save the failing test, include the current bit in hit, then run the test and explore again."}
-    bundle = {"features": features, "window":window, "programs": programs, "mailbox": mailbox, "events":events, "starter": starter,
+    delay_dir = ROOT / "projects/delay"
+    delay = {"name": "Delay line",
+             "about": "Read the byte from N calls ago. Check all eight lengths, then reduce history N to history N - 1 and check again.",
+             "source": (delay_dir / "delay.cw").read_text(encoding="utf-8"),
+             "tests": (delay_dir / "delay.cwt").read_text(encoding="utf-8"),
+             "calls": [f"delay[3]({v})" for v in (12, 27, 43, 55, 16)],
+             "results": ["0", "0", "0", "12", "27"]}
+    trend = {p.name: p.read_bytes().decode("utf-8")
+             for p in sorted((ROOT / "projects/trend").iterdir())
+             if p.suffix in (".cw", ".cwt", ".host", ".cws", ".route", ".trace")}
+    restart_dir = ROOT / "projects/restart"
+    restart = {"name": "Recovery after a fault",
+               "about": "Hold the trend at Unknown until two samples arrive. Run WebAssembly on calls with a sequence fault and a missed deadline.",
+               "source": (restart_dir / "restart.cw").read_text(encoding="utf-8"),
+               "tests": (restart_dir / "restart.cwt").read_text(encoding="utf-8"),
+               "calls": (restart_dir / "loss.cwr").read_text(encoding="utf-8").splitlines(),
+               "results": ["Trend.Unknown"]}
+    bundle = {"restart": restart, "delay": delay, "trend": trend, "features": features, "window":window, "programs": programs, "mailbox": mailbox, "events":events, "starter": starter,
               "host": (ROOT / HOST).read_text(encoding="utf-8")}
     return ("window.ClockwingPrograms=" + json.dumps(bundle) + ";\n").encode()
 

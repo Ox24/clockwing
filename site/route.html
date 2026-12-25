@@ -88,6 +88,7 @@
   </section>
   <section class="study-box">
     <h2>Check the assumptions.</h2>
+    <p>To write a stateful function and check how old its inputs can be, see <a class="under" href="history.html">history contracts and sample age →</a></p>
     <p>Each node has a separate execution budget. Its mailbox keeps the newest delivered generation. Every read must have a unique source. The current sample must reach the filter output within 500 µs and the fan output within 940 µs of sampling. The reference limits on the older reading are 1,250 µs and 1,940 µs respectively. Tighten the fan’s limit to 1,850 µs and only 5,166 pairs still fit. Below 1,810 µs none fit. The model assumes on-time delivery. The packet loss above deliberately violates it.</p>
     <p>Lean checks the reference schedule for every integer release. The other phase choices use local calculations tested against all 750,000 results from the compiler. These are conditional timing bounds. No hardware deadline has been established.</p>
     <p>In <em>Which Sample Reaches the Fan?</em> we derive a formula for the number of phase pairs that fit any history limit in this example. The <a class="under" href="https://github.com/Ox24/clockwing/blob/main/proofs/Cooling.lean">counting proof ↗</a> checks that every allowed pair appears exactly once.</p>

@@ -122,6 +122,11 @@
     "body": "accept ${1:identity(3)};",
     "description": "Check for successful execution and contract satisfaction without specifying a return value"
   },
+  "Limit the input history of a result": {
+    "prefix": "history",
+    "body": "history ${1:1}",
+    "description": "Bound the number of earlier successful calls that can affect returned fields"
+  },
   "Test a function": {
     "prefix": "test",
     "body": [

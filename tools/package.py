@@ -16,10 +16,10 @@ import zipfile
 
 if __package__:
     from .toolchain import embedded, portable
-    from . import programs
+    from . import programs, trend
 else:
     from toolchain import embedded, portable
-    import programs
+    import programs, trend
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
@@ -197,9 +197,11 @@ def contents(revision):
         entries=["Miss.lean","miss.txt"] if name=="overload" else ["System.lean","schedule.txt","timeline.txt"]
         for entry in entries+[f"task-{i}.wasm" for i in range(count)]:
             common[f"events/generated/{name}/{entry}"]=(DIST/"events"/name/entry).read_bytes()
+    for entry in trend.FILES:
+        common[f"projects/trend/generated/{entry}"] = (DIST/"trend"/entry).read_bytes()
     site = DIST / "offline"
     for asset in ("editor.html", "editor.css", "editor.js", "syntax.js", "run.js", "program-data.js", "project.html", "project.css", "project.js", "project-ui.js", "project-data.js",
-                  "clockwing-language.pdf", "language-citation.bib", "index.html", "home.css", "home.js", "roadmap.html", "roadmap.css", "core.html", "events.html", "events.js", "events.css", "mixed.html", "mixed.css", "mixed.js", "guide.js", "studies.html", "lab.html", "evidence.js", "route.html", "route.js", "route.css", "route-data.js",
+                  "clockwing-language.pdf", "language-citation.bib", "index.html", "home.css", "home.js", "roadmap.html", "roadmap.css", "core.html", "events.html", "events.js", "events.css", "mixed.html", "mixed.css", "mixed.js", "history.html", "history.css", "history.js", "guide.js", "studies.html", "lab.html", "evidence.js", "route.html", "route.js", "route.css", "route-data.js",
                   "timer.js", "timer.css", "timer.html", "domain.html", "domain.css", "domain.js", "register.js",
                   "Tracking.lean", "clockwing-latches.pdf", "latch-citation.bib",
                   "engine.js", "inspector.js", "paths.js", "meter.js", "meter.css", "lab.js", "style.css", "timing.js", "guard.js", "Route.lean",

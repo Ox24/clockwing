@@ -39,6 +39,11 @@ async function loadEngine(local=window.clockwingOffline){
   function witness(manifest,files,trace,proof=false){
     return evaluateParts(proof?55:54,[manifest,trace,...Object.entries(files).flat()]);
   }
+  function route(manifest,files,operation="report",trace=""){
+    const modes={report:56,lineage:57,certificate:58,replay:59};
+    if(!Object.hasOwn(modes,operation))return {ok:false,text:"Unknown route operation",metrics:[]};
+    return evaluateParts(modes[operation],[manifest,trace,...Object.entries(files).flat()]);
+  }
   function units(manifest,files,config){
     const proof=typeof config==="string";
     return evaluateParts(proof?38:37,[manifest,proof?config:"",...Object.entries(files).flat()]);
@@ -47,7 +52,7 @@ async function loadEngine(local=window.clockwingOffline){
     return edit.manifest===undefined?evaluate(48,edit.source,name):
       evaluateParts(49,[edit.manifest,name,...Object.entries(edit.files).flat()]);
   }
-  return {examples,evaluate,project,events,mixed,witness,units,explore};
+  return {examples,evaluate,project,events,mixed,witness,route,units,explore};
 }
 function retime(profile,values){
   for(const key of ["phase","skew","step"]){

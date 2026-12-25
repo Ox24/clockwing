@@ -59,6 +59,9 @@ async function main() {
     [grammar,"entry process sporadic 5ms deadline 200us fallback 0;",["sporadic","keyword.other.activation"],["200us","constant.numeric.duration"]],
     [grammar,"expect receive(Event.Data, 1) == Status.Gap;",["expect","keyword.other.contract"],["Status","entity.name.type"]],
     [project,"source storage.cw # deterministic",["source","keyword.other"],["storage.cw","string.unquoted"]],
+    [grammar,"fn lag(x: u8) -> u8 history N",["history","keyword.other.contract"]],
+    [grammar,"return history(x);",["history","entity.name.function"]],
+    [project,"mixed 1000",["mixed","keyword.other"],["1000","constant.numeric"]],
     [project,"fifo 1000",["fifo","keyword.other"],["1000","constant.numeric"]]
   ];
   for (const [g,text,...expected] of entries){

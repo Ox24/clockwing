@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fbf8ef">
+  <meta name="description" content="Write a stateful Clockwing function, check a bounded history contract and trace the age of retained samples through two communication links.">
+  <link rel="canonical" href="https://ox24.github.io/clockwing/history.html">
+  <link rel="icon" href="brand/icon.svg">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="home.css">
+  <link rel="stylesheet" href="events.css">
+  <link rel="stylesheet" href="history.css">
+  <title>History contracts for stateful code · Clockwing</title>
+  <script defer src="engine.js"></script>
+  <script defer src="program-data.js"></script>
+  <script defer src="syntax.js"></script>
+  <script defer src="evidence.js"></script>
+  <script defer src="run.js"></script>
+  <script defer src="history.js"></script>
+</head>
+<body class="welcome arrivals history">
+<a class="skip" href="#main">Skip to history contracts</a>
+<header><nav class="wrap" aria-label="Main">
+  <a href="index.html" class="brand"><img src="brand/clockwing.svg" alt="Clockwing" width="181" height="36"></a>
+  <div><a href="index.html#language">Language</a><a href="editor.html">Editor</a><a href="#data">Sample age</a><a href="#loss">Recovery</a><a href="#proof">Verification</a><a href="clockwing-language.pdf">Paper ↗</a><a href="https://github.com/Ox24/clockwing">GitHub ↗</a></div>
+</nav></header>
+<main id="main">
+<section class="wrap events-top">
+  <p class="eyebrow"><span class="dot"></span> Clockwing &nbsp; / &nbsp; Language</p>
+  <div class="pair introduction">
+    <div>
+      <h1>History contracts for stateful code</h1>
+      <p class="standfirst">A function can meet its deadline and still base a decision on old data. Declare how many earlier calls can affect a return value. Then check the age of those samples across communication links.</p>
+      <p><code>difference</code> returns the change between two bytes. It saves the current byte for the next call. Change the declaration and run the compiler on the same body.</p>
+      <div class="switch" role="group" aria-label="Number of earlier calls">
+        <button data-depth="1" aria-pressed="true" disabled>history 1</button>
+        <button data-depth="0" aria-pressed="false" disabled>history 0</button>
+      </div>
+      <output id="clause" aria-live="polite">The result depends on one previous call.</output>
+    </div>
+    <div class="source">
+      <div class="filebar"><span>difference.cw</span><a href="editor.html?example=difference">Edit the original →</a></div>
+      <pre class="tokens" id="listing" tabindex="0">type Delta = int[-255..=255];
+
+fn difference(sample: u8) -&gt; Delta history 1
+    ensures { result == sample - previous }
+    ensures { after(previous) == sample }
+{
+    state previous: u8 = 0;
+
+    let delta = sample - previous;
+    previous = sample;
+    return delta;
+}
+
+entry difference every 750us deadline 120us fresh 500us fallback 0;</pre>
+    </div>
+  </div>
+  <p class="small"><strong>What the contract means.</strong> If two executions agree on the arguments of the current call and the preceding call, and both calls succeed in both executions, the returned fields must agree. Their earlier states can differ. The clause places no bound on elapsed time.</p>
+  <div class="more"><a href="editor.html?example=delay&amp;panel=functions">Try a delay line of length N →</a><a href="#proof">Check with Lean ↓</a></div>
+  <aside class="preview-strip"><strong>Research preview.</strong> Hypothetical costs and simulated I/O only. Run code at your own risk. <a href="index.html#caution">Warranty and liability</a></aside>
+  <noscript><p>JavaScript enables the compiler and trace controls. The examples and local verification commands are available below.</p></noscript>
+  <p role="alert" id="failure"></p>
+</section>
+<section class="wrap chapter" id="data">
+  <p class="eyebrow">01 &nbsp; / &nbsp; Execution</p>
+  <h2>Trace a result back to its inputs</h2>
+  <p class="standfirst">Three functions exchange data through two mailboxes. The third reports a rise or fall when the change exceeds 12 in either direction. A change of exactly 12 is stable.</p>
+  <ol class="pathway" aria-label="Programs and periods">
+    <li><a href="https://github.com/Ox24/clockwing/blob/main/projects/trend/observe.cw">observe ↗</a><span>Read one byte every 500 µs</span></li>
+    <li><a href="editor.html?example=difference">difference →</a><span>Compute the change every 750 µs</span></li>
+    <li><a href="https://github.com/Ox24/clockwing/blob/main/projects/trend/classify.cw">classify ↗</a><span>Return a trend every 1 ms</span></li>
+  </ol>
+  <div class="pair comparison">
+    <div>
+      <h3>Two runs, one changed input</h3>
+      <p>Both runs receive 128 at 1,537 µs. Run A previously received zero at 537 µs. Change that earlier byte in run B. Each adjustment replays both input files in the browser.</p>
+      <label for="older">Earlier byte in run B <output id="value" for="older">255</output></label>
+      <input id="older" type="range" min="0" max="255" value="255" step="1" disabled>
+      <div class="switch" role="group" aria-label="Earlier byte in run B">
+        <button data-byte="0" aria-pressed="false" disabled>0</button>
+        <button data-byte="116" aria-pressed="false" disabled>116</button>
+        <button data-byte="140" aria-pressed="false" disabled>140</button>
+        <button data-byte="255" aria-pressed="true" disabled>255</button>
+      </div>
+    </div>
+    <div class="timing-table" tabindex="0" role="region" aria-label="Comparison of results">
+      <table>
+        <caption>Third result at <span id="handoff">2,515</span> µs</caption>
+        <thead><tr><th scope="col">Value</th><th scope="col">Run A</th><th scope="col">Run B</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Earlier</th><td id="aPrev">0</td><td id="bPrev">255</td></tr>
+          <tr><th scope="row">Latest</th><td id="aNew">128</td><td id="bNew">128</td></tr>
+          <tr><th scope="row">Change</th><td id="aDiff">+128</td><td id="bDiff">−127</td></tr>
+          <tr><th scope="row">Result</th><td id="aOut">Rising</td><td id="bOut">Falling</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <output id="contrast" for="older" aria-live="polite">The older byte changes the result even though the latest byte is identical.</output>
+  <figure class="age-chart">
+    <figcaption>Sample age at the third handoff</figcaption>
+    <div class="ages" id="previous"><span>Earlier byte</span><div class="rail"><i></i></div><b>1,978 µs</b></div>
+    <div class="ages" id="current"><span>Latest byte</span><div class="rail"><i></i></div><b>978 µs</b></div>
+    <p class="small" id="equation">At 2,515 µs the earlier byte is 1,978 µs old. The newer byte is 978 µs old.</p>
+  </figure>
+  <details><summary>Inspect the recorded inputs and outputs for run B</summary>
+    <pre id="trace" class="shell" tabindex="0">clockwing route trend.route --lineage second.trace</pre>
+  </details>
+</section>
+<section class="wrap chapter" id="limits">
+  <p class="eyebrow">02 &nbsp; / &nbsp; Communication</p>
+  <h2>Set a limit on the oldest sample</h2>
+  <p class="standfirst">The program above counts calls. A route contract measures time in microseconds. The receiver limits the newest sample to 978 µs and the oldest contributing sample to 1,978 µs. Tighten the second limit by one microsecond.</p>
+  <div class="pair route-limits">
+    <div>
+      <div class="source">
+        <div class="filebar"><span>trend.route</span><a href="https://github.com/Ox24/clockwing/tree/main/projects/trend">Project files ↗</a></div>
+        <pre class="tokens" id="manifest" tabindex="0">node observe.cw observe.host 3
+wire 20 116
+node difference.cw difference.host 3 history 1216
+wire 20 80
+node classify.cw classify.host 3 history 1978</pre>
+      </div>
+      <div class="switch" role="group" aria-label="Maximum age of an earlier sample">
+        <button data-limit="1978" aria-pressed="true" disabled>1,978 µs</button>
+        <button data-limit="1977" aria-pressed="false" disabled>1,977 µs</button>
+      </div>
+    </div>
+    <div>
+      <div id="admission" class="decision" role="status">
+        <h3 id="verdict">History bound of 1,978 µs</h3>
+        <p id="reason">The third handoff attains this bound in the supplied traces.</p>
+      </div>
+      <p class="small">This check uses the original <code>history 1</code> function and covers every release under the stated assumptions. The two replays above illustrate a single schedule.</p>
+    </div>
+  </div>
+  <details><summary>Inspect the compiler report and assumptions</summary>
+    <p>Each node runs on an independent resource. Its clock error is at most 3 µs. Delivery takes 20 to 116 µs on the first wire and 20 to 80 µs on the second. A receiver reads the highest generation delivered by the read instant. The bound assumes uninterrupted success.</p>
+    <pre id="report" class="shell" tabindex="0">clockwing route trend.route</pre>
+  </details>
+</section>
+<section class="wrap chapter" id="loss">
+  <p class="eyebrow">03 &nbsp; / &nbsp; Recovery</p>
+  <h2>Follow a dropped message through the program</h2>
+  <p class="standfirst">When generation 6 goes missing, <code>difference</code> detects a sequence error and resets its private cell. The classifier returns <code>Trend.Unknown</code>. The first successful call after the reset compares 19 with zero.</p>
+  <div class="timing-table" tabindex="0" role="region" aria-label="Replay of the loss trace">
+    <table><caption id="lossLabel">Selected calls from lost.trace · job numbers start at zero</caption>
+      <thead><tr><th scope="col">Function</th><th scope="col">Job</th><th scope="col">Status</th><th scope="col">Return</th><th scope="col">Oldest input</th></tr></thead>
+      <tbody id="recovery">
+        <tr><th scope="row">difference</th><td>4</td><td>Sequence</td><td>0</td><td>—</td></tr>
+        <tr><th scope="row">classify</th><td>3</td><td>Invalid</td><td>Unknown</td><td>—</td></tr>
+        <tr><th scope="row">difference</th><td>5</td><td>Ok</td><td>19</td><td>7</td></tr>
+        <tr><th scope="row">classify</th><td>4</td><td>Ok</td><td>Rising</td><td>7</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="small">The trace records what this program does on one loss pattern. The successful execution theorem leaves the recovery policy to the application. Treating the first sample after reset as a rise can be inappropriate.</p>
+  <div class="pair recovery">
+    <div>
+      <h3>Require two live samples</h3>
+      <p>In a separate program, <code>state previous: u8? = none(u8);</code> distinguishes missing data from a real zero. The first call after each fault stores a byte and returns <code>Trend.Unknown</code> with a successful status. Only the next call can report a change.</p>
+      <p class="small">The browser compiles and executes eight calls in WebAssembly and checks each status and all 128 output bytes against the interpreter. Calls 3 and 6 inject a sequence error and a late handoff.</p>
+      <a class="under" href="editor.html?example=restart">Inspect the recovery code and calls →</a>
+    </div>
+    <div class="source">
+      <div class="filebar"><span>restart.cw</span><span id="restartStatus">Simulated faults</span></div>
+      <pre id="restart" class="tokens" tabindex="0">clockwing simulate projects/restart/restart.cw profiles/local.host projects/restart/loss.cwr</pre>
+    </div>
+  </div>
+</section>
+<section class="wrap chapter" id="proof">
+  <p class="eyebrow">04 &nbsp; / &nbsp; Verification</p>
+  <h2>Check the source and route independently</h2>
+  <p class="standfirst">The browser runs the compiler and prepares proof inputs. Lean checks the theorems locally. The source proofs cover the function contracts. The route certificate covers the generated timing parameters and program operations. The CSV files are execution records.</p>
+  <div class="actions">
+    <button class="button" id="archive" disabled>Export proof inputs ↓</button>
+    <a class="under" href="https://github.com/Ox24/clockwing/blob/main/docs/history.md">Read the proof rules ↗</a>
+    <a class="under" href="https://github.com/Ox24/clockwing/releases/latest">Get the compiler ↗</a>
+  </div>
+  <output id="saved" aria-live="polite"></output>
+  <p class="small" id="recipe">In a trusted native kit, run these commands to check the original program. To reproduce your inputs, extract the archive to a new directory called <code>trial</code> inside the kit. Use a trusted compiler, Lean and Z3. Never execute a proof script from an untrusted archive.</p>
+  <pre class="shell" id="commands" tabindex="0"><code>clockwing verify projects/trend/observe.cw
+clockwing verify projects/trend/difference.cw
+clockwing verify projects/trend/classify.cw
+clockwing route projects/trend/trend.route --check projects/trend/generated/Route.lean
+clockwing route projects/trend/trend.route --lineage projects/trend/second.trace</code></pre>
+  <p class="small">The exported bundle includes both runs, the loss case, profiles, sources and a proposed route certificate. The CLI compares the proposal with a regenerated certificate and checks the regenerated proof. No physical timing or network guarantee follows from these examples.</p>
+</section>
+</main>
+<footer><div class="wrap row"><a href="index.html">← Clockwing</a><a href="index.html#caution">Research preview · Execution risks and liability</a></div></footer>
+</body></html>

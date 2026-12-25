@@ -1,0 +1,62 @@
+.history .introduction {margin-top:0;gap:32px 4%;align-items:center}
+.history .introduction p.standfirst {margin-bottom:15px}
+.introduction h1 {font-size:clamp(38px,4.2vw,60px);max-width:16ch}
+.history .introduction .tokens {font-size:clamp(13px,1.08vw,15px);line-height:1.55}
+#clause,#failure,#contrast,#saved {display:block;margin:16px 0 0;font-size:16px;line-height:1.55;overflow-wrap:anywhere}
+#clause,#contrast {color:#064f48;font-weight:600}
+#clause.issue,#saved.issue,#failure {color:#8f301b}
+#clause,#failure {white-space:pre-line}
+#failure:empty {display:none}
+.pathway {list-style:none;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px 5%;margin:32px 0 42px}
+.pathway li {position:relative;padding:16px 0;border-block:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+.pathway a {color:var(--teal);font:600 19px/1.5 var(--mono);align-self:flex-start;text-decoration:underline;text-underline-offset:4px}
+.pathway span {color:#304f50;font-size:16px}
+.pathway li+li::before {content:"→";position:absolute;right:101%;width:14%;top:38%;text-align:center;color:#8f301b;font:22px/1 var(--mono)}
+.comparison,.route-limits,.recovery {align-items:start}
+.comparison label {display:flex;align-items:baseline;justify-content:space-between;margin-top:24px}
+#value {font:600 20px/1.5 var(--mono);color:#006458}
+#older {height:36px;accent-color:#086559;cursor:pointer;background:transparent;padding:0;margin:0}
+.history .comparison .switch {margin-top:4px}
+.comparison td {font-weight:600}
+.comparison tr:last-child {color:#005e53}
+.age-chart {padding:24px 0;border-block:1px solid var(--line);margin:28px 0}
+.age-chart figcaption {color:var(--ink);font-weight:600;font-size:18px;margin:0 0 16px}
+.ages {display:grid;grid-template-columns:110px 1fr 100px;gap:12px;align-items:center;font-size:16px;margin:12px 0}
+.ages b {text-align:right;font:600 15px/1.45 var(--mono)}
+.rail {background:#dfe6e2;border-right:2px solid #163739}
+.rail i {display:block;background:#b3471d;margin-left:auto;height:16px}
+#current i {background:#076c60;width:49.44%}
+.age-chart .small {margin-bottom:0}
+.route-limits .decision {margin:0 0 18px}
+.history .shell {white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
+#trace {white-space:pre;font-size:14px;max-height:390px}
+#restart {font-size:14px;line-height:1.7}
+#manifest {font-size:clamp(13px,1vw,15px);line-height:1.65}
+#restartStatus {font:600 13px/1.5 "Segoe UI",sans-serif}
+@media (max-width:860px) {
+  .history .introduction h1 {max-width:20ch}
+  .pathway {grid-template-columns:1fr;gap:24px;margin:24px 0}
+  .pathway li {padding:10px 0;gap:3px}
+  .pathway li+li::before {content:"↓";left:0;top:-25px;text-align:left;font-size:19px}
+}
+@media (max-width:540px) {
+  .history .introduction h1 {font-size:clamp(33px,8.7vw,46px)}
+  .history .introduction .tokens,#restart,#manifest {font-size:13px;padding:14px}
+  .ages {grid-template-columns:1fr auto;gap:6px 12px}
+  .rail {grid-column:span 2;grid-row:2}
+  .ages b {grid-row:1;grid-column:2}
+  #clause,#contrast {font-size:15px}
+  #loss table,#loss caption,#loss tbody {display:block}
+  #loss thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #loss tr {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+  #loss td,#loss th {display:flex;flex-direction:column;text-align:left;white-space:normal;padding:4px 0;border:none}
+  #loss th {font:600 16px/1.5 var(--mono);color:var(--teal)}
+  #loss td::before {color:var(--muted);font:13px/1.4 "Segoe UI",sans-serif}
+  #loss td:nth-child(2) {flex-direction:row;align-items:center;gap:6px}
+  #loss td:nth-child(2)::before {content:"Job"}
+  #loss td:nth-child(3)::before {content:"Status"}
+  #loss td:nth-child(4)::before {content:"Return"}
+  #loss td:nth-child(5) {flex-direction:row;align-items:center;gap:6px;grid-column:span 2}
+  #loss td:nth-child(5)::before {content:"Oldest input"}
+  .comparison th,.comparison td {padding-inline:6px;font-size:13px}
+}
