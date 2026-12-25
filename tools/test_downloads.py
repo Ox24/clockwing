@@ -11,6 +11,8 @@ import sys
 import tempfile
 from zipfile import ZipFile
 
+import review
+
 ROOT = Path(__file__).resolve().parents[1]
 CLI = ROOT / "target/release" / ("clockwing.exe" if os.name == "nt" else "clockwing")
 FILES = {"cases.cwt", "profile.host", "README.txt", "run.cwr"}
@@ -40,7 +42,7 @@ def check(key, full):
             target.write_bytes(z.read(label))
 
         def run(*cmd, error=None):
-            p = subprocess.run(cmd, cwd=folder, capture_output=True, timeout=1800)
+            p = subprocess.run(cmd, cwd=folder, env=review.cli_env(), capture_output=True, timeout=1800)
             if error is not None:
                 assert p.returncode and error in p.stderr, (p.returncode, p.stderr[-500:])
             else:

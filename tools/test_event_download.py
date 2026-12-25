@@ -11,6 +11,8 @@ import sys
 import tempfile
 from zipfile import ZipFile
 
+import review
+
 ROOT = Path(__file__).resolve().parents[1]
 CLI = ROOT / "target/release" / ("clockwing.exe" if os.name=="nt" else "clockwing")
 MANIFEST = "events/streams.cws"
@@ -35,7 +37,7 @@ def check(full):
         assert z.read("events/arrivals.txt") == b"9007199254740993 0\n9007199254740993 1"
 
         def run(*cmd, error=None):
-            p = subprocess.run(cmd, cwd=folder, capture_output=True, timeout=1600)
+            p = subprocess.run(cmd, cwd=folder, env=review.cli_env(), capture_output=True, timeout=1600)
             if error is not None:
                 assert p.returncode and error in p.stderr, (p.returncode, p.stderr[-500:])
             else:
